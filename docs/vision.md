@@ -17,7 +17,7 @@ Desenvolver com agentes hoje tende a dois extremos:
 
 O Forge também é um **gestor do harness do dev**: skills, plugins, hooks e MCPs, globais e por projeto, em vários agentes, ligados às etapas do fluxo que os usam.
 
-O Forge **não chama LLMs diretamente**. Ele orquestra os agentes que o dev já assina (Claude Code, Codex, Gemini CLI), sem API keys.
+O Forge **não chama LLMs diretamente**. Ele orquestra os agentes que o dev já assina (Claude Code, Codex, Antigravity CLI), sem API keys.
 
 ## 3. Princípios
 
@@ -108,14 +108,14 @@ Triagem, entrevista, reação a protótipo e avaliação acontecem **na sessão 
 |---|---|
 | Claude Code | `claude -p` com `--output-format stream-json` |
 | Codex | `codex exec` |
-| Gemini CLI | `gemini -p` |
+| Antigravity CLI | `agy -p` com `--output-format stream-json` |
 
 O adaptador de cada agente normaliza invocação, streaming de eventos, permissões e retomada de sessão.
 
 ### 6.3 Consequências
 
 - **Consciente de cota:** o daemon controla o paralelismo e, no futuro, mostra o consumo e distribui etapas entre agentes.
-- **Termos de uso (risco aberto):** não verificado. É preciso checar, para cada provedor, se o uso automatizado da CLI via assinatura é permitido, e com quais limites, antes de depender disso e antes de qualquer distribuição pública.
+- **Termos de uso:** ver §6.5. Resumo: o Claude Code está ok para uso pessoal, o Antigravity tem risco alto no modo headless orquestrado e o Codex ainda não foi verificado.
 
 ### 6.4 Spike: Claude Code headless via assinatura (2026-11-07)
 
@@ -128,7 +128,37 @@ claude -p "responda apenas: ok" --output-format stream-json --verbose
 - Evento `system/init` com `apiKeySource: "none"`: autenticação pela assinatura.
 - O init expõe `session_id`, `model`, `permissionMode`, a lista de `tools` e os MCPs ativos. Isso é útil para o **inventário de harness**, porque mostra o que está realmente carregado na sessão.
 - Os eventos `assistant`, `rate_limit_event` e `result` (`subtype: success`, `result: "ok"`, `total_cost_usd`) vêm como JSON por linha e são fáceis de parsear. O `rate_limit_event` ajuda no controle de cota.
-- **Conclusão:** o modo headless sem API key funciona para o Claude Code. Falta repetir o teste com Codex e Gemini quando os adaptadores entrarem.
+- **Conclusão:** o modo headless sem API key funciona para o Claude Code.
+
+### 6.4.1 Spike: Antigravity CLI (`agy`) headless (2026-11-07)
+
+O Antigravity CLI substitui o Gemini CLI. Executado com `agy` 1.5.3 (`~/.local/bin/agy`), sem variáveis `GEMINI_*`/`GOOGLE_*`:
+
+```
+agy -p "responda apenas: ok" --output-format stream-json
+```
+
+- Funciona pela conta Google, sem API key. Status `SUCCESS` em cerca de 9 s.
+- O schema dos eventos **é diferente do Claude Code**: `event: init` (com `conversation_id`, `tools`, `permission_mode`), depois `step_update` (com `text_delta` e `usage` em tokens) e `result`. O adaptador precisa normalizar isso.
+- Flags relevantes para o adaptador: `--mode` (accept-edits | auto | plan), `--sandbox`, `--settings` (JSON por sessão, útil para provisionamento por chamada), `--conversation` (retomada), `--json-schema` (saída estruturada), `--input-format stream-json` (vários turnos por stdin), `--add-dir`.
+- `agy mcp` e `agy plugin` gerenciam MCPs e plugins, o que serve de base para o harness desse agente.
+- **`agy acp`** sobe um servidor do **Agent Client Protocol** (stdio). O ACP é um protocolo aberto para clientes conduzirem agentes, e é candidato a camada comum de adaptadores (avaliar se Claude Code e Codex também têm suporte).
+- `agy models` lista modelos Gemini e também Claude, servidos pela conta Google.
+
+### 6.5 Termos de uso (pesquisa em 2026-11-07, não é parecer jurídico)
+
+| Agente | Situação para o Forge | Fonte |
+|---|---|---|
+| **Claude Code** | **Ok para uso pessoal.** A página oficial diz que OAuth de assinatura é para "ordinary use of Claude Code" e que não impede "an end user from signing in to the unmodified Claude Code binary with their own Claude subscription". É proibido: modificar o binário, extrair, guardar ou intermediar tokens, usar o OAuth no Agent SDK ou em outro produto, e revender uso. Os limites anunciados assumem "ordinary, individual usage", então o **paralelismo total (D28) precisa de teto conservador**. | [Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance) (lido direto) |
+| **Antigravity (`agy`)** | **Risco alto para o modo headless orquestrado.** Segundo relatos no fórum oficial (não li o FAQ diretamente), o FAQ foi atualizado em out/2026: em planos de consumidor, não há forma suportada de "invoke, wrap, or orchestrate" o `agy` a partir de um agente de terceiros, com risco de suspensão automática. Rodar `agy -p` de scripts próprios é visto como ok, e o Forge fica numa zona cinzenta. | [Fórum Google AI](https://discuss.ai.google.dev/t/headless-agy-runs-launched-by-a-script-from-another-ai-coding-tool-within-the-additional-terms/185494), [FAQ via fórum](https://discuss.ai.google.dev/t/is-invoking-the-official-agy-cli-in-headless-mode-from-a-local-ai-coding-assistant-allowed-on-an-individual-google-ai-account/185992) |
+| **Codex** | **Não verificado.** O `codex exec` funciona com o login do ChatGPT, mas os exemplos oficiais de CI usam API key, e fontes secundárias dizem que o plano é para uso interativo. Ler os Terms of Use da OpenAI antes de implementar o adaptador. | [Codex com plano ChatGPT](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan), [Codex CLI](https://github.com/openai/codex) |
+
+**Consequências para o desenho:**
+
+- **O modo interativo é o caminho seguro em todos os provedores:** o dev abre o agente e o agente chama o MCP do Forge. Quem é "orquestrado" é o Forge, não o agente.
+- **Headless por provedor:** o adaptador declara se o headless via assinatura é permitido. Para Antigravity (e talvez Codex), o headless só roda com **API key do dev** ou fica desativado; sem isso, o agente fica restrito ao modo interativo.
+- **Nome:** o Forge pode dizer que "roda Claude Code", mas não pode usar os nomes ou logos da Anthropic, OpenAI ou Google no próprio nome ou na marca.
+- Reavaliar tudo isto antes da abertura pública (D39).
 
 ## 7. Gestão de harness
 
@@ -139,7 +169,7 @@ claude -p "responda apenas: ok" --output-format stream-json --verbose
 | **Biblioteca local** | Fonte única do dev (ex.: `~/.forge/library`), sincronizada para cada agente e projeto, no estilo do skillshare |
 | **Bundle do Forge** | Skills e o servidor MCP de que o loop precisa, distribuídos com o Forge |
 | **Provisionamento por fluxo** | Cada papel declara seus requisitos, e o Forge verifica e ativa o que falta antes da etapa. **Headless:** provisionado por chamada (`--mcp-config`, settings, skills). **Interativo:** agentes carregam MCPs, skills e plugins no início da sessão, então não dá para injetar no meio da conversa. O Forge pré-provisiona o que as etapas interativas precisam e, se faltar algo, pede para reiniciar a sessão |
-| **Multi-agente** | Traduz cada item para o formato de cada agente (Claude Code, Codex, Gemini etc.) |
+| **Multi-agente** | Traduz cada item para o formato de cada agente (Claude Code, Codex, Antigravity etc.) |
 
 ## 8. Arquitetura
 
@@ -156,7 +186,7 @@ claude -p "responda apenas: ok" --output-format stream-json --verbose
                  └──┬──────────────┬────────┘
                     │              │
             .forge/ (repo)   adaptadores headless
-                             (Claude Code → Codex → Gemini)
+                             (Claude Code → Codex → Antigravity)
 ```
 
 - **Core:** daemon local `forged` em TypeScript (Bun), com API HTTP/WebSocket. A CLI sobe o daemon sob demanda.
@@ -252,7 +282,7 @@ docs/adr/                  # decisões de projeto (lazy, com critério)
 - `forge init` com bootstrap leve, avaliação final da unidade de trabalho, retentativas e reavaliação de impacto quando a intenção muda
 
 **Fora (próximas versões):**
-- Adaptadores Codex e Gemini
+- Adaptadores Codex e Antigravity (headless só onde os termos permitirem, §6.5)
 - Mod herdr e app nativo
 - Avaliação visual na UI e painel de cota
 - Sync com GitHub, GitLab e Jira
@@ -285,6 +315,10 @@ Decisões de produto: nenhuma em aberto no momento (D1–D40).
 
 Fatos a levantar (cabem ao agente, não ao dev):
 
-- [ ] Termos de uso de cada provedor (Anthropic, OpenAI, Google) para uso headless via assinatura (bloqueia D39)
-- [ ] Spike headless com Codex e Gemini (CLIs ainda não instaladas neste ambiente)
+- [x] Termos de uso: Claude Code ok para uso pessoal; Antigravity arriscado em headless orquestrado; Codex pendente (§6.5)
+- [x] Spike headless com Antigravity (`agy`) (§6.4.1)
+- [ ] Ler os Terms of Use da OpenAI e o FAQ oficial do Antigravity diretamente
+- [ ] Spike headless com Codex (CLI não instalada)
+- [ ] Avaliar o ACP (Agent Client Protocol) como camada comum de adaptadores
 - [ ] Instalar Bun (não instalado) antes da Fase 0
+- [ ] Criar o repo privado no GitHub e fazer o push (o auto mode bloqueou: o dev precisa aprovar)

@@ -109,7 +109,7 @@ Uma função do loop, como Triager, Interviewer, Prototyper, Planner, Specifier,
 _Evitar_: agente (para papel), persona, cargo
 
 **Agente**:
-Uma ferramenta de IA de terceiros que executa papéis, acessada pela assinatura do dev: Claude Code, Codex, Gemini CLI.
+Uma ferramenta de IA de terceiros que executa papéis, acessada pela assinatura do dev: Claude Code, Codex, Antigravity CLI (`agy`).
 _Evitar_: modelo, LLM, bot, IA
 
 **Adaptador**:

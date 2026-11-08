@@ -60,6 +60,40 @@ _Evitar_: branch de feature, integration branch (em texto em português)
 Um artefato descartável para gerar reação antes de decidir: lógica (HTML que percorre cenários) ou UI (variações radicalmente diferentes). Fica num branch descartável e nunca é mergeado; só a decisão validada segue adiante.
 _Evitar_: POC, MVP, rascunho
 
+## Projetos e especialistas
+
+**Projeto**:
+Um conjunto de repositórios tratado como um produto (ex.: Softsuite: frontend, API .NET, API Java, CD e docs). Um repo pode participar de vários projetos.
+_Evitar_: produto (sozinho), solução, sistema
+
+**Workspace**:
+A pasta local, não versionada, que materializa um projeto: contém o `.forge/` com o estado (local e individual do dev) e referencia os repos por caminho (subpastas ou externos).
+_Evitar_: pasta do projeto, monorepo, área de trabalho
+
+**Repo de docs**:
+O repositório designado pela workspace (opcional) para receber, via PR, o conhecimento de projeto promovido: GLOSSARY-MAP e ADRs entre repos.
+_Evitar_: wiki, repo central
+
+**Especialista**:
+Um perfil que cumpre os papéis que tocam código (Test author, Executor, Reviewer · Standards, Diagnostician) dentro de um escopo de repos, com harness, padrões e agente/modelo próprios da stack. Ex.: backend-dotnet, frontend, tester, devops, docs. O modelo fica na Biblioteca; o vínculo, na workspace.
+_Evitar_: agente (que é a ferramenta), papel (que é a função), bot
+
+**Arquiteto**:
+O modo de Specifier e Planner com visão de todos os repos do projeto, que escreve a Spec e planeja fatias que atravessam repos.
+_Evitar_: especialista de arquitetura, tech lead
+
+**Parte**:
+O pedaço de uma fatia que cabe a um repo, com especialista, worktree e PR próprios. Uma fatia multi-repo tem várias partes ligadas; o gate da fatia libera quando todas são aprovadas.
+_Evitar_: subfatia, subtarefa
+
+**Contrato**:
+A interface entre partes de repos diferentes (endpoint, evento, schema), fixada na Spec antes da execução e alterada só de forma retrocompatível (expand–contract entre repos).
+_Evitar_: integração (sozinho), API (sozinho)
+
+**Ambiente de integração**:
+Os serviços dos repos afetados rodando juntos a partir dos worktrees da fatia, subidos e derrubados pelo Verifier com o comando declarado na workspace, para os testes de aceite e2e.
+_Evitar_: staging, ambiente de teste (sozinho)
+
 ## Árvore de decisões
 
 **Árvore de decisões**:
@@ -231,7 +265,7 @@ _Evitar_: retrospectiva de time, post-mortem, lições aprendidas
 ## Plataforma
 
 **Daemon**:
-O processo local (`forged`) que detém o estado, aplica o fluxo, roda a verificação, é o único a criar execuções e o único a escrever `.forge/`.
+O processo local (`forged`), um por máquina e servindo várias workspaces, que detém o estado, aplica o fluxo, roda a verificação, é o único a criar execuções e o único a escrever `.forge/`.
 _Evitar_: servidor, backend, core (sozinho)
 
 **Superfície**:
@@ -239,7 +273,7 @@ Um cliente do daemon pelo qual o dev vê o estado e libera gates: CLI, UI, paine
 _Evitar_: frontend, interface, cliente (sozinho)
 
 **Estado**:
-Tudo que o Forge registra sobre unidades de trabalho, guardado em `.forge/`.
+Tudo que o Forge registra sobre um projeto e suas unidades de trabalho, guardado no `.forge/` da workspace, local e individual.
 _Evitar_: banco, dados, contexto
 
 ## Harness
@@ -252,9 +286,9 @@ _Evitar_: setup, ambiente, config
 Um elemento instalável que altera o comportamento de um agente: skill, plugin, hook ou servidor MCP.
 _Evitar_: extensão, add-on, ferramenta
 
-**Escopo**:
-Onde um item de harness está ativo: **global** (todos os projetos do dev) ou **projeto** (um repositório).
-_Evitar_: nível, contexto
+**Escopo de harness**:
+Onde um item de harness está ativo: global (todos os projetos do dev) → workspace → repo → especialista. O mais específico prevalece.
+_Evitar_: escopo (sozinho, que também é o escopo de um especialista), nível, contexto
 
 **Biblioteca**:
 A fonte única de itens de harness do dev, de onde o Forge sincroniza para cada agente e escopo.

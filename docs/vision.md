@@ -21,6 +21,8 @@ O Forge também é um **gestor do harness do dev**: skills, plugins, hooks e MCP
 
 O Forge **não chama LLMs diretamente**. Ele orquestra os agentes que o dev já assina (Claude Code, Codex, Antigravity CLI), sem API keys.
 
+O Forge trabalha com **projetos de vários repositórios** (ex.: o Softsuite, com frontend, API .NET, API Java, CD e docs), materializados numa **workspace** local. O código é feito por **especialistas** (backend-dotnet, frontend, tester…), cada um atuando no escopo que lhe cabe (§4.8).
+
 ## 3. Princípios
 
 1. **Quanto antes um erro é descoberto, mais barato.** Gates humanos onde corrigir custa pouco: produto no PRD, abordagem técnica na Spec, antes de gastar execução.
@@ -35,6 +37,8 @@ O Forge **não chama LLMs diretamente**. Ele orquestra os agentes que o dev já 
 10. **Determinístico antes de LLM.** Tudo que pode ser checado por máquina é. Um erro mecânico que se repete vira check, não regra em prosa.
 11. **O ambiente aprende.** A retro transforma onde os agentes travaram em melhorias do ambiente: checks, ponteiros, padrões e harness.
 12. **Feito ≠ resolvido.** A unidade só fecha com a avaliação final contra o PRD.
+13. **Estado local, conhecimento compartilhado.** O estado do Forge é local e individual de cada dev, guardado na workspace. Nada do Forge entra nos repos; só artefatos reais (código, testes e, na promoção, glossário, ADRs e padrões) chegam aos repos, sempre via PR.
+14. **Especialização por escopo.** Quem toca código é um especialista do repo e da stack em questão, com o harness e os padrões daquela stack. Quem pensa o todo (Spec, plano) enxerga todos os repos.
 
 ## 4. O fluxo (Feature / Discovery)
 
@@ -86,6 +90,8 @@ O Forge **não chama LLMs diretamente**. Ele orquestra os agentes que o dev já 
 | Evaluator | Conduz a avaliação final com o dev contra o PRD | Interativo |
 | Retro | Propõe melhorias do ambiente a partir da telemetria e da sessão | Headless + escolha humana |
 | Curator | Gerencia o harness e aplica as melhorias de ambiente aprovadas | Daemon (sem LLM) |
+
+**Papéis especializados:** Test author, Executor, Reviewer · Standards e Diagnostician são cumpridos pelo **especialista** do escopo da parte da fatia (§4.8). Specifier e Planner agem como **arquiteto**, com visão de todos os repos do projeto. Os demais papéis são genéricos.
 
 **Checklist de desenho de cada papel** (da skill `software-factory`): o que o dispara? O que lê e escreve? O que dispara em seguida? Onde o humano volta a entrar? O que impede duas execuções de fazerem o mesmo trabalho?
 
@@ -148,13 +154,14 @@ Uma decisão que um protótipo codificou melhor que a prosa (máquina de estados
 - **Refatoração ampla** (renomear ou mudar o tipo de algo usado em todo o código) segue **expand–contract**: expand → migrar em lotes, um por fatia → contract.
 - **Tamanho:** ≈ 500 linhas de lógica (gate objetivo) e uma janela de contexto limpa. A telemetria de tokens sinaliza fatias grandes demais.
 - **Não fatiar demais:** doze fatias para três linhas de mudança é falha. Na revisão da Spec, o dev pode juntar ou dividir fatias.
-- **`slice.md`:** objetivo, o que demonstra, referências (`R*`, `C*`, seções da Spec), bloqueada por, arquivos previstos (efêmeros, para detectar conflito) e critérios Given/When/Then.
+- **`slice.md`:** objetivo, o que demonstra, referências (`R*`, `C*`, seções da Spec), bloqueada por, partes por repo, arquivos previstos (efêmeros, para detectar conflito) e critérios Given/When/Then.
+- **Fatia multi-repo:** uma fatia vertical pode atravessar repos (ex.: endpoint na API + tela no frontend). Ela é dividida em **partes**, uma por repo, cada parte com o especialista do escopo, worktree e PR próprios, ligados entre si. O **contrato** entre as partes (endpoint, evento, schema) é fixado na Spec antes da execução. A fatia só libera o gate quando todas as partes são aprovadas, e o teste de aceite pode ser cross-repo (e2e, §4.8).
 
 ### 4.6 Revisão em dois eixos
 
 Inspirada na skill `code-review`, reimplementada:
 
-- **Standards (está bem construído?):** confronta o diff com os padrões documentados do repo (`CODING_STANDARDS.md`, `CONTRIBUTING.md`) e com uma **lista base de smells** (12 do Fowler: Mysterious Name, Duplicated Code, Feature Envy, Data Clumps, Primitive Obsession, Repeated Switches, Shotgun Surgery, Divergent Change, Speculative Generality, Message Chains, Middle Man, Refused Bequest). O repo sempre prevalece. Smells são sempre questão de julgamento. Ignora o que o lint já cobre.
+- **Standards (está bem construído?):** cumprido pelo especialista do repo. Confronta o diff com os padrões do especialista e os padrões documentados do repo (`CODING_STANDARDS.md`, `CONTRIBUTING.md`) e com uma **lista base de smells** (12 do Fowler: Mysterious Name, Duplicated Code, Feature Envy, Data Clumps, Primitive Obsession, Repeated Switches, Shotgun Surgery, Divergent Change, Speculative Generality, Message Chains, Middle Man, Refused Bequest). O repo sempre prevalece. Smells são sempre questão de julgamento. Ignora o que o lint já cobre.
 - **Spec (é a coisa certa?):** o que falta ou está parcial, o que sobra (scope creep) e o que foi implementado errado, confrontando com `slice.md`, Spec e PRD.
 - **Independência:** cada eixo roda com contexto limpo, sem ver o outro nem a sessão do executor.
 - **Achados citados:** cada achado cita uma regra do repo, um smell com o trecho do diff ou uma linha da spec. Achado sem citação é descartado.
@@ -186,6 +193,43 @@ Inspirada na skill `retro`, reimplementada sobre a telemetria do Forge:
 - **Escolha humana:** a retro lista os candidatos por severidade, e nada muda até o dev escolher. O Curator aplica as escolhas como mudanças de harness ou como uma unidade Task.
 - **Poda:** um check que dispara sempre sobre código bom é candidato a remoção.
 
+### 4.8 Projetos, workspaces e especialistas
+
+**Projeto e workspace.** Um **projeto** (ex.: Softsuite) é um conjunto de repos tratado como um produto. Ele é materializado numa **workspace**: uma pasta local, não versionada, com o `.forge/` do projeto.
+
+```
+~/work/softsuite/                 ← workspace (não versionada)
+  .forge/                         ← estado do projeto (local e individual)
+  soft-suite-frontend/            ← repo (frontend)
+  soft-suite-api/                 ← repo (API .NET)
+  soft-suite-cd/                  ← repo (CD)
+  soft-suite-docs/                ← repo (docs; repo de docs designado)
+~/work/legal-studio/legal-studio-core-api/   ← repo externo, referenciado por caminho
+```
+
+- **`workspace.yaml`** lista os repos: por padrão as subpastas, mas aceita caminhos externos. Assim, um repo compartilhado entre projetos (ex.: `legal-studio-core-api` no Softsuite e no Legal Studio) usa um único clone. Os worktrees das fatias ficam isolados por unidade.
+- **Projeto de um repo só:** a workspace pode ser a pasta do próprio repo, com `.forge/` ignorado localmente por `.git/info/exclude`, sem entrar no git.
+- **Config por repo** (`.forge/repos/<repo>.yaml`, na workspace): tipo (frontend, api, cd, docs…), stack, comandos de teste, build e lint, allowlist e guardrails detectados. Gerada pelo `forge init` e editável.
+- **Repo de docs designado** (opcional): destino da promoção do conhecimento de projeto (GLOSSARY-MAP, ADRs entre repos), via PR. O conhecimento de um repo só vai para o próprio repo (`GLOSSARY.md`, `docs/adr/`, `CODING_STANDARDS.md`). Sem repo de docs, o conhecimento de projeto fica só local.
+
+**Especialistas.** Um especialista é um **perfil** com:
+
+| Campo | Exemplo (backend-dotnet) |
+|---|---|
+| Escopo | `soft-suite-api` (repos e, opcionalmente, caminhos) |
+| Papéis | Test author, Executor, Reviewer · Standards, Diagnostician |
+| Harness | skills e MCPs da stack (.NET, EF Core, docs da Microsoft) |
+| Padrões | padrões de código da stack, lidos pelo Reviewer · Standards |
+| Agente/modelo | agente e modelo preferidos para essa stack |
+
+- **Modelos na Biblioteca, vínculo na workspace:** os modelos (backend-dotnet, backend-java, frontend-react, tester-e2e, devops, docs) ficam na Biblioteca do harness e são reutilizáveis. A workspace vincula cada modelo aos seus repos e pode sobrescrever campos. O `forge init` sugere os vínculos pela stack detectada.
+- **Roteamento:** cada parte de fatia vai para o especialista cujo escopo cobre o repo da parte. O **tester** cumpre o Test author nas fatias multi-repo (testes de aceite e2e). O **devops** e o **docs** atuam nos repos de CD e documentação.
+- **CD e docs entram pela Spec:** a Spec lista os repos afetados, incluindo CD (novo serviço, variável de ambiente) e docs (documentação de usuário ou técnica), e o Planner cria partes para eles. Na revisão da Spec, a pergunta "e o deploy? e a doc?" faz parte do gate.
+
+**Ambiente de integração.** Para testes e2e cross-repo, a workspace declara como **subir e derrubar** o ambiente a partir dos worktrees da fatia (ex.: docker compose, scripts por repo). O Verifier sobe o ambiente, roda os testes e o derruba. Sem esse comando, a fatia cross-repo tem só testes por repo, e a falta vira achado da retro.
+
+**Merge entre repos.** A Spec declara as mudanças de contrato e a **ordem entre repos**. As mudanças são retrocompatíveis (expand–contract entre repos: a API passa a aceitar o novo e o antigo antes de o frontend mudar), então cada PR final pode entrar sozinho. O Forge abre os PRs finais na ordem declarada.
+
 ## 5. Trilhas
 
 Na entrada, o Forge **sugere** a trilha com justificativa e o dev **confirma** ou troca.
@@ -198,7 +242,7 @@ Na entrada, o Forge **sugere** a trilha com justificativa e o dev **confirma** o
 | **Discovery** | Alta incerteza | Árvore extensa (com pesquisa e protótipos) → PRD → Spec → … igual a Feature | Reações a protótipos + os mesmos de Feature |
 
 - A trilha pode **escalar no meio do caminho** (Patch → Task → Feature → Discovery) sem recomeçar.
-- Patch e Task têm uma fatia só: o PR vai direto para a `main`. Feature e Discovery usam o **branch da unidade** (§11.1).
+- Patch e Task têm uma fatia só: o PR (um por repo afetado) vai direto para a `main` de cada repo. Feature e Discovery usam o **branch da unidade** em cada repo afetado (§11.1).
 
 ### 5.1 Patch de bug: diagnóstico primeiro
 
@@ -287,9 +331,10 @@ agy -p "responda apenas: ok" --output-format stream-json
 
 | Capacidade | Descrição |
 |---|---|
-| **Inventário** | Skills, plugins, hooks e MCPs ativos, globais e por projeto, por agente, incluindo o que a sessão realmente carregou |
+| **Escopos** | Global (todos os projetos do dev) → workspace (o projeto) → repo → especialista. O nível mais específico prevalece |
+| **Inventário** | Skills, plugins, hooks e MCPs ativos, por escopo e por agente, incluindo o que a sessão realmente carregou |
 | **Diagnóstico de harness** | Duplicatas, conflitos, itens não usados, **colisões de nome** (ex.: uma skill `code-review` do projeto escondida pela nativa do agente) e **steering inchado** (tamanho de `CLAUDE.md`/`AGENTS.md`, instruções sem efeito) |
-| **Biblioteca local** | Fonte única do dev (ex.: `~/.forge/library`), sincronizada para cada agente e projeto, no estilo do skillshare |
+| **Biblioteca local** | Fonte única do dev (ex.: `~/.forge/library`), sincronizada para cada agente e projeto, no estilo do skillshare. Guarda também os **modelos de especialista** |
 | **Bundle do Forge** | Skills e o servidor MCP de que o fluxo precisa, distribuídos com o Forge |
 | **Provisionamento por fluxo** | Cada papel declara seus requisitos (ex.: o Researcher pede MCPs de documentação; o Verifier, o runner de testes), e o Forge verifica e ativa o que falta antes da etapa. **Headless:** por chamada (`--mcp-config`, settings, skills). **Interativo:** pré-provisionado antes da sessão; se faltar algo, o Forge pede para reiniciar a sessão |
 | **Melhoria contínua** | As melhorias de ambiente escolhidas na retro (checks, ponteiros, padrões, troca de ferramentas) são aplicadas pelo Curator |
@@ -310,24 +355,33 @@ agy -p "responda apenas: ok" --output-format stream-json
                  │ telemetria               │
                  └──┬──────────────┬────────┘
                     │              │
-            .forge/ (repo)   adaptadores headless
+       .forge/ (workspace)   adaptadores headless
                              (Claude Code → Codex → Antigravity)
 ```
 
 - **Core:** daemon local `forged` em TypeScript (Bun), com API HTTP/WebSocket. A CLI sobe o daemon sob demanda.
 - **Superfícies:** clientes finos. Todas exibem o estado e liberam gates. PRD e Spec são revisados lendo o documento renderizado na UI, ou no editor a partir da CLI.
 - **herdr:** só superfície (painel com a etapa atual e o harness ativo).
-- **Isolamento:** git worktree por fatia; PRs das fatias para o branch da unidade.
+- **Isolamento:** git worktree por parte de fatia (um por repo); PRs das partes para o branch da unidade de cada repo.
+- **Um daemon por máquina**, servindo várias workspaces.
 
-## 9. Estado em `.forge/` (proposta)
+## 9. Estado na workspace (proposta)
 
 ```
-GLOSSARY.md                # vocabulário do domínio (lazy)
-CODING_STANDARDS.md        # padrões de julgamento, lidos pelo revisor (lazy)
-docs/adr/                  # decisões de projeto (lazy, com critério)
-.forge/
-  config.yaml              # gates por trilha, agentes, comandos, allowlist, limites
+<repo>/GLOSSARY.md         # vocabulário do domínio do repo (lazy, via promoção)
+<repo>/CODING_STANDARDS.md # padrões de julgamento do repo (lazy, via promoção)
+<repo>/docs/adr/           # decisões do repo (lazy, via promoção)
+<repo-de-docs>/            # GLOSSARY-MAP e ADRs entre repos (via promoção)
+
+<workspace>/.forge/        # local, não versionado
+  workspace.yaml           # projeto, repos (subpastas ou caminhos), repo de docs, ambiente de integração
+  config.yaml              # gates por trilha, limites, concorrência
+  repos/
+    <repo>.yaml            # tipo, stack, comandos, allowlist, guardrails
+  specialists/
+    <nome>.yaml            # vínculo a um modelo da Biblioteca + escopo + overrides
   harness.yaml             # requisitos de harness do projeto
+  worktrees/               # worktrees das partes de fatia
   work/
     <id>-<slug>/           # uma unidade de trabalho
       track.yaml           # trilha + escalonamentos + branch da unidade
@@ -343,20 +397,24 @@ docs/adr/                  # decisões de projeto (lazy, com critério)
       review-final.md      # revisão do conjunto (2 eixos)
       evaluation.md        # avaliação final vs. PRD
       retro.md             # candidatos da retro e escolhas do dev
+      versions/            # versões anteriores de PRD e Spec (cada reaprovação)
       slices/
         01-<slug>/
-          slice.md         # objetivo, demo, referências, bloqueada por, Given/When/Then
-          context.md       # ponteiros + briefing
-          tests-lock.json  # hashes dos testes de aceite + commit em que estavam vermelhos
-          verify.json      # gates objetivos
-          review.md        # revisão em 2 eixos
+          slice.md         # objetivo, demo, referências, bloqueada por, partes, Given/When/Then
+          parts/
+            <repo>/        # uma parte por repo afetado
+              context.md       # ponteiros + briefing do especialista
+              tests-lock.json  # hashes dos testes de aceite + commit vermelho
+              verify.json      # gates objetivos
+              review.md        # revisão em 2 eixos
+          e2e/             # testes cross-repo (tester) + resultado no ambiente de integração
 ```
 
-**Posse do estado vs. worktrees:**
+**Posse do estado:**
 
-- **Só o daemon escreve `.forge/`**, e sempre no checkout principal. Agentes alteram o estado só via MCP e leem os documentos por ponteiro.
-- Test author e executor escrevem **código e testes do projeto** no worktree da fatia, nunca `.forge/`.
-- PRD e Spec são versionados: cada reaprovação gera uma nova versão, e o `log.md` registra o motivo.
+- **Só o daemon escreve `.forge/`.** Agentes alteram o estado só via MCP e leem os documentos por ponteiro (com acesso de leitura à workspace).
+- Como `.forge/` fica fora dos repos, os worktrees nunca carregam estado do Forge. Os especialistas escrevem só código e testes no worktree da sua parte.
+- PRD e Spec não são versionados por git: o daemon guarda cada versão reaprovada em `versions/`, e o `log.md` registra o motivo.
 
 ## 10. Decisões tomadas
 
@@ -364,7 +422,7 @@ docs/adr/                  # decisões de projeto (lazy, com critério)
 |---|---|---|
 | D1 | Superfícies | CLI, UI, app nativo e mod para o herdr |
 | D2 | Agentes | Multi-agente |
-| D3 | Estado | `.forge/` no repo como fonte da verdade; sync com tracker no futuro |
+| D3 | Estado | ~~`.forge/` no repo~~ → alterada por **D66**: estado local e individual na workspace; sync com tracker no futuro |
 | D4 | Doc de visão | `docs/vision.md` neste repo |
 | D5 | MVP: superfícies | Core + CLI + UI |
 | D6 | Triagem | Sugere + dev confirma |
@@ -377,14 +435,14 @@ docs/adr/                  # decisões de projeto (lazy, com critério)
 | D13 | LLM | Sem API key; agentes via assinatura (§6) |
 | D14 | 1º adaptador | Claude Code (único com headless via assinatura claramente permitido, §6.5) |
 | D15 | Gates humanos | ~~Intenção + avaliação~~ → substituída por **D41** |
-| D16 | Isolamento | Git worktree por fatia |
+| D16 | Isolamento | Git worktree por parte de fatia (um por repo afetado) |
 | D17 | UI do MVP | Estado do fluxo (gates, leitura de PRD/Spec) + harness |
 | D18 | Trilhas no MVP | Patch, Task, Feature e Discovery |
 | D19 | Spec da fatia | `slice.md` + testes de aceite escritos antes da execução, derivados da Spec |
 | D20 | Tracker | Nenhum no MVP. Depois: GitHub Issues, GitLab Issues, Jira |
 | D21 | Fontes do harness | Bundle do Forge + biblioteca local do dev |
 | D22 | Protocolo de entrevista | Árvore de decisões (§4.3); saída é o PRD |
-| D23 | Posse do estado | Só o daemon escreve `.forge/`, no checkout principal |
+| D23 | Posse do estado | Só o daemon escreve `.forge/`, que fica na workspace, fora dos repos (D66) |
 | D24 | Integridade dos testes | **Mantida:** o Test author escreve os testes de aceite da fatia antes da execução, travados por hash. Risco reconhecido (a skill `tdd` aponta que testes em lote verificam comportamento imaginado); mitigações: testes só nos seams acordados, de comportamento via interface pública, sem testes tautológicos ou acoplados à implementação, e o eixo Spec da revisão |
 | D25 | Protótipo no MVP | Entregue por URL/comando; reação registrada no chat |
 | D26 | Controle pelas superfícies | UI e CLI veem tudo, leem PRD/Spec e liberam gates. Entrevista e avaliação final ocorrem no chat |
@@ -398,7 +456,7 @@ docs/adr/                  # decisões de projeto (lazy, com critério)
 | D34 | Permissões headless | Allowlist por projeto; edição só no worktree; sem bypass total; sem subagentes recursivos |
 | D35 | Falha de fatia | Até N tentativas (padrão 3), depois gate humano: reabrir a Spec, dividir a fatia ou escalar a trilha |
 | D36 | Mudança de documento | Mudança aprovada no PRD ou na Spec faz o planner classificar as fatias em andamento como intactas, a ajustar ou obsoletas |
-| D37 | Onboarding | `forge init` com bootstrap leve + **auditoria de guardrails** (D62) |
+| D37 | Onboarding | `forge init` cria a workspace, detecta repos e stacks, gera a config por repo, sugere vínculos de especialistas, faz a **auditoria de guardrails** (D62) e propõe glossários iniciais |
 | D38 | Nomes | Forge, `forged`, `forge` |
 | D39 | Distribuição | Privado agora; abrir depois do MVP e com os termos resolvidos |
 | D40 | Dogfooding | Fase 0 feita à mão; o resto pelo próprio Forge (§11.2) |
@@ -427,6 +485,18 @@ docs/adr/                  # decisões de projeto (lazy, com critério)
 | D63 | Diagnóstico de harness | Inclui colisões de nome e steering inchado ou sem efeito |
 | D64 | Promoção ao fechar | O conhecimento durável sobe para glossário, ADRs e padrões; a Spec vira histórico |
 | D65 | Execuções | Nunca esperam humano; gates são estado; claim antes de começar; o daemon é o único que cria execuções |
+| D66 | Projeto e workspace | Projeto = conjunto de repos; workspace = pasta local não versionada com o `.forge/` do projeto. O estado é local e individual. Projeto de um repo só: a workspace pode ser a pasta do repo, com `.forge/` em `.git/info/exclude` |
+| D67 | Repos da workspace | `workspace.yaml` lista os repos por caminho (subpastas por padrão, externos permitidos); um repo pode estar em vários projetos com um único clone |
+| D68 | Config por repo | Na workspace (`.forge/repos/<repo>.yaml`); nenhum arquivo do Forge entra nos repos |
+| D69 | Especialista | Perfil com escopo, papéis, harness, padrões e agente/modelo. Modelos na Biblioteca, vínculo e overrides na workspace |
+| D70 | Papéis especializados | Test author, Executor, Reviewer · Standards e Diagnostician usam o especialista do escopo; Specifier e Planner são o arquiteto com visão de todos os repos; os demais são genéricos |
+| D71 | Fatia multi-repo | Fatia vertical pode atravessar repos, dividida em partes por repo, com contrato fixado na Spec, PRs ligados e gate quando todas as partes são aprovadas |
+| D72 | Ambiente de integração | A workspace declara como subir e derrubar o ambiente e2e a partir dos worktrees; o Verifier o usa para os testes cross-repo |
+| D73 | Merge entre repos | Mudanças retrocompatíveis (expand–contract entre repos) e ordem entre repos declarada na Spec; o Forge abre os PRs finais nessa ordem |
+| D74 | CD e docs | Entram pela Spec quando afetados, com partes executadas pelos especialistas devops e docs |
+| D75 | Promoção multi-repo | Conhecimento de um repo vai para o próprio repo; conhecimento de projeto vai para o repo de docs designado (opcional), sempre via PR |
+| D76 | Escopos de harness | Global → workspace → repo → especialista; o mais específico prevalece |
+| D77 | Multi-repo no tempo | O modelo de dados (projeto, workspace, repos, especialistas) existe desde a Fase 0; fatias cross-repo, e2e e merge ordenado entram no MVP |
 
 ## 11. MVP
 
@@ -440,6 +510,7 @@ docs/adr/                  # decisões de projeto (lazy, com critério)
 - Telemetria + retro
 - Harness: inventário, diagnóstico (com colisões e steering), biblioteca local, bundle, provisionamento e aplicação das melhorias da retro, para o Claude Code
 - `forge init` com auditoria de guardrails, retentativas e reavaliação de impacto quando um documento muda
+- Projetos multi-repo: workspace, config por repo, especialistas (modelos + vínculos), fatias com partes por repo, ambiente de integração para e2e e PRs finais em ordem
 
 **Fora (próximas versões):**
 - Adaptadores Codex e Antigravity (headless só onde os termos permitirem, §6.5)
@@ -451,7 +522,7 @@ docs/adr/                  # decisões de projeto (lazy, com critério)
 ### 11.1 Fatias paralelas + branch da unidade
 
 - **Fronteira de fatias:** o planner deriva da Spec as fatias cujas dependências já foram mergeadas no branch da unidade, e as independentes rodam em paralelo (até o limite de concorrência).
-- **Base:** cada worktree parte da ponta do branch da unidade e faz merge dela antes de abrir o PR.
+- **Base:** cada worktree parte da ponta do branch da unidade **no seu repo** e faz merge dela antes de abrir o PR. Numa fatia multi-repo, cada parte segue isso no próprio repo.
 - **Conflitos:** o planner não coloca na mesma fronteira fatias com arquivos previstos sobrepostos. Se houver conflito, a fatia volta para o executor.
 - **Divergência:** se a execução revela que a Spec está errada, a fatia para, a Spec é revisada e reaprovada (D36), e só então a fronteira continua.
 - **Fechamento:** fronteira vazia → revisão do conjunto → avaliação final → PR final para a `main` → promoção → retro (se houve sinais).
@@ -460,7 +531,8 @@ docs/adr/                  # decisões de projeto (lazy, com critério)
 
 O suficiente para o Forge começar a desenvolver a si mesmo:
 
-- `forged` com o estado em `.forge/`, a API mínima e telemetria básica
+- `forged` com o estado na workspace, a API mínima e telemetria básica
+- Modelo de dados completo (projeto → workspace → repos → especialistas), mesmo rodando só com o repo do forge e um especialista
 - CLI: `forge init`, `forge start`, `forge status`, aprovação de gates (documentos abertos no editor)
 - Servidor MCP + skill de interview (árvore só com nós de entrevista) que redige o PRD ou a mini-spec
 - Trilhas **Patch e Task**, e Feature com fatias sequenciais: Specifier → Planner → Test author → Executor → Verifier → Reviewer (2 eixos), com trava, vermelho na partida e gate de tamanho
@@ -470,7 +542,7 @@ Todo o resto do MVP (UI, Researcher, nós tipados, Discovery, protótipos, paral
 
 ## 12. Lacunas em aberto
 
-Decisões de produto: nenhuma em aberto no momento (D1–D65).
+Decisões de produto: nenhuma em aberto no momento (D1–D77).
 
 Fatos a levantar (cabem ao agente, não ao dev):
 

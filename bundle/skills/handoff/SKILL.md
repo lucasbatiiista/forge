@@ -52,7 +52,7 @@ The user can always decline a proposal and keep going in the same chat.
 
 - Track / type: <feature · feat>
 - Stage: <e.g. slices · frontier 2>
-- Unit branch: <feat/0012-orders-month/unit>
+- Unit branch: <feat/0012-transactions-month/unit>
 - Reason: <stage point | context alert (310k) | hard limit (500k) | user request>
 - Next session focus: <from the arguments, if any>
 

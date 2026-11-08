@@ -209,6 +209,7 @@ Inspirada na skill `retro`, reimplementada sobre a telemetria do Forge:
 
 - **`workspace.yaml`** lista os repos: por padrão as subpastas, mas aceita caminhos externos. Assim, um repo compartilhado entre projetos (ex.: `legal-studio-core-api` no Softsuite e no Legal Studio) usa um único clone. Os worktrees das fatias ficam isolados por unidade.
 - **Projeto de um repo só:** a workspace pode ser a pasta do próprio repo, com `.forge/` ignorado localmente por `.git/info/exclude`, sem entrar no git.
+- **O próprio Forge** usa a forma explícita, mesmo com um repo só: workspace `~/projects/forge/` contendo o repo `~/projects/forge/forge/`.
 - **Config por repo** (`.forge/repos/<repo>.yaml`, na workspace): tipo (frontend, api, cd, docs…), stack, comandos de teste, build e lint, allowlist e guardrails detectados. Gerada pelo `forge init` e editável.
 - **Repo de docs designado** (opcional): destino da promoção do conhecimento de projeto (GLOSSARY-MAP, ADRs entre repos), via PR. O conhecimento de um repo só vai para o próprio repo (`GLOSSARY.md`, `docs/adr/`, `CODING_STANDARDS.md`). Sem repo de docs, o conhecimento de projeto fica só local.
 

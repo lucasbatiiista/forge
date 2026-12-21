@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { type ActivityEvent, beforeLog, describe } from "./activity";
 import { openNote } from "./notes";
 import {
   isGeneral,
@@ -83,9 +84,16 @@ export function useHomeData(tick: unknown, lang?: string) {
       .then((r) => r.json())
       .then((j) => j.ok && setNotes(j.data))
       .catch(() => {});
+  const [activity, setActivity] = useState<{ events: ActivityEvent[]; since: Record<string, string> } | null>(null);
+  const loadActivity = () =>
+    fetch("/api/home/activity?limit=80")
+      .then((r) => r.json())
+      .then((j) => j.ok && setActivity(j.data))
+      .catch(() => {});
   useEffect(() => {
     loadTasks();
     loadNotes();
+    loadActivity();
   }, [tick]);
   const actions = useActions(data, load);
 
@@ -214,8 +222,32 @@ export function useHomeData(tick: unknown, lang?: string) {
       onOpen?: () => void;
     };
     const evs: Ev[] = [];
+    /* the activity log first (src/projects/activity.ts); before each scope's log started, the files' dates */
+    const since = activity?.since ?? {};
+    const old = (pid: string, at: string) => beforeLog(at, since[pid]);
+    const inView = new Set(taskScopes.map((p) => p.id));
+    (activity?.events ?? []).forEach((ev, i) => {
+      const p = byId.get(ev.scope);
+      if (!p || !inView.has(ev.scope)) return;
+      const ids = new Set((boards[ev.scope]?.tasks ?? []).map((x) => x.id));
+      const d = describe(ev, {
+        columns: boards[ev.scope]?.columns,
+        taskExists: boards[ev.scope] ? (id) => ids.has(id) : undefined,
+        projectName: (id) => byId.get(id)?.name ?? id,
+        plain: true,
+      });
+      evs.push({
+        key: `log/${ev.scope}/${ev.at}/${i}`,
+        at: ev.at,
+        p,
+        icon: d.icon,
+        text: d.text,
+        path: d.open ? "" : `/projects/${p.id}`,
+        onOpen: d.open,
+      });
+    });
     for (const p of taskScopes) {
-      if (!isGeneral(p.id) && p.updated && p.headline)
+      if (!isGeneral(p.id) && p.updated && p.headline && old(p.id, p.updated))
         evs.push({
           key: `${p.id}/sum`,
           at: p.updated,
@@ -226,7 +258,7 @@ export function useHomeData(tick: unknown, lang?: string) {
         });
       for (const task of boards[p.id]?.tasks ?? []) {
         const onOpen = () => openTask(p.id, task.id);
-        if (task.created)
+        if (task.created && old(p.id, task.created))
           evs.push({
             key: `${p.id}/${task.id}/c`,
             at: task.created,
@@ -240,7 +272,12 @@ export function useHomeData(tick: unknown, lang?: string) {
             path: "",
             onOpen,
           });
-        if (task.updated && task.created && Date.parse(task.updated) - Date.parse(task.created) > 60_000) {
+        if (
+          task.updated &&
+          task.created &&
+          old(p.id, task.updated) &&
+          Date.parse(task.updated) - Date.parse(task.created) > 60_000
+        ) {
           const done = cat(p.id, task) === "done";
           evs.push({
             key: `${p.id}/${task.id}/u`,
@@ -261,7 +298,7 @@ export function useHomeData(tick: unknown, lang?: string) {
     for (const c of tasks?.comments ?? []) {
       const p = byId.get(c.project);
       const task = boards[c.project]?.tasks.find((x) => x.id === c.task);
-      if (!p || !task || p.status === "archived") continue;
+      if (!p || !task || p.status === "archived" || !old(c.project, c.created)) continue;
       evs.push({
         key: `${c.project}/${c.task}/${c.created}`,
         at: c.created,
@@ -284,6 +321,7 @@ export function useHomeData(tick: unknown, lang?: string) {
       return p && p.status !== "archived" ? [{ ...n, p }] : [];
     });
     for (const n of recentNotes.slice(0, 20)) {
+      if (!old(n.project, new Date(n.mtime).toISOString())) continue;
       evs.push({
         key: `${n.project}/note/${n.path}`,
         at: new Date(n.mtime).toISOString(),
@@ -346,7 +384,7 @@ export function useHomeData(tick: unknown, lang?: string) {
       recentNotes,
       noteCounts,
     };
-  }, [data, tasks, notes, lang, loose]);
+  }, [data, tasks, notes, activity, lang, loose]);
 
   return { data, d: derived, actions, reloadNotes: loadNotes };
 }

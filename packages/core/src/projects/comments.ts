@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readUserName } from "../profile/profile.ts";
+import { logActivity, taskTitleIn } from "./activity.ts";
 import { isLoose, looseRoot } from "./areas.ts";
 import { readMachineName } from "./home.ts";
 import { isoNow, ProjectError, pulseFile } from "./projects.ts";
@@ -88,6 +89,9 @@ export function commentCount(projectDir: string, tid: string): number {
   }
 }
 
+const taskTitleOf = (home: string, id: string, tid: string) =>
+  taskTitleIn(join(isLoose(id) ? looseRoot(home, id) : join(home, "projects", id), "tasks", `${tid}.md`));
+
 /* an id and a date are accepted only to restore a comment just deleted (Undo) */
 export function addComment(
   home: string,
@@ -110,6 +114,10 @@ export function addComment(
   };
   mkdirSync(dir, { recursive: true });
   writeFileSync(commentFile(dir, c.id), render(c));
+  logActivity(home, id, {
+    kind: restore ? "comment.restored" : "comment.added",
+    ref: { task: tid, title: taskTitleIn(taskPath) },
+  });
   return c;
 }
 
@@ -120,6 +128,7 @@ export function editComment(home: string, id: string, tid: string, cid: string, 
   if (!c) throw new ProjectError("invalid", "the comment file is malformed");
   const next = { ...c, body: cleanBody(input.body), edited: isoNow() };
   writeFileSync(file, render(next));
+  logActivity(home, id, { kind: "comment.edited", ref: { task: tid, title: taskTitleOf(home, id, tid) } });
   return next;
 }
 
@@ -128,6 +137,7 @@ export function deleteComment(home: string, id: string, tid: string, cid: string
   if (!existsSync(file)) throw new ProjectError("not-found", `no comment "${cid}"`);
   const c = parse(cid, readFileSync(file, "utf8"));
   rmSync(file);
+  logActivity(home, id, { kind: "comment.deleted", ref: { task: tid, title: taskTitleOf(home, id, tid) } });
   try {
     if (!readdirSync(join(file, "..")).length) rmSync(join(file, ".."), { recursive: true });
   } catch {

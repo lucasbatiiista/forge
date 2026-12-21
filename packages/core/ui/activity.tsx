@@ -1,0 +1,422 @@
+/* The activity log on screen (src/projects/activity.ts): fetching it live and turning each event into a line.
+   Events from before the log existed are still derived from the files' dates by the callers, only older than `since`. */
+import { t } from "@forge/shared";
+import {
+  ArrowRight,
+  CalendarClock,
+  CheckCircle2,
+  FilePlus,
+  FileText,
+  FolderInput,
+  FolderPlus,
+  Hourglass,
+  ImageIcon,
+  type LucideIcon,
+  MessageSquare,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Settings2,
+  Sparkles,
+  Tag,
+  Trash2,
+} from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
+import { noteUrl, openNote } from "./notes";
+import { type Column, colName, isDone, openTask, taskPath } from "./tasks";
+
+export type ActivityEvent = {
+  at: string;
+  machine: string;
+  kind: string;
+  scope: string;
+  ref?: { task?: string; title?: string; path?: string; project?: string; way?: "to" | "from" };
+  from?: string | null;
+  to?: string | null;
+  fields?: string[];
+  n?: number;
+};
+export type ActivityData = { events: ActivityEvent[]; since: string | null | Record<string, string> };
+
+/* fetched on mount and again on each live update (the SSE fires "forge:home" when any log file changes) */
+export function useActivity<T extends ActivityData>(url: string | null): T | null {
+  const [data, setData] = useState<T | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    let alive = true;
+    const load = () =>
+      fetch(url)
+        .then((r) => r.json())
+        .then((j) => alive && j?.ok && setData(j.data as T))
+        .catch(() => {});
+    void load();
+    window.addEventListener("forge:home", load);
+    return () => {
+      alive = false;
+      window.removeEventListener("forge:home", load);
+    };
+  }, [url]);
+  return data;
+}
+
+export type ActivityCtx = {
+  columns?: Column[]; // the event's scope's statuses, for names
+  taskExists?: (id: string) => boolean; // link only what is still there
+  noteExists?: (path: string) => boolean;
+  projectName?: (id: string) => string;
+  areaName?: (id: string) => string;
+  plain?: boolean; // no links inside the line (the row itself is a button)
+};
+
+const noteName = (path: string) => path.split("/").at(-1)!.replace(/\.md$/i, "");
+const linkCls = "hover:text-primary font-medium underline-offset-2 hover:underline";
+
+function Q({ children }: { children: ReactNode }) {
+  return <>&ldquo;{children}&rdquo;</>;
+}
+
+function TaskRef({ scope, id, title, live }: { scope: string; id?: string; title?: string; live: boolean }) {
+  const label = title || t("act.aTask");
+  if (!id || !live) return <b className="font-medium">{label}</b>;
+  return (
+    <a
+      href={taskPath(scope, id)}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        openTask(scope, id);
+      }}
+      className={linkCls}
+    >
+      {label}
+    </a>
+  );
+}
+
+function NoteRef({ scope, path, live }: { scope: string; path: string; live: boolean }) {
+  if (!live) return <b className="font-medium">{noteName(path)}</b>;
+  return (
+    <a
+      href={noteUrl(scope, path)}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        openNote(scope, path);
+      }}
+      className={linkCls}
+    >
+      {noteName(path)}
+    </a>
+  );
+}
+
+const FIELD_KEYS: Record<string, string> = {
+  title: "act.f.title",
+  body: "act.f.body",
+  priority: "act.f.priority",
+  due: "act.f.due",
+  labels: "act.f.labels",
+  description: "act.f.description",
+  repos: "act.f.repos",
+  folder: "act.f.folder",
+  sync: "act.f.sync",
+};
+const fieldList = (fields?: string[]) =>
+  fields?.length ? ` (${fields.map((f) => (FIELD_KEYS[f] ? t(FIELD_KEYS[f]!) : f)).join(", ")})` : "";
+
+/* one event as an icon and a line; `open` is where a click on the whole row goes, when it has a living target */
+export function describe(
+  ev: ActivityEvent,
+  ctx: ActivityCtx = {},
+): { icon: ReactNode; text: ReactNode; open?: () => void } {
+  const r = ev.ref ?? {};
+  const icon = (I: LucideIcon, cls?: string) => <I className={cls} />;
+  const times =
+    ev.n && ev.n > 1 ? <span className="text-muted-foreground"> · {t("act.times", { n: ev.n })}</span> : null;
+  const col = (id?: string | null) => {
+    if (!id) return t("act.noStatus");
+    const c = ctx.columns?.find((k) => k.id === id);
+    return c ? colName(c) : id;
+  };
+  const taskLive = !!r.task && (ctx.taskExists ? ctx.taskExists(r.task) : true);
+  const task = (
+    <TaskRef scope={ev.scope} id={r.task} title={r.title} live={!ctx.plain && taskLive && ev.kind !== "task.deleted"} />
+  );
+  const openT = taskLive && ev.kind !== "task.deleted" && r.task ? () => openTask(ev.scope, r.task!) : undefined;
+  const path = r.path ?? "";
+  const noteGone = ev.kind.endsWith(".deleted") || (r.way === "to" && ev.kind.endsWith(".moved"));
+  const noteLive = ev.kind.startsWith("note.") && !noteGone && (ctx.noteExists ? ctx.noteExists(path) : true);
+  const note = <NoteRef scope={ev.scope} path={path} live={!ctx.plain && noteLive} />;
+  const openN = noteLive ? () => openNote(ev.scope, path) : undefined;
+  const folder = <b className="font-medium">{noteName(path)}</b>;
+  const proj = (id?: string) => <b className="font-medium">{id ? (ctx.projectName?.(id) ?? id) : ""}</b>;
+
+  switch (ev.kind) {
+    case "task.created":
+      return {
+        icon: icon(Plus),
+        text: (
+          <>
+            {t("act.taskCreated")} <Q>{task}</Q>
+          </>
+        ),
+        open: openT,
+      };
+    case "task.edited":
+      return {
+        icon: icon(Pencil),
+        text: (
+          <>
+            {t("act.taskEdited")} <Q>{task}</Q>
+            <span className="text-muted-foreground">{fieldList(ev.fields)}</span>
+            {times}
+          </>
+        ),
+        open: openT,
+      };
+    case "task.status": {
+      const done = ctx.columns?.find((k) => k.id === ev.to);
+      return {
+        icon: done && isDone(done) ? icon(CheckCircle2, "text-success") : icon(ArrowRight),
+        text: (
+          <>
+            {t("act.taskMoved")} <Q>{task}</Q>{" "}
+            <span className="text-muted-foreground">
+              {col(ev.from)} → {col(ev.to)}
+            </span>
+          </>
+        ),
+        open: openT,
+      };
+    }
+    case "task.deleted":
+      return {
+        icon: icon(Trash2, "text-destructive"),
+        text: (
+          <>
+            {t("act.taskDeleted")} <Q>{task}</Q>
+          </>
+        ),
+      };
+    case "task.restored":
+      return {
+        icon: icon(RotateCcw),
+        text: (
+          <>
+            {t("act.taskRestored")} <Q>{task}</Q>
+          </>
+        ),
+        open: openT,
+      };
+    case "comment.added":
+    case "comment.edited":
+    case "comment.deleted":
+    case "comment.restored":
+      return {
+        icon: ev.kind === "comment.deleted" ? icon(Trash2, "text-destructive") : icon(MessageSquare),
+        text: (
+          <>
+            {t(`act.${ev.kind.replace(".", "_")}`)} <Q>{task}</Q>
+            {times}
+          </>
+        ),
+        open: openT,
+      };
+    case "note.created":
+      return {
+        icon: icon(FilePlus),
+        text: (
+          <>
+            {t("act.noteCreated")} <Q>{note}</Q>
+          </>
+        ),
+        open: openN,
+      };
+    case "note.edited":
+      return {
+        icon: icon(FileText),
+        text: (
+          <>
+            {t("act.noteEdited")} <Q>{note}</Q>
+            {times}
+          </>
+        ),
+        open: openN,
+      };
+    case "note.renamed":
+    case "folder.renamed":
+      return {
+        icon: icon(Pencil),
+        text: (
+          <>
+            {t(ev.kind === "note.renamed" ? "act.noteRenamed" : "act.folderRenamed")}{" "}
+            <Q>
+              <b className="font-medium">{noteName(ev.from ?? "")}</b>
+            </Q>{" "}
+            → <Q>{ev.kind === "note.renamed" ? note : folder}</Q>
+          </>
+        ),
+        open: openN,
+      };
+    case "note.moved":
+    case "folder.moved": {
+      const what = ev.kind === "note.moved" ? note : folder;
+      const isNote = ev.kind === "note.moved";
+      if (r.project)
+        return {
+          icon: icon(FolderInput),
+          text: (
+            <>
+              {t(
+                r.way === "to"
+                  ? isNote
+                    ? "act.noteSent"
+                    : "act.folderSent"
+                  : isNote
+                    ? "act.noteGot"
+                    : "act.folderGot",
+              )}{" "}
+              <Q>{what}</Q> {t(r.way === "to" ? "act.toProject" : "act.fromProject")} {proj(r.project)}
+            </>
+          ),
+          open: openN,
+        };
+      const dir = (ev.to ?? "").split("/").slice(0, -1).join("/");
+      return {
+        icon: icon(FolderInput),
+        text: (
+          <>
+            {t(isNote ? "act.noteMoved" : "act.folderMoved")} <Q>{what}</Q>{" "}
+            <span className="text-muted-foreground">→ {dir || t("act.topLevel")}</span>
+          </>
+        ),
+        open: openN,
+      };
+    }
+    case "note.deleted":
+      return {
+        icon: icon(Trash2, "text-destructive"),
+        text: (
+          <>
+            {t("act.noteDeleted")} <Q>{note}</Q>
+          </>
+        ),
+      };
+    case "note.restored":
+      return {
+        icon: icon(RotateCcw),
+        text: (
+          <>
+            {t("act.noteRestored")} <Q>{note}</Q>
+          </>
+        ),
+        open: openN,
+      };
+    case "folder.created":
+      return {
+        icon: icon(FolderPlus),
+        text: (
+          <>
+            {t("act.folderCreated")} <Q>{folder}</Q>
+          </>
+        ),
+      };
+    case "folder.deleted":
+      return {
+        icon: icon(Trash2, "text-destructive"),
+        text: (
+          <>
+            {t("act.folderDeleted")} <Q>{folder}</Q>
+          </>
+        ),
+      };
+    case "folder.restored":
+      return {
+        icon: icon(RotateCcw),
+        text: (
+          <>
+            {t("act.folderRestored")} <Q>{folder}</Q>
+          </>
+        ),
+      };
+    case "project.created":
+      return { icon: icon(Plus), text: t("act.projectCreated") };
+    case "project.renamed":
+      return {
+        icon: icon(Pencil),
+        text: (
+          <>
+            {t("act.projectId")}{" "}
+            <span className="text-muted-foreground">
+              {ev.from} → {ev.to}
+            </span>
+          </>
+        ),
+      };
+    case "project.name":
+      return {
+        icon: icon(Pencil),
+        text: (
+          <>
+            {t("act.projectName")}{" "}
+            <Q>
+              <b className="font-medium">{ev.to}</b>
+            </Q>
+          </>
+        ),
+      };
+    case "project.status":
+      return {
+        icon: icon(Tag),
+        text: (
+          <>
+            {t("act.projectStatus")}{" "}
+            <span className="text-muted-foreground">
+              {ev.from ? t(`prj.st.${ev.from}`) : "—"} → {ev.to ? t(`prj.st.${ev.to}`) : "—"}
+            </span>
+          </>
+        ),
+      };
+    case "project.deadline":
+      return {
+        icon: icon(CalendarClock),
+        text: ev.to ? t("act.deadlineSet", { date: ev.to }) : t("act.deadlineRemoved"),
+      };
+    case "project.waiting":
+      return { icon: icon(Hourglass), text: t("act.waiting", { who: ev.to ?? "" }) };
+    case "project.summary":
+      return { icon: icon(Sparkles, "text-primary"), text: t("act.summary") };
+    case "project.settings":
+      return {
+        icon: icon(Settings2),
+        text: (
+          <>
+            {t("act.settings")}
+            <span className="text-muted-foreground">{fieldList(ev.fields)}</span>
+          </>
+        ),
+      };
+    case "project.image":
+      return { icon: icon(ImageIcon), text: t(ev.to === "removed" ? "act.imageRemoved" : "act.imageSet") };
+    case "project.area":
+      return {
+        icon: icon(FolderInput),
+        text: (
+          <>
+            {t("act.area")} <b className="font-medium">{ev.to ? (ctx.areaName?.(ev.to) ?? ev.to) : ""}</b>
+          </>
+        ),
+      };
+    case "board.statuses":
+      return { icon: icon(Settings2), text: t("act.statuses") };
+    default:
+      return { icon: icon(Pencil), text: ev.kind };
+  }
+}
+
+/* the cut between the log and the dates of the files: derived events count only before the log started */
+/* file dates may carry whole seconds only: compare against the second the log started */
+export const beforeLog = (at: string, since: string | null | undefined) =>
+  !since || Date.parse(at) < Math.floor(Date.parse(since) / 1000) * 1000;

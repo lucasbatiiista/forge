@@ -10,6 +10,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { LIMIT_RANGE, readLimits, writeTomlSection } from "../profile/profile.ts";
+import { logActivity } from "./activity.ts";
 import { ProjectError, pulseFile, slugify } from "./projects.ts";
 import type { Limits } from "./types.ts";
 
@@ -147,8 +148,10 @@ export function setProjectArea(home: string, id: string, area: unknown): { area:
   if (typeof area !== "string" || !areas.some((a) => a.id === area)) throw new ProjectError("invalid", "no such area");
   const file = projectYaml(home, id);
   const data = readYaml(file);
+  const from = projectArea(home, id, areas);
   data.area = area;
   writeFileSync(file, `${Bun.YAML.stringify(data, null, 2)}\n`);
+  if (from !== area) logActivity(home, id, { kind: "project.area", from, to: area });
   return { area };
 }
 

@@ -35,10 +35,12 @@ import {
   writeProjectOrder,
   writeUserName,
 } from "../profile/profile.ts";
+import { activitySince, logActivity, readActivity, readActivityAcross } from "../projects/activity.ts";
 import {
   AREA_COLORS,
   AREA_ICONS,
   areaCounts,
+  isLoose,
   looseIds,
   projectArea,
   readAreas,
@@ -154,14 +156,14 @@ export function startUi(home: string, port: number) {
     development: process.env.NODE_ENV !== "production" && !process.env.FORGE_COMPILED ? { hmr: true } : false,
     routes: {
       "/": page,
-      /* identity, so a second `forge ui` can reuse this one instead of failing (D192) */
-      "/api/forge": () => Response.json(ok({ app: "forge-ui", home, version: pkg.version })),
       /* the client's own views (routeFrom in ui/App.tsx): a link opened directly must get the page too */
       "/projects": page,
       "/projects/*": page,
       "/tasks": page,
       "/notes": page,
       "/settings": page,
+      /* identity, so a second `forge ui` can reuse this one instead of failing (D192) */
+      "/api/forge": () => Response.json(ok({ app: "forge-ui", home, version: pkg.version })),
       "/api/home": () => Response.json(json()),
       "/api/layout": {
         GET: () => Response.json(ok({ layout: readHomeLayout(home) })),
@@ -391,6 +393,32 @@ export function startUi(home: string, port: number) {
           );
         },
       },
+      /* the activity log (src/projects/activity.ts): newest first; `since` = where each scope's log starts */
+      "/api/projects/:id/activity": {
+        GET: (req) =>
+          projectCall(() => {
+            const u = new URL(req.url);
+            const id = req.params.id;
+            if (!isLoose(id)) projectImagePath(home, id); // validates the id, 404 for an unknown project
+            const limit = Math.min(Math.max(Number(u.searchParams.get("limit")) || 50, 1), 500);
+            return {
+              events: readActivity(home, id, limit, u.searchParams.get("before") ?? undefined),
+              since: activitySince(home, id),
+            };
+          }),
+      },
+      "/api/home/activity": {
+        GET: (req) => {
+          const limit = Math.min(Math.max(Number(new URL(req.url).searchParams.get("limit")) || 60, 1), 500);
+          const ids = [...looseIds(home), ...readProjects(home).map((r) => r.id)];
+          const since: Record<string, string> = {};
+          for (const id of ids) {
+            const s = activitySince(home, id);
+            if (s) since[id] = s;
+          }
+          return Response.json(ok({ events: readActivityAcross(home, ids, limit), since }));
+        },
+      },
       "/api/home/tasks": {
         GET: () => {
           const boards: Record<string, ReturnType<typeof readBoard>> = {};
@@ -567,12 +595,15 @@ export function startUi(home: string, port: number) {
             return Response.json(fail("invalid-image", "The image must be a WebP under 512 KB."), { status: 400 });
           return projectCall(() => {
             writeFileSync(projectImagePath(home, req.params.id), bytes);
+            logActivity(home, req.params.id, { kind: "project.image", to: "set" });
             return {};
           });
         },
         DELETE: (req) =>
           projectCall(() => {
-            rmSync(projectImagePath(home, req.params.id), { force: true });
+            const file = projectImagePath(home, req.params.id);
+            if (existsSync(file)) logActivity(home, req.params.id, { kind: "project.image", to: "removed" });
+            rmSync(file, { force: true });
             return {};
           }),
       },

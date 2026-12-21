@@ -10,6 +10,7 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { logActivity } from "./activity.ts";
 import { isLoose, looseRoot } from "./areas.ts";
 import { commentCount, commentsSignature } from "./comments.ts";
 import { isoNow, ProjectError, pulseFile } from "./projects.ts";
@@ -272,6 +273,11 @@ export function createTask(home: string, id: string, input: TaskInput): Task {
   };
   mkdirSync(dir, { recursive: true });
   writeFileSync(file, renderTask(task));
+  /* an id comes only with Undo of a delete */
+  logActivity(home, id, {
+    kind: input.id === tid ? "task.restored" : "task.created",
+    ref: { task: tid, title: task.title },
+  });
   return task;
 }
 
@@ -283,6 +289,14 @@ export function updateTask(home: string, id: string, tid: string, input: TaskInp
   if (!current) throw new ProjectError("invalid", "the task file is not valid; fix it by hand first");
   const next: Task = { ...current, ...clean(input, readColumns(dir)), updated: isoNow() };
   writeFileSync(file, renderTask(next));
+  const ref = { task: tid, title: next.title };
+  if (next.column !== current.column)
+    logActivity(home, id, { kind: "task.status", ref, from: current.column, to: next.column });
+  /* the order alone (a drag inside a column) is not activity */
+  const fields = (["title", "body", "priority", "due", "labels"] as const).filter(
+    (k) => JSON.stringify(current[k]) !== JSON.stringify(next[k]),
+  );
+  if (fields.length) logActivity(home, id, { kind: "task.edited", ref, fields: [...fields] });
   return next;
 }
 
@@ -292,6 +306,7 @@ export function deleteTask(home: string, id: string, tid: string): Task {
   if (!existsSync(file)) throw new ProjectError("not-found", `no task "${tid}"`);
   const task = parseTask(tid, readFileSync(file, "utf8"));
   rmSync(file);
+  logActivity(home, id, { kind: "task.deleted", ref: { task: tid, title: task?.title } });
   return task ?? ({ id: tid } as Task);
 }
 
@@ -317,7 +332,7 @@ export function writeColumns(
       throw new ProjectError("invalid", "a status category is todo, doing or done");
     return { id: cid, name: typeof name === "string" ? name.trim() : null, category: categoryOf(category, done, cid) };
   });
-  const { tasks, looseAt: currentLoose } = readBoard(home, id);
+  const { tasks, looseAt: currentLoose, columns: before } = readBoard(home, id);
   if (
     input.looseAt !== undefined &&
     (typeof input.looseAt !== "number" || !Number.isInteger(input.looseAt) || input.looseAt < 0)
@@ -334,6 +349,8 @@ export function writeColumns(
     .map((c) => `  - id: ${c.id}\n${c.name ? `    name: ${JSON.stringify(c.name)}\n` : ""}    category: ${c.category}`)
     .join("\n");
   writeFileSync(boardFile(dir), `columns:\n${body}\n${looseAt ? `no_status_at: ${looseAt}\n` : ""}`);
+  /* only a change of the statuses themselves (names, order, categories), not the No status position */
+  if (JSON.stringify(before) !== JSON.stringify(columns)) logActivity(home, id, { kind: "board.statuses" });
   for (const t of orphans) updateTask(home, id, t.id, { column: input.moveTo }); // after the board, so the target exists
   return readBoard(home, id);
 }

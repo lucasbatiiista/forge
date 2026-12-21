@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { join } from "node:path";
 import { readProjectOrder, writeProjectOrder, writeTomlSection } from "../profile/profile.ts";
 import { renderIgnore } from "../sync/sync.ts";
+import { logActivity } from "./activity.ts";
 import { readMachineName } from "./home.ts";
 import { type PulsePatch, parsePulse, renderPulse } from "./pulse.ts";
 import { STATUSES } from "./types.ts";
@@ -99,7 +100,28 @@ export function updateProject(home: string, id: string, input: unknown, expected
   if (expectedMtime !== undefined && Math.abs(statSync(file).mtimeMs - expectedMtime) > 1) {
     throw new ProjectError("stale", "the project changed since you opened it");
   }
-  return write(home, file, readFileSync(file, "utf8"), cleanPatch(input));
+  const previous = readFileSync(file, "utf8");
+  const patch = cleanPatch(input);
+  const mtime = write(home, file, previous, patch);
+  logPulseChange(home, id, previous, patch);
+  return mtime;
+}
+
+/* one event per thing that changed; the summary is never typed by hand, so a new one means it was generated */
+function logPulseChange(home: string, id: string, previous: string, patch: PulsePatch) {
+  const old = parsePulse(previous);
+  const was = old.ok ? old.pulse : null;
+  const changed = <K extends keyof PulsePatch>(k: K, cur: unknown) =>
+    patch[k] !== undefined && JSON.stringify(patch[k] ?? null) !== JSON.stringify(cur ?? null);
+  if (changed("name", was?.name)) logActivity(home, id, { kind: "project.name", from: was?.name, to: patch.name });
+  if (changed("status", was?.status))
+    logActivity(home, id, { kind: "project.status", from: was?.status, to: patch.status });
+  if (changed("deadline", was?.deadline))
+    logActivity(home, id, { kind: "project.deadline", from: was?.deadline ?? null, to: patch.deadline ?? null });
+  if (changed("waitingOn", was?.waitingOn) && patch.waitingOn)
+    logActivity(home, id, { kind: "project.waiting", to: patch.waitingOn });
+  if (changed("headline", was?.headline) || changed("summary", was?.summary))
+    logActivity(home, id, { kind: "project.summary", to: patch.headline ?? was?.headline ?? null });
 }
 
 /* The project's image: projects/<id>/image.webp, a 256 px square the page sends (cropped there). It syncs with
@@ -132,6 +154,7 @@ export function createProject(home: string, input: unknown): string {
   const dir = join(home, "projects", id);
   mkdirSync(dir, { recursive: true });
   write(home, join(dir, "pulse.md"), null, patch);
+  logActivity(home, id, { kind: "project.created", to: patch.name });
   return id;
 }
 
@@ -193,5 +216,6 @@ export function renameProject(home: string, oldId: string, newIdInput: unknown):
     writeFileSync(join(home, ".gitignore"), renderIgnore(home));
   }
 
+  logActivity(home, newId, { kind: "project.renamed", from: oldId, to: newId });
   return newId;
 }

@@ -1,8 +1,10 @@
 /* Reading $FORGE_HOME (D191): each projects/<id>/pulse.md and local/machine.toml. */
+
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 import { writeTomlSection } from "../profile/profile.ts";
+import { activitySignature } from "./activity.ts";
 import { looseIds, looseRoot } from "./areas.ts";
 import { notesSignature } from "./notes.ts";
 import { type PulseResult, parsePulse } from "./pulse.ts";
@@ -83,6 +85,8 @@ export function homeSignature(home: string): string {
       if (tasks) parts.push(`${id}/tasks:${tasks}`);
       const notes = notesSignature(join(dir, id));
       if (notes) parts.push(`${id}/notes:${notes}`);
+      const activity = activitySignature(join(dir, id));
+      if (activity) parts.push(`${id}/activity:${activity}`);
     }
   }
   for (const id of looseIds(home)) {
@@ -91,6 +95,8 @@ export function homeSignature(home: string): string {
     if (tasks) parts.push(`${id}/tasks:${tasks}`);
     const notes = notesSignature(root);
     if (notes) parts.push(`${id}/notes:${notes}`);
+    const activity = activitySignature(root);
+    if (activity) parts.push(`${id}/activity:${activity}`);
   }
   const cfg = join(home, "config.toml"); // the areas list
   if (existsSync(cfg)) parts.push(`c:${statSync(cfg).mtimeMs}`);

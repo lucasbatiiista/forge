@@ -17,6 +17,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { logActivity } from "./activity.ts";
 import { isLoose, looseRoot } from "./areas.ts";
 import { ProjectError, pulseFile } from "./projects.ts";
 
@@ -155,6 +156,7 @@ export function createNote(home: string, id: string, input: { path?: unknown; bo
   if (body.length > BODY_MAX) throw new ProjectError("invalid", "the note is too long");
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, body);
+  logActivity(home, id, { kind: "note.created", ref: { path: p } });
   return { path: p, body, mtime: statSync(file).mtimeMs };
 }
 
@@ -171,7 +173,9 @@ export function saveNote(
   if (!existsSync(file)) throw new ProjectError("not-found", "no such note");
   if (typeof input.base === "number" && Math.abs(statSync(file).mtimeMs - input.base) > 1)
     throw new ProjectError("stale", "the note changed elsewhere");
+  const changed = readFileSync(file, "utf8") !== input.body;
   writeFileSync(file, input.body);
+  if (changed) logActivity(home, id, { kind: "note.edited", ref: { path: p } });
   return { path: p, mtime: statSync(file).mtimeMs };
 }
 
@@ -180,6 +184,7 @@ export function createFolder(home: string, id: string, input: { path?: unknown }
   const dir = join(notesDir(home, id), p);
   if (existsSync(dir)) throw new ProjectError("exists", "a folder with this name already exists here");
   mkdirSync(dir, { recursive: true });
+  logActivity(home, id, { kind: "folder.created", ref: { path: p } });
   return { path: p };
 }
 
@@ -260,6 +265,12 @@ export function moveNote(
     writeOrder(root, map);
   }
   if (Array.isArray(input.order)) reorderNotes(home, id, { dir: newDir, order: input.order });
+  logActivity(home, id, {
+    kind: `${kind}.${dirOf(from) === dirOf(to) ? "renamed" : "moved"}`,
+    ref: { path: to },
+    from,
+    to,
+  });
   return { path: to };
 }
 
@@ -347,6 +358,19 @@ export function transferNote(
   if (fromDirty) writeOrder(fromRoot, fromMap);
   if (toDirty) writeOrder(toRoot, toMap);
   if (Array.isArray(input.order)) reorderNotes(home, input.toProject, { dir: newDir, order: input.order });
+  /* both sides keep a trace: where it went, and where it came from */
+  logActivity(home, input.fromProject, {
+    kind: `${kind}.moved`,
+    ref: { path: from, project: input.toProject, way: "to" },
+    from,
+    to,
+  });
+  logActivity(home, input.toProject, {
+    kind: `${kind}.moved`,
+    ref: { path: to, project: input.fromProject, way: "from" },
+    from,
+    to,
+  });
   return { path: to };
 }
 
@@ -362,6 +386,7 @@ export function deleteNote(home: string, id: string, input: { path?: unknown }):
   const dst = join(trashRoot(home, id), stamp, p);
   mkdirSync(dirname(dst), { recursive: true });
   renameSync(src, dst);
+  logActivity(home, id, { kind: /\.md$/i.test(p) ? "note.deleted" : "folder.deleted", ref: { path: p } });
   return { trash: stamp, path: p };
 }
 
@@ -378,6 +403,7 @@ export function restoreNote(home: string, id: string, input: { trash?: unknown; 
   mkdirSync(dirname(dst), { recursive: true });
   renameSync(src, dst);
   rmSync(join(trashRoot(home, id), input.trash), { recursive: true, force: true });
+  logActivity(home, id, { kind: /\.md$/i.test(p) ? "note.restored" : "folder.restored", ref: { path: p } });
   return { path: p };
 }
 

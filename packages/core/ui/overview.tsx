@@ -26,6 +26,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { type ActivityData, beforeLog, describe, useActivity } from "./activity";
 import { Markdown } from "./md";
 import { noteUrl, openNote } from "./notes";
 import {
@@ -535,13 +536,28 @@ function Activity({
   notes: NoteEntry[] | null;
   locale: string;
 }) {
+  const log = useActivity<ActivityData & { since: string | null }>(`/api/projects/${p.id}/activity?limit=40`);
   if (!board) return null;
   type Ev = { at: string; icon: ReactNode; text: ReactNode };
   const evs: Ev[] = [];
-  if (p.updated) evs.push({ at: p.updated, icon: <Pencil />, text: t("ov.ev.summary", { machine: p.machine ?? "?" }) });
+  /* the log first; what happened before it started is still read from the files' dates */
+  const since = log?.since ?? null;
+  const taskIds = new Set(board.tasks.map((x) => x.id));
+  const notePaths = new Set((notes ?? []).map((n) => n.path));
+  for (const ev of log?.events ?? []) {
+    const d = describe(ev, {
+      columns: board.columns,
+      taskExists: (id) => taskIds.has(id),
+      noteExists: notes ? (path) => notePaths.has(path) : undefined,
+    });
+    evs.push({ at: ev.at, icon: d.icon, text: d.text });
+  }
+  const old = (at: string) => beforeLog(at, since);
+  if (p.updated && old(p.updated))
+    evs.push({ at: p.updated, icon: <Pencil />, text: t("ov.ev.summary", { machine: p.machine ?? "?" }) });
   for (const x of board.tasks) {
     const c = board.columns.find((k) => k.id === x.column);
-    if (x.created)
+    if (x.created && old(x.created))
       evs.push({
         at: x.created,
         icon: <Plus />,
@@ -553,7 +569,7 @@ function Activity({
           </>
         ),
       });
-    if (x.updated && x.created && Date.parse(x.updated) - Date.parse(x.created) > 60_000) {
+    if (x.updated && x.created && old(x.updated) && Date.parse(x.updated) - Date.parse(x.created) > 60_000) {
       evs.push({
         at: x.updated,
         icon: c && isDone(c) ? <CheckCircle2 className="text-success" /> : <RefreshCw />,
@@ -568,7 +584,7 @@ function Activity({
     }
   }
   for (const n of notes ?? []) {
-    if (n.kind === "note")
+    if (n.kind === "note" && old(new Date(n.mtime).toISOString()))
       evs.push({
         at: new Date(n.mtime).toISOString(),
         icon: <FileText />,
@@ -589,7 +605,7 @@ function Activity({
       ) : (
         <ol className="relative space-y-3 px-5 pb-5">
           <span className="bg-border absolute top-2 bottom-7 left-[1.94rem] w-px" />
-          {evs.slice(0, 8).map((e, i) => (
+          {evs.slice(0, 12).map((e, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: a timeline of past events, rebuilt whole on each change
             <li key={i} className="relative flex items-start gap-3 text-sm">
               <span className="bg-card text-muted-foreground relative grid size-6 shrink-0 place-items-center rounded-full border [&>svg]:size-3">

@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { homedir } from "node:os";
 import { basename, isAbsolute, join, resolve } from "node:path";
 import { writeTomlSection } from "../profile/profile.ts";
+import { logActivity } from "./activity.ts";
 import { ProjectError, pulseFile } from "./projects.ts";
 
 export const SYNC_LEVELS = ["full", "index", "none"] as const;
@@ -212,8 +213,16 @@ export function writeSettings(home: string, id: string, input: SettingsInput): S
   }
 
   mkdirSync(join(home, "local"), { recursive: true });
+  const was = readSettings(home, id);
   for (const step of plan) step();
-  return readSettings(home, id);
+  const now = readSettings(home, id);
+  if (JSON.stringify(now) !== JSON.stringify(was)) {
+    const fields = (Object.keys(now) as (keyof Settings)[]).filter(
+      (k) => JSON.stringify(now[k]) !== JSON.stringify(was[k]),
+    );
+    logActivity(home, id, { kind: "project.settings", fields });
+  }
+  return now;
 }
 
 const remoteOk = (r: string) => r.trim().length <= 300 && !!repoKey(r);

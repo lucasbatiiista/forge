@@ -1,6 +1,6 @@
 /* Compiles the core into one binary with the UI embedded (D171, D188). `--install` copies it to ~/.local/bin/forge (D175). */
 
-import { chmodSync, copyFileSync, mkdirSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, renameSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import tailwind from "bun-plugin-tailwind";
@@ -22,7 +22,10 @@ console.log(`built ${outfile}`);
 if (process.argv.includes("--install")) {
   const bin = join(homedir(), ".local", "bin");
   mkdirSync(bin, { recursive: true });
-  copyFileSync(outfile, join(bin, "forge"));
-  chmodSync(join(bin, "forge"), 0o755);
+  /* copy then rename: writing over a running `forge ui` fails with "Text file busy"; a rename swaps it safely */
+  const tmp = join(bin, `.forge-${process.pid}.tmp`);
+  copyFileSync(outfile, tmp);
+  chmodSync(tmp, 0o755);
+  renameSync(tmp, join(bin, "forge"));
   console.log(`installed ${join(bin, "forge")}`);
 }

@@ -156,6 +156,12 @@ export function startUi(home: string, port: number) {
       "/": page,
       /* identity, so a second `forge ui` can reuse this one instead of failing (D192) */
       "/api/forge": () => Response.json(ok({ app: "forge-ui", home, version: pkg.version })),
+      /* the client's own views (routeFrom in ui/App.tsx): a link opened directly must get the page too */
+      "/projects": page,
+      "/projects/*": page,
+      "/tasks": page,
+      "/notes": page,
+      "/settings": page,
       "/api/home": () => Response.json(json()),
       "/api/layout": {
         GET: () => Response.json(ok({ layout: readHomeLayout(home) })),

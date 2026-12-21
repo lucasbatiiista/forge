@@ -7,7 +7,9 @@ register("en", {
 Usage:
   forge                 the Home: every project and its summary
   forge home [--json]   the same, or its data in the --json envelope
-  forge ui [--port n]   starts the local UI (127.0.0.1) on the Home
+  forge ui [--port n] [--no-open]
+                        starts the local UI (127.0.0.1) on the Home and opens
+                        the browser; reuses the UI already running on the port
   forge --help          this help
   forge --version       version
 
@@ -21,6 +23,7 @@ FORGE_HOME overrides ~/.forge.`,
   "err.homeHint": "check FORGE_HOME or the permissions of ~/.forge",
   "err.port": "port {port} is in use",
   "err.portHint": "use `forge ui --port <n>`",
+  "err.portOtherHome": "port {port} is in use by a Forge UI of another home ({home})",
   "err.badPort": "invalid port: {port}",
   "home.title": "Home",
   "home.active": "Active",
@@ -35,4 +38,5 @@ FORGE_HOME overrides ~/.forge.`,
   "signal.dueToday": "due today",
   "signal.invalid": "invalid pulse: {reason}",
   "ui.listening": "Forge UI on {url}  (Ctrl+C to stop)",
+  "ui.reused": "Forge UI already running on {url} (core {version}); opening it",
 });

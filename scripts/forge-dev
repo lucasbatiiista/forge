@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# forge-dev: Forge from the source, from any folder (D192). Not shipped; for developing Forge.
+#   forge-dev ui [--demo] [--no-open]   Bun API + Next dev (hot reload), opens the browser;
+#                                       reuses whatever is already running; Ctrl+C stops what it started
+#   forge-dev <anything else>           bun packages/core/src/cli.ts <anything else>
+# Install: ln -s "$PWD/scripts/forge-dev" ~/.local/bin/forge-dev
+set -euo pipefail
+REPO="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+CLI="$REPO/packages/core/src/cli.ts"
+[[ "${1:-}" == "ui" ]] || exec bun "$CLI" "$@"
+shift
+
+demo=0 open=1
+for a in "$@"; do
+  case "$a" in
+    --demo) demo=1 ;;
+    --no-open) open=0 ;;
+    *) echo "forge-dev ui: unknown flag $a (use --demo, --no-open)" >&2; exit 2 ;;
+  esac
+done
+if ((demo)); then api=5181 web=5171 dist=.next-demo home="$REPO/packages/core/test/fixtures/home"
+else api=5180 web=5170 dist=.next-real home="${FORGE_HOME:-}"; fi
+
+# ss only lists sockets: connecting to a closed port can hang for minutes under WSL
+listening() { ss -Htln "sport = :$1" | grep -q .; }
+pids=()
+stop() { for p in "${pids[@]}"; do kill -TERM -- "-$p" 2>/dev/null || true; done; }
+trap stop EXIT
+trap 'exit 130' INT TERM
+
+if listening "$api"; then echo "api   :$api already running"
+else
+  echo "api   :$api starting (bun --watch)"
+  setsid env ${home:+FORGE_HOME="$home"} bun --watch "$CLI" ui --port "$api" --no-open &
+  pids+=($!)
+fi
+if listening "$web"; then echo "web   :$web already running"
+else
+  echo "web   :$web starting (next dev)"
+  (cd "$REPO/packages/core/ui" && FORGE_API="http://127.0.0.1:$api" NEXT_DIST_DIR="$dist" \
+    exec setsid bunx next dev -H 127.0.0.1 -p "$web") &
+  pids+=($!)
+fi
+
+for _ in $(seq 120); do listening "$web" && break; sleep 0.5; done
+url="http://127.0.0.1:$web/"
+listening "$web" || { echo "forge-dev: Next did not come up on :$web" >&2; exit 1; }
+echo "Forge (dev) on $url"
+((open)) && bun "$REPO/packages/core/src/ui-server/launch.ts" "$url"
+((${#pids[@]})) || exit 0
+echo "Ctrl+C stops what forge-dev started"
+wait

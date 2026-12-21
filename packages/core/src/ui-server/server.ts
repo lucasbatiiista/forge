@@ -4,6 +4,7 @@ import { existsSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { fail, ok } from "@forge/shared";
+import pkg from "../../package.json" with { type: "json" };
 import page from "../../ui/index.html";
 import {
   connection,
@@ -153,6 +154,8 @@ export function startUi(home: string, port: number) {
     development: process.env.NODE_ENV !== "production" && !process.env.FORGE_COMPILED ? { hmr: true } : false,
     routes: {
       "/": page,
+      /* identity, so a second `forge ui` can reuse this one instead of failing (D192) */
+      "/api/forge": () => Response.json(ok({ app: "forge-ui", home, version: pkg.version })),
       "/api/home": () => Response.json(json()),
       "/api/layout": {
         GET: () => Response.json(ok({ layout: readHomeLayout(home) })),

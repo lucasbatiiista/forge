@@ -64,7 +64,9 @@ paths:
 
 ## Running in dev
 
-From the repo root, Bun API servers (restart on change):
+**Shortcut (D192):** `forge-dev ui` (real `~/.forge`: API 5180, Next 5170) or `forge-dev ui --demo` (fixtures: 5181, 5171), from any folder: starts what is not running, opens the browser, Ctrl+C stops what it started. `scripts/forge-dev`, linked into `~/.local/bin/forge-dev`; any other argument runs the CLI from the source. It checks ports with `ss`, never by connecting: under WSL a connect to a closed port hangs for about two minutes. `GET /api/forge` (`{ app: "forge-ui", home, version }`) is how `forge ui` recognizes a UI already running (`src/ui-server/launch.ts`).
+
+By hand, from the repo root, Bun API servers (restart on change):
 
 ```sh
 bun --watch packages/core/src/cli.ts ui --port 5180                                                    # real ~/.forge

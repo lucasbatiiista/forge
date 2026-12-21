@@ -2,6 +2,7 @@
 /* forge (core). Phase 0 · Home slice 1: forge, forge home [--json], forge ui [--port n]. */
 import { EXIT, fail, ok, t } from "@forge/shared";
 import "./messages.ts";
+import { resolve } from "node:path";
 import pkg from "../package.json" with { type: "json" };
 import { HomeError } from "./projects/home.ts";
 import { forgeHome, loadHome } from "./projects/index.ts";
@@ -46,18 +47,34 @@ function showHome(args: string[], bare: boolean) {
 
 async function ui(args: string[]) {
   let port = DEFAULT_PORT;
+  let open = true;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--port") {
       const v = Number(args[++i]);
       if (!Number.isInteger(v) || v < 0 || v > 65535)
         usage(false, "BAD_PORT", t("err.badPort", { port: String(args[i]) }));
       port = v;
-    } else usage(false, "UNKNOWN_FLAG", t("err.unknownFlag", { flag: args[i]! }));
+    } else if (args[i] === "--no-open") open = false;
+    else usage(false, "UNKNOWN_FLAG", t("err.unknownFlag", { flag: args[i]! }));
+  }
+  const { openBrowser, probeUi } = await import("./ui-server/launch.ts");
+  const home = forgeHome();
+  /* D192: a Forge UI already on the port is reused (same home) or refused (another home), before binding */
+  const running = port === 0 ? null : await probeUi(port);
+  if (running) {
+    const url = `http://127.0.0.1:${port}/`;
+    if (resolve(running.home) !== resolve(home))
+      envError(false, "PORT_IN_USE", t("err.portOtherHome", { port, home: running.home }), t("err.portHint"));
+    print(t("ui.reused", { url, version: running.version }));
+    if (open) openBrowser(url);
+    return;
   }
   const { startUi } = await import("./ui-server/server.ts");
   try {
-    const server = startUi(forgeHome(), port);
-    print(t("ui.listening", { url: `http://127.0.0.1:${server.port}/` }));
+    const server = startUi(home, port);
+    const url = `http://127.0.0.1:${server.port}/`;
+    print(t("ui.listening", { url }));
+    if (open) openBrowser(url);
   } catch (e) {
     if ((e as { code?: string }).code === "EADDRINUSE")
       envError(false, "PORT_IN_USE", t("err.port", { port }), t("err.portHint"));

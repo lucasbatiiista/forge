@@ -956,19 +956,27 @@ function Sidebar({
       {/* fixed geometry: nothing changes class when collapsing. Every icon keeps its x (the center of the 64 px rail),
           texts stay mounted and fade while the width clips them, and the toggle slides to the rail's center. */}
       <div className="relative flex h-16 shrink-0 items-center px-6">
-        <motion.span
+        {/* the wordmark goes to the Home (a real link: Ctrl/Cmd-click opens a new tab) */}
+        <motion.a
+          href="/"
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+            e.preventDefault();
+            go("home");
+          }}
           initial={false}
           animate={{ opacity: collapsed ? 0 : 1 }}
           transition={{ duration: collapsed ? 0.1 : 0.2, delay: collapsed ? 0 : 0.08 }}
-          aria-hidden={collapsed}
+          inert={collapsed}
+          aria-label={t("nav.home")}
           className={cn(
-            "text-foreground whitespace-nowrap text-xl font-bold tracking-tight",
+            "text-foreground focus-visible:ring-ring/40 -mx-1 cursor-pointer whitespace-nowrap rounded-md px-1 text-xl font-bold tracking-tight outline-none focus-visible:ring-3",
             collapsed && "pointer-events-none",
           )}
         >
           <ForgeMark className="mr-[0.3em] inline-block h-[0.72em] w-auto align-baseline" />
           forge
-        </motion.span>
+        </motion.a>
         <motion.div
           initial={false}
           animate={{ x: collapsed ? 16 : 256 - 12 - 32 }}

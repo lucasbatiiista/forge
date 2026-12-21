@@ -9,7 +9,15 @@ export default {
   transpilePackages: ["@forge/shared"],
   devIndicators: false,
   compress: false, // SSE (/api/events) must reach the page unbuffered
+  experimental: { proxyTimeout: 300_000 }, // dev proxy: a local LLM draft can take minutes (default 30 s)
   ...(process.env.NODE_ENV !== "production" && {
-    rewrites: async () => [{ source: "/api/:path*", destination: `${api}/api/:path*` }],
+    rewrites: async () => [
+      { source: "/api/:path*", destination: `${api}/api/:path*` },
+      /* a project's page is a view of the same client (static export: the Bun server will do the same) */
+      { source: "/projects/:id", destination: "/projects" },
+      { source: "/projects/:id/settings", destination: "/projects" },
+      { source: "/projects/:id/tasks", destination: "/projects" },
+      { source: "/projects/:id/tasks/:task", destination: "/projects" },
+    ],
   }),
 };

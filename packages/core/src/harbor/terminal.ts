@@ -25,7 +25,7 @@ export function renderTerminal(d: HarborData, color = useColor()): string {
   const dim = (s: string) => c("2", s);
   const amber = (s: string) => c("33", s);
   const date = new Date(d.now).toLocaleDateString("en", { month: "short", day: "numeric" });
-  const width = Math.max(12, ...d.projects.filter((p) => p.status !== "paused").map((p) => p.name.length)) + 2;
+  const width = Math.max(12, ...d.projects.filter((p) => p.status !== "paused" && p.status !== "planned").map((p) => p.name.length)) + 2;
   const pad = (s: string) => s.padEnd(width);
   const warn = (p: ProjectView) => p.signals.some((s) => s.kind !== "due-soon");
   const sigs = (p: ProjectView) => p.signals.map(signalText).join(" · ");
@@ -34,9 +34,9 @@ export function renderTerminal(d: HarborData, color = useColor()): string {
   const out: string[] = [];
   out.push(`${bold(`⚓ ${t("harbor.title")}`)} · ${d.machine.name} · ${date}`);
   const active = d.projects.filter((p) => p.status === "active");
-  out.push("", bold(`${t("harbor.active")} (${active.length}/${d.limits.wipLimit})`) + (d.summary.overWip ? amber("  over the WIP limit") : ""));
+  out.push("", bold(`${t("harbor.active")} (${d.limits.wipEnabled ? `${active.length}/${d.limits.wipLimit}` : active.length})`) + (d.summary.overWip ? amber("  over the WIP limit") : ""));
   for (const p of active) {
-    const line = `  ${pad(p.name)}${t("harbor.next")} ${p.next} · ${ago(p)}`;
+    const line = `  ${pad(p.name)}${p.headline || dim("—")} · ${ago(p)}`;
     out.push(warn(p) ? amber(line) : line);
     if (p.signals.length) out.push(`  ${pad("")}${warn(p) ? amber(sigs(p)) : sigs(p)}`);
   }
@@ -51,6 +51,7 @@ export function renderTerminal(d: HarborData, color = useColor()): string {
     for (const p of due) out.push(`  ${p.deadline}  ${p.name}`);
   }
   const paused = d.projects.filter((p) => p.status === "paused");
-  out.push("", dim(`${t("harbor.paused")}: ${paused.length}`), "", dim(t("harbor.tip")));
+  const planned = d.projects.filter((p) => p.status === "planned");
+  out.push("", dim(`${planned.length ? `${t("harbor.planned")}: ${planned.length} · ` : ""}${t("harbor.paused")}: ${paused.length}`), "", dim(t("harbor.tip")));
   return out.join("\n");
 }

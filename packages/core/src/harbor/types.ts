@@ -1,17 +1,17 @@
 /* Harbor data (D190). The terminal and the UI render this one object. */
-export const STATUSES = ["active", "waiting", "paused", "archived"] as const;
+/* planned: thought of, not started yet (not "paused", which means started and stopped); it does not count for WIP nor cool */
+export const STATUSES = ["active", "waiting", "planned", "paused", "archived"] as const;
 export type Status = (typeof STATUSES)[number];
 
 export interface Pulse {
   name: string;
   status: Status;
-  next: string;
+  headline: string;
   deadline: string | null; // ISO date
   waitingOn: string | null;
   updated: string | null; // ISO timestamp of the latest submit
   machine: string | null;
-  state: string;
-  openQuestions: string[];
+  summary: string;
 }
 
 export type Signal =
@@ -23,12 +23,11 @@ export type Signal =
 export interface ProjectView {
   id: string;
   name: string;
-  status: Exclude<Status, "archived">;
-  next: string;
+  status: Status;
+  headline: string;
   deadline: string | null;
   waitingOn: string | null;
-  state: string;
-  openQuestions: string[];
+  summary: string;
   lastSession: { at: string; source: "pulse"; days: number } | null;
   signals: Signal[];
   contributions: Record<string, unknown>;
@@ -36,6 +35,8 @@ export interface ProjectView {
 
 export interface Limits {
   coolingDays: number;
+  /* the WIP limit is optional: off, nothing counts against it (D184 makes it soft; the user can turn it off) */
+  wipEnabled: boolean;
   wipLimit: number;
   deadlineHorizonDays: number;
 }
@@ -50,4 +51,4 @@ export interface HarborData {
 }
 
 /* Forge defaults (D184); their config keys are still to be defined. */
-export const DEFAULT_LIMITS: Limits = { coolingDays: 7, wipLimit: 4, deadlineHorizonDays: 14 };
+export const DEFAULT_LIMITS: Limits = { coolingDays: 7, wipEnabled: true, wipLimit: 4, deadlineHorizonDays: 14 };

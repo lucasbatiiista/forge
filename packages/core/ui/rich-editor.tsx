@@ -1,0 +1,168 @@
+"use client";
+/* The text editor for task descriptions (and, next, notes): formatted as you type, so nobody needs to know markdown,
+   but it reads and writes plain markdown (the file stays the source of truth). Tiptap + its markdown extension.
+   onChange fires only on the user's own edits: opening a text never rewrites it. */
+import { t } from "@forge/shared";
+import { TableKit } from "@tiptap/extension-table";
+import { TaskItem, TaskList } from "@tiptap/extension-list";
+import { Placeholder } from "@tiptap/extensions";
+import { Markdown } from "@tiptap/markdown";
+import { type Editor, EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import { BubbleMenu } from "@tiptap/react/menus";
+import StarterKit from "@tiptap/starter-kit";
+import {
+  Bold, Code, CodeSquare, Heading2, Heading3, Italic, Link2, List, ListChecks, ListOrdered, Minus, Quote, Strikethrough, Table, Unlink,
+} from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
+
+/* readOnly: shows the text formatted, without the toolbar; ticking a checklist item still works and calls onChange
+   (the task page saves it at once). onSubmit: Ctrl/Cmd+Enter (comments). */
+export function RichEditor({ value, onChange, placeholder, className, autoFocus, readOnly, compact, onSubmit }: { value: string; onChange?: (md: string) => void; placeholder?: string; className?: string; autoFocus?: boolean; readOnly?: boolean; compact?: boolean; onSubmit?: () => void }) {
+  const submit = useRef(onSubmit);
+  submit.current = onSubmit;
+  const change = useRef(onChange);
+  change.current = onChange;
+  const self = useRef<Editor | null>(null);
+  const editor = useEditor({
+    immediatelyRender: false,
+    autofocus: autoFocus ? "end" : false,
+    editable: !readOnly,
+    extensions: [
+      StarterKit.configure({ underline: false, link: { openOnClick: false, autolink: true, defaultProtocol: "https" }, heading: { levels: [1, 2, 3] } }),
+      TaskList,
+      /* read-only: Tiptap leaves the document alone when a box is ticked, so apply it here (and onUpdate saves it) */
+      TaskItem.configure({ nested: true, onReadOnlyChecked: (node, checked) => {
+        const ed = self.current;
+        if (!ed) return false;
+        let pos = -1;
+        ed.state.doc.descendants((n, p) => { if (n === node) { pos = p; return false; } return pos < 0; });
+        if (pos < 0) return false;
+        ed.view.dispatch(ed.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, checked }));
+        return true;
+      } }),
+      TableKit,
+      Placeholder.configure({ placeholder: placeholder ?? "" }),
+      Markdown,
+    ],
+    content: value,
+    contentType: "markdown",
+    onUpdate: ({ editor: e }) => change.current?.(e.getMarkdown()),
+    editorProps: {
+      attributes: { class: cn("forge-prose outline-none", readOnly ? "" : compact ? "min-h-16 px-3.5 py-2.5" : "min-h-32 px-3.5 py-3") },
+      handleKeyDown: (_v, ev) => { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey) && submit.current) { submit.current(); return true; } return false; },
+    },
+  });
+  self.current = editor;
+  /* a read-only text follows its value (saved elsewhere, or changed by the other machine) */
+  useEffect(() => {
+    if (editor && readOnly && editor.getMarkdown() !== value) editor.commands.setContent(value, { contentType: "markdown", emitUpdate: false });
+  }, [editor, readOnly, value]);
+  /* the same instance can switch modes (React reuses it in place): editable follows readOnly */
+  useEffect(() => { if (editor && editor.isEditable === !!readOnly) editor.setEditable(!readOnly, false); }, [editor, readOnly]);
+  if (readOnly) return <EditorContent editor={editor} className={className} />;
+  return (
+    <div className={cn("bg-background focus-within:ring-ring/40 focus-within:border-ring overflow-hidden rounded-lg border focus-within:ring-3", className)}>
+      {editor && (compact ? <CompactToolbar editor={editor} /> : <Toolbar editor={editor} />)}
+      {editor && <SelectionMenu editor={editor} />}
+      <EditorContent editor={editor} />
+    </div>
+  );
+}
+
+function Btn({ on, active, label, children, disabled }: { on: () => void; active?: boolean; label: string; children: ReactNode; disabled?: boolean }) {
+  return (
+    <button type="button" title={label} aria-label={label} aria-pressed={active} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={on}
+      className={cn("grid size-7 place-items-center rounded-md transition-colors disabled:opacity-40 [&>svg]:size-4", active ? "bg-primary/12 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+      {children}
+    </button>
+  );
+}
+
+const Sep = () => <span className="bg-border mx-1 h-4 w-px" />;
+
+/* comments: the toolbar shows only while you write */
+function CompactToolbar({ editor }: { editor: Editor }) {
+  const show = useEditorState({ editor, selector: ({ editor: e }) => e.isFocused || !e.isEmpty });
+  return (
+    <AnimatePresence initial={false}>
+      {show && <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.15 }} className="overflow-hidden"><Toolbar editor={editor} /></motion.div>}
+    </AnimatePresence>
+  );
+}
+
+function Toolbar({ editor }: { editor: Editor }) {
+  const s = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      h2: e.isActive("heading", { level: 2 }), h3: e.isActive("heading", { level: 3 }), bold: e.isActive("bold"), italic: e.isActive("italic"),
+      strike: e.isActive("strike"), code: e.isActive("code"), bullet: e.isActive("bulletList"), ordered: e.isActive("orderedList"),
+      task: e.isActive("taskList"), quote: e.isActive("blockquote"), block: e.isActive("codeBlock"), link: e.isActive("link"), table: e.isActive("table"),
+    }),
+  });
+  const c = () => editor.chain().focus();
+  return (
+    <div className="bg-muted/30 flex flex-wrap items-center gap-0.5 border-b px-1.5 py-1">
+      <Btn label={t("ed.h2")} active={s.h2} on={() => c().toggleHeading({ level: 2 }).run()}><Heading2 /></Btn>
+      <Btn label={t("ed.h3")} active={s.h3} on={() => c().toggleHeading({ level: 3 }).run()}><Heading3 /></Btn>
+      <Sep />
+      <Btn label={t("ed.bold")} active={s.bold} on={() => c().toggleBold().run()}><Bold /></Btn>
+      <Btn label={t("ed.italic")} active={s.italic} on={() => c().toggleItalic().run()}><Italic /></Btn>
+      <Btn label={t("ed.strike")} active={s.strike} on={() => c().toggleStrike().run()}><Strikethrough /></Btn>
+      <Btn label={t("ed.code")} active={s.code} on={() => c().toggleCode().run()}><Code /></Btn>
+      <LinkButton editor={editor} active={s.link} />
+      <Sep />
+      <Btn label={t("ed.bullet")} active={s.bullet} on={() => c().toggleBulletList().run()}><List /></Btn>
+      <Btn label={t("ed.ordered")} active={s.ordered} on={() => c().toggleOrderedList().run()}><ListOrdered /></Btn>
+      <Btn label={t("ed.task")} active={s.task} on={() => c().toggleTaskList().run()}><ListChecks /></Btn>
+      <Sep />
+      <Btn label={t("ed.quote")} active={s.quote} on={() => c().toggleBlockquote().run()}><Quote /></Btn>
+      <Btn label={t("ed.codeBlock")} active={s.block} on={() => c().toggleCodeBlock().run()}><CodeSquare /></Btn>
+      <Btn label={t("ed.table")} active={s.table} on={() => (s.table ? c().deleteTable().run() : c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}><Table /></Btn>
+      <Btn label={t("ed.rule")} on={() => c().setHorizontalRule().run()}><Minus /></Btn>
+    </div>
+  );
+}
+
+/* the link: a small field instead of the browser's prompt */
+function LinkButton({ editor, active }: { editor: Editor; active: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [url, setUrl] = useState("");
+  useEffect(() => { if (open) setUrl((editor.getAttributes("link").href as string | undefined) ?? ""); }, [open, editor]);
+  const apply = () => {
+    const c = editor.chain().focus().extendMarkRange("link");
+    if (url.trim()) c.setLink({ href: url.trim() }).run(); else c.unsetLink().run();
+    setOpen(false);
+  };
+  return (
+    <span className="relative">
+      <Btn label={t("ed.link")} active={active} on={() => setOpen((o) => !o)}><Link2 /></Btn>
+      {open && (
+        <span className="bg-popover absolute top-8 left-0 z-20 flex w-72 items-center gap-1 rounded-lg border p-1.5 shadow-md">
+          <input autoFocus value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://"
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); apply(); } if (e.key === "Escape") setOpen(false); }}
+            className="min-w-0 flex-1 bg-transparent px-1.5 text-sm outline-none" />
+          {active && <Btn label={t("ed.unlink")} on={() => { editor.chain().focus().extendMarkRange("link").unsetLink().run(); setOpen(false); }}><Unlink /></Btn>}
+          <button type="button" onClick={apply} className="bg-primary text-primary-foreground rounded-md px-2 py-1 text-xs">OK</button>
+        </span>
+      )}
+    </span>
+  );
+}
+
+/* select text: bold, italic, strike, code, link, right where you are */
+function SelectionMenu({ editor }: { editor: Editor }) {
+  const s = useEditorState({ editor, selector: ({ editor: e }) => ({ bold: e.isActive("bold"), italic: e.isActive("italic"), strike: e.isActive("strike"), code: e.isActive("code"), link: e.isActive("link") }) });
+  const c = () => editor.chain().focus();
+  return (
+    <BubbleMenu editor={editor} shouldShow={({ editor: e, state }) => !state.selection.empty && !e.isActive("codeBlock")}
+      className="bg-popover z-30 flex items-center gap-0.5 rounded-lg border p-1 shadow-md">
+      <Btn label={t("ed.bold")} active={s.bold} on={() => c().toggleBold().run()}><Bold /></Btn>
+      <Btn label={t("ed.italic")} active={s.italic} on={() => c().toggleItalic().run()}><Italic /></Btn>
+      <Btn label={t("ed.strike")} active={s.strike} on={() => c().toggleStrike().run()}><Strikethrough /></Btn>
+      <Btn label={t("ed.code")} active={s.code} on={() => c().toggleCode().run()}><Code /></Btn>
+      <LinkButton editor={editor} active={s.link} />
+    </BubbleMenu>
+  );
+}

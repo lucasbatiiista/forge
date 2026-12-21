@@ -5,7 +5,7 @@ register("en", {
   "help.body": `forge · structured agentic development (core {version})
 
 Usage:
-  forge                 Harbor: every project, where you stopped and what is next
+  forge                 Harbor: every project and its summary
   forge harbor [--json] the same, or its data in the --json envelope
   forge ui [--port n]   starts the local UI (127.0.0.1) on Harbor
   forge --help          this help
@@ -26,7 +26,7 @@ FORGE_HOME overrides ~/.forge.`,
   "harbor.waiting": "Waiting",
   "harbor.dueSoon": "Due soon",
   "harbor.paused": "Paused",
-  "harbor.next": "next:",
+  "harbor.planned": "Planned",
   "harbor.tip": "tip: forge ui · the pulse lives in ~/.forge/projects/<id>/pulse.md",
   "signal.cooling": "cooling",
   "signal.overdue": "overdue {days}d",

@@ -27,6 +27,9 @@
 
   --warning: #ca8a04;
   --success: #16a34a;
+  /* task labels: eight hues, picked from the label's name */
+  --label-1: #2563eb; --label-2: #7c3aed; --label-3: #db2777; --label-4: #dc2626;
+  --label-5: #ea580c; --label-6: #ca8a04; --label-7: #16a34a; --label-8: #0d9488;
   --info: #2563eb;
   --surface: #f4f4f5; /* header and side areas */
   --sidebar: #f4f4f5;
@@ -57,6 +60,8 @@
 
   --warning: #fbbf24;
   --success: #4ade80;
+  --label-1: #60a5fa; --label-2: #a78bfa; --label-3: #f472b6; --label-4: #f87171;
+  --label-5: #fb923c; --label-6: #fbbf24; --label-7: #4ade80; --label-8: #2dd4bf;
   --info: #60a5fa;
   --surface: #131315;
   --sidebar: #111113;

@@ -2,15 +2,19 @@
 /* The dev's profile: name, focus limits and photo. Name and limits live in ~/.forge/config.toml ([user], [limits]),
    the photo in ~/.forge/avatar.webp; all of it syncs with the home. */
 import { t } from "@forge/shared";
-import { Check, ImageUp, Loader2, Minus, Plus, RotateCcw, Trash2, ZoomIn, ZoomOut } from "lucide-react";
-import Cropper, { type Area } from "react-easy-crop";
+import { Check, ImageUp, Loader2, Minus, Plus, Trash2 } from "lucide-react";
+import type { Area } from "react-easy-crop";
+import { toast } from "sonner";
+import { CropDialog, cropToWebp } from "./crop";
+import { LlmSettings } from "./llm-settings";
+import { SyncSettings } from "./sync";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Limits } from "../src/harbor/types.ts";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-type Range = Record<keyof Limits, readonly [number, number]>;
+type Range = Record<"wipLimit" | "coolingDays" | "deadlineHorizonDays", readonly [number, number]>;
 export interface Profile {
   name: string | null;
   limits: Limits;
@@ -44,106 +48,11 @@ export function useProfile() {
     save: (patch: { name?: string; limits?: Partial<Limits> }) =>
       send(fetch("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) })),
     saveName: (name: string) => send(fetch("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) })),
-    uploadAvatar: async (file: Blob, area: Area) => send(fetch("/api/avatar", { method: "PUT", headers: { "Content-Type": "image/webp" }, body: await toAvatar(file, area) })),
+    uploadAvatar: async (file: Blob, area: Area) => send(fetch("/api/avatar", { method: "PUT", headers: { "Content-Type": "image/webp" }, body: await cropToWebp(file, area) })),
     removeAvatar: () => send(fetch("/api/avatar", { method: "DELETE" })),
   };
 }
 export type ProfileApi = ReturnType<typeof useProfile>;
-
-/* The chosen square of the image (in its own pixels) becomes a 256 px WebP: small, and the same everywhere. */
-async function toAvatar(file: Blob, area: Area): Promise<Blob> {
-  const img = await createImageBitmap(file);
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 256;
-  const g = canvas.getContext("2d")!;
-  g.imageSmoothingQuality = "high";
-  g.drawImage(img, area.x, area.y, area.width, area.height, 0, 0, 256, 256);
-  return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error("encode"))), "image/webp", 0.86));
-}
-
-/* Crop before upload (the GitHub/Slack pattern): round mask, drag to position, zoom with the slider, the buttons or
-   the wheel. Enter confirms, Esc cancels. */
-function CropDialog({ file, onCancel, onConfirm }: { file: File; onCancel: () => void; onConfirm: (area: Area) => Promise<void> }) {
-  const [src, setSrc] = useState<string>();
-  useEffect(() => {
-    const url = URL.createObjectURL(file);
-    setSrc(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-  const [crop, setCrop] = useState({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
-  const [area, setArea] = useState<Area | null>(null);
-  const [busy, setBusy] = useState(false);
-  const confirm = async () => {
-    if (!area || busy) return;
-    setBusy(true);
-    try { await onConfirm(area); } finally { setBusy(false); }
-  };
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel();
-      if (e.key === "Enter") confirm();
-    };
-    document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
-  });
-  const step = (d: number) => setZoom((z) => Math.min(4, Math.max(1, +(z + d).toFixed(2))));
-  return (
-    <motion.div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
-      <motion.div
-        role="dialog"
-        aria-modal="true"
-        aria-label={t("crop.title")}
-        className="bg-card w-full max-w-md overflow-hidden rounded-2xl border shadow-2xl"
-        initial={{ opacity: 0, scale: 0.96, y: 8 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 8 }}
-      >
-        <div className="px-6 pt-5 pb-4">
-          <h2 className="font-semibold">{t("crop.title")}</h2>
-          <p className="text-muted-foreground mt-0.5 text-sm">{t("crop.hint")}</p>
-        </div>
-        <div className="relative h-80 bg-neutral-950">
-          {src && <Cropper
-            image={src}
-            crop={crop}
-            zoom={zoom}
-            minZoom={1}
-            maxZoom={4}
-            aspect={1}
-            cropShape="round"
-            showGrid={false}
-            onCropChange={setCrop}
-            onZoomChange={setZoom}
-            onCropComplete={(_, px) => setArea(px)}
-          />}
-        </div>
-        <div className="flex items-center gap-3 px-6 py-4">
-          <button type="button" onClick={() => step(-0.2)} aria-label={t("crop.zoomOut")} className="text-muted-foreground hover:text-foreground [&>svg]:size-4"><ZoomOut /></button>
-          <input
-            type="range"
-            min={1}
-            max={4}
-            step={0.01}
-            value={zoom}
-            onChange={(e) => setZoom(Number(e.target.value))}
-            aria-label={t("crop.zoom")}
-            className="accent-primary h-1.5 flex-1 cursor-pointer"
-          />
-          <button type="button" onClick={() => step(0.2)} aria-label={t("crop.zoomIn")} className="text-muted-foreground hover:text-foreground [&>svg]:size-4"><ZoomIn /></button>
-          <button type="button" onClick={() => { setZoom(1); setCrop({ x: 0, y: 0 }); }} title={t("crop.reset")} aria-label={t("crop.reset")} className="text-muted-foreground hover:text-foreground ml-1 [&>svg]:size-4"><RotateCcw /></button>
-        </div>
-        <div className="bg-muted/40 flex justify-end gap-2 border-t px-6 py-3">
-          <Button size="sm" variant="ghost" onClick={onCancel} disabled={busy}>{t("setup.cancel")}</Button>
-          <Button size="sm" onClick={confirm} disabled={!area || busy}>
-            {busy && <Loader2 className="animate-spin" />}
-            {t("crop.apply")}
-          </Button>
-        </div>
-      </motion.div>
-    </motion.div>
-  );
-}
 
 const initials = (name: string | null | undefined) =>
   (name ?? "").split(" ").filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?";
@@ -174,26 +83,32 @@ export function Avatar({ profile, className }: { profile: Profile | null; classN
 
 /* ---------- settings page ---------- */
 
-function Section({ title, description, children, footer }: { title: string; description: string; children: ReactNode; footer?: ReactNode }) {
+export function Section({ title, description, children, footer }: { title: string; description: string; children: ReactNode; footer?: ReactNode }) {
   return (
     <motion.section
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       className="bg-card overflow-hidden rounded-2xl border shadow-xs"
     >
-      <div className="grid gap-6 p-6 md:grid-cols-[minmax(0,15rem)_1fr] md:gap-10">
+      {/* the card takes the page's width; what it is on the left (up to 24rem), the fields on the right, kept together
+          (up to 4xl) so a switch never ends up far from its label on a wide screen */}
+      <div className="grid gap-6 p-6 md:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] md:gap-10 lg:gap-14">
         <div>
           <h2 className="text-sm font-semibold">{title}</h2>
-          <p className="text-muted-foreground mt-1 text-sm">{description}</p>
+          <p className="text-muted-foreground mt-1 max-w-sm text-sm">{description}</p>
         </div>
-        <div className="space-y-5 [&_[role=group]]:w-fit">{children}</div>
+        {/* one column width for every card's controls: inputs, selects and chip rows fill it, switches end on its right edge */}
+        <div className="w-full max-w-2xl space-y-5 [&_[role=group]]:w-fit">{children}</div>
       </div>
       {footer && <div className="bg-muted/40 flex items-center justify-end gap-3 border-t px-6 py-3">{footer}</div>}
     </motion.section>
   );
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+/* the one text field look of the settings pages */
+export const inputCls = "bg-background focus-visible:ring-ring/40 focus-visible:border-ring w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-3";
+
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block space-y-1.5">
       <span className="block text-sm font-medium">{label}</span>
@@ -225,44 +140,75 @@ function Stepper({ value, range, onChange, unit }: { value: number; range: reado
   );
 }
 
-function SaveBar({ dirty, onSave, onDiscard, error }: { dirty: boolean; onSave: () => Promise<void>; onDiscard: () => void; error?: string }) {
-  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
-  useEffect(() => {
-    if (state !== "saved") return;
-    const id = setTimeout(() => setState("idle"), 1800);
-    return () => clearTimeout(id);
-  }, [state]);
+function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={cn("relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors", checked ? "bg-primary justify-end" : "bg-muted-foreground/30 justify-start")}
+    >
+      <motion.span layout transition={{ type: "spring", stiffness: 600, damping: 35 }} className="bg-background size-5 rounded-full shadow-sm" />
+    </button>
+  );
+}
+
+/* Save and Discard stay with the card; the outcome ("Saved", or why not) goes to the toast. */
+export function SaveBar({ dirty, onSave, onDiscard }: { dirty: boolean; onSave: () => Promise<void>; onDiscard: () => void }) {
+  const [saving, setSaving] = useState(false);
   return (
     <>
-      {error && <span className="text-destructive mr-auto text-xs">{error}</span>}
-      <AnimatePresence>
-        {state === "saved" && !dirty && (
-          <motion.span initial={{ opacity: 0, x: 6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="text-success inline-flex items-center gap-1 text-xs [&>svg]:size-3.5">
-            <Check />{t("set.saved")}
-          </motion.span>
-        )}
-      </AnimatePresence>
       {dirty && <Button size="sm" variant="ghost" onClick={onDiscard}>{t("set.discard")}</Button>}
       <Button
         size="sm"
-        disabled={!dirty || state === "saving"}
+        disabled={!dirty || saving}
         onClick={async () => {
-          setState("saving");
-          try { await onSave(); setState("saved"); } catch { setState("idle"); }
+          setSaving(true);
+          try { await onSave(); toast.success(t("set.saved")); }
+          catch (e) { toast.error((e as Error).message || t("prj.failed")); }
+          finally { setSaving(false); }
         }}
       >
-        {state === "saving" && <Loader2 className="animate-spin" />}
+        {saving && <Loader2 className="animate-spin" />}
         {t("set.save")}
       </Button>
     </>
   );
 }
 
-export function SettingsPage({ api, preferences }: { api: ProfileApi; preferences: ReactNode }) {
+/* This machine's name ([machine] name in local/machine.toml, never synced). Empty goes back to the computer's name. */
+function MachineSettings() {
+  const [saved, setSaved] = useState<{ name: string; hostname: string; max: number } | null>(null);
+  const [name, setName] = useState("");
+  const load = () => fetch("/api/machine").then((r) => r.json()).then((j) => { if (j.ok) { setSaved(j.data); setName(j.data.name === j.data.hostname ? "" : j.data.name); } }).catch(() => {});
+  useEffect(() => {
+    load();
+    window.addEventListener("forge:config", load);
+    return () => window.removeEventListener("forge:config", load);
+  }, []);
+  if (!saved) return null;
+  const current = saved.name === saved.hostname ? "" : saved.name;
+  return (
+    <Section title={t("set.machine")} description={t("set.machineDesc")}
+      footer={<SaveBar dirty={name.trim() !== current} onDiscard={() => setName(current)} onSave={async () => {
+        const r = await fetch("/api/machine", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) }).then((x) => x.json());
+        if (!r.ok) throw new Error(r.error?.message ?? "?"); // SaveBar reports the outcome in a toast
+        setSaved(r.data); setName(r.data.name === r.data.hostname ? "" : r.data.name);
+      }} />}>
+      <Field label={t("set.machineName")} hint={t("set.machineHint")}>
+        <input value={name} maxLength={saved.max} onChange={(e) => setName(e.target.value)} placeholder={t("set.machinePh")}
+          className="bg-background focus-visible:ring-ring/40 focus-visible:border-ring h-10 w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-3" />
+      </Field>
+    </Section>
+  );
+}
+
+export function SettingsPage({ api, preferences, machine }: { api: ProfileApi; preferences: ReactNode; machine?: string | null }) {
   const p = api.profile;
   const [name, setName] = useState("");
   const [limits, setLimits] = useState<Limits | null>(null);
-  const [errors, setErrors] = useState<{ profile?: string; limits?: string; photo?: string }>({});
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [pending, setPending] = useState<File | null>(null);
@@ -279,8 +225,7 @@ export function SettingsPage({ api, preferences }: { api: ProfileApi; preference
   /* picking or dropping a file opens the crop; only the confirmed square is uploaded */
   const upload = (file?: File) => {
     if (!file) return;
-    if (!file.type.startsWith("image/")) return setErrors((e) => ({ ...e, photo: t("set.photoType") }));
-    setErrors((e) => ({ ...e, photo: undefined }));
+    if (!file.type.startsWith("image/")) return void toast.error(t("set.photoType"));
     setPending(file);
   };
   const confirmCrop = async (area: Area) => {
@@ -289,9 +234,10 @@ export function SettingsPage({ api, preferences }: { api: ProfileApi; preference
     try {
       await api.uploadAvatar(pending, area);
       setPending(null);
+      toast.success(t("toast.photoSaved"));
     } catch {
       setPending(null);
-      setErrors((e) => ({ ...e, photo: t("set.photoFail") }));
+      toast.error(t("set.photoFail"));
     }
     setUploading(false);
   };
@@ -300,7 +246,7 @@ export function SettingsPage({ api, preferences }: { api: ProfileApi; preference
   const limitsDirty = JSON.stringify(limits) !== savedLimits;
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">{t("set.title")}</h1>
         <p className="text-muted-foreground mt-1 text-sm">{t("set.lead")}</p>
@@ -312,11 +258,9 @@ export function SettingsPage({ api, preferences }: { api: ProfileApi; preference
         footer={
           <SaveBar
             dirty={cleanName !== savedName}
-            error={errors.profile}
             onDiscard={() => setName(savedName)}
             onSave={async () => {
-              if (!cleanName) { setErrors((e) => ({ ...e, profile: t("set.nameEmpty") })); throw new Error(); }
-              setErrors((e) => ({ ...e, profile: undefined }));
+              if (!cleanName) throw new Error(t("set.nameEmpty"));
               await api.save({ name: cleanName });
             }}
           />
@@ -343,15 +287,15 @@ export function SettingsPage({ api, preferences }: { api: ProfileApi; preference
                   {p.avatar ? t("set.change") : t("set.upload")}
                 </Button>
                 {p.avatar && (
-                  <Button size="sm" variant="ghost" onClick={() => api.removeAvatar()} disabled={uploading}>
+                  <Button size="sm" variant="ghost" onClick={() => api.removeAvatar().then(() => toast(t("toast.photoRemoved")))} disabled={uploading}>
                     <Trash2 />{t("set.remove")}
                   </Button>
                 )}
               </div>
-              <p className={cn("text-xs", errors.photo ? "text-destructive" : "text-muted-foreground")}>{errors.photo ?? t("set.photoHint")}</p>
+              <p className="text-muted-foreground text-xs">{t("set.photoHint")}</p>
             </div>
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
-            <AnimatePresence>{pending && <CropDialog key={pending.name + pending.lastModified} file={pending} onCancel={() => setPending(null)} onConfirm={confirmCrop} />}</AnimatePresence>
+            <AnimatePresence>{pending && <CropDialog key={pending.name + pending.lastModified} file={pending} shape="round" onCancel={() => setPending(null)} onConfirm={confirmCrop} />}</AnimatePresence>
           </div>
         </div>
         <Field label={t("set.name")} hint={t("set.nameHint")}>
@@ -359,10 +303,12 @@ export function SettingsPage({ api, preferences }: { api: ProfileApi; preference
             value={name}
             maxLength={40}
             onChange={(e) => setName(e.target.value)}
-            className="bg-background focus-visible:ring-ring/40 focus-visible:border-ring h-10 w-full max-w-sm rounded-lg border px-3 text-sm outline-none focus-visible:ring-3"
+            className="bg-background focus-visible:ring-ring/40 focus-visible:border-ring h-10 w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-3"
           />
         </Field>
       </Section>
+
+      <MachineSettings />
 
       <Section
         title={t("set.focus")}
@@ -370,18 +316,30 @@ export function SettingsPage({ api, preferences }: { api: ProfileApi; preference
         footer={
           <SaveBar
             dirty={limitsDirty}
-            error={errors.limits}
             onDiscard={() => setLimits(p.limits)}
             onSave={async () => {
-              try { await api.save({ limits }); setErrors((e) => ({ ...e, limits: undefined })); }
-              catch (err) { setErrors((e) => ({ ...e, limits: (err as Error).message })); throw err; }
+              await api.save({ limits });
             }}
           />
         }
       >
-        <Field label={t("set.wip")} hint={t("set.wipHint")}>
-          <Stepper value={limits.wipLimit} range={range.wipLimit} unit={t("set.projects")} onChange={(v) => setLimits({ ...limits, wipLimit: v })} />
-        </Field>
+        <div className="space-y-3">
+          {/* the switch ends on the column's right edge, where the inputs end */}
+          <div className="flex items-start justify-between gap-6">
+            <div>
+              <div className="text-sm font-medium">{t("set.wip")}</div>
+              <div className="text-muted-foreground text-xs">{t("set.wipHint")}</div>
+            </div>
+            <Switch checked={limits.wipEnabled} label={t("set.wip")} onChange={(v) => setLimits({ ...limits, wipEnabled: v })} />
+          </div>
+          <AnimatePresence initial={false}>
+            {limits.wipEnabled && (
+              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                <Stepper value={limits.wipLimit} range={range.wipLimit} unit={t("set.projects")} onChange={(v) => setLimits({ ...limits, wipLimit: v })} />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
         <Field label={t("set.cooling")} hint={t("set.coolingHint")}>
           <Stepper value={limits.coolingDays} range={range.coolingDays} unit={t("set.days")} onChange={(v) => setLimits({ ...limits, coolingDays: v })} />
         </Field>
@@ -390,6 +348,8 @@ export function SettingsPage({ api, preferences }: { api: ProfileApi; preference
         </Field>
       </Section>
 
+      <LlmSettings machine={machine ?? null} />
+      <SyncSettings />
       <Section title={t("set.prefs")} description={t("set.prefsDesc")}>
         {preferences}
       </Section>

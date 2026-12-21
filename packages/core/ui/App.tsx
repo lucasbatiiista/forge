@@ -2,10 +2,13 @@
 /* Forge Home: the start screen (projects, software or not; knowledge; the software factory on top of them).
    Thin client of /api/harbor (D190), live through /api/events. Exploration phase: fast iterations, consolidate later. */
 import { setLang, t, type Lang } from "@forge/shared";
+import { Markdown, plain } from "./md";
 import {
   AlertTriangle, BookOpen, CalendarClock, Check, GripVertical, Moon as MoonIcon, Pencil, Plus, RotateCcw, Sunrise, Sunset, X, ChevronDown, Clock, Factory, FolderKanban, Hourglass,
   Home, Library, MessageSquare, PanelLeftClose, PanelLeftOpen, PauseCircle, Settings, Zap,
-} from "lucide-react";
+ Sparkles, Activity, Lightbulb } from "lucide-react";
+import { railFade, swapMotion } from "./swap";
+import { ActivityWidget, AttentionWidget, ContinueWidget, DeadlinesWidget, DoingWidget, PlannedWidget, homeStats, useHomeData } from "./home-widgets";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, type Transition, type Variants } from "motion/react";
 import { Responsive, useContainerWidth, type Layout, type LayoutItem, type ResponsiveLayouts } from "react-grid-layout";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -15,8 +18,11 @@ import type { HarborData, ProjectView, Signal } from "../src/harbor/types.ts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { SyncButton } from "./sync";
 import "./messages.ts";
 import { Avatar, SettingsPage, useProfile, type Profile } from "./profile";
+import { ProjectPage, ProjectsPage } from "./projects";
+import { Toaster } from "sonner";
 
 /* ---------- data, theme, language ---------- */
 
@@ -60,6 +66,8 @@ function useLang() {
   const [lang, set] = useState<Lang>(() => {
     const l = initialLang();
     setLang(l);
+    /* the page's language from the start, so dates and screen readers follow it (not only after a change) */
+    if (typeof document !== "undefined") document.documentElement.lang = l === "pt" ? "pt-BR" : "en";
     return l;
   });
   const change = (l: Lang) => {
@@ -73,26 +81,45 @@ function useLang() {
 
 /* The dev's name, from ~/.forge/config.toml through /api/profile. undefined = still loading. */
 /* Two screens in one client: the Home and Settings. Real URLs (/ and /settings) so reload and back work. */
-type View = "home" | "settings";
-const viewFrom = (path: string): View => (path.replace(/\/+$/, "").endsWith("/settings") ? "settings" : "home");
+type View = "home" | "projects" | "project" | "settings";
+/* /projects/<id> is a project's own page; the id is the folder name */
+export type ProjectSection = "overview" | "tasks" | "settings";
+const routeFrom = (path: string): { view: View; id?: string; section?: ProjectSection; task?: string } => {
+  const p = path.replace(/\/+$/, "");
+  const tm = /\/projects\/([a-z0-9][a-z0-9-]{0,63})\/tasks\/(t[a-z0-9]{4,24})$/.exec(p); // a task's own page
+  if (tm) return { view: "project", id: tm[1], section: "tasks", task: tm[2] };
+  const m = /\/projects\/([a-z0-9][a-z0-9-]{0,63})(?:\/(settings|tasks))?$/.exec(p);
+  if (m) return { view: "project", id: m[1], section: (m[2] as ProjectSection | undefined) ?? "overview" };
+  return { view: p.endsWith("/settings") ? "settings" : p.endsWith("/projects") ? "projects" : "home" };
+};
+
+const VIEW_TITLE: Record<View, string> = { home: "home.title", projects: "nav.projects", project: "nav.projects", settings: "nav.settings" };
 function useView() {
-  const [view, setView] = useState<View>(() => viewFrom(location.pathname));
+  const [route, setRoute] = useState(() => routeFrom(location.pathname));
   useEffect(() => {
-    const pop = () => setView(viewFrom(location.pathname));
+    const pop = () => setRoute(routeFrom(location.pathname));
     window.addEventListener("popstate", pop);
-    return () => window.removeEventListener("popstate", pop);
+    /* other modules ask to navigate with a "forge:navigate" event carrying a path */
+    const nav = (e: Event) => { const path = (e as CustomEvent<string>).detail; history.pushState(null, "", path); pop(); document.querySelector("main")?.scrollTo({ top: 0 }); };
+    window.addEventListener("forge:navigate", nav);
+    return () => { window.removeEventListener("popstate", pop); window.removeEventListener("forge:navigate", nav); };
   }, []);
-  const go = (v: View) => {
-    if (v === view) return;
-    history.pushState(null, "", v === "settings" ? "/settings" : "/");
-    setView(v);
+  const go = (v: View, id?: string, section: ProjectSection = "overview") => {
+    const path = v === "home" ? "/" : v === "project" ? `/projects/${id}${section === "overview" ? "" : `/${section}`}` : `/${v}`;
+    if (path === location.pathname) return;
+    const sameProject = v === "project" && route.view === "project" && route.id === id;
+    history.pushState(null, "", path);
+    setRoute({ view: v, id, section });
+    if (!sameProject) document.querySelector("main")?.scrollTo({ top: 0 });
   };
-  return { view, go };
+  return { view: route.view, id: route.id, section: route.section ?? "overview", task: route.task, go };
 }
 
 /* Home widgets: which ones are on the Home and in what order. Exploration: kept in localStorage, later in ~/.forge. */
-type WidgetId = "stat-active" | "stat-attention" | "stat-due" | "stat-waiting" | "active" | "due" | "waiting" | "knowledge" | "paused";
-const ALL_WIDGETS: WidgetId[] = ["stat-active", "stat-attention", "stat-due", "stat-waiting", "active", "due", "waiting", "knowledge", "paused"];
+type WidgetId = "stat-active" | "stat-doing" | "stat-due" | "stat-waiting" | "active" | "doing" | "due" | "attention" | "activity" | "planned" | "waiting" | "knowledge" | "paused";
+const ALL_WIDGETS: WidgetId[] = ["stat-active", "stat-doing", "stat-due", "stat-waiting", "active", "doing", "due", "attention", "activity", "planned", "waiting", "paused", "knowledge"];
+/* Knowledge stays addable but is not on the Home by default until its module exists */
+const DEFAULT_WIDGETS: WidgetId[] = ALL_WIDGETS.filter((w) => w !== "knowledge");
 /* Grid: 12 columns on wide screens. Each widget has a position and a size in columns × rows; drag by the grip,
    resize from the right edge, the bottom edge or the corner. */
 /* Industry pattern (Grafana, Datadog): one layout that scales with the width, and below a minimum it stacks
@@ -104,27 +131,36 @@ const GAP = 24;
 
 const WIDGET_DEFAULT: Record<WidgetId, Omit<LayoutItem, "i">> = {
   "stat-active": { x: 0, y: 0, w: 3, h: 3 },
-  "stat-attention": { x: 3, y: 0, w: 3, h: 3 },
+  "stat-doing": { x: 3, y: 0, w: 3, h: 3 },
   "stat-due": { x: 6, y: 0, w: 3, h: 3 },
   "stat-waiting": { x: 9, y: 0, w: 3, h: 3 },
-  active: { x: 0, y: 3, w: 12, h: 7 },
-  due: { x: 0, y: 10, w: 4, h: 4 },
-  waiting: { x: 4, y: 10, w: 4, h: 4 },
-  knowledge: { x: 8, y: 10, w: 4, h: 4 },
-  paused: { x: 0, y: 14, w: 12, h: 3 },
+  active: { x: 0, y: 3, w: 7, h: 8 },
+  doing: { x: 7, y: 3, w: 5, h: 8 },
+  due: { x: 0, y: 11, w: 4, h: 6 },
+  attention: { x: 4, y: 11, w: 4, h: 6 },
+  activity: { x: 8, y: 11, w: 4, h: 10 },
+  planned: { x: 0, y: 17, w: 4, h: 4 },
+  waiting: { x: 4, y: 17, w: 4, h: 4 },
+  paused: { x: 0, y: 21, w: 8, h: 3 },
+  knowledge: { x: 0, y: 24, w: 4, h: 4 },
 };
 const WIDGET_MIN: Record<WidgetId, { minW: number; minH: number }> = {
   "stat-active": { minW: 2, minH: 2 },
-  "stat-attention": { minW: 2, minH: 2 },
+  "stat-doing": { minW: 2, minH: 2 },
   "stat-due": { minW: 2, minH: 2 },
   "stat-waiting": { minW: 2, minH: 2 },
   active: { minW: 3, minH: 5 },
+  doing: { minW: 3, minH: 4 },
+  attention: { minW: 3, minH: 3 },
+  activity: { minW: 3, minH: 4 },
+  planned: { minW: 3, minH: 3 },
   due: { minW: 2, minH: 3 },
   waiting: { minW: 2, minH: 3 },
   knowledge: { minW: 2, minH: 3 },
   paused: { minW: 2, minH: 3 },
 };
-const defaultLayouts = (): ResponsiveLayouts => ({ lg: ALL_WIDGETS.map((i) => ({ i, ...WIDGET_DEFAULT[i] })) });
+const RENAMED: Record<string, WidgetId> = { "stat-attention": "stat-doing" };
+const defaultLayouts = (): ResponsiveLayouts => ({ lg: DEFAULT_WIDGETS.map((i) => ({ i, ...WIDGET_DEFAULT[i] })) });
 
 type Bp = keyof typeof COLS;
 const bpFor = (width: number): Bp => (width >= BREAKPOINTS.lg ? "lg" : "sm");
@@ -148,7 +184,8 @@ function useGrid() {
       fetch("/api/layout")
         .then((r) => r.json())
         .then((env) => {
-          const l = env.ok && env.data.layout?.lg ? { lg: env.data.layout.lg } : first ? defaultLayouts() : null;
+          /* widgets renamed since a layout was saved keep their place (the attention count became "In progress") */
+          const l = env.ok && env.data.layout?.lg ? { lg: (env.data.layout.lg as Layout).map((it) => (RENAMED[it.i] ? { ...it, i: RENAMED[it.i]! } : it)) } : first ? defaultLayouts() : null;
           if (!l) return;
           const body = JSON.stringify(strip(l));
           if (!first && body === saved.current) return; // our own save coming back
@@ -253,16 +290,16 @@ function fmtDate(iso: string, locale: string) {
   return new Date(y!, m! - 1, d!).toLocaleDateString(locale, { month: "short", day: "numeric" });
 }
 
-function SignalBadge({ s }: { s: Signal }) {
+export function SignalBadge({ s }: { s: Signal }) {
   switch (s.kind) {
     case "cooling":
-      return <Badge variant="warning"><AlertTriangle />{t("sig.cooling", { days: s.days })}</Badge>;
+      return <Badge className="h-6 rounded-md px-2" variant="warning"><AlertTriangle />{t("sig.cooling", { days: s.days })}</Badge>;
     case "overdue":
-      return <Badge variant="destructive"><CalendarClock />{t("sig.overdue", { days: s.days })}</Badge>;
+      return <Badge className="h-6 rounded-md px-2" variant="destructive"><CalendarClock />{t("sig.overdue", { days: s.days })}</Badge>;
     case "due-soon":
-      return <Badge variant="info"><CalendarClock />{s.days === 0 ? t("sig.dueToday") : t("sig.dueIn", { days: s.days })}</Badge>;
+      return <Badge className="h-6 rounded-md px-2" variant="info"><CalendarClock />{s.days === 0 ? t("sig.dueToday") : t("sig.dueIn", { days: s.days })}</Badge>;
     case "invalid-pulse":
-      return <Badge variant="destructive" title={s.reason}><AlertTriangle />{t("sig.invalid")}</Badge>;
+      return <Badge className="h-6 rounded-md px-2" variant="destructive" title={s.reason}><AlertTriangle />{t("sig.invalid")}</Badge>;
   }
 }
 
@@ -288,7 +325,26 @@ function Panel({ title, icon, count, action, children, className }: {
   );
 }
 
-function Stat({ icon, label, value, hint, tone }: { icon: ReactNode; label: string; value: ReactNode; hint: string; tone?: "warning" }) {
+/* Capacity as segments: one per slot of the WIP limit, filled by the active projects; past the limit the extra
+   ones show in amber. A quiet read of "how full am I", without spelling out the rule. */
+function CapacityMeter({ used, cap }: { used: number; cap: number }) {
+  const n = Math.max(used, cap);
+  return (
+    <div className="mt-2.5 flex gap-1" role="img" aria-label={`${used}/${cap}`}>
+      {Array.from({ length: n }, (_, i) => (
+        <motion.span
+          key={i}
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: 1 }}
+          transition={{ ...spring, delay: i * 0.04 }}
+          className={cn("h-1.5 flex-1 origin-left rounded-full", i >= cap ? "bg-warning" : i < used ? (used > cap ? "bg-warning/70" : "bg-primary/70") : "bg-muted")}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Stat({ icon, label, value, hint, tone, of, meter }: { icon: ReactNode; label: string; value: ReactNode; hint: string; tone?: "warning"; of?: number; meter?: ReactNode }) {
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={soft} className="bg-card flex h-full flex-col overflow-hidden rounded-2xl border p-[clamp(0.75rem,6cqmin,1.5rem)] shadow-xs">
       <div className="text-muted-foreground flex items-center justify-between gap-2 text-sm">
@@ -305,7 +361,9 @@ function Stat({ icon, label, value, hint, tone }: { icon: ReactNode; label: stri
           className={cn("leading-none font-semibold tracking-tight tabular-nums", tone === "warning" && "text-warning")}
         >
           {value}
+          {of !== undefined && <span className="text-muted-foreground/70 ml-0.5 text-[0.42em] font-medium">/{of}</span>}
         </motion.div>
+        {meter}
         <div className="widget-hint text-muted-foreground mt-2 truncate text-xs">{hint}</div>
       </div>
     </motion.div>
@@ -315,7 +373,7 @@ function Stat({ icon, label, value, hint, tone }: { icon: ReactNode; label: stri
 function ProjectCard({ p, locale }: { p: ProjectView; locale: string }) {
   const [open, setOpen] = useState(false);
   const invalid = p.signals.find((s): s is Extract<Signal, { kind: "invalid-pulse" }> => s.kind === "invalid-pulse");
-  const hasDetails = Boolean(p.state || p.openQuestions.length);
+  const hasDetails = Boolean(p.summary);
   return (
     <motion.article
       layout
@@ -333,28 +391,18 @@ function ProjectCard({ p, locale }: { p: ProjectView; locale: string }) {
         ))}</AnimatePresence></div>
       </div>
 
-      {p.next && (
-        <div className="bg-muted/70 mt-3 rounded-lg px-3 py-2.5">
-          <div className="text-muted-foreground text-[0.7rem] font-medium uppercase tracking-wider">{t("next")}</div>
-          <div className="mt-0.5 text-sm leading-snug">{p.next}</div>
+      {(p.headline || p.summary) && (
+        <div className="border-primary/20 bg-primary/[0.04] mt-3 space-y-0.5 rounded-lg border px-3 py-2.5">
+          <div className="text-primary flex items-center gap-1 text-[0.68rem] font-semibold tracking-wide uppercase [&>svg]:size-3"><Sparkles />{t("ov.summary")}</div>
+          {p.headline && <div className="text-sm leading-snug font-medium">{p.headline}</div>}
+          {p.summary && !open && <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs leading-relaxed">{plain(p.summary)}</p>}
         </div>
       )}
       {invalid && <p className="text-destructive mt-2 text-sm">{invalid.reason}</p>}
 
       <Collapse open={open && hasDetails}>
         <div className="space-y-3 pt-3 text-sm">
-          {p.state && (
-            <div>
-              <div className="text-muted-foreground mb-0.5 text-[0.7rem] font-medium uppercase tracking-wider">{t("state")}</div>
-              <p className="whitespace-pre-line">{p.state}</p>
-            </div>
-          )}
-          {p.openQuestions.length > 0 && (
-            <div>
-              <div className="text-muted-foreground mb-0.5 text-[0.7rem] font-medium uppercase tracking-wider">{t("open")}</div>
-              <ul className="list-disc space-y-0.5 pl-5">{p.openQuestions.map((q, i) => <li key={i}>{q}</li>)}</ul>
-            </div>
-          )}
+          {p.summary && <Markdown text={p.summary} className="text-foreground/80 text-sm leading-relaxed" />}
         </div>
       </Collapse>
 
@@ -370,7 +418,7 @@ function ProjectCard({ p, locale }: { p: ProjectView; locale: string }) {
         {hasDetails && (
           <button className="hover:text-foreground inline-flex items-center gap-1" onClick={() => setOpen(!open)} aria-expanded={open}>
             <motion.span animate={{ rotate: open ? 180 : 0 }} transition={spring} className="inline-flex"><ChevronDown className="size-3.5" /></motion.span>
-            {open ? t("hide") : t("state")}
+            {open ? t("hide") : t("ov.more")}
           </button>
         )}
       </div>
@@ -418,14 +466,11 @@ function Sidebar({ machine, live, collapsed, onToggle, view, go, profile }: { ma
   const groups: { label: string; items: NavItem[] }[] = [
     { label: t("nav.workspace"), items: [
       { id: "home", icon: <Home />, label: t("nav.home"), active: view === "home", onClick: () => go("home") },
-      { id: "projects", icon: <FolderKanban />, label: t("nav.projects"), badge: t("nav.soon") },
+      { id: "projects", icon: <FolderKanban />, label: t("nav.projects"), active: view === "projects" || view === "project", onClick: () => go("projects") },
       { id: "knowledge", icon: <BookOpen />, label: t("nav.knowledge"), badge: t("nav.notInstalled") },
     ] },
     { label: t("nav.build"), items: [{ id: "factory", icon: <Zap />, label: t("nav.factory"), badge: t("nav.notInstalled") }] },
-    { label: t("nav.manage"), items: [
-      { id: "library", icon: <Library />, label: t("nav.library"), badge: t("nav.notInstalled") },
-      { id: "settings", icon: <Settings />, label: t("nav.settings"), active: view === "settings", onClick: () => go("settings") },
-    ] },
+    { label: t("nav.manage"), items: [{ id: "library", icon: <Library />, label: t("nav.library"), badge: t("nav.notInstalled") }] },
   ];
   return (
     <motion.aside
@@ -434,25 +479,31 @@ function Sidebar({ machine, live, collapsed, onToggle, view, go, profile }: { ma
       transition={soft}
       className="bg-sidebar text-sidebar-foreground hidden shrink-0 flex-col overflow-hidden border-r md:flex"
     >
-      <div className={cn("flex h-16 items-center", collapsed ? "justify-center" : "justify-between px-6 pr-3")}>
-        <AnimatePresence initial={false}>
-          {!collapsed && (
-            <motion.span {...fade} className="text-foreground whitespace-nowrap text-xl font-bold tracking-tight">
-              <ForgeMark className="mr-[0.3em] inline-block h-[0.72em] w-auto align-baseline" />
-              forge
-            </motion.span>
-          )}
-        </AnimatePresence>
+      {/* fixed geometry: nothing changes class when collapsing. Every icon keeps its x (the center of the 64 px rail),
+          texts stay mounted and fade while the width clips them, and the toggle slides to the rail's center. */}
+      <div className="relative flex h-16 shrink-0 items-center px-6">
+        <motion.span initial={false} animate={{ opacity: collapsed ? 0 : 1 }} transition={{ duration: collapsed ? 0.1 : 0.2, delay: collapsed ? 0 : 0.08 }}
+          aria-hidden={collapsed} className={cn("text-foreground whitespace-nowrap text-xl font-bold tracking-tight", collapsed && "pointer-events-none")}>
+          <ForgeMark className="mr-[0.3em] inline-block h-[0.72em] w-auto align-baseline" />
+          forge
+        </motion.span>
+        <motion.div initial={false} animate={{ x: collapsed ? 16 : 256 - 12 - 32 }} transition={soft} className="absolute top-4 left-0">
         <Button variant="ghost" size="icon-sm" onClick={onToggle} aria-label={collapsed ? t("sidebar.expand") : t("sidebar.collapse")} title={collapsed ? t("sidebar.expand") : t("sidebar.collapse")}>
           <motion.span key={String(collapsed)} initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={spring} className="inline-flex">
             {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
           </motion.span>
         </Button>
+        </motion.div>
       </div>
-      <nav className={cn("flex-1 overflow-y-auto py-2", collapsed ? "space-y-4 px-2" : "space-y-6 px-3")}>
-        {groups.map((g) => (
+      <nav className="flex-1 space-y-5 overflow-x-hidden overflow-y-auto px-3 pt-3 pb-2">
+        {groups.map((g, gi) => (
           <div key={g.label}>
-            {collapsed ? <motion.div {...fade} className="mx-auto mb-2 h-px w-6 bg-border" /> : <motion.div {...fade} className="text-muted-foreground whitespace-nowrap px-3 pb-2 text-[0.68rem] font-semibold uppercase tracking-wider">{g.label}</motion.div>}
+            {/* the group's name, and in the rail a short line in its place: the same box, crossfaded, so nothing below moves */}
+            <div className="relative pb-2">
+              <motion.div initial={false} animate={{ opacity: collapsed ? 0 : 1 }} transition={railFade(collapsed)} aria-hidden={collapsed}
+                className="text-muted-foreground whitespace-nowrap px-3 text-[0.68rem] leading-4 font-semibold uppercase tracking-wider">{g.label}</motion.div>
+              {gi > 0 && <motion.div initial={false} animate={{ opacity: collapsed ? 1 : 0 }} transition={railFade(!collapsed)} className="bg-border absolute top-0.5 left-3 h-px w-4" /* in the rail, halfway between the groups: (gap 20 + box 24) / 2 - 20; none above the first group */ />}
+            </div>
             <ul className="space-y-0.5">
               {g.items.map((it) => (
                 <li key={it.id}>
@@ -463,15 +514,14 @@ function Sidebar({ machine, live, collapsed, onToggle, view, go, profile }: { ma
                     onClick={it.onClick}
                     title={collapsed ? (it.badge ? `${it.label} · ${it.badge}` : it.label) : it.badge ? `${it.label} · ${it.badge}` : undefined}
                     className={cn(
-                      "flex w-full items-center gap-3 rounded-lg py-2 text-left text-sm transition-colors [&>svg]:size-4 [&>svg]:shrink-0",
-                      collapsed ? "justify-center px-0" : "px-3",
+                      "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors [&>svg]:size-4 [&>svg]:shrink-0",
                       it.active ? "bg-sidebar-active text-foreground font-medium" : "hover:bg-sidebar-active/60 disabled:opacity-50 disabled:hover:bg-transparent",
                     )}
                     aria-current={it.active ? "page" : undefined}
                   >
                     {it.icon}
-                    {!collapsed && <motion.span {...fade} className="flex-1 truncate whitespace-nowrap">{it.label}</motion.span>}
-                    {!collapsed && it.badge && <motion.span {...fade} className="text-muted-foreground shrink-0 whitespace-nowrap text-[0.65rem]">{it.badge}</motion.span>}
+                    <motion.span initial={false} animate={{ opacity: collapsed ? 0 : 1 }} transition={railFade(collapsed)} aria-hidden={collapsed} className="min-w-0 flex-1 truncate whitespace-nowrap">{it.label}</motion.span>
+                    {it.badge && <motion.span initial={false} animate={{ opacity: collapsed ? 0 : 1 }} transition={railFade(collapsed)} aria-hidden={collapsed} className="text-muted-foreground shrink-0 whitespace-nowrap text-[0.65rem]">{it.badge}</motion.span>}
                   </motion.button>
                 </li>
               ))}
@@ -479,24 +529,38 @@ function Sidebar({ machine, live, collapsed, onToggle, view, go, profile }: { ma
           </div>
         ))}
       </nav>
-      {/* who and where: photo, name, this machine and the live link; opens Settings */}
-      <div className={cn("border-t", collapsed ? "p-2" : "p-3")}>
+      {/* who and where: photo, name, this machine and the live link. One button that opens Settings, with a quiet gear
+          at its end saying so (the user's own things live with the user, not with the system's sections). */}
+      <div className="border-t px-2 py-3">
+        <SyncButton collapsed={collapsed} />
         <button
           type="button"
           onClick={() => go("settings")}
-          title={collapsed ? `${profile?.name ?? ""} · ${machine ?? ""} · ${live ? t("live") : t("offline")}` : t("nav.settings")}
-          className={cn("hover:bg-sidebar-active/60 flex w-full items-center gap-3 rounded-xl text-left transition-colors", collapsed ? "justify-center p-1.5" : "p-2")}
+          title={`${t("nav.settings")} · ${profile?.name ?? ""} · ${machine ?? ""} · ${live ? t("live") : t("offline")}`}
+          aria-label={t("nav.settings")}
+          aria-current={view === "settings" ? "page" : undefined}
+          className={cn(
+            "group/user flex w-full items-center gap-3 overflow-hidden rounded-xl p-1.5 text-left transition-colors",
+            view === "settings" ? "bg-sidebar-active" : "hover:bg-sidebar-active/60",
+          )}
         >
           <span className="relative">
             <Avatar profile={profile} className="size-9 text-sm" />
             <span className={cn("ring-sidebar absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2", live ? "bg-success" : "bg-warning")} />
           </span>
-          {!collapsed && (
-            <motion.span {...fade} className="min-w-0 flex-1">
+          <motion.span initial={false} animate={{ opacity: collapsed ? 0 : 1 }} transition={railFade(collapsed)} aria-hidden={collapsed} className="flex min-w-0 flex-1 items-center gap-3">
+            <span className="min-w-0 flex-1 whitespace-nowrap">
               <span className="text-foreground block truncate text-sm font-medium">{profile?.name ?? t("set.noName")}</span>
               <span className="text-muted-foreground block truncate text-xs">{machine ?? "…"} · {live ? t("live") : t("offline")}</span>
-            </motion.span>
-          )}
+            </span>
+            <Settings
+              className={cn(
+                "size-4 shrink-0 transition-[color,rotate] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/user:rotate-90 motion-reduce:transition-none",
+                view === "settings" ? "text-foreground" : "text-muted-foreground/60 group-hover/user:text-foreground",
+              )}
+              strokeWidth={1.75}
+            />
+          </motion.span>
         </button>
       </div>
     </motion.aside>
@@ -559,7 +623,8 @@ function NameForm({ initial, onSave, onCancel }: { initial?: string; onSave: (na
   );
 }
 
-function Greeting({ name, onSave, summary }: { name: string | null | undefined; onSave: (n: string) => Promise<void>; summary: { active: number; attention: number; due: number } | null }) {
+/* No page header (2026-12-21: it repeated each page's own title); the date lives here, over the greeting. */
+function Greeting({ name, onSave, summary, date }: { name: string | null | undefined; onSave: (n: string) => Promise<void>; summary: { active: number; attention: number; due: number } | null; date?: string }) {
   const [editing, setEditing] = useState(false);
   const [hour, setHour] = useState(() => new Date().getHours());
   useEffect(() => {
@@ -570,7 +635,7 @@ function Greeting({ name, onSave, summary }: { name: string | null | undefined; 
   const calm = summary && summary.attention === 0 && summary.due === 0;
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={soft} className="min-w-0">
-      <div className="text-muted-foreground mb-2 flex items-center gap-2 text-sm [&>svg]:size-4">{g.icon}{t("greet.lead")}</div>
+      <div className="text-muted-foreground mb-2 flex items-center gap-2 text-sm [&>svg]:size-4">{g.icon}<span className="first-letter:uppercase">{date ?? t("greet.lead")}</span></div>
       <h1 className="group/name flex flex-wrap items-center gap-x-2 text-3xl font-semibold tracking-tight">
         <span>{t(g.key)}{name ? "," : name === null ? "!" : ""}</span>
         <AnimatePresence mode="wait" initial={false}>
@@ -633,11 +698,15 @@ function WidgetChrome({ editing, onRemove, children }: { editing: boolean; onRem
 
 const WIDGET_META: Record<WidgetId, { label: string; icon: ReactNode }> = {
   "stat-active": { label: "stat.active", icon: <FolderKanban /> },
-  "stat-attention": { label: "stat.attention", icon: <AlertTriangle /> },
+  "stat-doing": { label: "stat.doing", icon: <Activity /> },
   "stat-due": { label: "stat.due", icon: <CalendarClock /> },
   "stat-waiting": { label: "stat.waiting", icon: <Hourglass /> },
   active: { label: "sec.active", icon: <FolderKanban /> },
+  doing: { label: "sec.doing", icon: <Activity /> },
   due: { label: "sec.due", icon: <CalendarClock /> },
+  attention: { label: "sec.attention", icon: <AlertTriangle /> },
+  activity: { label: "sec.activity", icon: <Clock /> },
+  planned: { label: "sec.planned", icon: <Lightbulb /> },
   waiting: { label: "sec.waiting", icon: <Hourglass /> },
   knowledge: { label: "sec.knowledge", icon: <BookOpen /> },
   paused: { label: "sec.paused", icon: <PauseCircle /> },
@@ -760,11 +829,12 @@ export function App() {
   const sidebar = useCollapsed();
   const profile = useProfile();
   const widgets = useGrid();
-  const { view, go } = useView();
+  const { view, id: projectId, section: projectSection, task: taskId, go } = useView();
   /* tab title follows the language; the count of things needing attention shows first, like an inbox */
   useEffect(() => {
+    if (view === "project") return; // the project page names the tab after the project
     const n = data ? data.projects.filter((p) => p.signals.some((x) => x.kind !== "due-soon")).length : 0;
-    document.title = `${n ? `(${n}) ` : ""}${t(view === "settings" ? "nav.settings" : "home.title")} · Forge`;
+    document.title = `${n ? `(${n}) ` : ""}${t(VIEW_TITLE[view])} · Forge`;
   }, [lang, data, view]);
   useEffect(() => { if (view !== "home") setEditing(false); }, [view]);
   const [editing, setEditing] = useState(false);
@@ -782,47 +852,36 @@ export function App() {
   const due = ps.filter((p) => p.deadline && p.signals.some((s) => s.kind === "due-soon" || s.kind === "overdue"));
   const attention = ps.filter((p) => p.signals.some((s) => s.kind !== "due-soon")).length;
   const horizon = data?.limits.deadlineHorizonDays ?? 14;
+  const home = useHomeData(data);
+  const stats = homeStats(home);
 
   function renderWidget(id: WidgetId): ReactNode {
     if (!data) return null;
     switch (id) {
       case "stat-active":
         return <Stat icon={<FolderKanban />} label={t("stat.active")} value={data.summary.active}
-          hint={data.summary.overWip ? t("stat.overWip") : t("stat.ofLimit", { limit: data.limits.wipLimit })} tone={data.summary.overWip ? "warning" : undefined} />;
-      case "stat-attention":
-        return <Stat icon={<AlertTriangle />} label={t("stat.attention")} value={attention} hint={t("stat.attentionHint")} tone={attention ? "warning" : undefined} />;
+          of={data.limits.wipEnabled ? data.limits.wipLimit : undefined}
+          meter={data.limits.wipEnabled ? <CapacityMeter used={data.summary.active} cap={data.limits.wipLimit} /> : undefined}
+          hint={data.summary.overWip ? t("stat.overFocus", { n: data.summary.active - data.limits.wipLimit }) : t("stat.activeHint")}
+          tone={data.summary.overWip ? "warning" : undefined} />;
+      case "stat-doing":
+        return <Stat icon={<Activity />} label={t("stat.doing")} value={stats?.doing ?? "–"} hint={stats && stats.doing ? (stats.doingProjects === 1 ? t("stat.doingOne") : t("stat.doingHint", { n: stats.doingProjects })) : t("stat.doingNone")} />;
       case "stat-due":
-        return <Stat icon={<CalendarClock />} label={t("stat.due")} value={data.summary.dueSoon} hint={t("stat.dueHint", { days: horizon })} />;
+        return <Stat icon={<CalendarClock />} label={t("stat.due")} value={stats?.dates ?? "–"} hint={stats && stats.late ? (stats.late === 1 ? t("stat.lateOne") : t("stat.late", { n: stats.late })) : t("stat.dueHint", { days: horizon })} tone={stats && stats.late ? "warning" : undefined} />;
       case "stat-waiting":
         return <Stat icon={<Hourglass />} label={t("stat.waiting")} value={waiting.length} hint={t("stat.waitingHint")} />;
       case "active":
-        return (
-          <Panel title={t("sec.active")} icon={<FolderKanban />} count={`${active.length}/${data.limits.wipLimit}`}>
-            {active.length === 0 ? (
-              <p className="text-muted-foreground py-6 text-center text-sm">{t("none.projects")}</p>
-            ) : (
-              <LayoutGroup><div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4"><AnimatePresence mode="popLayout">{active.map((p) => <ProjectCard key={p.id} p={p} locale={locale} />)}</AnimatePresence></div></LayoutGroup>
-            )}
-          </Panel>
-        );
+        return <Panel title={t("sec.continue")} icon={<FolderKanban />} count={data.limits.wipEnabled ? `${active.length}/${data.limits.wipLimit}` : active.length}><ContinueWidget home={home} locale={locale} /></Panel>;
+      case "doing":
+        return <Panel title={t("sec.doing")} icon={<Activity />} count={stats?.doing}><DoingWidget home={home} locale={locale} /></Panel>;
       case "due":
-        return (
-          <Panel title={t("sec.due")} icon={<CalendarClock />} count={due.length}>
-            {due.length === 0 ? <p className="text-muted-foreground text-sm">{t("none.due", { days: horizon })}</p> : (
-              <ul className="space-y-2">
-                {due.map((p) => (
-                  <li key={p.id} className="flex items-center gap-3">
-                    <span className="bg-muted w-14 shrink-0 rounded-md py-1 text-center font-mono text-xs">{fmtDate(p.deadline!, locale)}</span>
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium">{p.name}</div>
-                      <div className="text-muted-foreground truncate text-xs">{p.next}</div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-        );
+        return <Panel title={t("sec.due")} icon={<CalendarClock />} count={stats?.dates}><DeadlinesWidget home={home} locale={locale} /></Panel>;
+      case "attention":
+        return <Panel title={t("sec.attention")} icon={<AlertTriangle />} count={home.d?.needs.length}><AttentionWidget home={home} /></Panel>;
+      case "activity":
+        return <Panel title={t("sec.activity")} icon={<Clock />}><ActivityWidget home={home} locale={locale} /></Panel>;
+      case "planned":
+        return <Panel title={t("sec.planned")} icon={<Lightbulb />} count={home.d?.live.filter((p) => p.status === "planned").length}><PlannedWidget home={home} /></Panel>;
       case "waiting":
         return (
           <Panel title={t("sec.waiting")} icon={<Hourglass />} count={waiting.length}>
@@ -874,23 +933,21 @@ export function App() {
       <Sidebar machine={data?.machine.name} live={live} collapsed={sidebar.collapsed} onToggle={sidebar.toggle} view={view} go={go} profile={profile.profile} />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 shrink-0 items-center gap-4 border-b px-6 lg:px-8">
-          <div className="min-w-0">
-            <div className="text-sm font-semibold">{t(view === "settings" ? "nav.settings" : "home.title")}</div>
-            {data && (
-              <div className="text-muted-foreground truncate text-xs">
-                {new Date(data.now).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}
-              </div>
-            )}
-          </div>
-        </header>
-
         <main className="flex-1 overflow-y-auto">
           <AnimatePresence mode="wait" initial={false}>
-          {view === "settings" ? (
-            <motion.div key="settings" className="p-6 lg:p-8" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}>
+          {view === "project" && projectId ? (
+            <motion.div key={`project-${projectId}`} className="p-6 lg:p-8" {...swapMotion}>
+              <ProjectPage id={projectId} section={projectSection} taskId={taskId} onSection={(s) => go("project", projectId, s)} tick={data} locale={locale} onBack={() => go("projects")} />
+            </motion.div>
+          ) : view === "projects" ? (
+            <motion.div key="projects" className="p-6 lg:p-8" {...swapMotion}>
+              <ProjectsPage tick={data} locale={locale} onOpen={(pid) => go("project", pid)} />
+            </motion.div>
+          ) : view === "settings" ? (
+            <motion.div key="settings" className="p-6 lg:p-8" {...swapMotion}>
               <SettingsPage
                 api={profile}
+                machine={data?.machine.name ?? null}
                 preferences={
                   <>
                     <div className="space-y-1.5">
@@ -906,12 +963,13 @@ export function App() {
               />
             </motion.div>
           ) : (
-          <motion.div key="home" className="space-y-6 p-6 lg:p-8" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}>
+          <motion.div key="home" className="space-y-6 p-6 lg:p-8" {...swapMotion}>
             <div className="flex flex-wrap items-end justify-between gap-4">
               <Greeting
                 name={profile.name}
                 onSave={profile.saveName}
                 summary={data ? { active: data.summary.active, attention, due: data.summary.dueSoon } : null}
+                date={data ? new Date(data.now).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" }) : undefined}
               />
               <div className="flex items-center gap-2">
                 <AnimatePresence mode="popLayout" initial={false}>
@@ -957,6 +1015,21 @@ export function App() {
         </main>
       </div>
     </div>
+    {/* every outcome notice (saved, failed, created, undo) shows here, bottom right, never inside the page */}
+    <Toaster
+      position="bottom-right"
+      theme={dark ? "dark" : "light"}
+      offset={20}
+      toastOptions={{
+        classNames: {
+          toast: "!bg-card !text-foreground !border-border !rounded-xl !shadow-lg",
+          description: "!text-muted-foreground",
+          actionButton: "!bg-primary !text-primary-foreground !rounded-md",
+          success: "[&_[data-icon]]:!text-success",
+          error: "[&_[data-icon]]:!text-destructive",
+        },
+      }}
+    />
     </MotionConfig>
   );
 }

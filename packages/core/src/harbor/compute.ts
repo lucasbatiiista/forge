@@ -29,15 +29,17 @@ export interface ComputeInput {
   machine: string;
   now: Date;
   limits?: Limits;
+  /* the Projects screen also lists archived projects; the Home does not */
+  includeArchived?: boolean;
 }
 
-export function computeHarbor({ projects, machine, now, limits = DEFAULT_LIMITS }: ComputeInput): HarborData {
+export function computeHarbor({ projects, machine, now, limits = DEFAULT_LIMITS, includeArchived = false }: ComputeInput): HarborData {
   const views: ProjectView[] = [];
   for (const raw of projects) {
     const r = raw.result;
     const p = r.ok ? r.pulse : r.partial;
     const status = p.status ?? "active";
-    if (status === "archived") continue;
+    if (status === "archived" && !includeArchived) continue;
     const signals: Signal[] = [];
     if (!r.ok) signals.push({ kind: "invalid-pulse", reason: r.reason });
 
@@ -47,7 +49,7 @@ export function computeHarbor({ projects, machine, now, limits = DEFAULT_LIMITS 
       lastSession = { at: p.updated, source: "pulse", days };
       if (status === "active" && days >= limits.coolingDays) signals.push({ kind: "cooling", days });
     }
-    if (p.deadline && /^\d{4}-\d{2}-\d{2}$/.test(p.deadline) && status !== "paused") {
+    if (p.deadline && /^\d{4}-\d{2}-\d{2}$/.test(p.deadline) && status !== "paused" && status !== "archived") {
       const left = calendarDays(now, localDate(p.deadline));
       if (left < 0) signals.push({ kind: "overdue", days: -left });
       else if (left <= limits.deadlineHorizonDays) signals.push({ kind: "due-soon", days: left });
@@ -56,18 +58,17 @@ export function computeHarbor({ projects, machine, now, limits = DEFAULT_LIMITS 
       id: raw.id,
       name: p.name ?? raw.id,
       status,
-      next: p.next ?? "",
+      headline: p.headline ?? "",
       deadline: p.deadline ?? null,
       waitingOn: p.waitingOn ?? null,
-      state: p.state ?? "",
-      openQuestions: p.openQuestions ?? [],
+      summary: p.summary ?? "",
       lastSession,
       signals,
       contributions: {},
     });
   }
 
-  const rank = { active: 0, waiting: 1, paused: 2 } as const;
+  const rank = { active: 0, waiting: 1, planned: 2, paused: 3, archived: 4 } as const;
   const overdue = (v: ProjectView) => v.signals.find((s) => s.kind === "overdue")?.days ?? -1;
   views.sort((a, b) => {
     if (a.status !== b.status) return rank[a.status] - rank[b.status];
@@ -90,7 +91,7 @@ export function computeHarbor({ projects, machine, now, limits = DEFAULT_LIMITS 
     limits,
     summary: {
       active,
-      overWip: active > limits.wipLimit,
+      overWip: limits.wipEnabled !== false && active > limits.wipLimit, // absent means on (the D184 default)
       dueSoon: views.filter((v) => v.signals.some((s) => s.kind === "due-soon" || s.kind === "overdue")).length,
       cooling: has("cooling"),
       invalid: has("invalid-pulse"),

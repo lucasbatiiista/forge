@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { computeHarbor } from "../src/harbor/compute.ts";
 import { readMachineName, readProjects } from "../src/harbor/home.ts";
-import { parsePulse } from "../src/harbor/pulse.ts";
+import { parsePulse, renderPulse } from "../src/harbor/pulse.ts";
 import { renderTerminal } from "../src/harbor/terminal.ts";
 import "../src/messages.ts";
 
@@ -31,8 +31,7 @@ describe("pulse", () => {
   test("frontmatter and sections", () => {
     const p = byId("spanish-b2");
     expect(p.name).toBe("Spanish B2");
-    expect(p.state).toContain("speaking is the weak skill");
-    expect(p.openQuestions).toEqual(["Online or at the language school?"]);
+    expect(p.summary).toContain("speaking is the weak skill");
   });
   test("C5: an invalid pulse shows with the reason, the others are unaffected", () => {
     const d = harbor();
@@ -40,10 +39,21 @@ describe("pulse", () => {
     expect(d.summary.invalid).toBe(1);
     expect(byId("finannze", d).signals).toEqual([]);
   });
-  test("an active project needs a next step; a waiting one needs waiting_on", () => {
-    expect(parsePulse("---\nname: A\nstatus: active\n---\n").ok).toBe(false);
-    expect(parsePulse("---\nname: A\nstatus: waiting\nnext: x\n---\n").ok).toBe(false);
+  test("a waiting project needs waiting_on; an active one needs nothing else", () => {
+    expect(parsePulse("---\nname: A\nstatus: active\n---\n").ok).toBe(true);
+    expect(parsePulse("---\nname: A\nstatus: waiting\nheadline: x\n---\n").ok).toBe(false);
     expect(parsePulse("no frontmatter").ok).toBe(false);
+  });
+  test("older files: next reads as the headline, ## State as the summary, converted on save", () => {
+    const old = "---\nname: A\nstatus: active\nnext: do x\n---\n\n## State\nhalf done\n";
+    const r = parsePulse(old);
+    expect(r.ok && r.pulse.headline).toBe("do x");
+    expect(r.ok && r.pulse.summary).toBe("half done");
+    const saved = renderPulse(old, { deadline: "2027-01-01" }, { updated: "2026-12-21T10:00:00-03:00", machine: "m" });
+    expect(saved).not.toContain("next:");
+    expect(saved).not.toContain("## State");
+    expect(saved).toContain('headline: "do x"');
+    expect(saved).toContain("## Summary\nhalf done");
   });
 });
 

@@ -1,8 +1,10 @@
 /* Reading $FORGE_HOME (D191): each projects/<id>/pulse.md and local/machine.toml. */
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 import { parsePulse, type PulseResult } from "./pulse.ts";
+import { tasksSignature } from "./tasks.ts";
+import { writeTomlSection } from "../profile/profile.ts";
 
 export function forgeHome(env: Record<string, string | undefined> = process.env): string {
   return env.FORGE_HOME && env.FORGE_HOME.trim() !== "" ? env.FORGE_HOME : join(homedir(), ".forge");
@@ -27,6 +29,18 @@ export function readMachineName(home: string): string {
   } catch {
     return hostname();
   }
+}
+
+/* `[machine] name` in local/machine.toml (never synced): how this machine is named in the pulses, the sidebar and
+   the claim. Empty removes it, and the hostname is used again. */
+export const MACHINE_NAME_MAX = 40;
+export function writeMachineName(home: string, name: string): string {
+  const clean = name.trim();
+  if (clean.length > MACHINE_NAME_MAX || /[\n\r]/.test(clean)) throw new Error(`the machine name takes up to ${MACHINE_NAME_MAX} characters, on one line`);
+  const file = join(home, "local", "machine.toml");
+  mkdirSync(join(home, "local"), { recursive: true });
+  writeTomlSection(file, "machine", clean ? `name = ${JSON.stringify(clean)}` : "");
+  return readMachineName(home);
 }
 
 export function readProjects(home: string): RawProject[] {
@@ -58,6 +72,12 @@ export function homeSignature(home: string): string {
     for (const id of readdirSync(dir).sort()) {
       const file = join(dir, id, "pulse.md");
       if (existsSync(file)) parts.push(`${id}:${statSync(file).mtimeMs}`);
+      for (const f of ["image.webp", "project.yaml", "config.yaml"]) {
+        const extra = join(dir, id, f);
+        if (existsSync(extra)) parts.push(`${id}/${f}:${statSync(extra).mtimeMs}`);
+      }
+      const tasks = tasksSignature(join(dir, id));
+      if (tasks) parts.push(`${id}/tasks:${tasks}`);
     }
   }
   return parts.join("|");

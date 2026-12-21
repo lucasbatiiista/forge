@@ -2,10 +2,10 @@
 schema: 1
 name: Finannze
 status: active
-next: review slice 2 of unit 0012
+headline: "Unit 0012 halfway: slice 2 done, slice 3 in progress"
 updated: 2026-12-18T21:00:00-03:00
 machine: work laptop
 ---
 
-## State
+## Summary
 Unit 0012: slice 1 merged, slice 2 done, slice 3 in progress.

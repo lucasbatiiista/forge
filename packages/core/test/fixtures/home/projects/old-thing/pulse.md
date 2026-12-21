@@ -2,5 +2,5 @@
 schema: 1
 name: Old thing
 status: archived
-next: nothing
+headline: "Dropped, nothing left to do"
 ---

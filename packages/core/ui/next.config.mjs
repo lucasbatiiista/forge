@@ -18,6 +18,8 @@ export default {
       { source: "/projects/:id/settings", destination: "/projects" },
       { source: "/projects/:id/tasks", destination: "/projects" },
       { source: "/projects/:id/tasks/:task", destination: "/projects" },
+      { source: "/projects/:id/notes", destination: "/projects" },
+      { source: "/projects/:id/notes/:path*", destination: "/projects" },
     ],
   }),
 };

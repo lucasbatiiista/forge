@@ -1,6 +1,6 @@
-/* Harbor computed when read (D179, D184): groups, order, signals and summary. The clock is injected. */
+/* The Home computed when read (D179, D184): groups, order, signals and summary. The clock is injected. */
 import type { RawProject } from "./home.ts";
-import { DEFAULT_LIMITS, type HarborData, type Limits, type ProjectView, type Signal } from "./types.ts";
+import { DEFAULT_LIMITS, type HomeData, type Limits, type ProjectView, type Signal } from "./types.ts";
 
 const DAY = 86_400_000;
 
@@ -33,7 +33,7 @@ export interface ComputeInput {
   includeArchived?: boolean;
 }
 
-export function computeHarbor({ projects, machine, now, limits = DEFAULT_LIMITS, includeArchived = false }: ComputeInput): HarborData {
+export function computeHome({ projects, machine, now, limits = DEFAULT_LIMITS, includeArchived = false }: ComputeInput): HomeData {
   const views: ProjectView[] = [];
   for (const raw of projects) {
     const r = raw.result;

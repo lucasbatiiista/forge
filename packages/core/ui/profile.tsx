@@ -1,6 +1,8 @@
 "use client";
 /* The dev's profile: name, focus limits and photo. Name and limits live in ~/.forge/config.toml ([user], [limits]),
    the photo in ~/.forge/avatar.webp; all of it syncs with the home. */
+import { AreasSettings } from "./areas";
+import { Swap } from "./swap";
 import { t } from "@forge/shared";
 import { Check, ImageUp, Loader2, Minus, Plus, Trash2 } from "lucide-react";
 import type { Area } from "react-easy-crop";
@@ -10,7 +12,7 @@ import { LlmSettings } from "./llm-settings";
 import { SyncSettings } from "./sync";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import type { Limits } from "../src/harbor/types.ts";
+import type { Limits } from "../src/projects/types.ts";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -118,7 +120,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
-function Stepper({ value, range, onChange, unit }: { value: number; range: readonly [number, number]; onChange: (v: number) => void; unit?: string }) {
+export function Stepper({ value, range, onChange, unit }: { value: number; range: readonly [number, number]; onChange: (v: number) => void; unit?: string }) {
   const clamp = (v: number) => Math.min(range[1], Math.max(range[0], v));
   return (
     <div className="flex items-center gap-2">
@@ -140,7 +142,7 @@ function Stepper({ value, range, onChange, unit }: { value: number; range: reado
   );
 }
 
-function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button
       type="button"
@@ -205,8 +207,15 @@ function MachineSettings() {
   );
 }
 
+type SettingsTab = "profile" | "areas" | "general";
+const readTab = (): SettingsTab => { const v = typeof window === "undefined" ? null : new URLSearchParams(location.search).get("tab"); return v === "areas" || v === "general" ? v : "profile"; };
+
 export function SettingsPage({ api, preferences, machine }: { api: ProfileApi; preferences: ReactNode; machine?: string | null }) {
   const p = api.profile;
+  /* the tab lives in the address (?tab=areas), so reload, back and "Manage areas" land on it */
+  const [tab, setTabState] = useState<SettingsTab>(readTab);
+  useEffect(() => { const on = () => setTabState(readTab()); window.addEventListener("popstate", on); return () => window.removeEventListener("popstate", on); }, []);
+  const setTab = (k: SettingsTab) => { history.replaceState(null, "", k === "profile" ? "/settings" : `/settings?tab=${k}`); setTabState(k); };
   const [name, setName] = useState("");
   const [limits, setLimits] = useState<Limits | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -243,7 +252,6 @@ export function SettingsPage({ api, preferences, machine }: { api: ProfileApi; p
   };
 
   const cleanName = name.trim().replace(/\s+/g, " ");
-  const limitsDirty = JSON.stringify(limits) !== savedLimits;
 
   return (
     <div className="space-y-6">
@@ -252,6 +260,21 @@ export function SettingsPage({ api, preferences, machine }: { api: ProfileApi; p
         <p className="text-muted-foreground mt-1 text-sm">{t("set.lead")}</p>
       </div>
 
+      <div role="tablist" className="flex gap-1 border-b">
+        {(["profile", "areas", "general"] as const).map((k) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={cn("relative inline-flex cursor-pointer items-center px-3 pt-1 pb-2.5 text-sm transition-colors", tab === k ? "text-foreground font-medium" : "text-muted-foreground hover:text-foreground")}>
+            {t(`set.tab.${k}`)}
+            {tab === k && <motion.span layoutId="settings-tab" className="bg-primary absolute inset-x-1 -bottom-px h-0.5 rounded-full" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
+          </button>
+        ))}
+      </div>
+
+      {/* Profile: who you are, and how the page looks for you. Areas: each area's identity and focus.
+          General: what holds for the whole Forge (this machine, the AI model, sync). */}
+      <Swap id={tab} className="space-y-6">
+        {tab === "profile" ? (
+          <>
       <Section
         title={t("set.profile")}
         description={t("set.profileDesc")}
@@ -308,51 +331,20 @@ export function SettingsPage({ api, preferences, machine }: { api: ProfileApi; p
         </Field>
       </Section>
 
-      <MachineSettings />
-
-      <Section
-        title={t("set.focus")}
-        description={t("set.focusDesc")}
-        footer={
-          <SaveBar
-            dirty={limitsDirty}
-            onDiscard={() => setLimits(p.limits)}
-            onSave={async () => {
-              await api.save({ limits });
-            }}
-          />
-        }
-      >
-        <div className="space-y-3">
-          {/* the switch ends on the column's right edge, where the inputs end */}
-          <div className="flex items-start justify-between gap-6">
-            <div>
-              <div className="text-sm font-medium">{t("set.wip")}</div>
-              <div className="text-muted-foreground text-xs">{t("set.wipHint")}</div>
-            </div>
-            <Switch checked={limits.wipEnabled} label={t("set.wip")} onChange={(v) => setLimits({ ...limits, wipEnabled: v })} />
-          </div>
-          <AnimatePresence initial={false}>
-            {limits.wipEnabled && (
-              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                <Stepper value={limits.wipLimit} range={range.wipLimit} unit={t("set.projects")} onChange={(v) => setLimits({ ...limits, wipLimit: v })} />
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-        <Field label={t("set.cooling")} hint={t("set.coolingHint")}>
-          <Stepper value={limits.coolingDays} range={range.coolingDays} unit={t("set.days")} onChange={(v) => setLimits({ ...limits, coolingDays: v })} />
-        </Field>
-        <Field label={t("set.horizon")} hint={t("set.horizonHint")}>
-          <Stepper value={limits.deadlineHorizonDays} range={range.deadlineHorizonDays} unit={t("set.days")} onChange={(v) => setLimits({ ...limits, deadlineHorizonDays: v })} />
-        </Field>
-      </Section>
-
-      <LlmSettings machine={machine ?? null} />
-      <SyncSettings />
-      <Section title={t("set.prefs")} description={t("set.prefsDesc")}>
-        {preferences}
-      </Section>
+            <Section title={t("set.prefs")} description={t("set.prefsDesc")}>
+              {preferences}
+            </Section>
+          </>
+        ) : tab === "areas" ? (
+          <AreasSettings range={range} />
+        ) : (
+          <>
+            <MachineSettings />
+            <LlmSettings machine={machine ?? null} />
+            <SyncSettings />
+          </>
+        )}
+      </Swap>
     </div>
   );
 }

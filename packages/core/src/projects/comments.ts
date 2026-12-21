@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readMachineName } from "./home.ts";
+import { isLoose, looseRoot } from "./areas.ts";
 import { ProjectError, isoNow, pulseFile } from "./projects.ts";
 import { readUserName } from "../profile/profile.ts";
 
@@ -16,9 +17,9 @@ const COMMENT_RE = /^c[a-z0-9]{4,32}$/;
 const BODY_MAX = 20_000;
 
 function commentsDir(home: string, id: string, tid: string): string {
-  if (!existsSync(pulseFile(home, id))) throw new ProjectError("not-found", `no project "${id}"`);
+  if (!isLoose(id) && !existsSync(pulseFile(home, id))) throw new ProjectError("not-found", `no project "${id}"`);
   if (!TASK_RE.test(tid)) throw new ProjectError("not-found", `no task "${tid}"`);
-  return join(home, "projects", id, "tasks", "comments", tid);
+  return join(isLoose(id) ? looseRoot(home, id) : join(home, "projects", id), "tasks", "comments", tid);
 }
 function commentFile(dir: string, cid: string): string {
   if (!COMMENT_RE.test(cid)) throw new ProjectError("not-found", `no comment "${cid}"`);
@@ -66,7 +67,8 @@ export function commentCount(projectDir: string, tid: string): number {
 /* an id and a date are accepted only to restore a comment just deleted (Undo) */
 export function addComment(home: string, id: string, tid: string, input: { body?: unknown; id?: unknown; created?: unknown; author?: unknown; machine?: unknown }): Comment {
   const dir = commentsDir(home, id, tid);
-  if (!existsSync(join(home, "projects", id, "tasks", `${tid}.md`))) throw new ProjectError("not-found", `no task "${tid}"`);
+  const taskPath = join(isLoose(id) ? looseRoot(home, id) : join(home, "projects", id), "tasks", `${tid}.md`);
+  if (!existsSync(taskPath)) throw new ProjectError("not-found", `no task "${tid}"`);
   const restore = typeof input.id === "string" && COMMENT_RE.test(input.id) && !existsSync(join(dir, `${input.id}.md`));
   const str = (v: unknown, d: string) => (restore && typeof v === "string" && v ? v : d);
   const c: Comment = { id: restore ? (input.id as string) : newCommentId(), author: str(input.author, readUserName(home) ?? ""), machine: str(input.machine, readMachineName(home)), created: str(input.created, isoNow()), edited: null, body: cleanBody(input.body) };

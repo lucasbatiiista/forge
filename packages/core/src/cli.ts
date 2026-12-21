@@ -1,10 +1,10 @@
 #!/usr/bin/env bun
-/* forge (core). Phase 0 · Harbor slice 1: forge, forge harbor [--json], forge ui [--port n]. */
+/* forge (core). Phase 0 · Home slice 1: forge, forge home [--json], forge ui [--port n]. */
 import { EXIT, fail, ok, t } from "@forge/shared";
 import "./messages.ts";
-import { forgeHome, loadHarbor } from "./harbor/index.ts";
-import { HomeError } from "./harbor/home.ts";
-import { renderTerminal } from "./harbor/terminal.ts";
+import { forgeHome, loadHome } from "./projects/index.ts";
+import { HomeError } from "./projects/home.ts";
+import { renderTerminal } from "./projects/terminal.ts";
 import pkg from "../package.json" with { type: "json" };
 
 const DEFAULT_PORT = 5170;
@@ -25,13 +25,13 @@ function envError(json: boolean, code: string, message: string, hint: string): n
   process.exit(EXIT.env);
 }
 
-function harbor(args: string[], bare: boolean) {
+function showHome(args: string[], bare: boolean) {
   const json = args.includes("--json");
   for (const a of args) if (a !== "--json") usage(json, "UNKNOWN_FLAG", t("err.unknownFlag", { flag: a }));
   const home = forgeHome();
   let data;
   try {
-    data = loadHarbor(home);
+    data = loadHome(home);
   } catch (e) {
     if (e instanceof HomeError) envError(json, "HOME_UNREADABLE", `${t("err.home")}: ${e.message}`, t("err.homeHint"));
     throw e;
@@ -66,13 +66,13 @@ async function ui(args: string[]) {
 const [cmd, ...rest] = process.argv.slice(2);
 switch (cmd) {
   case undefined:
-    harbor([], true);
+    showHome([], true);
     break;
-  case "harbor":
-    harbor(rest, false);
+  case "home":
+    showHome(rest, false);
     break;
   case "--json":
-    harbor(["--json", ...rest], false);
+    showHome(["--json", ...rest], false);
     break;
   case "ui":
     await ui(rest);

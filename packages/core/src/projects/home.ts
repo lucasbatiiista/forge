@@ -4,7 +4,9 @@ import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 import { parsePulse, type PulseResult } from "./pulse.ts";
 import { tasksSignature } from "./tasks.ts";
+import { notesSignature } from "./notes.ts";
 import { writeTomlSection } from "../profile/profile.ts";
+import { looseIds, looseRoot } from "./areas.ts";
 
 export function forgeHome(env: Record<string, string | undefined> = process.env): string {
   return env.FORGE_HOME && env.FORGE_HOME.trim() !== "" ? env.FORGE_HOME : join(homedir(), ".forge");
@@ -62,7 +64,7 @@ export function readProjects(home: string): RawProject[] {
   return out;
 }
 
-/* A cheap signature of everything Harbor reads, for live updates (the UI server polls it). */
+/* A cheap signature of everything the Home reads, for live updates (the UI server polls it). */
 export function homeSignature(home: string): string {
   const parts: string[] = [];
   const machine = join(home, "local", "machine.toml");
@@ -78,7 +80,18 @@ export function homeSignature(home: string): string {
       }
       const tasks = tasksSignature(join(dir, id));
       if (tasks) parts.push(`${id}/tasks:${tasks}`);
+      const notes = notesSignature(join(dir, id));
+      if (notes) parts.push(`${id}/notes:${notes}`);
     }
   }
+  for (const id of looseIds(home)) {
+    const root = looseRoot(home, id);
+    const tasks = tasksSignature(root);
+    if (tasks) parts.push(`${id}/tasks:${tasks}`);
+    const notes = notesSignature(root);
+    if (notes) parts.push(`${id}/notes:${notes}`);
+  }
+  const cfg = join(home, "config.toml"); // the areas list
+  if (existsSync(cfg)) parts.push(`c:${statSync(cfg).mtimeMs}`);
   return parts.join("|");
 }

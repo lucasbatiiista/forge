@@ -3,6 +3,7 @@
    but it reads and writes plain markdown (the file stays the source of truth). Tiptap + its markdown extension.
    onChange fires only on the user's own edits: opening a text never rewrites it. */
 import { t } from "@forge/shared";
+import Image from "@tiptap/extension-image";
 import { TableKit } from "@tiptap/extension-table";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Placeholder } from "@tiptap/extensions";
@@ -11,15 +12,23 @@ import { type Editor, EditorContent, useEditor, useEditorState } from "@tiptap/r
 import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
 import {
-  Bold, Code, CodeSquare, Heading2, Heading3, Italic, Link2, List, ListChecks, ListOrdered, Minus, Quote, Strikethrough, Table, Unlink,
+  Bold, Code, CodeSquare, Heading2, Heading3, ImagePlus, Italic, Link2, List, ListChecks, ListOrdered, Minus, Quote, Strikethrough, Table, Unlink,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+
+/* onImage: where pasted, dropped or picked images go (notes); it returns the address the editor shows */
+export type ImageUpload = (file: File) => Promise<string>;
 
 /* readOnly: shows the text formatted, without the toolbar; ticking a checklist item still works and calls onChange
    (the task page saves it at once). onSubmit: Ctrl/Cmd+Enter (comments). */
-export function RichEditor({ value, onChange, placeholder, className, autoFocus, readOnly, compact, onSubmit }: { value: string; onChange?: (md: string) => void; placeholder?: string; className?: string; autoFocus?: boolean; readOnly?: boolean; compact?: boolean; onSubmit?: () => void }) {
+/* page: a full pane of writing (notes): the toolbar across the top, a centered sheet that scrolls under it with `header`
+   (the title) above the text; a click anywhere on the sheet puts the cursor in the text */
+export function RichEditor({ value, onChange, placeholder, className, autoFocus, readOnly, compact, page, header, onSubmit, onImage }: { value: string; onChange?: (md: string) => void; placeholder?: string; className?: string; autoFocus?: boolean; readOnly?: boolean; compact?: boolean; page?: boolean; header?: ReactNode; onSubmit?: () => void; onImage?: ImageUpload }) {
+  const upload = useRef(onImage);
+  upload.current = onImage;
   const submit = useRef(onSubmit);
   submit.current = onSubmit;
   const change = useRef(onChange);
@@ -43,6 +52,7 @@ export function RichEditor({ value, onChange, placeholder, className, autoFocus,
         return true;
       } }),
       TableKit,
+      Image.configure({ inline: false, allowBase64: false }),
       Placeholder.configure({ placeholder: placeholder ?? "" }),
       Markdown,
     ],
@@ -50,8 +60,24 @@ export function RichEditor({ value, onChange, placeholder, className, autoFocus,
     contentType: "markdown",
     onUpdate: ({ editor: e }) => change.current?.(e.getMarkdown()),
     editorProps: {
-      attributes: { class: cn("forge-prose outline-none", readOnly ? "" : compact ? "min-h-16 px-3.5 py-2.5" : "min-h-32 px-3.5 py-3") },
+      attributes: { class: cn("forge-prose outline-none", readOnly ? "" : page ? "min-h-40 pb-24" : compact ? "min-h-16 px-3.5 py-2.5" : "min-h-32 px-3.5 py-3") },
       handleKeyDown: (_v, ev) => { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey) && submit.current) { submit.current(); return true; } return false; },
+      /* images pasted or dropped go up first, then into the text where they landed */
+      handlePaste: (view, ev) => {
+        const files = imageFiles(ev.clipboardData?.files);
+        if (!files.length || !upload.current || !self.current) return false;
+        ev.preventDefault();
+        insertImages(self.current, files, view.state.selection.from, upload.current);
+        return true;
+      },
+      handleDrop: (view, ev, _slice, moved) => {
+        const files = imageFiles((ev as DragEvent).dataTransfer?.files);
+        if (moved || !files.length || !upload.current || !self.current) return false;
+        ev.preventDefault();
+        const at = view.posAtCoords({ left: (ev as DragEvent).clientX, top: (ev as DragEvent).clientY })?.pos ?? view.state.selection.from;
+        insertImages(self.current, files, at, upload.current);
+        return true;
+      },
     },
   });
   self.current = editor;
@@ -62,9 +88,26 @@ export function RichEditor({ value, onChange, placeholder, className, autoFocus,
   /* the same instance can switch modes (React reuses it in place): editable follows readOnly */
   useEffect(() => { if (editor && editor.isEditable === !!readOnly) editor.setEditable(!readOnly, false); }, [editor, readOnly]);
   if (readOnly) return <EditorContent editor={editor} className={className} />;
+  if (page) return (
+    <div className={cn("flex min-h-0 flex-col", className)}>
+      {editor && <div className="[&>div]:bg-muted/20 shrink-0 [&>div]:px-3 [&>div]:py-1.5"><Toolbar editor={editor} onImage={onImage} /></div>}
+      {editor && <SelectionMenu editor={editor} />}
+      <div className="min-h-0 flex-1 cursor-text overflow-y-auto"
+        onMouseDown={(e) => {
+          /* the empty part of the sheet: the cursor goes to the end of the text */
+          if (!editor || (e.target as HTMLElement).closest(".ProseMirror, input, button, textarea")) return;
+          e.preventDefault(); editor.chain().focus("end").run();
+        }}>
+        <div className="w-full px-8 pt-8 pb-12">
+          {header}
+          <EditorContent editor={editor} />
+        </div>
+      </div>
+    </div>
+  );
   return (
     <div className={cn("bg-background focus-within:ring-ring/40 focus-within:border-ring overflow-hidden rounded-lg border focus-within:ring-3", className)}>
-      {editor && (compact ? <CompactToolbar editor={editor} /> : <Toolbar editor={editor} />)}
+      {editor && (compact ? <CompactToolbar editor={editor} onImage={onImage} /> : <Toolbar editor={editor} onImage={onImage} />)}
       {editor && <SelectionMenu editor={editor} />}
       <EditorContent editor={editor} />
     </div>
@@ -83,16 +126,17 @@ function Btn({ on, active, label, children, disabled }: { on: () => void; active
 const Sep = () => <span className="bg-border mx-1 h-4 w-px" />;
 
 /* comments: the toolbar shows only while you write */
-function CompactToolbar({ editor }: { editor: Editor }) {
+function CompactToolbar({ editor, onImage }: { editor: Editor; onImage?: ImageUpload }) {
   const show = useEditorState({ editor, selector: ({ editor: e }) => e.isFocused || !e.isEmpty });
   return (
     <AnimatePresence initial={false}>
-      {show && <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.15 }} className="overflow-hidden"><Toolbar editor={editor} /></motion.div>}
+      {show && <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.15 }} className="overflow-hidden"><Toolbar editor={editor} onImage={onImage} /></motion.div>}
     </AnimatePresence>
   );
 }
 
-function Toolbar({ editor }: { editor: Editor }) {
+function Toolbar({ editor, onImage }: { editor: Editor; onImage?: ImageUpload }) {
+  const pick = useRef<HTMLInputElement>(null);
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -121,6 +165,11 @@ function Toolbar({ editor }: { editor: Editor }) {
       <Btn label={t("ed.codeBlock")} active={s.block} on={() => c().toggleCodeBlock().run()}><CodeSquare /></Btn>
       <Btn label={t("ed.table")} active={s.table} on={() => (s.table ? c().deleteTable().run() : c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}><Table /></Btn>
       <Btn label={t("ed.rule")} on={() => c().setHorizontalRule().run()}><Minus /></Btn>
+      {onImage && <>
+        <Btn label={t("ed.image")} on={() => pick.current?.click()}><ImagePlus /></Btn>
+        <input ref={pick} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden
+          onChange={(e) => { const files = imageFiles(e.target.files); e.target.value = ""; if (files.length) insertImages(editor, files, editor.state.selection.from, onImage); }} />
+      </>}
     </div>
   );
 }
@@ -165,4 +214,18 @@ function SelectionMenu({ editor }: { editor: Editor }) {
       <LinkButton editor={editor} active={s.link} />
     </BubbleMenu>
   );
+}
+
+const imageFiles = (list: FileList | null | undefined): File[] => [...(list ?? [])].filter((f) => /^image\/(png|jpeg|webp|gif)$/.test(f.type));
+
+async function insertImages(editor: Editor, files: File[], at: number, upload: ImageUpload) {
+  let pos = at;
+  for (const file of files) {
+    try {
+      const src = await upload(file);
+      const alt = file.name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").trim();
+      editor.chain().focus().insertContentAt(Math.min(pos, editor.state.doc.content.size), { type: "image", attrs: { src, alt } }).run();
+      pos = editor.state.selection.to;
+    } catch (e) { toast.error(t("ed.imageFailed", { why: (e as Error).message })); }
+  }
 }

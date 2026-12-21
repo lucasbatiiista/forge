@@ -1,37 +1,39 @@
 "use client";
-/* Projects: see and manage every project (FL-HARBOR-02, D181, D184). Status changes are clicks (`forge project
+/* Projects: see and manage every project (FL-HOME-02, D181, D184). Status changes are clicks (`forge project
    pause|activate|archive`); the text of the pulse is edited on the project page. WIP is soft: activating past the limit
    asks which project to pause, and never blocks. Nothing is deleted: archive, and restore from Archived. */
 import { DatePicker } from "@/components/ui/date-picker";
 import { t } from "@forge/shared";
 import {
-  ArrowLeft, Check, ChevronDown, GripVertical, ArrowRight, Undo2, CalendarClock, ChevronRight, Clock, FolderKanban, HelpCircle, Hourglass, ImageUp, Loader2, Pause, Plus, RefreshCw, Settings, Sparkles, Trash2, GitBranch, ListChecks,
+  ArrowLeft, Check, ChevronDown, GripVertical, ArrowRight, Undo2, CalendarClock, ChevronRight, Clock, FolderKanban, HelpCircle, Hourglass, ImageUp, Inbox, Loader2, Pause, Plus, RefreshCw, Settings, Sparkles, Trash2, GitBranch, ListChecks,
 } from "lucide-react";
 import { toast } from "sonner";
 import { CropDialog, cropToWebp } from "./crop";
 import { AnimatePresence, motion } from "motion/react";
 import { RootCrumbs } from "./crumbs";
+import { NotesView } from "./notes";
 import { Swap, swapMotion } from "./swap";
-import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { DndContext, DragOverlay, KeyboardSensor, MeasuringStrategy, PointerSensor, closestCenter, pointerWithin, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type Modifier } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { Limits, ProjectView, Status } from "../src/harbor/types.ts";
+import type { Limits, ProjectView, Status } from "../src/projects/types.ts";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { SignalBadge, type ProjectSection } from "./App";
 import { DESCRIPTION_SHORT, ProjectSettings } from "./project-settings";
-import { TaskModal, TaskPage } from "./task-page";
+import { TaskPage } from "./task-page";
 import { TasksView } from "./tasks";
 import { ProjectOverview, type Draft } from "./overview";
 import { plain } from "./md";
+import { ALL_AREAS, AreaSelect, areaName, isLoose, looseId, useAreas } from "./areas";
 
-export type Project = ProjectView & { mtime: number; updated: string | null; machine: string | null; image: number | null; description: string; repoCount: number; tasksOpen: number; tasksDone: number };
+export type Project = ProjectView & { area?: string; mtime: number; updated: string | null; machine: string | null; image: number | null; description: string; repoCount: number; tasksOpen: number; tasksDone: number };
 type Patch = Partial<{ name: string; status: Status; headline: string; deadline: string | null; waitingOn: string | null; summary: string }>;
 type Fail = { code: string; message: string };
 
 const TABS: Status[] = ["active", "waiting", "planned", "paused", "archived"];
-const STATUS_DOT: Record<Status, string> = { active: "bg-success", waiting: "bg-info", planned: "bg-primary/40", paused: "bg-muted-foreground/50", archived: "bg-muted-foreground/25" };
+export const STATUS_DOT: Record<Status, string> = { active: "bg-success", waiting: "bg-info", planned: "bg-primary/40", paused: "bg-muted-foreground/50", archived: "bg-muted-foreground/25" };
 
 async function call(url: string, method: string, body?: unknown) {
   const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -44,12 +46,19 @@ async function call(url: string, method: string, body?: unknown) {
 function reason(e: unknown): string {
   const f = e as Fail;
   if (f?.code === "stale") return t("prj.stale");
+  const exists = /^a project with id "(.*)" already exists$/.exec(f?.message ?? "");
+  if (exists) return t("ps.err.idExists", { v: exists[1]! });
+  if (/^id must use lowercase/.test(f?.message ?? "")) return t("ps.err.idFormat");
   const map: Record<string, string> = {
     "a waiting project needs waiting_on": "prj.needWaiting",
     "the project needs a name": "prj.needName",
   };
   return map[f?.message] ? t(map[f.message]!) : (f?.message ?? t("prj.failed"));
 }
+
+const ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const slugify = (name: string) =>
+  name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
 
 /* the same rules the server applies, checked before sending */
 function check(p: { name?: string; status?: Status; waitingOn?: string | null }): string | null {
@@ -58,8 +67,18 @@ function check(p: { name?: string; status?: Status; waitingOn?: string | null })
   return null;
 }
 
+/* `projects` are the area chosen in the sidebar (all of them in "All areas"); `all` is every project, for lookups by
+   id. In one area, `limits.wipLimit` is that area's own focus limit when it has one. */
 export function useProjects(tick: unknown) {
-  const [data, setData] = useState<{ projects: Project[]; limits: Limits; now: string; order: string[] } | null>(null);
+  const [raw, setData] = useState<{ projects: Project[]; limits: Limits; now: string; order: string[] } | null>(null);
+  const ar = useAreas();
+  const data = (() => {
+    if (!raw) return null;
+    const cur = ar.current;
+    if (!ar.ready || cur === ALL_AREAS) return { ...raw, all: raw.projects };
+    const focus = ar.byId(cur)?.focus;
+    return { ...raw, all: raw.projects, projects: raw.projects.filter((p) => ar.areaOf(p) === cur), limits: focus ?? raw.limits };
+  })();
   const load = () => call("/api/projects", "GET").then(setData).catch(() => {});
   /* the Home's live data changes whenever a pulse changes: reload with it; config.toml (the order) too */
   useEffect(() => { load(); }, [tick]);
@@ -137,7 +156,36 @@ const TINTS = ["bg-primary/15 text-primary", "bg-success/15 text-success", "bg-w
 const tintFor = (id: string) => TINTS[[...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % TINTS.length]!;
 const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?";
 
+/* tasks and notes without a project: one pseudo-project per area (`_<area>`), named "No project" (with the area's
+   name when the page shows several areas) */
+export const isGeneral = isLoose;
+export function generalProject(area = "personal", areaLabel?: string): Project {
+  return {
+    id: looseId(area), area, name: areaLabel ? t("scope.noneIn", { area: areaLabel }) : t("scope.none"), status: "active", headline: "", deadline: null, waitingOn: null,
+    summary: "", lastSession: null, signals: [], contributions: {},
+    mtime: 0, updated: null, machine: null, image: null, description: "", repoCount: 0, tasksOpen: 0, tasksDone: 0,
+  };
+}
+
+/* the loose scopes on screen: the chosen area's, or one per area in "All areas" (the target area first) */
+export function useLooseProjects(): Project[] {
+  const ar = useAreas();
+  const ids = ar.ready ? ar.visibleLoose : ["personal"];
+  const order = ids.includes(ar.target) ? [ar.target, ...ids.filter((i) => i !== ar.target)] : ids;
+  const label = ar.current === ALL_AREAS && ar.many;
+  const key = `${order.join(",")}|${label}|${t("scope.none")}|${order.map((a) => areaName(ar.byId(a))).join(",")}`;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => order.map((a) => generalProject(a, label ? areaName(ar.byId(a)) : undefined)), [key]);
+}
+
 export function ProjectImage({ p, className }: { p: Pick<Project, "id" | "name" | "image">; className?: string }) {
+  if (isLoose(p.id)) {
+    return (
+      <span className={cn("bg-muted text-muted-foreground relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[22%] select-none", className)}>
+        <Inbox className="size-[58%]" />
+      </span>
+    );
+  }
   return (
     <span className={cn("relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[22%] font-semibold select-none", !p.image && tintFor(p.id), className)}>
       {p.image ? <img src={`/api/projects/${p.id}/image?v=${p.image}`} alt="" className="size-full object-cover" /> : initialsOf(p.name)}
@@ -236,19 +284,27 @@ function WipDialog({ target, active, limit, onPause, onAnyway, onCancel }: {
 
 /* ---------- new project ---------- */
 
-function NewProjectDialog({ onCancel, onCreate }: { onCancel: () => void; onCreate: (p: { name: string; status: Status; deadline: string | null; description: string }) => Promise<void> }) {
+function NewProjectDialog({ onCancel, onCreate }: { onCancel: () => void; onCreate: (p: { id?: string; name: string; status: Status; deadline: string | null; description: string; area?: string }) => Promise<void> }) {
+  const ar = useAreas();
+  const [area, setArea] = useState(ar.target);
   const [name, setName] = useState("");
+  const [customId, setCustomId] = useState<string | null>(null);
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState<"active" | "planned">("active");
   const [deadline, setDeadline] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const uid = useId();
+  const derivedId = slugify(name);
+  const idValue = customId ?? derivedId;
   const submit = async () => {
-    const err = check({ name, status }) ?? (description.trim() ? null : t("prj.needDescription"));
+    const cleanId = idValue.trim().toLowerCase();
+    const err = check({ name, status })
+      ?? (customId !== null && !ID_RE.test(cleanId) ? t("ps.err.idFormat") : null)
+      ?? (description.trim() ? null : t("prj.needDescription"));
     if (err) return setError(err);
     setBusy(true);
-    try { await onCreate({ name: name.trim(), status, deadline: deadline || null, description: description.trim() }); } catch (e) { setError(reason(e)); } finally { setBusy(false); }
+    try { await onCreate({ ...(cleanId ? { id: cleanId } : {}), name: name.trim(), status, deadline: deadline || null, description: description.trim(), ...(ar.many ? { area } : {}) }); } catch (e) { setError(reason(e)); } finally { setBusy(false); }
   };
   return (
     <Modal
@@ -267,9 +323,20 @@ function NewProjectDialog({ onCancel, onCreate }: { onCancel: () => void; onCrea
         <Field label={t("prj.name")}>
           <input autoFocus value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className={cn(inputCls, "h-10")} placeholder={t("prj.namePh")} />
         </Field>
+        <Field label={t("prj.idLabel")} hint={t("ps.idNewHint")}>
+          <input value={idValue} maxLength={64} spellCheck={false}
+            onChange={(e) => { const v = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""); setCustomId(v === "" ? null : v); }}
+            placeholder="my-project"
+            className={cn(inputCls, "h-10 font-mono text-[0.8rem]")} />
+        </Field>
         <Field label={t("ps.description")} hint={t("ps.descriptionHint")}>
           <textarea value={description} maxLength={DESCRIPTION_SHORT} rows={2} onChange={(e) => setDescription(e.target.value)} placeholder={t("ps.descriptionPlaceholder")} className={cn(inputCls, "resize-none py-2")} />
         </Field>
+        {ar.many && (
+          <Field label={t("ar.area")}>
+            <AreaSelect value={area} onChange={setArea} className="w-56" />
+          </Field>
+        )}
         <div className="space-y-1.5">
           <span className="block text-sm font-medium">{t("prj.when")}</span>
           <div role="radiogroup" className="bg-muted grid grid-cols-2 rounded-lg p-0.5 text-sm">
@@ -294,17 +361,25 @@ function NewProjectDialog({ onCancel, onCreate }: { onCancel: () => void; onCrea
 
 export function useActions(data: ReturnType<typeof useProjects>["data"], load: () => Promise<void>) {
   const [wip, setWip] = useState<{ name: string; activate: () => Promise<void>; exclude?: string } | null>(null);
+  const ar = useAreas();
   const ps = data?.projects ?? [];
   const wipOn = data?.limits.wipEnabled ?? false;
   const limit = data?.limits.wipLimit ?? 0;
   const activeList = ps.filter((p) => p.status === "active");
+  /* the focus limit is per area: activating counts only the projects of the same area, against its own limit */
+  const [wipArea, setWipArea] = useState<string | null>(null);
+  const areaLimit = (area: string) => ar.byId(area)?.focus.wipLimit ?? (data?.limits.wipLimit ?? 0);
+  const areaOn = (area: string) => ar.byId(area)?.focus.wipEnabled ?? wipOn;
+  const activeIn = (area: string) => (data?.all ?? ps).filter((p) => p.status === "active" && ar.areaOf(p) === area);
   const patch = async (p: Project, change: Patch) => {
     await call(`/api/projects/${p.id}`, "PATCH", { patch: change, mtime: p.mtime });
     await load();
   };
   /* `exclude`: the project being activated, so it is not offered as the one to pause */
-  const guardActivate = async (name: string, exclude: string | undefined, activate: () => Promise<void>) => {
-    if (wipOn && activeList.filter((p) => p.id !== exclude).length >= limit) setWip({ name, activate, exclude });
+  const guardActivate = async (name: string, exclude: string | undefined, activate: () => Promise<void>, area?: string) => {
+    const where = area ?? (exclude ? ar.areaOf((data?.all ?? ps).find((p) => p.id === exclude) ?? { id: exclude }) : ar.target);
+    const limit = ar.current === ALL_AREAS ? areaLimit(where) : (data?.limits.wipLimit ?? 0);
+    if (areaOn(where) && activeIn(where).filter((p) => p.id !== exclude).length >= limit) { setWipArea(where); setWip({ name, activate, exclude }); }
     else await activate();
   };
   /* a status change says what happened, with Undo (back to the previous status, no stale check: it is our own change) */
@@ -323,8 +398,8 @@ export function useActions(data: ReturnType<typeof useProjects>["data"], load: (
       {wip && (
         <WipDialog
           target={wip.name}
-          limit={limit}
-          active={activeList.filter((p) => p.id !== wip.exclude)}
+          limit={wipArea && ar.current === ALL_AREAS ? areaLimit(wipArea) : limit}
+          active={(wipArea ? activeIn(wipArea) : activeList).filter((p) => p.id !== wip.exclude)}
           onCancel={() => setWip(null)}
           onAnyway={async () => { await wip.activate(); setWip(null); }}
           onPause={async (victim) => { await setStatus(victim, "paused"); await wip.activate(); setWip(null); }}
@@ -673,7 +748,7 @@ export function ProjectsPage({ tick, locale, onOpen }: { tick: unknown; locale: 
                 toast.success(t("toast.created", { name: input.name }));
                 onOpen(id);
               };
-              if (input.status === "active") await actions.guardActivate(input.name, undefined, create);
+              if (input.status === "active") await actions.guardActivate(input.name, undefined, create, input.area);
               else await create();
             }}
           />
@@ -686,24 +761,11 @@ export function ProjectsPage({ tick, locale, onOpen }: { tick: unknown; locale: 
 
 /* ---------- a project's own page (room to grow: knowledge, sessions, the software factory…) ---------- */
 
-export function ProjectPage({ id, section, taskId, onSection, tick, locale, onBack }: { id: string; section: ProjectSection; taskId?: string; onSection: (s: ProjectSection) => void; tick: unknown; locale: string; onBack: () => void }) {
+export function ProjectPage({ id, section, taskId, notePath, onSection, tick, locale, onBack }: { id: string; section: ProjectSection; taskId?: string; notePath?: string; onSection: (s: ProjectSection) => void; tick: unknown; locale: string; onBack: () => void }) {
   const { data, load } = useProjects(tick);
   const actions = useActions(data, load);
-  const p = data?.projects.find((x) => x.id === id) ?? null;
+  const p = data?.all.find((x) => x.id === id) ?? null;
   useEffect(() => { if (p && !taskId) document.title = `${p.name} · Forge`; }, [p?.name, tick, taskId]);
-  /* the task quick view: any task link on this page opens it */
-  const [quick, setQuick] = useState<{ tid: string; from: DOMRect | null } | null>(null);
-  useEffect(() => {
-    const open = (e: Event) => { const d = (e as CustomEvent<{ projectId: string; tid: string; from: DOMRect | null }>).detail; if (d.projectId === id) setQuick({ tid: d.tid, from: d.from }); };
-    window.addEventListener("forge:open-task", open);
-    return () => window.removeEventListener("forge:open-task", open);
-  }, [id]);
-  useEffect(() => { setQuick(null); }, [id, section, taskId]);
-  const quickNode = (
-    <AnimatePresence>
-      {quick && p && <TaskModal key={quick.tid} projectId={p.id} projectName={p.name} taskId={quick.tid} from={quick.from} tick={tick} locale={locale} onClose={() => setQuick(null)} />}
-    </AnimatePresence>
-  );
   /* the summary is never typed: the AI model writes it from the project's data and it is saved at once, with Undo */
   const saveDraft = async (d: Draft) => {
     const before = { headline: p!.headline, summary: p!.summary };
@@ -726,7 +788,7 @@ export function ProjectPage({ id, section, taskId, onSection, tick, locale, onBa
 
   /* a task's own page takes the whole content, with the project in the breadcrumb */
   if (taskId) {
-    return <><TaskPage key={taskId} projectId={p.id} projectName={p.name} taskId={taskId} tick={tick} locale={locale} onProject={() => onSection("overview")} onTasks={() => onSection("tasks")} />{quickNode}</>;
+    return <TaskPage key={taskId} projectId={p.id} projectName={p.name} taskId={taskId} tick={tick} locale={locale} onProject={() => onSection("overview")} onTasks={() => onSection("tasks")} />;
   }
 
   return (
@@ -765,6 +827,7 @@ export function ProjectPage({ id, section, taskId, onSection, tick, locale, onBa
           {t("tk.tab")}
           {p.tasksOpen > 0 && <span className="bg-muted text-muted-foreground rounded-full px-1.5 text-[0.68rem] tabular-nums">{p.tasksOpen}</span>}
         </SectionTab>
+        <SectionTab active={section === "notes"} onClick={() => onSection("notes")}>{t("nt.tab")}</SectionTab>
         {(["knowledge", "factory", "sessions"] as const).map((k) => (
           <span key={k} role="tab" aria-disabled="true" title={t("nav.notInstalled")} className="text-muted-foreground/60 px-3 pt-1 pb-2.5 text-sm">{t(`prj.section.${k}`)}</span>
         ))}
@@ -779,7 +842,14 @@ export function ProjectPage({ id, section, taskId, onSection, tick, locale, onBa
           name={p.name}
           deadline={p.deadline}
           machine={p.machine}
+          area={p.area}
+          onArea={async () => { await actions.reload(); }}
           onPulse={async (change) => { await actions.patch(p, change); }}
+          onRenamed={async (nextId) => {
+            await actions.reload();
+            history.replaceState(null, "", `/projects/${nextId}/settings`);
+            window.dispatchEvent(new PopStateEvent("popstate"));
+          }}
           imageSlot={
             <div className="flex items-center gap-4">
               <ImagePicker p={p} onChanged={actions.reload} size="size-16 text-xl" />
@@ -792,6 +862,8 @@ export function ProjectPage({ id, section, taskId, onSection, tick, locale, onBa
         />
       ) : section === "tasks" ? (
         <TasksView projectId={p.id} tick={tick} locale={locale} />
+      ) : section === "notes" ? (
+        <NotesView projectId={p.id} notePath={notePath} tick={tick} locale={locale} />
       ) : (
         <>
           {p.signals.find((x) => x.kind === "invalid-pulse") && (
@@ -804,7 +876,6 @@ export function ProjectPage({ id, section, taskId, onSection, tick, locale, onBa
       )}
       </Swap>
       {actions.wipNode}
-      {quickNode}
     </div>
   );
 }

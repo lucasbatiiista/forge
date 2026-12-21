@@ -167,14 +167,27 @@ export function TaskModal({ projectId, projectName, taskId, from, tick, locale, 
         className={cn("bg-background w-full max-w-6xl overflow-hidden rounded-2xl border shadow-2xl", phase === "expanding" && "flex flex-col")}>
         <div data-modal-bar className="bg-card/60 flex shrink-0 items-center gap-1 border-b px-4 py-2">
           <nav className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-sm">
-            <RootCrumbs before={onClose} />
-            <button type="button" onClick={() => { onClose(); navTo(`/projects/${projectId}`); }} className="hover:text-foreground truncate transition-colors">{projectName}</button>
-            <ChevronRight className="size-3.5 shrink-0" />
-            <button type="button" onClick={() => { onClose(); navTo(`/projects/${projectId}/tasks`); }} className="hover:text-foreground shrink-0 transition-colors">{t("tk.tab")}</button>
+            {projectId.startsWith("_") ? (
+              <>
+                <RootCrumbs before={onClose} section={{ label: t("nav.tasks"), path: "/tasks" }} />
+                <span className="truncate">{t("scope.none")}</span>
+              </>
+            ) : (
+              <>
+                <RootCrumbs before={onClose} />
+                <button type="button" onClick={() => { onClose(); navTo(`/projects/${projectId}`); }} className="hover:text-foreground truncate transition-colors">{projectName}</button>
+                <ChevronRight className="size-3.5 shrink-0" />
+                <button type="button" onClick={() => { onClose(); navTo(`/projects/${projectId}/tasks`); }} className="hover:text-foreground shrink-0 transition-colors">{t("tk.tab")}</button>
+              </>
+            )}
           </nav>
           <span className="ml-auto flex items-center gap-0.5">
-            <Button size="icon-sm" variant="ghost" title={t("tp.expand")} aria-label={t("tp.expand")} onClick={expand}><Maximize2 /></Button>
-            <Button size="icon-sm" variant="ghost" title={t("tp.copyLink")} aria-label={t("tp.copyLink")} onClick={() => copyLink(projectId, taskId)}><Link2 /></Button>
+            {!projectId.startsWith("_") && (
+              <>
+                <Button size="icon-sm" variant="ghost" title={t("tp.expand")} aria-label={t("tp.expand")} onClick={expand}><Maximize2 /></Button>
+                <Button size="icon-sm" variant="ghost" title={t("tp.copyLink")} aria-label={t("tp.copyLink")} onClick={() => copyLink(projectId, taskId)}><Link2 /></Button>
+              </>
+            )}
             {x.task && <MoreMenu onDelete={() => x.remove(onClose)} />}
             <Button size="icon-sm" variant="ghost" title={t("tk.close")} aria-label={t("tk.close")} onClick={onClose}><X /></Button>
           </span>

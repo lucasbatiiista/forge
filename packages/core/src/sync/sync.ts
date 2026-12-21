@@ -1,11 +1,12 @@
-/* Basic git sync of ~/.forge (D104, D185, D186): everything but local/, each project by its sync level.
-   Manual for now: "Sync now" commits this machine's changes, pulls with rebase and pushes. Credentials are the user's
-   own git setup (SSH keys or a credential helper); Forge never stores or asks for them, and git never prompts. */
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+/* Git sync of ~/.forge (D104, D106, D185, D186): everything but local/, each project by its sync level.
+   Supports both manual "Sync now" and background auto-sync (~10 s after local edits + periodic remote check, default 10 min).
+   Credentials are the user's own git setup (SSH keys or a credential helper); Forge never stores or asks for them,
+   and git never prompts. */
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { readMachineName } from "../harbor/home.ts";
-import type { SyncLevel } from "../harbor/settings.ts";
-import { readUserName } from "../profile/profile.ts";
+import { avatarFile, readUserName, writeTomlSection } from "../profile/profile.ts";
+import { homeSignature, readMachineName } from "../projects/home.ts";
+import type { SyncLevel } from "../projects/settings.ts";
 
 export class SyncError extends Error {
   constructor(public code: "invalid-remote" | "already-on" | "not-on" | "no-git" | "git-failed" | "conflict", message: string, public files?: string[]) {
@@ -13,12 +14,19 @@ export class SyncError extends Error {
   }
 }
 
+export const SYNC_INTERVAL_RANGE = [1, 120] as const;
+export const SYNC_INTERVAL_DEFAULT = 10;
+
 export type SyncStatus = {
   enabled: boolean;
+  auto: boolean;
+  intervalMinutes: number;
+  intervalRange: readonly [number, number];
+  running: boolean;
   remote: string | null;
   changes: number;
   ahead: number;
-  last: { at: string; ok: boolean; message?: string } | null;
+  last: { at: string; ok: boolean; message?: string; conflict?: string[] } | null;
 };
 
 const BRANCH = "main";
@@ -56,16 +64,61 @@ async function must(home: string, args: string[]): Promise<string> {
 const lastLine = (s: string) => s.split("\n").map((l) => l.replace(/^(fatal|error): /, "").trim()).filter(Boolean).pop() ?? "";
 
 const isOn = (home: string) => existsSync(join(home, ".git"));
+const inFlight = new Map<string, Promise<unknown>>();
+export const isSyncRunning = (home: string) => inFlight.has(home);
 
-function record(home: string, ok: boolean, message?: string) {
+/* [sync] auto & interval_minutes in config.toml (synced between machines; defaults to auto=true, 10 min) */
+export function readSyncPrefs(home: string): { auto: boolean; intervalMinutes: number } {
+  const file = join(home, "config.toml");
+  if (!existsSync(file)) return { auto: true, intervalMinutes: SYNC_INTERVAL_DEFAULT };
+  try {
+    const parsed = Bun.TOML.parse(readFileSync(file, "utf8")) as { sync?: { auto?: unknown; interval_minutes?: unknown } };
+    const auto = typeof parsed.sync?.auto === "boolean" ? parsed.sync.auto : true;
+    const raw = parsed.sync?.interval_minutes;
+    const n = typeof raw === "number" && Number.isFinite(raw) ? Math.round(raw) : SYNC_INTERVAL_DEFAULT;
+    const intervalMinutes = Math.min(SYNC_INTERVAL_RANGE[1], Math.max(SYNC_INTERVAL_RANGE[0], n));
+    return { auto, intervalMinutes };
+  } catch {
+    return { auto: true, intervalMinutes: SYNC_INTERVAL_DEFAULT };
+  }
+}
+
+export function writeSyncPrefs(home: string, patch: { auto?: boolean; intervalMinutes?: number }): { auto: boolean; intervalMinutes: number } {
+  const cur = readSyncPrefs(home);
+  const auto = patch.auto ?? cur.auto;
+  let intervalMinutes = cur.intervalMinutes;
+  if (patch.intervalMinutes !== undefined) {
+    const n = Math.round(patch.intervalMinutes);
+    if (!Number.isFinite(n) || n < SYNC_INTERVAL_RANGE[0] || n > SYNC_INTERVAL_RANGE[1]) {
+      throw new SyncError("invalid-remote", `interval must be between ${SYNC_INTERVAL_RANGE[0]} and ${SYNC_INTERVAL_RANGE[1]} minutes`);
+    }
+    intervalMinutes = n;
+  }
+  writeTomlSection(join(home, "config.toml"), "sync", `auto = ${auto ? "true" : "false"}\ninterval_minutes = ${intervalMinutes}`);
+  return { auto, intervalMinutes };
+}
+
+function record(home: string, ok: boolean, message?: string, conflict?: string[]) {
   mkdirSync(join(home, "local"), { recursive: true });
-  writeFileSync(stateFile(home), JSON.stringify({ at: new Date().toISOString(), ok, ...(message ? { message } : {}) }) + "\n");
+  writeFileSync(stateFile(home), JSON.stringify({
+    at: new Date().toISOString(),
+    ok,
+    ...(message ? { message } : {}),
+    ...(conflict?.length ? { conflict } : {}),
+  }) + "\n");
 }
 
 function readLast(home: string): SyncStatus["last"] {
   try {
     const o = JSON.parse(readFileSync(stateFile(home), "utf8"));
-    return typeof o.at === "string" ? { at: o.at, ok: !!o.ok, ...(typeof o.message === "string" ? { message: o.message } : {}) } : null;
+    return typeof o.at === "string"
+      ? {
+          at: o.at,
+          ok: !!o.ok,
+          ...(typeof o.message === "string" ? { message: o.message } : {}),
+          ...(Array.isArray(o.conflict) ? { conflict: o.conflict.filter((x: unknown) => typeof x === "string") } : {}),
+        }
+      : null;
   } catch {
     return null;
   }
@@ -113,12 +166,18 @@ async function ensureIdentity(home: string) {
 }
 
 export async function syncStatus(home: string): Promise<SyncStatus> {
-  if (!isOn(home)) return { enabled: false, remote: null, changes: 0, ahead: 0, last: readLast(home) };
+  const { auto, intervalMinutes } = readSyncPrefs(home);
+  const running = isSyncRunning(home);
+  if (!isOn(home)) return { enabled: false, auto, intervalMinutes, intervalRange: SYNC_INTERVAL_RANGE, running, remote: null, changes: 0, ahead: 0, last: readLast(home) };
   const remote = await git(home, ["remote", "get-url", "origin"]);
   const status = await git(home, ["status", "--porcelain"]);
   const ahead = await git(home, ["rev-list", "--count", `origin/${BRANCH}..HEAD`]);
   return {
     enabled: remote.code === 0,
+    auto,
+    intervalMinutes,
+    intervalRange: SYNC_INTERVAL_RANGE,
+    running,
     remote: remote.code === 0 ? maskRemote(remote.out) : null,
     changes: status.code === 0 && status.out ? status.out.split("\n").length : 0,
     ahead: ahead.code === 0 ? Number(ahead.out) || 0 : 0,
@@ -164,26 +223,84 @@ export type Keep = "mine" | "theirs";
 
 export async function runSync(home: string, keep?: Keep): Promise<SyncStatus & { sent: boolean; received: boolean }> {
   if (!isOn(home)) throw new SyncError("not-on", "sync is not on");
-  const machine = readMachineName(home);
-  try {
-    const sent = await stageAll(home, machine, "forge sync");
-    const before = (await git(home, ["rev-parse", "HEAD"])).out;
-    /* after a conflict the dev picks a side; in a rebase "ours" is the remote and "theirs" this machine's commit */
-    const side = keep === "mine" ? ["-X", "theirs"] : keep === "theirs" ? ["-X", "ours"] : [];
-    const pull = await git(home, ["pull", "-q", "--rebase", ...side, "origin", BRANCH]);
-    if (pull.code !== 0) {
-      const files = (await git(home, ["diff", "--name-only", "--diff-filter=U"])).out.split("\n").filter(Boolean);
-      if (existsSync(join(home, ".git", "rebase-merge")) || existsSync(join(home, ".git", "rebase-apply"))) await git(home, ["rebase", "--abort"]);
-      if (files.length) throw new SyncError("conflict", "this machine and the remote changed the same files", files);
-      throw new SyncError("git-failed", lastLine(pull.err || pull.out) || "git pull failed");
+  /* single-flight per home: if a background auto-sync is already running, wait for it before starting another */
+  const active = inFlight.get(home);
+  if (active) await active.catch(() => {});
+
+  const task = (async () => {
+    const machine = readMachineName(home);
+    try {
+      const sent = await stageAll(home, machine, "forge sync");
+      const before = (await git(home, ["rev-parse", "HEAD"])).out;
+      /* after a conflict the dev picks a side; in a rebase "ours" is the remote and "theirs" this machine's commit */
+      const side = keep === "mine" ? ["-X", "theirs"] : keep === "theirs" ? ["-X", "ours"] : [];
+      const pull = await git(home, ["pull", "-q", "--rebase", ...side, "origin", BRANCH]);
+      if (pull.code !== 0) {
+        const files = (await git(home, ["diff", "--name-only", "--diff-filter=U"])).out.split("\n").filter(Boolean);
+        if (existsSync(join(home, ".git", "rebase-merge")) || existsSync(join(home, ".git", "rebase-apply"))) await git(home, ["rebase", "--abort"]);
+        if (files.length) throw new SyncError("conflict", "this machine and the remote changed the same files", files);
+        throw new SyncError("git-failed", lastLine(pull.err || pull.out) || "git pull failed");
+      }
+      const after = (await git(home, ["rev-parse", "HEAD"])).out;
+      const received = before !== after; // a rebase with nothing new upstream leaves HEAD as it was
+      const aheadRes = await git(home, ["rev-list", "--count", `origin/${BRANCH}..HEAD`]);
+      const needsPush = sent || (aheadRes.code === 0 && (Number(aheadRes.out) || 0) > 0);
+      if (needsPush) await must(home, ["push", "-q", "origin", BRANCH]);
+      record(home, true);
+      return { ...(await syncStatus(home)), running: false, sent, received };
+    } catch (e) {
+      record(home, false, e instanceof Error ? e.message : String(e), e instanceof SyncError ? e.files : undefined);
+      throw e;
     }
-    const after = (await git(home, ["rev-parse", "HEAD"])).out;
-    const received = before !== after; // a rebase with nothing new upstream leaves HEAD as it was
-    await must(home, ["push", "-q", "origin", BRANCH]);
-    record(home, true);
-    return { ...(await syncStatus(home)), sent, received };
-  } catch (e) {
-    record(home, false, e instanceof Error ? e.message : String(e));
-    throw e;
+  })();
+
+  inFlight.set(home, task);
+  try {
+    return await task;
+  } finally {
+    if (inFlight.get(home) === task) inFlight.delete(home);
   }
+}
+
+/* Background auto-sync coordinator (D106, D186): watches ~/.forge for local edits (~10 s debounce so rapid edits
+   batch into one commit) and periodically checks the remote on the configured interval (default 10 minutes). Pauses
+   automatically on a conflict until the dev resolves it manually. */
+const AUTO_DEBOUNCE_MS = 10_000;
+
+export function startAutoSync(home: string): () => void {
+  const mtime = (f: string) => { try { return statSync(f).mtimeMs; } catch { return 0; } };
+  const snap = () => `${homeSignature(home)}|${mtime(join(home, "config.toml"))}|${mtime(avatarFile(home))}`;
+
+  let lastSnap = snap();
+  let debounce: ReturnType<typeof setTimeout> | null = null;
+  let lastPeriodic = Date.now();
+
+  const trigger = () => {
+    if (!isOn(home) || !readSyncPrefs(home).auto || isSyncRunning(home)) return;
+    if (readLast(home)?.conflict?.length) return; // wait for user to pick a side
+    lastPeriodic = Date.now();
+    runSync(home)
+      .then(() => { lastSnap = snap(); })
+      .catch(() => { lastSnap = snap(); });
+  };
+
+  const poll = setInterval(() => {
+    const prefs = readSyncPrefs(home);
+    if (!isOn(home) || !prefs.auto || isSyncRunning(home)) return;
+    const cur = snap();
+    if (cur !== lastSnap) {
+      lastSnap = cur;
+      if (debounce) clearTimeout(debounce);
+      debounce = setTimeout(() => { debounce = null; trigger(); }, AUTO_DEBOUNCE_MS);
+      return;
+    }
+    const lastAt = readLast(home)?.at ? Date.parse(readLast(home)!.at) : 0;
+    const since = Math.max(lastPeriodic, lastAt || 0);
+    if (!debounce && Date.now() - since >= prefs.intervalMinutes * 60_000) trigger();
+  }, 2000);
+
+  return () => {
+    clearInterval(poll);
+    if (debounce) clearTimeout(debounce);
+  };
 }

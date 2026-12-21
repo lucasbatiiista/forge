@@ -4,7 +4,7 @@
    is edited from "Edit summary" (a dialog), the tasks in Tasks, the facts in Settings. */
 import { t } from "@forge/shared";
 import {
-  AlertTriangle, ArrowRight, BookOpen, CalendarClock, CheckCircle2, ChevronRight, Clock, FolderOpen, GitBranch, Hourglass, ListChecks, Loader2, Pencil, Plus, RefreshCw, Sparkles,
+  AlertTriangle, ArrowRight, BookOpen, FileText, CalendarClock, CheckCircle2, ChevronRight, Clock, FolderOpen, GitBranch, Hourglass, ListChecks, Loader2, Pencil, Plus, RefreshCw, Sparkles,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import { Markdown } from "./md";
 import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { noteUrl, openNote } from "./notes";
 import { CATEGORY_DOT, PRIORITY_CLS, checklist, colName, dueLabel, isDone, openTask, taskPath, type Board, type Task } from "./tasks";
 
 type Summary = {
@@ -19,7 +20,8 @@ type Summary = {
   deadline: string | null; waitingOn: string | null; updated: string | null; machine: string | null;
 };
 type Settings = { description: string; repos: { name: string; key: string; path: string | null; found: boolean }[]; folder: { path: string; exists: boolean } | null; sync: "full" | "index" | "none" };
-type Section = "overview" | "tasks" | "settings";
+type Section = "overview" | "tasks" | "notes" | "settings";
+type NoteEntry = { path: string; kind: "note" | "folder"; mtime: number };
 
 const card = "bg-card rounded-2xl border shadow-xs";
 
@@ -48,7 +50,9 @@ export type Draft = { headline: string; summary: string; model: string; openTask
 export function ProjectOverview({ p, tick, locale, onSection, onDraft }: { p: Summary; tick: unknown; locale: string; onSection: (s: Section) => void; onDraft: (draft: Draft) => Promise<void> }) {
   const [board, setBoard] = useState<Board | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [notes, setNotes] = useState<NoteEntry[] | null>(null);
   useEffect(() => {
+    get(`/api/projects/${p.id}/notes`).then((d) => setNotes(d.entries), () => setNotes([]));
     get(`/api/projects/${p.id}/tasks`).then(setBoard, () => setBoard({ columns: [], tasks: [] }));
     get(`/api/projects/${p.id}/settings`).then(setSettings, () => setSettings(null));
   }, [p.id, tick]);
@@ -87,16 +91,13 @@ export function ProjectOverview({ p, tick, locale, onSection, onDraft }: { p: Su
           </Panel>
         )}
 
-        <Activity p={p} board={board} locale={locale} />
+        <Activity p={p} board={board} notes={notes} locale={locale} />
       </div>
 
       <aside className="space-y-6">
         <Progress board={board} late={late.length} soon={soon.length} onOpen={() => onSection("tasks")} />
         <Facts p={p} settings={settings} locale={locale} onSettings={() => onSection("settings")} />
-        <div className={cn(card, "text-muted-foreground flex items-center gap-3 border-dashed p-5 text-sm [&>svg]:size-4")}>
-          <BookOpen />
-          <div><div className="text-foreground/70 font-medium">{t("ov.notes")}</div><div className="text-xs">{t("ov.notesSoon")}</div></div>
-        </div>
+        <NotesCard projectId={p.id} notes={notes} locale={locale} onOpen={() => onSection("notes")} />
       </aside>
     </div>
   );
@@ -239,23 +240,62 @@ function Progress({ board, late, soon, onOpen }: { board: Board | null; late: nu
   );
 }
 
+const go = (path: string) => window.dispatchEvent(new CustomEvent("forge:navigate", { detail: path }));
+const noteTitle = (path: string) => path.split("/").at(-1)!.replace(/\.md$/i, "");
+const NoteLink = ({ projectId, path }: { projectId: string; path: string }) => (
+  <a href={noteUrl(projectId, path)} onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); openNote(projectId, path); }}
+    className="hover:text-primary font-medium underline-offset-2 hover:underline">{noteTitle(path)}</a>
+);
+
+/* the project's notes, most recently changed first; a click opens the note in the quick-view modal */
+function NotesCard({ projectId, notes, locale, onOpen }: { projectId: string; notes: NoteEntry[] | null; locale: string; onOpen: () => void }) {
+  const list = (notes ?? []).filter((n) => n.kind === "note").sort((a, z) => z.mtime - a.mtime);
+  return (
+    <Panel title={t("ov.notes")} icon={<BookOpen />} action={notes && <LinkBtn onClick={onOpen}>{list.length ? t("ov.notesAll", { n: list.length }) : t("ov.notesOpen")}</LinkBtn>}>
+      {!notes ? null : list.length === 0 ? <Empty>{t("ov.noNotes")}</Empty> : (
+        <ul className="pb-2">
+          {list.slice(0, 5).map((n) => {
+            const folder = n.path.split("/").slice(0, -1).join(" / ");
+            return (
+              <li key={n.path}>
+                <a href={noteUrl(projectId, n.path)} onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); openNote(projectId, n.path); }}
+                  className="hover:bg-muted/50 group flex items-start gap-3 px-5 py-2 text-sm transition-colors">
+                  <FileText className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+                  <span className="min-w-0 flex-1">
+                    <span className="group-hover:text-primary block truncate transition-colors">{noteTitle(n.path)}</span>
+                    {folder && <span className="text-muted-foreground block truncate text-xs">{folder}</span>}
+                  </span>
+                  <span className="text-muted-foreground shrink-0 pt-0.5 text-xs">{ago(new Date(n.mtime).toISOString(), locale)}</span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
 /* What happened lately, from the files' own timestamps: tasks created, tasks changed (with where they are now),
-   and the summary updated. Notes and sessions join when they exist. */
-function Activity({ p, board, locale }: { p: Summary; board: Board | null; locale: string }) {
+   notes edited and the summary updated. Sessions join when they exist. */
+function Activity({ p, board, notes, locale }: { p: Summary; board: Board | null; notes: NoteEntry[] | null; locale: string }) {
   if (!board) return null;
   type Ev = { at: string; icon: ReactNode; text: ReactNode };
   const evs: Ev[] = [];
   if (p.updated) evs.push({ at: p.updated, icon: <Pencil />, text: t("ov.ev.summary", { machine: p.machine ?? "?" }) });
   for (const x of board.tasks) {
     const c = board.columns.find((k) => k.id === x.column);
-    if (x.created) evs.push({ at: x.created, icon: <Plus />, text: <>{t("ov.ev.created")} <TaskLink projectId={p.id} task={x} /></> });
+    if (x.created) evs.push({ at: x.created, icon: <Plus />, text: <>{t("ov.ev.created")} &ldquo;<TaskLink projectId={p.id} task={x} />&rdquo;</> });
     if (x.updated && x.created && Date.parse(x.updated) - Date.parse(x.created) > 60_000) {
       evs.push({
         at: x.updated,
         icon: c && isDone(c) ? <CheckCircle2 className="text-success" /> : <RefreshCw />,
-        text: <>{t("ov.ev.updated")} <TaskLink projectId={p.id} task={x} />{c ? <span className="text-muted-foreground"> · {colName(c)}</span> : null}</>,
+        text: <>{t("ov.ev.updated")} &ldquo;<TaskLink projectId={p.id} task={x} />&rdquo;{c ? <span className="text-muted-foreground"> · {colName(c)}</span> : null}</>,
       });
     }
+  }
+  for (const n of notes ?? []) {
+    if (n.kind === "note") evs.push({ at: new Date(n.mtime).toISOString(), icon: <FileText />, text: <>{t("ov.ev.note")} &ldquo;<NoteLink projectId={p.id} path={n.path} />&rdquo;</> });
   }
   evs.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return (

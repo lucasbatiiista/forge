@@ -1,21 +1,23 @@
-/* forge ui (D99, D188): Bun.serve on 127.0.0.1 while open; the page is a thin client of /api/harbor.
+/* forge ui (D99, D188): Bun.serve on 127.0.0.1 while open; the page is a thin client of /api/home.
    Live updates: poll the home's signature every second and push through Server-Sent Events. */
 import { existsSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fail, ok } from "@forge/shared";
 import page from "../../ui/index.html";
-import { homeSignature } from "../harbor/home.ts";
-import { loadHarbor } from "../harbor/index.ts";
-import { ProjectError, createProject, imageFile, projectImagePath, updateProject } from "../harbor/projects.ts";
-import { checkDescription, detectRepos, readSettings, settingsSummary, writeSettings } from "../harbor/settings.ts";
-import { createTask, deleteTask, readBoard, taskSummary, updateTask, writeColumns } from "../harbor/tasks.ts";
-import { addComment, deleteComment, editComment, listComments } from "../harbor/comments.ts";
-import { draftSummary } from "../harbor/summary.ts";
+import { homeSignature } from "../projects/home.ts";
+import { createFolder, createNote, deleteNote, listNotes, moveNote, noteImageFile, readNote, recentNotes, reorderNotes, restoreNote, saveNote, saveNoteImage, searchNotes, transferNote } from "../projects/notes.ts";
+import { computeByArea, loadHome } from "../projects/index.ts";
+import { AREA_COLORS, AREA_ICONS, areaCounts, looseIds, projectArea, readAreas, readCurrentArea, saveAreas, setProjectArea, writeCurrentArea } from "../projects/areas.ts";
+import { ProjectError, createProject, imageFile, projectImagePath, renameProject, updateProject } from "../projects/projects.ts";
+import { checkDescription, detectRepos, readSettings, settingsSummary, writeSettings } from "../projects/settings.ts";
+import { createTask, deleteTask, readBoard, taskSummary, updateTask, writeColumns } from "../projects/tasks.ts";
+import { addComment, deleteComment, editComment, listComments } from "../projects/comments.ts";
+import { draftSummary } from "../projects/summary.ts";
 import { LlmError, PROVIDERS, connection, detectLocal, keySource, keychainAvailable, listModels, readLlm, writeLlm } from "../llm/llm.ts";
-import { computeHarbor } from "../harbor/compute.ts";
-import { MACHINE_NAME_MAX, readMachineName, readProjects, writeMachineName } from "../harbor/home.ts";
+import { computeHome } from "../projects/compute.ts";
+import { MACHINE_NAME_MAX, readMachineName, readProjects, writeMachineName } from "../projects/home.ts";
 import { hostname } from "node:os";
-import { SyncError, enableSync, runSync, syncStatus } from "../sync/sync.ts";
+import { SyncError, enableSync, isSyncRunning, runSync, startAutoSync, syncStatus, writeSyncPrefs } from "../sync/sync.ts";
 import { AVATAR_MAX, LIMIT_RANGE, NAME_MAX, avatarFile, cleanLayout, cleanLimits, cleanProjectOrder, readProjectOrder, writeProjectOrder, isWebp, readHomeLayout, readLimits, readUserName, writeHomeLayout, writeLimits, writeUserName } from "../profile/profile.ts";
 
 const PROJECT_STATUS = { "not-found": 404, invalid: 400, stale: 409, exists: 409 } as const;
@@ -49,7 +51,8 @@ async function llmCall(fn: () => Promise<unknown>): Promise<Response> {
 }
 
 export function startUi(home: string, port: number) {
-  const json = () => ok(loadHarbor(home));
+  startAutoSync(home);
+  const json = () => ok(loadHome(home));
   const avatarVersion = () => { try { return Math.round(statSync(avatarFile(home)).mtimeMs); } catch { return null; } };
   const profile = () => ({ name: readUserName(home), limits: readLimits(home), limitRange: LIMIT_RANGE, avatar: avatarVersion() });
   return Bun.serve({
@@ -59,7 +62,7 @@ export function startUi(home: string, port: number) {
     development: process.env.NODE_ENV !== "production" && !process.env.FORGE_COMPILED ? { hmr: true } : false,
     routes: {
       "/": page,
-      "/api/harbor": () => Response.json(json()),
+      "/api/home": () => Response.json(json()),
       "/api/layout": {
         GET: () => Response.json(ok({ layout: readHomeLayout(home) })),
         PUT: async (req) => {
@@ -82,6 +85,22 @@ export function startUi(home: string, port: number) {
       /* git sync of ~/.forge (D185/D186): status, turn on with the dev's own remote, sync now */
       "/api/sync": { GET: async () => Response.json(ok(await syncStatus(home))) },
       "/api/sync/enable": { POST: async (req) => syncCall(async () => enableSync(home, ((await req.json().catch(() => null)) as { remote?: unknown } | null)?.remote)) },
+      "/api/sync/prefs": {
+        PUT: async (req) => {
+          const body = (await req.json().catch(() => null)) as { auto?: unknown; intervalMinutes?: unknown } | null;
+          const patch: { auto?: boolean; intervalMinutes?: number } = {};
+          if (body && "auto" in body) {
+            if (typeof body.auto !== "boolean") return Response.json(fail("invalid", "auto must be a boolean"), { status: 400 });
+            patch.auto = body.auto;
+          }
+          if (body && "intervalMinutes" in body) {
+            if (typeof body.intervalMinutes !== "number" || !Number.isFinite(body.intervalMinutes)) return Response.json(fail("invalid", "intervalMinutes must be a number"), { status: 400 });
+            patch.intervalMinutes = body.intervalMinutes;
+          }
+          if (!Object.keys(patch).length) return Response.json(fail("invalid", "nothing to update"), { status: 400 });
+          return syncCall(() => { writeSyncPrefs(home, patch); return syncStatus(home); });
+        },
+      },
       "/api/sync/run": {
         POST: async (req) => {
           const keep = ((await req.json().catch(() => null)) as { keep?: unknown } | null)?.keep;
@@ -122,23 +141,43 @@ export function startUi(home: string, port: number) {
       "/api/projects": {
         GET: () => {
           const raw = readProjects(home);
-          const data = computeHarbor({ projects: raw, machine: readMachineName(home), now: new Date(), limits: readLimits(home), includeArchived: true });
+          const data = computeByArea(home, raw, new Date(), true, readAreas(home), "all"); // signals by each project's own area focus
           const mtime = Object.fromEntries(raw.map((r) => [r.id, r.mtimeMs]));
           const updated = Object.fromEntries(raw.map((r) => { const p = r.result.ok ? r.result.pulse : r.result.partial; return [r.id, { updated: p.updated ?? null, machine: p.machine ?? null }]; }));
           const image = (id: string) => { try { return Math.round(statSync(imageFile(home, id)).mtimeMs); } catch { return null; } };
-          return Response.json(ok({ ...data, order: readProjectOrder(home), projects: data.projects.map((p) => ({ ...p, mtime: mtime[p.id], ...updated[p.id], image: image(p.id), ...settingsSummary(home, p.id), ...taskSummary(home, p.id) })) }));
+          const areas = readAreas(home);
+          return Response.json(ok({ ...data, order: readProjectOrder(home), projects: data.projects.map((p) => ({ ...p, area: projectArea(home, p.id, areas), mtime: mtime[p.id], ...updated[p.id], image: image(p.id), ...settingsSummary(home, p.id), ...taskSummary(home, p.id) })) }));
         },
         POST: async (req) => {
           const body = await req.json().catch(() => null);
           // the description is required and lives in project.yaml: checked before anything is written
           return projectCall(() => {
-            const { description, ...pulse } = (body ?? {}) as Record<string, unknown>;
+            const { description, area, ...pulse } = (body ?? {}) as Record<string, unknown>;
             const text = checkDescription(description);
+            if (area !== undefined && !readAreas(home).some((a) => a.id === area)) throw new ProjectError("invalid", "no such area");
             const id = createProject(home, pulse);
             writeSettings(home, id, { description: text });
+            if (area !== undefined) setProjectArea(home, id, area);
             return { id };
           });
         },
+      },
+      /* areas above projects: the list (config.toml, synced), this machine's choice (machine.toml), a project's area */
+      "/api/areas": {
+        GET: () => projectCall(() => {
+          const areas = readAreas(home);
+          return { areas, current: readCurrentArea(home, areas), counts: areaCounts(home, readProjects(home).map((r) => r.id)), colors: AREA_COLORS, icons: AREA_ICONS };
+        }),
+        PUT: async (req) => {
+          const body = (await req.json().catch(() => null)) as { areas?: unknown } | null;
+          return projectCall(() => ({ areas: saveAreas(home, body?.areas, readProjects(home).map((r) => r.id)) }));
+        },
+      },
+      "/api/areas/current": {
+        PUT: async (req) => { const body = (await req.json().catch(() => null)) as { area?: unknown } | null; return projectCall(() => writeCurrentArea(home, body?.area)); },
+      },
+      "/api/projects/:id/area": {
+        PUT: async (req) => { const body = (await req.json().catch(() => null)) as { area?: unknown } | null; return projectCall(() => setProjectArea(home, req.params.id, body?.area)); },
       },
       "/api/llm": {
         /* the key is write-only: the page learns where it comes from, never its value */
@@ -155,6 +194,12 @@ export function startUi(home: string, port: number) {
         },
       },
       "/api/llm/detect": { POST: () => llmCall(async () => ({ servers: await detectLocal() })) },
+      "/api/projects/:id/rename": {
+        POST: async (req) => {
+          const body = (await req.json().catch(() => null)) as { id?: unknown } | null;
+          return projectCall(() => ({ id: renameProject(home, req.params.id, body?.id) }));
+        },
+      },
       "/api/projects/:id/summary/draft": {
         POST: async (req) => {
           const body = (await req.json().catch(() => null)) as { lang?: unknown } | null;
@@ -162,15 +207,22 @@ export function startUi(home: string, port: number) {
         },
       },
       /* the Home's view across projects: every project's board, and the latest comments (who, where, when) */
+      "/api/home/notes": {
+        GET: (req) => {
+          const raw = Number(new URL(req.url).searchParams.get("limit") || 40);
+          const limit = Number.isFinite(raw) ? Math.max(1, Math.min(500, Math.floor(raw))) : 40;
+          return Response.json(ok(recentNotes(home, [...looseIds(home), ...readProjects(home).map((r) => r.id)], limit)));
+        },
+      },
       "/api/home/tasks": {
         GET: () => {
           const boards: Record<string, ReturnType<typeof readBoard>> = {};
           const comments: { project: string; task: string; author: string; machine: string; created: string }[] = [];
-          for (const r of readProjects(home)) {
+          for (const id of [...looseIds(home), ...readProjects(home).map((r) => r.id)]) {
             try {
-              const b = readBoard(home, r.id);
-              boards[r.id] = b;
-              for (const x of b.tasks) if (x.comments) for (const c of listComments(home, r.id, x.id)) comments.push({ project: r.id, task: x.id, author: c.author, machine: c.machine, created: c.created });
+              const b = readBoard(home, id);
+              boards[id] = b;
+              for (const x of b.tasks) if (x.comments) for (const c of listComments(home, id, x.id)) comments.push({ project: id, task: x.id, author: c.author, machine: c.machine, created: c.created });
             } catch { /* a project without a readable board shows no tasks */ }
           }
           comments.sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
@@ -205,6 +257,33 @@ export function startUi(home: string, port: number) {
         },
         DELETE: (req) => projectCall(() => deleteComment(home, req.params.id, req.params.task, req.params.comment)),
       },
+      /* notes: plain markdown in projects/<id>/notes/ (src/projects/notes.ts) */
+      "/api/projects/:id/notes": { GET: (req) => projectCall(() => listNotes(home, req.params.id)) },
+      "/api/projects/:id/notes/file": {
+        GET: (req) => projectCall(() => readNote(home, req.params.id, new URL(req.url).searchParams.get("path"))),
+        POST: async (req) => { const b = await req.json().catch(() => ({})); return projectCall(() => createNote(home, req.params.id, b ?? {})); },
+        PUT: async (req) => { const b = await req.json().catch(() => ({})); return projectCall(() => saveNote(home, req.params.id, b ?? {})); },
+      },
+      "/api/projects/:id/notes/folder": { POST: async (req) => { const b = await req.json().catch(() => ({})); return projectCall(() => createFolder(home, req.params.id, b ?? {})); } },
+      "/api/projects/:id/notes/move": { POST: async (req) => { const b = await req.json().catch(() => ({})); return projectCall(() => moveNote(home, req.params.id, b ?? {})); } },
+      "/api/projects/:id/notes/order": { PUT: async (req) => { const b = await req.json().catch(() => ({})); return projectCall(() => reorderNotes(home, req.params.id, b ?? {})); } },
+      "/api/notes/transfer": { POST: async (req) => { const b = await req.json().catch(() => ({})); return projectCall(() => transferNote(home, b ?? {})); } },
+      "/api/projects/:id/notes/delete": { POST: async (req) => { const b = await req.json().catch(() => ({})); return projectCall(() => deleteNote(home, req.params.id, b ?? {})); } },
+      "/api/projects/:id/notes/restore": { POST: async (req) => { const b = await req.json().catch(() => ({})); return projectCall(() => restoreNote(home, req.params.id, b ?? {})); } },
+      /* images in notes: upload the raw bytes with their Content-Type; read by name */
+      "/api/projects/:id/notes/image": {
+        POST: async (req) => { const bytes = new Uint8Array(await req.arrayBuffer()); return projectCall(() => saveNoteImage(home, req.params.id, req.headers.get("content-type") ?? "", bytes)); },
+        GET: (req) => {
+          try {
+            const { file, type } = noteImageFile(home, req.params.id, new URL(req.url).searchParams.get("name"));
+            return new Response(Bun.file(file), { headers: { "Content-Type": type, "Cache-Control": "private, max-age=31536000, immutable" } });
+          } catch (e) {
+            if (e instanceof ProjectError) return Response.json(fail(e.code, e.message), { status: PROJECT_STATUS[e.code] });
+            throw e;
+          }
+        },
+      },
+      "/api/projects/:id/notes/search": { GET: (req) => projectCall(() => searchNotes(home, req.params.id, new URL(req.url).searchParams.get("q"))) },
       "/api/projects/:id/board": {
         PUT: async (req) => {
           const body = await req.json().catch(() => null);
@@ -264,9 +343,10 @@ export function startUi(home: string, port: number) {
             const enc = new TextEncoder();
             let last = "";
             let lastConfig: number | null = null;
+            let lastSyncRunning = isSyncRunning(home);
             const configMtime = () => {
               const m = (f: string) => { try { return statSync(f).mtimeMs; } catch { return 0; } };
-              return m(join(home, "config.toml")) + m(avatarFile(home)) + m(join(home, "local", "machine.toml")); // the machine name shows everywhere
+              return m(join(home, "config.toml")) + m(avatarFile(home)) + m(join(home, "local", "machine.toml")) + m(join(home, "local", "sync.json")); // machine name & sync state show everywhere
             };
             let day = new Date().toDateString();
             let beat = 0;
@@ -286,6 +366,11 @@ export function startUi(home: string, port: number) {
                   lastConfig = cfg;
                   controller.enqueue(enc.encode(`event: config\ndata: {}\n\n`));
                   controller.enqueue(enc.encode(`data: ${JSON.stringify(json())}\n\n`)); // limits change the Home's signals
+                }
+                const syncRunning = isSyncRunning(home);
+                if (syncRunning !== lastSyncRunning) {
+                  lastSyncRunning = syncRunning;
+                  controller.enqueue(enc.encode(`event: sync\ndata: {}\n\n`));
                 }
                 if (++beat % 15 === 0) {
                   controller.enqueue(enc.encode(`: keep-alive\n\n`));

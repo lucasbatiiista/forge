@@ -1,4 +1,4 @@
-/* Harbor data (D190). The terminal and the UI render this one object. */
+/* The Home data (D190). The terminal and the UI render this one object. */
 /* planned: thought of, not started yet (not "paused", which means started and stopped); it does not count for WIP nor cool */
 export const STATUSES = ["active", "waiting", "planned", "paused", "archived"] as const;
 export type Status = (typeof STATUSES)[number];
@@ -41,7 +41,7 @@ export interface Limits {
   deadlineHorizonDays: number;
 }
 
-export interface HarborData {
+export interface HomeData {
   machine: { name: string };
   now: string;
   limits: Limits;

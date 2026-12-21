@@ -5,9 +5,9 @@ register("en", {
   "help.body": `forge · structured agentic development (core {version})
 
 Usage:
-  forge                 Harbor: every project and its summary
-  forge harbor [--json] the same, or its data in the --json envelope
-  forge ui [--port n]   starts the local UI (127.0.0.1) on Harbor
+  forge                 the Home: every project and its summary
+  forge home [--json]   the same, or its data in the --json envelope
+  forge ui [--port n]   starts the local UI (127.0.0.1) on the Home
   forge --help          this help
   forge --version       version
 
@@ -21,13 +21,13 @@ FORGE_HOME overrides ~/.forge.`,
   "err.port": "port {port} is in use",
   "err.portHint": "use `forge ui --port <n>`",
   "err.badPort": "invalid port: {port}",
-  "harbor.title": "Harbor",
-  "harbor.active": "Active",
-  "harbor.waiting": "Waiting",
-  "harbor.dueSoon": "Due soon",
-  "harbor.paused": "Paused",
-  "harbor.planned": "Planned",
-  "harbor.tip": "tip: forge ui · the pulse lives in ~/.forge/projects/<id>/pulse.md",
+  "home.title": "Home",
+  "home.active": "Active",
+  "home.waiting": "Waiting",
+  "home.dueSoon": "Due soon",
+  "home.paused": "Paused",
+  "home.planned": "Planned",
+  "home.tip": "tip: forge ui · the pulse lives in ~/.forge/projects/<id>/pulse.md",
   "signal.cooling": "cooling",
   "signal.overdue": "overdue {days}d",
   "signal.dueSoon": "due in {days}d",

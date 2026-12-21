@@ -11,7 +11,7 @@ import { SortableContext, arrayMove, horizontalListSortingStrategy, sortableKeyb
 import { CSS } from "@dnd-kit/utilities";
 import { t } from "@forge/shared";
 import {
-  AlignLeft, ArrowLeft, ArrowRight, CalendarClock, Check, Columns3, ExternalLink, List, ListChecks, MessageSquare, MoreHorizontal, Pencil, Plus, Tag, Trash2, X,
+  AlignLeft, ArrowLeft, ArrowRight, CalendarClock, Check, Columns3, ExternalLink, GripVertical, List, ListChecks, MessageSquare, MoreHorizontal, Pencil, Plus, Tag, Trash2, X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -81,6 +81,27 @@ function fromLanes(board: Board, lanes: string[]): { columns: Column[]; looseAt:
   return { columns, looseAt: i >= 0 ? i : Math.min(board.looseAt ?? 0, columns.length) };
 }
 type ViewMode = "board" | "list";
+
+/* Given the new ordered list of tasks after moving `movedKey` (`projectId/taskId`), compute minimal order patches.
+   Usually just 1 task (midpoint between neighbors); when neighbors tie or precision runs out (e.g. tasks created in
+   different columns both starting at order 1), renumbers cleanly 1..N so the dropped position always persists. */
+export function orderUpdates(list: { projectId: string; id: string; order: number }[], movedKey: string): { projectId: string; id: string; order: number }[] {
+  const i = list.findIndex((x) => `${x.projectId}/${x.id}` === movedKey);
+  if (i < 0) return [];
+  const before = i > 0 ? list[i - 1]!.order : undefined;
+  const after = i < list.length - 1 ? list[i + 1]!.order : undefined;
+  const item = list[i]!;
+  if (before === undefined && after === undefined) return [];
+  if (before === undefined && after !== undefined) return [{ projectId: item.projectId, id: item.id, order: after - 1 }];
+  if (after === undefined && before !== undefined) return [{ projectId: item.projectId, id: item.id, order: before + 1 }];
+  if (before! < after! && after! - before! > 1e-6) {
+    return [{ projectId: item.projectId, id: item.id, order: (before! + after!) / 2 }];
+  }
+  return list
+    .map((x, idx) => ({ projectId: x.projectId, id: x.id, order: idx + 1, prev: x.order }))
+    .filter((x) => x.order !== x.prev)
+    .map(({ projectId, id, order }) => ({ projectId, id, order }));
+}
 
 const inputCls = "bg-background focus-visible:ring-ring/40 focus-visible:border-ring w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-3";
 export const PRIORITY_CLS: Record<Priority, string> = { high: "bg-destructive/10 text-destructive", medium: "bg-warning/15 text-warning", low: "bg-info/10 text-info" };
@@ -187,6 +208,18 @@ export function TasksView({ projectId, tick, locale }: { projectId: string; tick
       (b) => ({ ...b, tasks: b.tasks.map((x) => (x.id === task.id ? { ...x, column, order } : x)).sort((a, z) => a.order - z.order) }),
       () => api(url(`/${task.id}`), "PATCH", { column, order }),
     ),
+    reorder: (updates) => change(
+      (b) => {
+        const by = new Map(updates.map((u) => [u.id, u]));
+        return {
+          ...b,
+          tasks: b.tasks
+            .map((x) => { const u = by.get(x.id); return u ? { ...x, order: u.order, ...(u.column !== undefined ? { column: u.column } : {}) } : x; })
+            .sort((a, z) => a.order - z.order || a.created.localeCompare(z.created)),
+        };
+      },
+      () => Promise.all(updates.map((u) => api(url(`/${u.id}`), "PATCH", { order: u.order, ...(u.column !== undefined ? { column: u.column } : {}) }))),
+    ),
     toggle: (task) => {
       const target = doneCols.has(task.column) ? board.columns.find((c) => c.category === "todo") ?? board.columns.find((c) => !isDone(c)) : board.columns.find(isDone);
       if (!target) return toast(t("tk.noDoneColumn"));
@@ -240,6 +273,7 @@ export function TasksView({ projectId, tick, locale }: { projectId: string; tick
 type Actions = {
   add: (column: string) => void;
   move: (task: Task, column: string, order: number) => Promise<void> | void;
+  reorder: (updates: { id: string; column?: string; order: number }[]) => Promise<void> | void;
   toggle: (task: Task) => void;
   save: (task: Task, patch: Partial<Task>) => Promise<void>;
   remove: (task: Task) => Promise<void>;
@@ -319,12 +353,14 @@ function BoardView({ board, locale, actions, onOpen }: { board: Board; locale: s
       ids = [...ids]; ids.splice(from, 1); ids.splice(overIndex, 0, task.id);
       setCols((c) => ({ ...c, [lane]: ids }));
     }
-    const i = ids.indexOf(task.id);
-    const before = i > 0 ? byId.get(ids[i - 1]!)?.order : undefined;
-    const after = i < ids.length - 1 ? byId.get(ids[i + 1]!)?.order : undefined;
-    const order = before === undefined && after === undefined ? 1 : before === undefined ? after! - 1 : after === undefined ? before + 1 : (before + after) / 2;
-    if (task.column === to && task.order === order) return;
-    actions.move(task, to, order);
+    const laneTasks = ids.map((id) => byId.get(id)).filter((x): x is Task => !!x);
+    const patches = orderUpdates(laneTasks.map((x) => ({ projectId: "_", id: x.id, order: x.order })), `_/${task.id}`);
+    const updates = patches.map((p) => ({ id: p.id, order: p.order, ...(p.id === task.id ? { column: to } : {}) }));
+    if (task.column !== to && !updates.some((u) => u.id === task.id)) {
+      updates.push({ id: task.id, column: to, order: task.order });
+    }
+    if (!updates.length) return;
+    actions.reorder(updates);
   };
 
   return (
@@ -538,57 +574,127 @@ function NewColumn({ board, actions }: { board: Board; actions: Actions }) {
 /* ---------- list ---------- */
 
 function ListRow({ task, board, actions, onOpen, children }: { task: Task; board: Board; actions: Actions; onOpen: () => void; children: ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
   const menu = useTaskMenu();
   return (
-    <motion.li layout onContextMenu={menu.onContextMenu} className="group/task hover:bg-muted/40 flex items-center gap-3 px-4 py-2.5 transition-colors"
-      onKeyDown={(e) => { if ((e.key === "Delete") && (e.target as Element).closest("li") === e.currentTarget) actions.remove(task).catch((x) => toast.error((x as Error).message)); }}>
+    <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}
+      {...attributes} {...listeners}
+      onContextMenu={menu.onContextMenu}
+      className={cn("group/task hover:bg-muted/40 relative flex cursor-grab items-center gap-3 px-4 py-2.5 transition-colors active:cursor-grabbing", isDragging && "opacity-35")}
+      onKeyDown={(e) => {
+        if (e.key === "Delete" && (e.target as Element).closest("li") === e.currentTarget) actions.remove(task).catch((x) => toast.error((x as Error).message));
+        else listeners?.onKeyDown?.(e);
+      }}>
+      <GripVertical className="text-muted-foreground pointer-events-none absolute top-1/2 left-0.5 size-3.5 -translate-y-1/2 opacity-0 transition-opacity group-hover/task:opacity-50" aria-hidden="true" />
       {children}
       {menu.button("shrink-0")}
       <TaskActions task={task} board={board} actions={actions} onOpen={onOpen} at={menu.at} onClose={menu.close} />
-    </motion.li>
+    </li>
   );
 }
 
-/* a List group that can be dragged by its header */
-function SortGroup({ id, header, children }: { id: string; header: ReactNode; children: ReactNode }) {
+/* a List group that can be dragged by its header, and whose list accepts task drops */
+function SortGroup({ id, dropId, header, children }: { id: string; dropId: string; header: ReactNode; children: ReactNode }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const { setNodeRef: setDropRef, isOver } = useDroppable({ id: dropId });
   return (
     <section ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={cn("space-y-1.5", isDragging && "opacity-40")}>
       <h3 {...attributes} {...listeners} title={t("tk.dragLane")}
         className="text-muted-foreground flex w-fit cursor-grab items-center gap-2 rounded-md px-1 text-xs font-semibold tracking-wide uppercase active:cursor-grabbing">{header}</h3>
-      {children}
+      <div ref={setDropRef} className={cn("rounded-2xl transition-colors", isOver && "ring-primary/40 ring-1")}>{children}</div>
     </section>
   );
 }
 
 function ListView({ board, locale, actions, onOpen }: { board: Board; locale: string; actions: Actions; onOpen: (t: Task) => void }) {
-  const groups: { id: string; name: string; dot: string; done: boolean; tasks: Task[] }[] = [
-    { id: NO_STATUS, name: t("tk.noStatus"), dot: "border border-dashed border-muted-foreground/60", done: false, tasks: board.tasks.filter((x) => !x.column) },
-    ...board.columns.map((c) => ({ id: c.id, name: colName(c), dot: CATEGORY_DOT[c.category], done: isDone(c), tasks: board.tasks.filter((x) => x.column === c.id) })),
-  ].filter((g) => g.id !== NO_STATUS || g.tasks.length);
-  /* the groups in the project's order ("No status" at its saved place); drag a group's header to move it */
-  const order = laneIds(board, groups.some((g) => g.id === NO_STATUS));
   const lane = (id: string) => (id === NO_STATUS ? LOOSE : id);
-  groups.sort((a, z) => order.indexOf(lane(a.id)) - order.indexOf(lane(z.id)));
-  const [dragging, setDragging] = useState<string | null>(null);
+  const arranged = useMemo((): Record<string, string[]> => Object.fromEntries([[LOOSE, board.tasks.filter((x) => !x.column).map((x) => x.id)], ...board.columns.map((c) => [c.id, board.tasks.filter((x) => x.column === c.id).map((x) => x.id)])]), [board]);
+  const [cols, setCols] = useState(arranged);
+  const [activeTask, setActiveTask] = useState<Task | null>(null);
+  const [draggingLane, setDraggingLane] = useState<string | null>(null);
+  useEffect(() => { if (!activeTask) setCols(arranged); }, [arranged, activeTask]);
+
+  const byId = useMemo(() => new Map(board.tasks.map((x) => [x.id, x])), [board.tasks]);
+  const hasLoose = (cols[LOOSE]?.length ?? 0) > 0 || board.tasks.some((x) => !x.column);
+  const groups: { id: string; laneId: string; name: string; dot: string; done: boolean; ids: string[] }[] = [
+    { id: NO_STATUS, laneId: LOOSE, name: t("tk.noStatus"), dot: "border border-dashed border-muted-foreground/60", done: false, ids: cols[LOOSE] ?? [] },
+    ...board.columns.map((c) => ({ id: c.id, laneId: c.id, name: colName(c), dot: CATEGORY_DOT[c.category], done: isDone(c), ids: cols[c.id] ?? [] })),
+  ].filter((g) => g.id !== NO_STATUS || hasLoose);
+  /* the groups in the project's order ("No status" at its saved place); drag a group's header to move it, or drag any task row */
+  const order = laneIds(board, hasLoose);
+  groups.sort((a, z) => order.indexOf(a.laneId) - order.indexOf(z.laneId));
+
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
-  const onEnd = (e: DragEndEvent) => {
-    setDragging(null);
-    const from = order.indexOf(String(e.active.id).slice(5)), to = e.over ? order.indexOf(String(e.over.id).slice(5)) : -1;
-    if (from >= 0 && to >= 0 && from !== to) actions.lanes(arrayMove(order, from, to)).catch((x) => toast.error((x as Error).message));
+  const colOf = (id: string) => (id in cols ? id : Object.keys(cols).find((c) => cols[c]!.includes(id)));
+  const collide: CollisionDetection = (args) => {
+    if (String(args.active.id).startsWith("lane:")) return pointerLane("y")(args);
+    return closestCorners({ ...args, droppableContainers: args.droppableContainers.filter((d) => !String(d.id).startsWith("lane:")) });
   };
+
+  const onStart = (e: DragStartEvent) => {
+    const id = String(e.active.id);
+    if (id.startsWith("lane:")) setDraggingLane(id.slice(5));
+    else setActiveTask(byId.get(id) ?? null);
+  };
+  const onOver = (e: DragOverEvent) => {
+    if (String(e.active.id).startsWith("lane:")) return;
+    const from = colOf(String(e.active.id));
+    const to = e.over ? colOf(String(e.over.id)) : undefined;
+    if (!from || !to || from === to) return;
+    setCols((c) => {
+      const moving = String(e.active.id);
+      const dest = c[to]!.filter((x) => x !== moving);
+      const overIndex = dest.indexOf(String(e.over!.id));
+      dest.splice(overIndex >= 0 ? overIndex : dest.length, 0, moving);
+      return { ...c, [from]: c[from]!.filter((x) => x !== moving), [to]: dest };
+    });
+  };
+  const onEnd = (e: DragEndEvent) => {
+    if (draggingLane) {
+      const laneMoving = draggingLane;
+      setDraggingLane(null);
+      const from = order.indexOf(laneMoving), to = e.over ? order.indexOf(String(e.over.id).replace(/^lane:/, "")) : -1;
+      if (from >= 0 && to >= 0 && from !== to) actions.lanes(arrayMove(order, from, to)).catch((x) => toast.error((x as Error).message));
+      return;
+    }
+    const task = activeTask;
+    setActiveTask(null);
+    if (!task || !e.over) return setCols(arranged);
+    const laneKey = colOf(String(e.over.id));
+    if (!laneKey) return setCols(arranged);
+    const to = laneKey === LOOSE ? NO_STATUS : laneKey;
+    let ids = cols[laneKey]!;
+    const from = ids.indexOf(task.id);
+    const overIndex = ids.indexOf(String(e.over.id));
+    if (from >= 0 && overIndex >= 0 && from !== overIndex) {
+      ids = arrayMove(ids, from, overIndex);
+      setCols((c) => ({ ...c, [laneKey]: ids }));
+    }
+    const laneTasks = ids.map((id) => byId.get(id)).filter((x): x is Task => !!x);
+    const patches = orderUpdates(laneTasks.map((x) => ({ projectId: "_", id: x.id, order: x.order })), `_/${task.id}`);
+    const updates = patches.map((p) => ({ id: p.id, order: p.order, ...(p.id === task.id ? { column: to } : {}) }));
+    if (task.column !== to && !updates.some((u) => u.id === task.id)) {
+      updates.push({ id: task.id, column: to, order: task.order });
+    }
+    if (!updates.length) return;
+    actions.reorder(updates);
+  };
+
   return (
     <div className="space-y-5">
-      {!groups.some((g) => g.id === NO_STATUS) && <button type="button" onClick={() => actions.add(NO_STATUS)} className="bg-card text-muted-foreground hover:text-foreground hover:border-primary/40 flex w-full cursor-pointer items-center gap-2 rounded-2xl border px-4 py-3 text-sm shadow-xs transition-colors [&>svg]:size-4"><Plus />{t("tk.add")}<span className="ml-auto text-xs opacity-70">C</span></button>}
-      <DndContext sensors={sensors} collisionDetection={pointerLane("y")} onDragStart={(e) => setDragging(String(e.active.id).slice(5))} onDragEnd={onEnd} onDragCancel={() => setDragging(null)}>
+      {!hasLoose && <button type="button" onClick={() => actions.add(NO_STATUS)} className="bg-card text-muted-foreground hover:text-foreground hover:border-primary/40 flex w-full cursor-pointer items-center gap-2 rounded-2xl border px-4 py-3 text-sm shadow-xs transition-colors [&>svg]:size-4"><Plus />{t("tk.add")}<span className="ml-auto text-xs opacity-70">C</span></button>}
+      <DndContext sensors={sensors} collisionDetection={collide} onDragStart={onStart} onDragOver={onOver} onDragEnd={onEnd} onDragCancel={() => { setActiveTask(null); setDraggingLane(null); setCols(arranged); }}>
       <SortableContext items={groups.map((g) => `lane:${lane(g.id)}`)} strategy={verticalListSortingStrategy}>
       {groups.map((g) => (
-        <SortGroup key={g.id || "none"} id={`lane:${lane(g.id)}`} header={<>
+        <SortGroup key={g.id || "none"} id={`lane:${lane(g.id)}`} dropId={g.laneId} header={<>
             <span className={cn("size-2 shrink-0 rounded-full", g.dot)} />
-            {g.name}<span className="bg-muted rounded-full px-1.5 tabular-nums">{g.tasks.length}</span>
+            {g.name}<span className="bg-muted rounded-full px-1.5 tabular-nums">{g.ids.length}</span>
           </>}>
+          <SortableContext id={g.laneId} items={g.ids} strategy={verticalListSortingStrategy}>
           <ul className="bg-card divide-y overflow-hidden rounded-2xl border shadow-xs">
-            {g.tasks.map((task) => {
+            {g.ids.map((id) => {
+              const task = byId.get(id);
+              if (!task) return null;
               const due = task.due ? dueLabel(task.due, locale) : null;
               const list = checklist(task.body);
               return (
@@ -610,19 +716,24 @@ function ListView({ board, locale, actions, onOpen }: { board: Board; locale: st
                 </ListRow>
               );
             })}
-            {(
-              <li>
-                <button type="button" onClick={() => actions.add(g.id)} className="text-muted-foreground hover:text-foreground hover:bg-muted/40 flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-sm transition-colors">
-                  <Plus className="size-5 shrink-0 p-0.5" />{t("tk.add")}
-                </button>
-              </li>
-            )}
+            <li>
+              <button type="button" onClick={() => actions.add(g.id)} className="text-muted-foreground hover:text-foreground hover:bg-muted/40 flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-sm transition-colors">
+                <Plus className="size-5 shrink-0 p-0.5" />{t("tk.add")}
+              </button>
+            </li>
           </ul>
+          </SortableContext>
         </SortGroup>
       ))}
       </SortableContext>
       <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }}>
-        {dragging && <LaneChip id={dragging} board={board} count={(dragging === LOOSE ? board.tasks.filter((x) => !x.column) : board.tasks.filter((x) => x.column === dragging)).length} />}
+        {draggingLane && <LaneChip id={draggingLane} board={board} count={cols[draggingLane]?.length ?? 0} />}
+        {activeTask && (
+          <div className="bg-card flex rotate-1 cursor-grabbing items-center gap-3 rounded-xl border px-4 py-2.5 text-sm shadow-lg">
+            <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
+            <span className="truncate font-medium">{activeTask.title}</span>
+          </div>
+        )}
       </DragOverlay>
       </DndContext>
     </div>

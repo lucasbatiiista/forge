@@ -142,7 +142,7 @@ export function writeTomlSection(file: string, header: string, body: string): vo
 
 /* ---------- limits: [limits] in config.toml (D184 defaults when absent) ---------- */
 
-import { DEFAULT_LIMITS, type Limits } from "../harbor/types.ts";
+import { DEFAULT_LIMITS, type Limits } from "../projects/types.ts";
 
 type NumericLimit = "wipLimit" | "coolingDays" | "deadlineHorizonDays";
 export const LIMIT_RANGE: Record<NumericLimit, readonly [number, number]> = { wipLimit: [1, 20], coolingDays: [1, 90], deadlineHorizonDays: [1, 90] };

@@ -10,6 +10,7 @@
 import { commentCount, commentsSignature } from "./comments.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isLoose, looseRoot } from "./areas.ts";
 import { ProjectError, isoNow, pulseFile } from "./projects.ts";
 
 export const PRIORITIES = ["low", "medium", "high"] as const;
@@ -41,6 +42,7 @@ const COLUMNS_MAX = 12;
 const NAME_MAX = 40;
 
 function tasksDir(home: string, id: string): string {
+  if (isLoose(id)) return join(looseRoot(home, id), "tasks");
   const file = pulseFile(home, id); // validates the project id
   if (!existsSync(file)) throw new ProjectError("not-found", `no project "${id}"`);
   return join(home, "projects", id, "tasks");

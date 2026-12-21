@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Field, SaveBar, Section, inputCls } from "./profile";
+import { AreaSelect, areaName, refreshAreas, useAreas } from "./areas";
 import { CATEGORIES, CATEGORY_DOT, colName, type Board, type Category, type Column } from "./tasks";
 
 type Sync = "full" | "index" | "none";
@@ -36,8 +37,27 @@ function why(m: string): string {
   if ((x = /^"(.*)" is not a git remote/.exec(m))) return t("ps.err.remote", { v: x[1]! });
   if ((x = /^(.*) is not a folder on this machine$/.exec(m))) return t("ps.err.folder", { v: x[1]! });
   if ((x = /^(.*) is listed twice$/.exec(m))) return t("ps.err.twice", { v: x[1]! });
+  if ((x = /^a project with id "(.*)" already exists$/.exec(m))) return t("ps.err.idExists", { v: x[1]! });
+  if (/^id must use lowercase/.test(m)) return t("ps.err.idFormat");
   if (/^use a full path/.test(m)) return t("ps.err.full");
   return m || t("prj.failed");
+}
+
+const ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+/* keep browser-local state (open folders, last note, quick-note project) pointing at the renamed id */
+function migrateLocalStorage(oldId: string, newId: string) {
+  try {
+    for (const prefix of ["forge-notes-open:", "forge-notes-last:"]) {
+      const v = localStorage.getItem(prefix + oldId);
+      if (v !== null) { localStorage.setItem(prefix + newId, v); localStorage.removeItem(prefix + oldId); }
+    }
+    if (localStorage.getItem("forge-quick-note-project") === oldId) localStorage.setItem("forge-quick-note-project", newId);
+    const closed = JSON.parse(localStorage.getItem("forge-gnotes-closed-proj") ?? "[]") as string[];
+    if (closed.includes(oldId)) localStorage.setItem("forge-gnotes-closed-proj", JSON.stringify(closed.map((x) => (x === oldId ? newId : x))));
+    const folders = JSON.parse(localStorage.getItem("forge-gnotes-folders") ?? "{}") as Record<string, string[]>;
+    if (oldId in folders) { folders[newId] = folders[oldId]!; delete folders[oldId]; localStorage.setItem("forge-gnotes-folders", JSON.stringify(folders)); }
+  } catch {}
 }
 
 /* host/owner/repo of a remote, as the server keys it, to show and to catch duplicates before sending */
@@ -52,7 +72,7 @@ function keyOf(remote: string): string | null {
   } catch { return null; }
 }
 
-export function ProjectSettings({ id, name, deadline, machine, imageSlot, onPulse }: { id: string; name: string; deadline: string | null; machine: string | null; imageSlot: ReactNode; onPulse: (patch: { name?: string; deadline?: string | null }) => Promise<void> }) {
+export function ProjectSettings({ id, name, deadline, machine, area, onArea, imageSlot, onPulse, onRenamed }: { id: string; name: string; deadline: string | null; machine: string | null; area?: string; onArea?: () => Promise<void>; imageSlot: ReactNode; onPulse: (patch: { name?: string; deadline?: string | null }) => Promise<void>; onRenamed: (newId: string) => Promise<void> }) {
   const [s, setS] = useState<Settings | null>(null);
   const load = async () => setS(await api(`/api/projects/${id}/settings`));
   useEffect(() => { load().catch((e) => toast.error((e as Error).message)); }, [id]);
@@ -60,13 +80,21 @@ export function ProjectSettings({ id, name, deadline, machine, imageSlot, onPuls
   const save = async (body: Partial<Record<string, unknown>>) => setS(await api(`/api/projects/${id}/settings`, "PUT", body));
   return (
     <div className="space-y-6">
-      <General key={`g-${name}-${s.description}-${deadline}`} name={name} description={s.description} deadline={deadline ?? ""} imageSlot={imageSlot} onSave={async (n, d, dl) => {
+      <General key={`g-${id}-${name}-${s.description}-${deadline}`} id={id} name={name} description={s.description} deadline={deadline ?? ""} imageSlot={imageSlot} areaSlot={<ProjectArea id={id} area={area} onChanged={onArea} />} onSave={async (nextId, n, d, dl) => {
         if (!n.trim()) throw new Error(t("prj.needName"));
+        const cleanId = nextId.trim().toLowerCase();
+        if (!ID_RE.test(cleanId)) throw new Error(t("ps.err.idFormat"));
         const pulse: { name?: string; deadline?: string | null } = {};
         if (n.trim() !== name) pulse.name = n.trim();
         if (dl !== (deadline ?? "")) pulse.deadline = dl || null;
         if (Object.keys(pulse).length) await onPulse(pulse);
         if (d !== s.description) await save({ description: d });
+        if (cleanId !== id) {
+          const res = await api(`/api/projects/${id}/rename`, "POST", { id: cleanId });
+          migrateLocalStorage(id, res.id);
+          await onRenamed(res.id);
+          toast.success(t("toast.idChanged", { id: res.id }));
+        }
       }} />
       <Repos key={`r-${JSON.stringify([s.folder, s.repos])}`} id={id} machine={machine} settings={s} onSave={save} />
       <Statuses id={id} />
@@ -78,13 +106,16 @@ export function ProjectSettings({ id, name, deadline, machine, imageSlot, onPuls
 /** The description is the project's line in the list: short on purpose (the server still takes up to 500). */
 export const DESCRIPTION_SHORT = 160;
 
-function General({ name, description, deadline, imageSlot, onSave }: { name: string; description: string; deadline: string; imageSlot: ReactNode; onSave: (name: string, description: string, deadline: string) => Promise<void> }) {
+function General({ id, name, description, deadline, imageSlot, areaSlot, onSave }: { id: string; name: string; description: string; deadline: string; imageSlot: ReactNode; areaSlot?: ReactNode; onSave: (id: string, name: string, description: string, deadline: string) => Promise<void> }) {
+  const [pid, setPid] = useState(id);
   const [n, setN] = useState(name);
   const [d, setD] = useState(description);
   const [dl, setDl] = useState(deadline);
-  const dirty = n !== name || d.trim() !== description || dl !== deadline;
+  const cleanId = pid.trim().toLowerCase();
+  const idValid = ID_RE.test(cleanId);
+  const dirty = cleanId !== id || n !== name || d.trim() !== description || dl !== deadline;
   return (
-    <Section title={t("ps.general")} description={t("ps.generalHint")} footer={<SaveBar dirty={dirty} onSave={async () => { if (!d.trim()) { toast.error(t("prj.needDescription")); return; } await onSave(n, d.trim(), dl); }} onDiscard={() => { setN(name); setD(description); setDl(deadline); }} />}>
+    <Section title={t("ps.general")} description={t("ps.generalHint")} footer={<SaveBar dirty={dirty} onSave={async () => { if (!idValid) { toast.error(t("ps.err.idFormat")); return; } if (!d.trim()) { toast.error(t("prj.needDescription")); return; } await onSave(cleanId, n, d.trim(), dl); }} onDiscard={() => { setPid(id); setN(name); setD(description); setDl(deadline); }} />}>
       <div className="space-y-1.5">
         <span className="block text-sm font-medium">{t("prj.image")}</span>
         {imageSlot}
@@ -92,15 +123,38 @@ function General({ name, description, deadline, imageSlot, onSave }: { name: str
       <Field label={t("prj.name")}>
         <input value={n} maxLength={80} onChange={(e) => setN(e.target.value)} className={cn(inputCls, "h-10")} />
       </Field>
+      <Field label={t("prj.idLabel")} hint={t("ps.idHint")}>
+        <input value={pid} maxLength={64} spellCheck={false} onChange={(e) => setPid(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} className={cn(inputCls, "h-10 font-mono text-[0.8rem]", !idValid && "border-destructive")} />
+      </Field>
       <Field label={t("ps.description")} hint={t("ps.descriptionHint")}>
         <textarea value={d} maxLength={Math.max(DESCRIPTION_SHORT, description.length)} rows={2} onChange={(e) => setD(e.target.value)} placeholder={t("ps.descriptionPlaceholder")} className={cn(inputCls, "py-2")} />
       </Field>
+      {areaSlot}
       <Field label={t("prj.deadline")} hint={t("prj.optional")}>
         <div className="flex items-center gap-2">
           <DatePicker value={dl} onChange={setDl} ariaLabel={t("prj.deadline")} className="w-56" />
         </div>
       </Field>
     </Section>
+  );
+}
+
+/* the project's area, saved as soon as it is picked (like the status), with Undo; shown only with more than one area */
+function ProjectArea({ id, area, onChanged }: { id: string; area?: string; onChanged?: () => Promise<void> }) {
+  const ar = useAreas();
+  if (!ar.many) return null;
+  const value = area && ar.byId(area) ? area : ar.areas[0]!.id;
+  const move = async (to: string, undo = true) => {
+    const r = await fetch(`/api/projects/${id}/area`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ area: to }) }).then((x) => x.json());
+    if (!r.ok) { toast.error(r.error?.message ?? t("prj.failed")); return; }
+    await refreshAreas();
+    await onChanged?.();
+    if (undo) toast.success(t("ar.moved", { area: areaName(ar.byId(to)) }), { action: { label: t("toast.undo"), onClick: () => void move(value, false) } });
+  };
+  return (
+    <Field label={t("ar.area")} hint={t("ar.areaHint")}>
+      <AreaSelect value={value} onChange={(v) => { if (v !== value) void move(v); }} className="w-56" />
+    </Field>
   );
 }
 

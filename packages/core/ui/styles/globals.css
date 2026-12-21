@@ -250,6 +250,8 @@
 @layer components {
   .forge-prose { font-size: 0.875rem; line-height: 1.65; }
   .forge-prose > * + * { margin-top: 0.6em; }
+  .forge-prose img { display: block; max-width: 100%; height: auto; border-radius: 0.6rem; border: 1px solid var(--border); }
+  .forge-prose img.ProseMirror-selectednode { outline: 2px solid var(--ring); outline-offset: 2px; }
   .forge-prose h1 { font-size: 1.35rem; font-weight: 650; line-height: 1.3; margin-top: 1em; }
   .forge-prose h2 { font-size: 1.12rem; font-weight: 650; line-height: 1.35; margin-top: 0.9em; }
   .forge-prose h3 { font-size: 0.98rem; font-weight: 650; margin-top: 0.8em; }

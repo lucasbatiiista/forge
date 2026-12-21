@@ -1,7 +1,10 @@
-/* Managing projects (FL-HARBOR-02, D181, D184): create a light project, edit its pulse, change its status.
-   The id is the folder name and never changes; renaming changes only `name`. Nothing is deleted: archive instead. */
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+/* Managing projects (FL-HOME-02, D181, D184): create a light project, edit its pulse, change its status or id.
+   The id is the folder name (derived from the name initially, editable by the user; renaming moves the folder and
+   updates config.toml, local/machine.toml, trash and sync .gitignore). Nothing is deleted: archive instead. */
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readProjectOrder, writeProjectOrder, writeTomlSection } from "../profile/profile.ts";
+import { renderIgnore } from "../sync/sync.ts";
 import { readMachineName } from "./home.ts";
 import { parsePulse, renderPulse, type PulsePatch } from "./pulse.ts";
 import { STATUSES } from "./types.ts";
@@ -12,7 +15,15 @@ export class ProjectError extends Error {
   }
 }
 
-const ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+/* Tasks and notes without a project: one scope per area, `_<area>` (see areas.ts); never collides with ID_RE. */
+
+export const ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+export const checkProjectId = (input: unknown): string => {
+  if (typeof input !== "string") throw new ProjectError("invalid", "id must use lowercase letters, numbers and hyphens");
+  const id = input.trim().toLowerCase();
+  if (!ID_RE.test(id)) throw new ProjectError("invalid", "id must use lowercase letters, numbers and hyphens");
+  return id;
+};
 export const pulseFile = (home: string, id: string) => {
   if (!ID_RE.test(id)) throw new ProjectError("not-found", `no project "${id}"`);
   return join(home, "projects", id, "pulse.md");
@@ -94,9 +105,16 @@ export function createProject(home: string, input: unknown): string {
   const patch = cleanPatch(input);
   if (!patch.name) throw new ProjectError("invalid", "the project needs a name");
   patch.status ??= "active";
-  const base = slugify(patch.name);
-  let id = base;
-  for (let n = 2; existsSync(join(home, "projects", id)); n++) id = `${base}-${n}`;
+  const rawId = input && typeof input === "object" ? (input as Record<string, unknown>).id : undefined;
+  let id: string;
+  if (typeof rawId === "string" && rawId.trim()) {
+    id = checkProjectId(rawId);
+    if (existsSync(join(home, "projects", id))) throw new ProjectError("exists", `a project with id "${id}" already exists`);
+  } else {
+    const base = slugify(patch.name);
+    id = base;
+    for (let n = 2; existsSync(join(home, "projects", id)); n++) id = `${base}-${n}`;
+  }
   /* validate before creating the folder, so a refused project leaves nothing behind */
   const check = parsePulse(renderPulse(null, patch, { updated: isoNow(), machine: "-" }));
   if (!check.ok) throw new ProjectError("invalid", check.reason);
@@ -104,4 +122,61 @@ export function createProject(home: string, input: unknown): string {
   mkdirSync(dir, { recursive: true });
   write(home, join(dir, "pulse.md"), null, patch);
   return id;
+}
+
+/* Rename a project's id: moves projects/<oldId> -> projects/<newId> and updates every reference in config.toml,
+   local/machine.toml, local/trash/notes and sync's .gitignore. Validates everything before touching disk. */
+export function renameProject(home: string, oldId: string, newIdInput: unknown): string {
+  const oldPulse = pulseFile(home, oldId);
+  if (!existsSync(oldPulse)) throw new ProjectError("not-found", `no project "${oldId}"`);
+  const newId = checkProjectId(newIdInput);
+  if (newId === oldId) return oldId;
+  const oldDir = join(home, "projects", oldId);
+  const newDir = join(home, "projects", newId);
+  if (existsSync(newDir)) throw new ProjectError("exists", `a project with id "${newId}" already exists`);
+
+  renameSync(oldDir, newDir);
+
+  /* synced project order in config.toml */
+  const order = readProjectOrder(home);
+  if (order.includes(oldId)) {
+    const next = [...new Set(order.map((x) => (x === oldId ? newId : x)))];
+    writeProjectOrder(home, next);
+  }
+
+  /* per-machine folder setting in local/machine.toml */
+  const mf = join(home, "local", "machine.toml");
+  if (existsSync(mf)) {
+    try {
+      const parsed = Bun.TOML.parse(readFileSync(mf, "utf8")) as { projects?: Record<string, { folder?: unknown }> };
+      const folder = parsed.projects?.[oldId]?.folder;
+      if (typeof folder === "string" && folder) {
+        writeTomlSection(mf, `projects.${newId}`, `folder = ${JSON.stringify(folder)}`);
+        writeTomlSection(mf, `projects.${oldId}`, "");
+      }
+    } catch { /* leave malformed machine.toml untouched */ }
+  }
+
+  /* local deleted notes trash folder */
+  const oldTrash = join(home, "local", "trash", "notes", oldId);
+  if (existsSync(oldTrash)) {
+    const newTrash = join(home, "local", "trash", "notes", newId);
+    if (!existsSync(newTrash)) {
+      renameSync(oldTrash, newTrash);
+    } else {
+      for (const entry of readdirSync(oldTrash)) {
+        const src = join(oldTrash, entry);
+        const dst = join(newTrash, entry);
+        if (!existsSync(dst)) renameSync(src, dst);
+      }
+      try { rmSync(oldTrash, { recursive: true, force: true }); } catch {}
+    }
+  }
+
+  /* keep sync .gitignore rules aligned with the new project folder */
+  if (existsSync(join(home, ".git"))) {
+    writeFileSync(join(home, ".gitignore"), renderIgnore(home));
+  }
+
+  return newId;
 }

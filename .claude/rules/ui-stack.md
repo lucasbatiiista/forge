@@ -24,6 +24,14 @@ paths:
   - The grid remounts its children: widgets set their own `initial`/`animate`, never inherited variants.
   - `useContainerWidth` must live in a component that mounts with the grid (`HomeGrid`), or it measures nothing.
 
+## Checks (2026-12-21, the user asked for the standard suite)
+
+- **Biome 2** (`biome.json`) lints and formats JS/TS/JSX, JSON, CSS (Tailwind directives) and HTML; organizes imports. Style: 2 spaces, double quotes, semicolons, trailing commas, line width 120 (the code's own lines: half under 40 characters, 90% under 121). **Markdown is excluded** (Biome's Markdown formatter broke the YAML frontmatter of `.claude/rules` and the skills). Rules: `recommended` plus the React, Next and project domains; every rule an error except: `noNonNullAssertion` off (with `noUncheckedIndexedAccess`, `!` is the deliberate escape), `noAutofocus` off (the product focuses fields on purpose), `noImgElement` off (static export: images come from the local API, no optimizer), and as warnings, to review (see consolidation): `useExhaustiveDependencies` (many omissions are on purpose: `tick` refetch triggers, `load` functions; adding them blindly loops renders) and the interaction a11y rules (`noStaticElementInteractions`, `useKeyWithClickEvents`, `useSemanticElements`, `noNoninteractiveElementToInteractiveRole`, `useFocusableInteractive`: modal backdrops, drop zones, ARIA radios and the Select's list). A deliberate exception in code is a `biome-ignore` comment with its reason. Tailwind class sorting (`useTailwindSortedClasses`) is still nursery: off. **Biome's unused-variable fixes are not trusted blindly**: it missed a shorthand property and a template-string use once; run the type checks after any fix.
+- Scripts at the root: `lint`, `format`, `typecheck` (root `tsconfig.json` and `packages/core/ui`), `check` (Biome with fixes, type checks, tests), `ci` (Biome without fixes, type checks, tests).
+- **Lefthook** (`lefthook.yml`, installed by the `prepare` script): pre-commit runs Biome with fixes on staged files and stages the fixes; pre-push runs the type checks and the tests.
+- **CI** (`.github/workflows/ci.yml`): on pushes to `main` and on pull requests: Bun from `.bun-version`, `bun install --frozen-lockfile`, `biome ci`, type checks, tests.
+- `.vscode/`: Biome as the formatter, fix and organize imports on save (not for Markdown).
+
 ## API (Bun, `src/ui-server/server.ts`)
 
 - `GET /api/home`: the Home data (D190).

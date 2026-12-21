@@ -1,0 +1,66 @@
+/* Forge visual identity (D188): every color, radius and font lives here, nowhere else.
+   Starting point: the prototype's palette (forge-docs/docs/prototype/style.css). Refine with the dev.
+   Names follow shadcn/ui's theme tokens, plus Forge's signal tokens (warning, success, info). */
+:root {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+  --radius: 0.75rem;
+
+  --background: #fafafa;
+  --foreground: #18181b;
+  --card: #ffffff;
+  --card-foreground: #18181b;
+  --popover: #ffffff;
+  --popover-foreground: #18181b;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #71717a;
+  --accent: #ececee;
+  --accent-foreground: #18181b;
+  --destructive: #dc2626;
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --ring: #2563eb;
+
+  --warning: #ca8a04;
+  --success: #16a34a;
+  --info: #2563eb;
+  --surface: #f4f4f5; /* header and side areas */
+  --sidebar: #f4f4f5;
+  --sidebar-foreground: #3f3f46;
+  --sidebar-active: #e4e4e7;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0e0e10;
+  --foreground: #ececef;
+  --card: #17171a;
+  --card-foreground: #ececef;
+  --popover: #17171a;
+  --popover-foreground: #ececef;
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+  --secondary: #1f1f23;
+  --secondary-foreground: #ececef;
+  --muted: #1f1f23;
+  --muted-foreground: #9a9aa3;
+  --accent: #1f1f23;
+  --accent-foreground: #ececef;
+  --destructive: #f87171;
+  --border: #2a2a2e;
+  --input: #2a2a2e;
+  --ring: #3b82f6;
+
+  --warning: #fbbf24;
+  --success: #4ade80;
+  --info: #60a5fa;
+  --surface: #131315;
+  --sidebar: #111113;
+  --sidebar-foreground: #a1a1aa;
+  --sidebar-active: #1f1f23;
+  color-scheme: dark;
+}

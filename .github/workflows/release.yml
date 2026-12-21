@@ -1,0 +1,43 @@
+name: Release
+
+# Pushing a tag `core-v<version>` (matching packages/core/package.json) publishes a GitHub Release with one forge
+# binary per platform and SHA256SUMS (D193). install.sh, install.ps1 and `forge update` download from it.
+on:
+  push:
+    tags: ["core-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Checks
+        run: bun run ci
+      - name: The tag matches the core version
+        run: |
+          version=$(bun -e 'console.log((await Bun.file("packages/core/package.json").json()).version)')
+          if [ "$GITHUB_REF_NAME" != "core-v$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match packages/core/package.json ($version)"
+            exit 1
+          fi
+      - name: Build every platform
+        run: bun run build --all
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # a release drafted on GitHub's page already exists for the tag: attach the binaries to it
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" packages/core/dist/release/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" packages/core/dist/release/* \
+              --title "forge ${GITHUB_REF_NAME#core-v}" --generate-notes
+          fi

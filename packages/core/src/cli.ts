@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-/* forge (core). Phase 0 · Home slice 1: forge, forge home [--json], forge ui [--port n]. */
+/* forge (core). Phase 0 · Home slice 1: forge, forge home [--json], forge ui [--port n], forge update [--check]. */
 import { EXIT, fail, ok, t } from "@forge/shared";
 import "./messages.ts";
 import { resolve } from "node:path";
@@ -82,6 +82,39 @@ async function ui(args: string[]) {
   }
 }
 
+async function update(args: string[]) {
+  const json = args.includes("--json");
+  const check = args.includes("--check");
+  for (const a of args)
+    if (a !== "--json" && a !== "--check") usage(json, "UNKNOWN_FLAG", t("err.unknownFlag", { flag: a }));
+  const up = await import("./update/update.ts");
+  const current = up.currentVersion();
+  let rel: Awaited<ReturnType<typeof up.latestRelease>>;
+  try {
+    rel = await up.latestRelease();
+  } catch (e) {
+    if (e instanceof up.UpdateError) envError(json, "UPDATE_UNREACHABLE", e.message, t("err.updateHint"));
+    throw e;
+  }
+  const newer = up.compareVersions(rel.version, current) > 0;
+  const data = { current, latest: rel.version, newer, page: rel.page, updated: false };
+  if (!newer || check) {
+    if (json) return print(JSON.stringify(ok(data)));
+    return print(newer ? t("update.available", { current, latest: rel.version }) : t("update.latest", { current }));
+  }
+  if (!up.isCompiled()) envError(json, "FROM_SOURCE", t("err.updateFromSource"), t("err.updateFromSourceHint"));
+  if (!json) print(t("update.installing", { current, latest: rel.version }));
+  try {
+    await up.installRelease(rel);
+  } catch (e) {
+    if (e instanceof up.UpdateError)
+      envError(json, `UPDATE_${e.code.toUpperCase().replace("-", "_")}`, e.message, t("err.updateHint"));
+    throw e;
+  }
+  if (json) return print(JSON.stringify(ok({ ...data, updated: true })));
+  print(t("update.done", { latest: rel.version }));
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 switch (cmd) {
   case undefined:
@@ -95,6 +128,9 @@ switch (cmd) {
     break;
   case "ui":
     await ui(rest);
+    break;
+  case "update":
+    await update(rest);
     break;
   case "--help":
   case "-h":

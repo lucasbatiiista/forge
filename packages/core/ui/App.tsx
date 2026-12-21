@@ -73,6 +73,7 @@ import { Avatar, type Profile, SettingsPage, useProfile } from "./profile";
 import { isGeneral, ProjectImage, ProjectPage, ProjectsPage } from "./projects";
 import { TaskModal } from "./task-page";
 import { openTask } from "./tasks";
+import { useUpdateNotice } from "./update";
 
 /* ---------- data, theme, language ---------- */
 
@@ -1551,6 +1552,7 @@ export function App() {
   const profile = useProfile();
   const widgets = useGrid();
   const { view, id: projectId, section: projectSection, task: taskId, note: notePath, go } = useView();
+  useUpdateNotice();
   /* tab title follows the language; the count of things needing attention shows first, like an inbox */
   useEffect(() => {
     if (view === "project") return; // the project page names the tab after the project

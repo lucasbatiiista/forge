@@ -10,6 +10,8 @@ Usage:
   forge ui [--port n] [--no-open]
                         starts the local UI (127.0.0.1) on the Home and opens
                         the browser; reuses the UI already running on the port
+  forge update [--check] [--json]
+                        installs the latest release (--check only tells)
   forge --help          this help
   forge --version       version
 
@@ -25,6 +27,9 @@ FORGE_HOME overrides ~/.forge.`,
   "err.portHint": "use `forge ui --port <n>`",
   "err.portOtherHome": "port {port} is in use by a Forge UI of another home ({home})",
   "err.badPort": "invalid port: {port}",
+  "err.updateHint": "check the connection, or install again with the install script",
+  "err.updateFromSource": "this forge runs from source",
+  "err.updateFromSourceHint": "update it with `git pull && bun install && bun run install-local`",
   "home.title": "Home",
   "home.active": "Active",
   "home.waiting": "Waiting",
@@ -38,5 +43,9 @@ FORGE_HOME overrides ~/.forge.`,
   "signal.dueToday": "due today",
   "signal.invalid": "invalid pulse: {reason}",
   "ui.listening": "Forge UI on {url}  (Ctrl+C to stop)",
+  "update.latest": "forge {current} is the latest version",
+  "update.available": "forge {latest} is available (this is {current}): run `forge update`",
+  "update.installing": "updating forge {current} → {latest}…",
+  "update.done": "forge {latest} installed; restart a running `forge ui` to use it",
   "ui.reused": "Forge UI already running on {url} (core {version}); opening it",
 });

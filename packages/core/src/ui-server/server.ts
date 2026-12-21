@@ -87,6 +87,7 @@ import {
   syncStatus,
   writeSyncPrefs,
 } from "../sync/sync.ts";
+import { type UpdatePrefs, updateStatus, writeUpdatePrefs } from "../update/update.ts";
 import { staticHandler } from "./static.ts";
 
 const PROJECT_STATUS = { "not-found": 404, invalid: 400, stale: 409, exists: 409 } as const;
@@ -157,6 +158,20 @@ export function startUi(home: string, port: number) {
     routes: {
       /* identity, so a second `forge ui` can reuse this one instead of failing (D192) */
       "/api/forge": () => Response.json(ok({ app: "forge-ui", home, version: pkg.version })),
+      /* updates (D193): the state, "Check now", and the automatic check's preferences */
+      "/api/update": async () => Response.json(ok(await updateStatus(home))),
+      "/api/update/check": { POST: async () => Response.json(ok(await updateStatus(home, true))) },
+      "/api/update/prefs": {
+        PUT: async (req) => {
+          const body = (await req.json().catch(() => null)) as { check?: unknown; intervalMinutes?: unknown } | null;
+          const patch: Partial<UpdatePrefs> = {};
+          if (body?.check !== undefined) patch.check = body.check as boolean;
+          if (body?.intervalMinutes !== undefined) patch.intervalMinutes = body.intervalMinutes as number;
+          if (!writeUpdatePrefs(home, patch))
+            return Response.json(fail("invalid", "Invalid update preferences."), { status: 400 });
+          return Response.json(ok(await updateStatus(home)));
+        },
+      },
       "/api/home": () => Response.json(json()),
       "/api/layout": {
         GET: () => Response.json(ok({ layout: readHomeLayout(home) })),

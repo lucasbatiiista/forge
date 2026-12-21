@@ -15,6 +15,7 @@ import { CropDialog, cropToWebp } from "./crop";
 import { LlmSettings } from "./llm-settings";
 import { Swap } from "./swap";
 import { SyncSettings } from "./sync";
+import { UpdateSettings } from "./update";
 
 type Range = Record<"wipLimit" | "coolingDays" | "deadlineHorizonDays", readonly [number, number]>;
 export interface Profile {
@@ -544,6 +545,7 @@ export function SettingsPage({
             <MachineSettings />
             <LlmSettings machine={machine ?? null} />
             <SyncSettings />
+            <UpdateSettings />
           </>
         )}
       </Swap>

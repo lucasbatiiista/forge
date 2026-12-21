@@ -1,9 +1,11 @@
-/* Compiles the core into one binary with the UI embedded (D171, D188). `--install` copies it to ~/.local/bin/forge (D175).
+/* Compiles the core into one binary with the UI embedded (D171, D188). `--install` copies it to ~/.local/bin/forge (D175);
+   `--all` compiles every release platform into dist/release/ with SHA256SUMS (D193, used by the release workflow).
    1. `next build` writes the UI's static export to ui/out/.
    2. A generated entry (dist/entry.gen.ts) imports every file of the export as an embedded file and puts the map
       URL path → file on globalThis.__FORGE_UI__ (read by src/ui-server/static.ts), then starts the CLI.
    3. Bun compiles that entry. */
 
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   copyFileSync,
@@ -61,18 +63,45 @@ writeFileSync(
     `await import(${JSON.stringify(join(root, "src", "cli.ts"))});\n`,
 );
 
-/* 3. compile */
-const result = await Bun.build({
-  entrypoints: [entry],
-  compile: { outfile },
-  minify: true,
-  define: { "process.env.NODE_ENV": '"production"', "process.env.FORGE_COMPILED": '"1"' },
-});
-if (!result.success) {
-  for (const log of result.logs) console.error(String(log));
-  process.exit(1);
+/* 3. compile: this machine's platform, or every release platform (asset names match src/update/update.ts) */
+async function compile(file: string, target?: Bun.Build.CompileTarget) {
+  const result = await Bun.build({
+    entrypoints: [entry],
+    compile: target ? { outfile: file, target } : { outfile: file },
+    minify: true,
+    define: { "process.env.NODE_ENV": '"production"', "process.env.FORGE_COMPILED": '"1"' },
+  });
+  if (!result.success) {
+    for (const log of result.logs) console.error(String(log));
+    process.exit(1);
+  }
+  console.log(`built ${file} (UI: ${files.length} files)`);
 }
-console.log(`built ${outfile} (UI: ${files.length} files)`);
+
+if (process.argv.includes("--all")) {
+  const release = join(dist, "release");
+  mkdirSync(release, { recursive: true });
+  const targets: [string, Bun.Build.CompileTarget][] = [
+    ["forge-linux-x64", "bun-linux-x64"],
+    ["forge-linux-arm64", "bun-linux-arm64"],
+    ["forge-darwin-x64", "bun-darwin-x64"],
+    ["forge-darwin-arm64", "bun-darwin-arm64"],
+    ["forge-windows-x64.exe", "bun-windows-x64"],
+  ];
+  const sums: string[] = [];
+  for (const [name, target] of targets) {
+    await compile(join(release, name), target);
+    sums.push(
+      `${createHash("sha256")
+        .update(readFileSync(join(release, name)))
+        .digest("hex")}  ${name}`,
+    );
+  }
+  writeFileSync(join(release, "SHA256SUMS"), `${sums.join("\n")}\n`);
+  console.log(`wrote ${join(release, "SHA256SUMS")}`);
+  process.exit(0);
+}
+await compile(outfile);
 if (process.argv.includes("--install")) {
   const bin = join(homedir(), ".local", "bin");
   mkdirSync(bin, { recursive: true });

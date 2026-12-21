@@ -1,0 +1,17 @@
+{
+  "name": "forge-monorepo",
+  "private": true,
+  "type": "module",
+  "workspaces": ["shared", "packages/*"],
+  "scripts": {
+    "test": "bun test",
+    "forge": "bun packages/core/src/cli.ts",
+    "ui": "bun packages/core/src/cli.ts ui",
+    "build": "bun packages/core/scripts/build.ts",
+    "install-local": "bun packages/core/scripts/build.ts --install"
+  },
+  "devDependencies": {
+    "bun-plugin-tailwind": "^0.1.2",
+    "tailwindcss": "^4.1.11"
+  }
+}

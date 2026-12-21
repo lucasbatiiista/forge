@@ -1,0 +1,3 @@
+# Tailwind for HTML imports served by Bun.serve in development (forge ui under `bun run`).
+[serve.static]
+plugins = ["bun-plugin-tailwind"]

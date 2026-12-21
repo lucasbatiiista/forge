@@ -44,7 +44,7 @@ export function repoKey(remote: string): string | null {
   }
 }
 
-const expand = (p: string) => (p === "~" ? homedir() : p.startsWith("~/") ? join(homedir(), p.slice(2)) : p);
+export const expand = (p: string) => (p === "~" ? homedir() : p.startsWith("~/") ? join(homedir(), p.slice(2)) : p);
 const tilde = (p: string) =>
   p === homedir() ? "~" : p.startsWith(`${homedir()}/`) ? `~${p.slice(homedir().length)}` : p;
 const isDir = (p: string) => {

@@ -318,3 +318,171 @@ export async function chatJson(
   if (typeof content !== "string") throw new LlmError("bad-answer", "the model gave no answer");
   return parseObject(content);
 }
+
+/* ---------- tool use: the model reads more only when it needs to (2026-12-21) ---------- */
+
+/* a read-only function the model may call; `run` returns text (cut to a fixed size by the loop) */
+export interface LlmTool {
+  name: string;
+  description: string;
+  parameters: { type: "object"; properties: Record<string, unknown>; required?: string[] };
+  run: (args: Record<string, unknown>) => string | Promise<string>;
+}
+
+const TOOL_RESULT_MAX = 6000;
+
+async function runTool(tools: LlmTool[], name: string, args: unknown, used: string[]): Promise<string> {
+  const tool = tools.find((t) => t.name === name);
+  if (!tool) return `unknown tool "${name}"`;
+  used.push(name);
+  try {
+    const out = await tool.run(args && typeof args === "object" ? (args as Record<string, unknown>) : {});
+    return out.length > TOOL_RESULT_MAX ? `${out.slice(0, TOOL_RESULT_MAX)}\n[cut: ${out.length} characters]` : out;
+  } catch (e) {
+    return `error: ${(e as Error).message}`;
+  }
+}
+
+/* Like chatJson, but the model may call `tools` (at most `maxCalls` in all) before answering with the JSON object.
+   A server or model without tool support falls back to one plain request. Returns the tools it used, in order. */
+export async function chatJsonTools(
+  home: string,
+  cfg: LlmConfig,
+  system: string,
+  user: string,
+  tools: LlmTool[],
+  maxCalls = 6,
+  timeoutMs = 240_000,
+): Promise<{ out: Record<string, unknown>; used: string[] }> {
+  const used: string[] = [];
+  const c = await connection({ provider: cfg.provider, baseUrl: cfg.baseUrl, keyEnv: cfg.keyEnv ?? undefined }, cfg);
+  if (PROVIDERS[cfg.provider].protocol === "anthropic") {
+    const client = anthropicClient(c, timeoutMs);
+    const defs: Anthropic.Beta.BetaTool[] = tools.map((t) => ({
+      name: t.name,
+      description: t.description,
+      input_schema: t.parameters,
+    }));
+    const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: user }];
+    try {
+      for (let round = 0; round <= maxCalls; round++) {
+        const last = used.length >= maxCalls;
+        const res = await client.beta.messages.create({
+          model: cfg.model,
+          max_tokens: 16000,
+          system,
+          messages,
+          tools: defs,
+          tool_choice: last ? { type: "none" } : { type: "auto" }, // out of calls: answer now
+          output_config: { effort: "low" },
+          ...(FALLBACK_MODELS.test(cfg.model)
+            ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
+            : {}),
+        });
+        if (res.stop_reason === "refusal") throw new LlmError("bad-answer", "the model declined to answer");
+        if (res.stop_reason === "pause_turn") {
+          messages.push({ role: "assistant", content: res.content });
+          continue;
+        }
+        const calls = res.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
+        if (res.stop_reason !== "tool_use" || !calls.length) {
+          const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
+          return { out: parseObject(text), used };
+        }
+        messages.push({ role: "assistant", content: res.content });
+        const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
+        for (const call of calls)
+          results.push({
+            type: "tool_result",
+            tool_use_id: call.id,
+            content: await runTool(tools, call.name, call.input, used),
+          });
+        messages.push({ role: "user", content: results }); // every result of the turn in one message
+      }
+      throw new LlmError("bad-answer", "the model kept asking for more without answering");
+    } catch (e) {
+      if (e instanceof LlmError) throw e;
+      throw anthropicError(e, c);
+    }
+  }
+
+  if (PROVIDERS[cfg.provider].needsKey && !c.apiKey) throw new LlmError("no-key", "no API key on this machine");
+  const local = cfg.provider === "local" || cfg.provider === "custom";
+  type Msg = Record<string, unknown>;
+  const messages: Msg[] = [
+    { role: "system", content: system },
+    { role: "user", content: user },
+  ];
+  const defs = tools.map((t) => ({
+    type: "function",
+    function: { name: t.name, description: t.description, parameters: t.parameters },
+  }));
+  let answerNow = false; // set when the model must answer in JSON mode, without tools
+  for (let round = 0; round <= maxCalls + 1; round++) {
+    const withTools = !answerNow && used.length < maxCalls;
+    let r: Response;
+    try {
+      r = await fetch(`${c.baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders(c) },
+        body: JSON.stringify({
+          model: cfg.model,
+          messages,
+          ...(local ? { temperature: 0.3 } : {}),
+          stream: false,
+          /* JSON mode and tools do not mix on every server: ask for JSON only on the answer without tools */
+          ...(withTools ? { tools: defs, tool_choice: "auto" } : { response_format: { type: "json_object" } }),
+        }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (e) {
+      throw new LlmError(
+        "unreachable",
+        (e as Error).name === "TimeoutError" ? `${cfg.model} took too long` : `no answer from ${c.baseUrl}`,
+      );
+    }
+    if (r.status === 401 || r.status === 403) throw new LlmError("no-key", "the API key was refused");
+    if (!r.ok) {
+      const text = await r.text();
+      /* a model without tool support (Ollama: "does not support tools"): one plain request instead */
+      if (round === 0 && r.status === 400 && /tool/i.test(text))
+        return { out: await chatJson(home, cfg, system, user, timeoutMs), used };
+      throw new LlmError("unreachable", `${c.baseUrl} answered ${r.status}: ${text.slice(0, 200)}`);
+    }
+    const body = (await r.json().catch(() => null)) as {
+      choices?: {
+        message?: { content?: unknown; tool_calls?: { id: string; function: { name: string; arguments: string } }[] };
+      }[];
+    } | null;
+    const msg = body?.choices?.[0]?.message;
+    const calls = msg?.tool_calls ?? [];
+    if (!calls.length) {
+      if (typeof msg?.content !== "string") throw new LlmError("bad-answer", "the model gave no answer");
+      try {
+        return { out: parseObject(msg.content), used };
+      } catch (e) {
+        /* answered in prose (no JSON mode while tools are offered): ask once more, in JSON mode, with what it read */
+        if (!withTools) throw e;
+        messages.push({ role: "assistant", content: msg.content });
+        messages.push({ role: "user", content: "Now answer with the JSON object only, as the instructions say." });
+        answerNow = true;
+        continue;
+      }
+    }
+    messages.push({ role: "assistant", content: msg?.content ?? null, tool_calls: calls });
+    for (const call of calls) {
+      let args: unknown = {};
+      try {
+        args = JSON.parse(call.function.arguments || "{}");
+      } catch {
+        /* the tool gets no arguments */
+      }
+      messages.push({
+        role: "tool",
+        tool_call_id: call.id,
+        content: await runTool(tools, call.function.name, args, used),
+      });
+    }
+  }
+  throw new LlmError("bad-answer", "the model kept asking for more without answering");
+}

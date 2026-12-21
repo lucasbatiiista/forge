@@ -1430,7 +1430,10 @@ export function ProjectPage({
       toast.error(reason(e));
       return;
     }
+    /* what the model chose to read beyond the tasks, so the user knows what the summary rests on */
+    const looked = [...new Set(d.used ?? [])].map((u) => t(`llm.used.${u}`));
     toast.success(t("llm.summarySaved", { model: d.model }), {
+      description: looked.length ? t("llm.usedList", { list: looked.join(", ") }) : t("llm.usedNone"),
       action: {
         label: t("toast.undo"),
         onClick: () => {

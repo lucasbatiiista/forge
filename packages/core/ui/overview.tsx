@@ -91,7 +91,7 @@ function ago(iso: string, locale: string): string {
   return rtf.format(Math.round(s / 31557600), "year");
 }
 
-export type Draft = { headline: string; summary: string; model: string; openTasks: number };
+export type Draft = { headline: string; summary: string; model: string; openTasks: number; used?: string[] };
 
 export function ProjectOverview({
   p,

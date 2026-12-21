@@ -4,7 +4,7 @@ pre-commit:
   jobs:
     - name: biome
       glob: "*.{js,jsx,ts,tsx,mjs,cjs,json,jsonc,css,html,svg}"
-      run: bunx biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+      run: bunx biome check --write --diagnostic-level=error --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
       stage_fixed: true
 
 pre-push:

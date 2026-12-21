@@ -309,7 +309,7 @@ export function useBoard(projectId: string, tick: unknown) {
 
 export function TasksView({ projectId, tick, locale }: { projectId: string; tick: unknown; locale: string }) {
   const { board, change, load } = useBoard(projectId, tick);
-  /* the List is the default view (2026-12-21); the choice is kept */
+  /* the List is the default view; the choice is kept */
   const [mode, setMode] = useState<ViewMode>(() =>
     typeof localStorage !== "undefined" && localStorage.getItem("forge-tasks-view") === "board" ? "board" : "list",
   );

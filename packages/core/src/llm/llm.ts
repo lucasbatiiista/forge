@@ -319,7 +319,7 @@ export async function chatJson(
   return parseObject(content);
 }
 
-/* ---------- tool use: the model reads more only when it needs to (2026-12-21) ---------- */
+/* ---------- tool use: the model reads more only when it needs to ---------- */
 
 /* a read-only function the model may call; `run` returns text (cut to a fixed size by the loop) */
 export interface LlmTool {

@@ -118,7 +118,7 @@ export function useAreas() {
     target: current === ALL_AREAS ? (areas[0]?.id ?? DEFAULT_AREA) : current,
     /* the loose scopes shown now: the chosen area's, or every area's */
     visibleLoose: (current === ALL_AREAS ? areas : areas.filter((a) => a.id === current)).map((a) => a.id),
-    /* Switching is a content swap (2026-12-21): the page fades out first ("forge:area-out"), the choice is saved, then
+    /* Switching is a content swap: the page fades out first ("forge:area-out"), the choice is saved, then
        the store changes while nothing shows and "forge:area" lets the page fetch the new area's data, leave what is
        not in it, and fade back in. On a failure the page comes back unchanged ("forge:area-in"). */
     setCurrent: async (area: string) => {

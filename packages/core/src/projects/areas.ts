@@ -1,4 +1,4 @@
-/* Areas (2026-12-21): the user's own groups above projects (Personal, Work, Studies…). A filter with settings of its
+/* Areas: the user's own groups above projects (Personal, Work, Studies…). A filter with settings of its
    own, not a wall: project ids stay unique across areas, an area never appears in a path or URL, and moving a project
    to another area changes one field.
    - The list lives in config.toml `[areas] list = [ { id, name, color, icon, wip } ]` (synced). Without it there is
@@ -34,7 +34,7 @@ export const AREAS_MAX = 12;
 export const AREA_NAME_MAX = 30;
 const RESERVED = new Set([ALL_AREAS, "general"]);
 
-/* focus: the area's own limits (2026-12-21: focus is per area): how many active projects (and whether that limit is
+/* focus: the area's own limits (focus is per area): how many active projects (and whether that limit is
    on), when an active project cools, how far ahead deadlines show. Missing keys fall back to the old global [limits]
    in config.toml, then to the D184 defaults. */
 export interface Area {

@@ -1,6 +1,6 @@
 /* pulse.md (D189): YAML frontmatter + "## Summary". The summary is a headline (frontmatter `headline`) and a markdown
    description (the "## Summary" section), written by the AI model from the project and its tasks; there is no "next
-   step" (2026-12-21). Older files are read as they are (`next` as the headline, "## State" as the summary) and are
+   step". Older files are read as they are (`next` as the headline, "## State" as the summary) and are
    converted on their next save; an "## Open questions" section is dropped then too. */
 import { type Pulse, STATUSES, type Status } from "./types.ts";
 

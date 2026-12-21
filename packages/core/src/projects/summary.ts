@@ -1,8 +1,8 @@
 /* Write a project's summary (a headline and a markdown description) with the configured LLM, from the project's own data.
-   Returned to the page, which saves it with Undo; never typed by hand (2026-12-21).
+   Returned to the page, which saves it with Undo; never typed by hand.
    Always sent: the project, its open and recently done tasks, and an index (what else exists, as pointers). The model
    reads the real activity log, a task with its comments, a note or a repo's git history only when it needs to, through
-   read-only tools (2026-12-21, the user asked; tool calling, not embeddings: the data is small and already organized).
+   read-only tools (tool calling, not embeddings: the data is small and already organized).
    The previous summary is not sent: the model writes from the facts each time, so an old mistake is never carried
    forward. Repos: git history only (commits and file names), never file contents. */
 

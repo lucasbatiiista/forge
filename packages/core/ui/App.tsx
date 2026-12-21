@@ -303,7 +303,7 @@ const ALL_WIDGETS: WidgetId[] = [
   "paused",
   "knowledge",
 ];
-/* The default Home (2026-12-21): top row of 4 stat+list cards (Active projects, Tasks in progress, Tasks due soon, Notes);
+/* The default Home: top row of 4 stat+list cards (Active projects, Tasks in progress, Tasks due soon, Notes);
    row 2: Quick note (left), Where you left off, Projects (all statuses); row 3: Needs attention, Recent activity.
    The fuller task/deadline/notes panels and Waiting/Planned/Paused stay addable via Add widget without duplicating the default Home. */
 const DEFAULT_WIDGETS: WidgetId[] = [
@@ -1240,7 +1240,7 @@ function NameForm({
   );
 }
 
-/* No page header (2026-12-21: it repeated each page's own title); the date lives here, over the greeting. */
+/* No page header (each page has its own title); the date lives here, over the greeting. */
 function Greeting({
   name,
   onSave,

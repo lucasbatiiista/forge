@@ -196,7 +196,7 @@ export function ProjectOverview({
 }
 
 /* Ask the configured model for the summary (a headline and a description) from the project and its tasks; the page saves
-   it at once, with Undo. The summary is never typed by hand (decided 2026-12-21). */
+   it at once, with Undo. The summary is never typed by hand. */
 function useDraft(id: string, locale: string, onDraft: (d: Draft) => Promise<void>) {
   const [busy, setBusy] = useState(false);
   const run = async () => {

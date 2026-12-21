@@ -1,4 +1,4 @@
-/* The activity log (2026-12-21, the user asked: every change leaves a trace, deletions included).
+/* The activity log: every change leaves a trace, deletions included.
    One JSON Lines file per day per machine, in the scope's own folder: projects/<id>/activity/<YYYY-MM-DD>-<machine>.jsonl
    (loose scopes: <looseRoot>/activity/). A machine only ever writes its own files, so git sync never conflicts on it.
    Kept forever. Repeated edits of the same item on the same machine within 10 minutes merge into one event. */

@@ -1,22 +1,48 @@
-# Forge (code repo)
+# Forge
 
-Forge is an agentic software factory with a Home for resuming projects (software or not). This repo holds the code; product docs, decisions (D-numbers), flows and specs live in the sibling repo `../forge-docs` (`docs/decisions.md`, `docs/flows/`, `docs/units/`). Read the relevant decision before changing behavior.
+Forge is an agentic software factory with a Home for resuming projects (software or not): projects, tasks, notes and an AI summary, kept as open files in `~/.forge` and synced between machines through the user's own git repository.
+
+This repository holds the code. Product decisions (D-numbers), flows and contracts live in the separate `forge-docs` repository; code comments cite D-numbers where a behavior comes from a decision.
 
 ## Layout
 
-- Bun workspaces: `shared/` (JSON envelope, i18n) and `packages/core/` (CLI in `src/`, Bun API server in `src/ui-server/`, UI in `ui/`).
-- State lives in `~/.forge` (or `$FORGE_HOME`). `config.toml` holds preferences that sync between machines; `local/` never syncs.
+| Path | What |
+|---|---|
+| `packages/core/src/` | CLI (`cli.ts`), core (`projects/`, `llm/`, `sync/`, `profile/`, `update/`), the Bun API server (`ui-server/`), AI prompts (`prompts/`) |
+| `packages/core/ui/` | The UI: Next.js 16 static export, React 19, Tailwind v4 |
+| `packages/core/scripts/build.ts` | Build, local install, release binaries |
+| `packages/core/test/` | Tests and the demo home (`fixtures/home`) |
+| `shared/` | Code shared by every binary: the JSON envelope, i18n |
+| `scripts/forge-dev` | Development shortcut (not shipped) |
+| `install.sh`, `install.ps1`, `.github/workflows/` | Install scripts, CI and release |
 
-## How we work
+## Commands
 
-- **Exploration phase (since 2026-12-20):** the user iterates on product and UI in fast cycles. Make the smallest change that shows on screen, check it in the browser, report. Do not update tests, the Spec or D-numbers on each change; add what is pending to `.claude/rules/consolidation.md` and do it in one pass when the design is stable.
-- Nothing is committed without the user asking. Work branch: `feat/0001-phase-0/f1-home`.
-- Checks: `bun run check` (Biome fixes, type checks of the root and the UI, tests); `bun run ci` is what GitHub runs. Git hooks (Lefthook) run Biome on staged files before a commit and the type checks and tests before a push.
-- Code, comments and docs in English. Servers bind to 127.0.0.1 only. Command output follows the D156 envelope.
-- Keep this file general. Record specific decisions in `.claude/rules/` (scoped with `paths:`), updating the rule in the same turn the user decides something.
+```sh
+bun install                 # dependencies and git hooks
+forge-dev ui [--demo]       # run from source: Bun API + Next dev, opens the browser
+bun run check               # Biome with fixes, type checks, tests
+bun run build               # UI export + compiled binary (packages/core/dist/forge)
+bun run install-local       # the same, installed as ~/.local/bin/forge
+bun run build --all         # release binaries for every platform + SHA256SUMS
+```
+
+## Conventions
+
+- Code, comments, docs and UI strings in English; the UI also ships Portuguese (`ui/messages.ts`). Commit messages follow Conventional Commits.
+- Servers bind to `127.0.0.1` only. CLI output follows the D156 envelope.
+- User data stays in open formats in `~/.forge`; `local/` never syncs. Secrets (API keys, git credentials) are never written to files.
+- The core write functions are the only writers of their data (they validate and log activity); the API and CLI call them.
+- Keep changes small and verify UI changes in a browser (`forge-dev ui`, or `--demo` on the fixtures). Frame times are checked when an animation changes.
+- Commit and push only when asked.
+- Keep this file general. Specific knowledge lives in `.claude/rules/`, scoped by path; when a behavior changes, update the matching rule in the same change. Work that is known but not done goes to `.claude/rules/backlog.md`.
 
 ## Rules
 
-- `.claude/rules/ui-product.md`: what the Home looks like and how it behaves.
-- `.claude/rules/ui-stack.md`: UI stack, API routes, persistence, running the dev servers.
-- `.claude/rules/consolidation.md`: what to do once the exploration settles.
+| File | Covers |
+|---|---|
+| `.claude/rules/architecture.md` | Processes, the state in `~/.forge`, core modules, API, AI model, sync, updates |
+| `.claude/rules/ui.md` | UI stack, routing, components, design system, motion, Home grid |
+| `.claude/rules/product.md` | How the product behaves, screen by screen |
+| `.claude/rules/development.md` | Dev servers, checks, build, release, install scripts |
+| `.claude/rules/backlog.md` | Known work not done yet |

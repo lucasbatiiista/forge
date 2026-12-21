@@ -1,0 +1,109 @@
+---
+paths:
+  - "packages/core/src/**"
+  - "shared/**"
+---
+
+# Architecture
+
+## Processes
+
+- **CLI** (`packages/core/src/cli.ts`): `forge`, `forge home [--json]`, `forge ui [--port n] [--no-open]`, `forge update [--check] [--json]`. Output follows the D156 envelope (`schema`, `ok`, `data`, `error { code, message, hint }`); exit codes `0` ok, `1` validation, `2` usage, `3` environment.
+- **UI server** (`src/ui-server/server.ts`): `Bun.serve` on `127.0.0.1` while `forge ui` runs (no daemon). It serves `/api/*` and, from its `fetch` fallback, the page (`src/ui-server/static.ts`).
+- `forge ui` first asks the port who is there (`GET /api/forge` → `{ app: "forge-ui", home, version }`, `src/ui-server/launch.ts`): a UI of the same Forge home is reused and opened; one of another home answers `PORT_IN_USE` (exit 3). The browser opens with `open` (macOS), `start` (Windows), `wslview` → `explorer.exe` → `cmd.exe` (WSL), `xdg-open` (Linux).
+- **One write path per kind of data.** The core write functions (below) validate, write and log activity themselves; the API, the future CLI verbs and agents call them, never write files directly.
+
+## State
+
+Everything lives in `~/.forge` (or `$FORGE_HOME`), in open formats (markdown with YAML frontmatter, YAML, TOML, JSONL), so any editor can read it and git can sync it. `local/` never leaves the machine.
+
+| Path | Content |
+|---|---|
+| `config.toml` | Synced preferences: `[user] name`; `[ui.home] lg` (Home layout); `[ui.projects] order`; `[areas] list`; `[sync] auto`, `interval_minutes`; `[updates] check`, `interval_minutes`; `[limits]` (fallback for areas without their own focus) |
+| `avatar.webp` | The user's photo |
+| `projects/<id>/pulse.md` | The project's pulse: frontmatter (`name`, `status`, `headline`, `deadline`, `waiting_on`, `updated`, `machine`, unknown keys kept) and `## Summary` (markdown) |
+| `projects/<id>/project.yaml` | `description` (required), `repos: [{ name, remote }]`, `area` |
+| `projects/<id>/config.yaml` | `sync: full \| index \| none` (written only when not `full`) |
+| `projects/<id>/image.webp` | The project image |
+| `projects/<id>/tasks/` | One `<t…>.md` per task; `board.yaml`; `comments/<task>/<c…>.md` |
+| `projects/<id>/notes/` | Notes as plain markdown in folders; `.attachments/` (images), `.order.json` (sibling order per folder) |
+| `projects/<id>/activity/` | The activity log, one `<YYYY-MM-DD>-<machine slug>.jsonl` per day per machine |
+| `tasks/`, `notes/`, `activity/` | Loose items (no project) of the first area (`_general`) |
+| `areas/<id>/tasks\|notes\|activity/` | Loose items of other areas (`_<area>`) |
+| `local/machine.toml` | This machine: `[machine] name`, `[llm]`, `[projects.<id>] folder`, `[repos] "<host/owner/repo>" = "<path>"`, `[areas] current` |
+| `local/trash/notes/<scope>/<stamp>/` | Deleted notes and folders (restorable) |
+| `local/sync.json`, `local/update.json` | Last sync result; last update check |
+
+Paths written to `machine.toml` use `~`. Files are written whole (YAML comments are not preserved); `profile.ts` replaces one TOML `[section]` and keeps the rest of the file as written.
+
+## Core modules (`packages/core/src/`)
+
+- **`projects/projects.ts`**: `createProject`, `updateProject`, `renameProject`. Ids match `ID_RE` (`^[a-z0-9][a-z0-9-]{0,63}$`), derived with `slugify(name)` when omitted. A patch carries the `mtime` read (409 `stale` when the file changed since), is validated with `parsePulse` before writing, and `updated`/`machine` are set by the core. Renaming moves the folder and updates `config.toml` order, `local/machine.toml`, the trash and sync's `.gitignore`.
+- **`projects/pulse.ts`**: `parsePulse`, `renderPulse`. Rendering patches the file instead of regenerating it (unknown keys and `##` sections kept, strings double-quoted). Older files with `next` / `## State` are read as headline / summary and converted on their next save; `## Open questions` is dropped then. An active project needs only a name; waiting needs `waiting_on`. Statuses: `active`, `waiting`, `planned`, `paused`, `archived`.
+- **`projects/tasks.ts`**: one file per task (frontmatter `title`, `column`, `order`, `priority`, `due`, `labels`, `created`, `updated`; the body is the description), so machines editing different tasks never conflict. `column: ""` is a task without a status (counts as open, never moved by column changes). `order` is fractional: a move rewrites only the moved task. `board.yaml`: `columns: [{ id, name?, category: todo | doing | done }]` and `no_status_at` (position of the No status group). A missing column name means the default name in the page's language. Removing a column with tasks needs `moveTo`.
+- **`projects/comments.ts`**: one file per comment (`author` from `[user] name`, `machine`, `created`, `edited`; markdown body). Deleting a task keeps its comments, so Undo restores it whole.
+- **`projects/notes.ts`**: the file name is the title; nothing else is stored. Paths are checked part by part (no `..`, no hidden names, none of `< > : " | ? * \`, no trailing dot, up to 8 levels). Save carries `base` (mtime read; 409 `stale`). Images (PNG, JPEG, WebP, GIF, up to 10 MB) go to `notes/.attachments/` and are linked relative to the note (`../.attachments/x.png`); moving a note rewrites its links. `transferNote` moves across scopes, copying referenced images and migrating `.order.json`. Delete goes to `local/trash`; restore brings it back. Search ignores accents and case.
+- **`projects/settings.ts`**: description, repos (keyed `host/owner/repo` by `repoKey`), sync level, this machine's project folder and clone paths. Everything is validated before any write. `detectRepos` scans the folder two levels deep for `.git` and reads `origin`.
+- **`projects/areas.ts`**: areas in `config.toml` (`{ id, name, color, icon, wip_enabled, wip, cooling_days, deadline_horizon_days }`); absent = one area `personal` with an empty name ("Personal"). Ids never change; an area that holds projects or loose items cannot be removed. A project's area is `area:` in `project.yaml` (missing or unknown = the first area). Loose scopes: `_general` (first area, stored at the home's root) and `_<area>` (`areas/<id>/`); `isLoose`/`looseRoot` resolve them. The current area is per machine.
+- **`projects/index.ts`**: `loadHome` (the current area's projects), `computeByArea` (each area's projects with its own focus; "all" sums the WIP limits that are on). Signals: cooling, deadline passed, due soon, invalid pulse.
+- **`projects/home.ts`**: `homeSignature` (pulses, tasks, notes, images, activity of every scope: what the SSE watches), the machine name (`[machine] name`, empty = hostname).
+- **`projects/activity.ts`**: the activity log. Each event is one JSON line `{ at, machine, kind, ref?: { task, title, path, project, way }, from?, to?, fields?, n? }`; a machine writes only its own files, so sync never conflicts on them. Written by the core write functions (tasks, comments, notes, projects, settings, areas, the image route); `logActivity` never throws. `task.edited`, `note.edited` and `comment.edited` on the same item within 10 minutes rewrite the last line (`fields` united, `n` counts). Reordering alone and saves that change nothing are not logged. Kept forever.
+- **`projects/summary.ts`**: the AI summary (see AI model).
+- **`profile/profile.ts`**: name, layout (`cleanLayout` accepts only `{ i, x, y, w, h }`), project order (ids, deduplicated, up to 1000), limits (`LIMIT_RANGE`, D184 defaults).
+- **`llm/llm.ts`**, **`sync/sync.ts`**, **`update/update.ts`**: below.
+
+## API
+
+All under `/api`, JSON in the envelope. Project routes accept the loose scope ids (`_general`, `_<area>`) for tasks and notes.
+
+| Route | Purpose |
+|---|---|
+| `GET /api/forge` | Identity: `{ app, home, version }` |
+| `GET /api/home` | Home data (D190) |
+| `GET /api/events` | SSE: Home data when anything changes; `event: config` when `config.toml`, the photo, `local/machine.toml` or `local/sync.json` change; `event: sync` while a sync runs |
+| `GET\|POST /api/profile`, `GET\|PUT\|DELETE /api/avatar` | Name and limits; the photo (WebP under 512 KB; the page crops to a 256 px square) |
+| `GET\|PUT /api/layout`, `GET\|PUT /api/project-order` | Home layout; project order |
+| `GET\|PUT /api/machine` | Machine name (0–40 characters) |
+| `GET\|POST /api/projects`, `PATCH /api/projects/:id`, `POST /api/projects/:id/rename` | List (archived included), create (`{ id?, name, status, deadline, description, area? }`), patch the pulse (`{ patch, mtime }`), rename the id |
+| `GET\|PUT /api/projects/:id/settings`, `POST …/detect` | Description, repos, sync, folder |
+| `GET\|PUT\|DELETE /api/projects/:id/image` | Project image (WebP under 512 KB) |
+| `PUT /api/projects/:id/area` | Move a project to an area |
+| `GET\|POST …/tasks`, `PATCH\|DELETE …/tasks/:task`, `PUT …/board` | Tasks and board (`looseAt` = `no_status_at`); POST takes an `id` only to restore (Undo) |
+| `GET\|POST …/tasks/:task/comments`, `PATCH\|DELETE …/comments/:comment` | Comments; POST takes `id`/`created`/`author`/`machine` only to restore |
+| `GET …/notes`, `GET\|POST\|PUT …/notes/file`, `POST …/notes/folder\|move\|delete\|restore`, `PUT …/notes/order`, `GET …/notes/search?q=`, `POST\|GET …/notes/image` | Notes |
+| `POST /api/notes/transfer` | Move a note or folder across scopes |
+| `GET …/activity?limit&before`, `GET /api/home/activity?limit` | Activity, newest first, with `since` (first logged event per scope) |
+| `GET /api/home/tasks`, `GET /api/home/notes?limit` | Every board and the latest comments; recent notes across scopes |
+| `GET\|PUT /api/areas`, `PUT /api/areas/current` | Areas (`{ areas, current, counts, colors, icons }`) |
+| `POST /api/projects/:id/summary/draft` | AI summary draft |
+| `GET\|PUT /api/llm`, `POST /api/llm/models`, `POST /api/llm/detect` | AI model setting |
+| `GET /api/sync`, `POST /api/sync/enable\|run`, `PUT /api/sync/prefs` | Sync |
+| `GET /api/update`, `POST /api/update/check`, `PUT /api/update/prefs` | Update state (version, latest, last check, error, preferences); check now; `{ check?, intervalMinutes? }` |
+
+Errors map to status codes: `not-found` 404, `invalid` 400, `stale`/`exists`/`no-key`/`conflict` 409.
+
+**SSE** polls `homeSignature` every second. The response must not be compressed or buffered (`Cache-Control: no-cache, no-transform`; Next dev has `compress: false`); a plain `curl` hides buffering, so test with a browser or `curl -H 'Accept-Encoding: gzip'`.
+
+## AI model (`llm/llm.ts`)
+
+- Setting per machine in `local/machine.toml` `[llm] provider, base_url, model, api_key_env` (no provider = local). Presets in `PROVIDERS`: Local, OpenAI, Anthropic, Gemini, OpenRouter, Other (OpenAI-compatible).
+- Two adapters: the OpenAI chat API (`/models`, `/chat/completions`, Bearer key; temperature only for local servers) and the Anthropic Messages API through `@anthropic-ai/sdk` (`beta.messages.create`, `output_config.effort: "low"`, server-side `fallbacks: "default"` on the models that take it; a refusal is `bad-answer`).
+- **The API key is never written to a file and never returned.** It goes to the OS keychain (`Bun.secrets`, service `forge`, name `llm-<provider>`) or is read from an environment variable; a key typed in the page is used for that request only. Order: typed > env > keychain. Anthropic also accepts an `ant auth login` profile.
+- `chatJson` returns one JSON object (`<think>` stripped, outer `{…}` taken). `chatJsonTools` adds read-only tools, both adapters: at most 6 calls, each result cut at 6000 characters; Anthropic answers with `tool_choice: none` once the calls run out; on the OpenAI API JSON mode is off while tools are offered, so a prose answer gets one more request in JSON mode; a 400 mentioning tools on the first request falls back to `chatJson`. Timeout 4 minutes.
+- **Summary** (`projects/summary.ts`, prompt in `src/prompts/summary.md`, imported as text so the binary embeds it, `{{language}}` filled in): sends the project (name, description, status, waiting on, deadline), open and recently done tasks (status and category, priority, due, labels, checklist, first 300 characters of the description, comment count) and an index (activity counts, note paths with dates, repos with clone state and last commit). The previous summary is not sent. Tools: `read_activity`, `read_task` (description and comments), `read_note`, `search_notes`, `repo_log` (`git log --name-status` on this machine's clone, 10 s timeout, never file contents). Returns `{ headline, summary, model, openTasks, used }`. Qwen 3 models get `/no_think`.
+
+## Sync (`sync/sync.ts`)
+
+- `~/.forge` becomes a git repository (branch `main`, remote `origin`). Run: commit "forge sync (<machine>)" → `pull --rebase` → push. A conflict aborts the rebase (the local commit stays) and answers 409 `conflict` with `files`; `keep: "mine" | "theirs"` retries with `-X theirs` / `-X ours`.
+- Forge writes `.gitignore` on every sync: `local/` never goes; `none` projects are ignored whole; `index` projects send only `pulse.md`; the index is rebuilt so a lowered level stops tracking.
+- Enabling on a remote with data merges with `--allow-unrelated-histories`; any failure removes the new `.git`.
+- git runs with `GIT_TERMINAL_PROMPT=0` and SSH `BatchMode`; credentials are the user's own git setup, never asked for or stored; https credentials are masked in results.
+- Auto-sync (`startAutoSync`, in the UI server): ~10 s after local changes and every `interval_minutes` (1–120, default 10); one lock shared with manual runs; pauses on a conflict until it is resolved.
+
+## Updates (`update/update.ts`)
+
+- Releases are GitHub Releases of the code repository tagged `core-v<version>`, with `forge-linux-x64`, `forge-linux-arm64`, `forge-darwin-x64`, `forge-darwin-arm64`, `forge-windows-x64.exe` and `SHA256SUMS` (`assetName` maps the platform).
+- `forge update` takes the newest non-draft, non-prerelease `core-v*` release, downloads this platform's binary, checks the SHA-256, and replaces `process.execPath` by writing a temporary file next to it and renaming it (on Windows the running `.exe` is renamed to `.old` first). `--check` only reports. From source (`FORGE_COMPILED` unset) it answers `FROM_SOURCE` with the git steps.
+- A private repository is reached with `GITHUB_TOKEN`, `GH_TOKEN` or `gh auth token`; the signed-storage redirect is followed without the token.
+- `updateStatus(home, force)` (for the API): asks GitHub when forced ("Check now", also from source), or when `[updates] check` is on, the binary is compiled and the last check is older than `interval_minutes` (one of 30, 60, 360, 720, 1440 (default), 10080). The result, failures included, is kept in `local/update.json`. Never throws.
+- `FORGE_RELEASE_REPO` and `FORGE_RELEASE_API` override the repository and the API base (tests).

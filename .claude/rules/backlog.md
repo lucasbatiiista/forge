@@ -1,0 +1,55 @@
+# Backlog
+
+Known work not done yet. Add items here instead of doing them on the side; remove them when done.
+
+## Product docs (`forge-docs`)
+
+- Update D188 and the Phase 0 spec to the current UI stack (Next static export, Motion, react-grid-layout).
+- Record as decisions, then document in `reference/state.md` and `reference/config.md`: loose tasks and notes (`_general`, `_<area>`); tasks without a status (`column: ""`); the task, comment and board formats; notes (folders, file name as title, `.attachments/`, `.order.json`, trash in `local/`); the activity log (`activity/`, line format, kinds, 10-minute merge, kept forever); areas (`[areas]`, `area:` in `project.yaml`, `areas/<id>/`, the glossary term); `project.yaml` `description` and `repos`, `config.yaml` `sync`, `machine.toml` `[projects.<id>] folder`, `[repos]`, `[llm]`, `[areas] current`; `[user] name`, `[limits]`, `[ui.home]`, `[ui.projects] order`, `avatar.webp`; sync (`[sync]`, Forge-owned `.gitignore`, `local/sync.json`).
+- Pulse and summary: `headline` and `## Summary` replace `next` and `## State`; no "next step"; open questions removed; the summary written by the AI model and saved with Undo, never typed by hand (amends D181/D189; also for `forge pulse submit`, the check-in flow and `/forge:leave`). The AI model setting (providers, key in the keychain or an env variable, never in a file; amends D13 for the drafting model only) and the summary's on-demand tools (git history only, never file contents).
+- Statuses and limits: the `planned` status (D189); the optional WIP limit (`wip_enabled`; D184 says soft but always on); restoring an archived project goes to Paused; a project page instead of a drawer.
+- Forge keeps its own open formats (markdown, documented JSON/YAML/TOML) and does not depend on other tools' formats.
+
+## CLI
+
+- `forge init`: asks the user's name (`[user] name`) and the machine's name (`[machine] name`, default hostname); offers sync at the end (FL-INIT-01).
+- `forge sync`, `forge project pause|activate|archive`, `forge pulse submit`, `forge home --area`, `forge doctor`, on top of the core write functions.
+- `forge ui` when a non-Forge program holds the port.
+
+## Install and update
+
+- The shortcut question in the install scripts and its check in `forge doctor` (D192); where the choice is stored.
+- Modules in the install scripts (D171).
+- The Windows binary and `install.ps1` have not run on a real Windows install yet; the release workflow has not run on GitHub yet.
+
+## Features
+
+- Areas: migrate the global `[limits]` into each area and drop `limits` from `/api/profile`.
+- Notes: `[[note]]` links and backlinks; clean up images no note links any more in `notes/.attachments/`.
+- Sync: the cross-machine claim.
+- The Anthropic path of the summary tools has not run against the real API yet.
+- Fonts: bundle a typeface as woff2 (the tokens name Inter and JetBrains Mono; system fonts are used today).
+- Replace `text-white` in `ui/components/ui/button.tsx` with a token.
+
+## Lint
+
+- Review the ~90 `useExhaustiveDependencies` warnings one by one (add the dependency, use a ref, or a `biome-ignore` with the reason), then make the rule an error.
+- The interaction a11y warnings: real buttons or keyboard handlers where it matters, `biome-ignore` with the reason for backdrops and drop zones; then make them errors.
+- Turn on `useTailwindSortedClasses` (functions `cn`, `clsx`, `cva`) once it leaves nursery, in a formatting commit of its own.
+
+## Tests
+
+- `src/projects/activity.ts`: merge window and fields union, no merge across items or kinds, a broken line skipped, `readActivity` across machines and days with `before`, `activitySince`, status vs fields vs order-only task changes, a no-op note save not logged, a cross-scope move logged on both sides; `describe()` in `ui/activity.tsx`.
+- `src/llm/llm.ts` against stub servers: Bearer key, refused key → `no-key`, Anthropic refusal → `bad-answer`, thinking blocks skipped, fallbacks only on the models that take them, key order (typed > env > keychain), the key never in a response, `chatJson` think blocks, wrapped JSON and timeouts, `cleanBaseUrl`; `chatJsonTools` (OpenAI: tool calls and results, the JSON-mode retry, the no-tools fallback, the call limit; Anthropic: the `tool_use` loop, all results in one message, `tool_choice: none` at the limit).
+- `src/projects/summary.ts`: the data sent, empty answers, the tools (unknown task, note path checks, repo not cloned here).
+- `src/update/update.ts`: `compareVersions`, `assetName`, release selection (drafts, prereleases, other packages' tags), checksum mismatch, `updateStatus` (interval, forced check, failures cached) and `readUpdatePrefs`/`writeUpdatePrefs`; `src/ui-server/static.ts`: each view path, assets, the 404 page, no build → 503; a build smoke test in CI.
+- `src/projects/notes.ts`: images (type and size refused, names checked on read, links rewritten on move at every depth), `reorderNotes` and `.order.json` on move/rename/transfer, `transferNote` across scopes with `.attachments/`, `recentNotes`, path checks, create refusing a taken name, stale save → 409, move/rename incl. case-only and folder into itself, delete and restore, accent-insensitive search, `notesSignature`.
+- `src/projects/comments.ts`: add/edit/delete, empty text refused, restore with the same id, the folder removed with its last comment, counts in the board.
+- `src/projects/tasks.ts`: create/update/delete, validation, `column: ""` kept and untouched by `writeColumns`, `no_status_at` clamped, column removal with `moveTo`, malformed files skipped, unknown column shown in the first; `applyFilter` in `ui/task-filter.tsx`.
+- `src/projects/areas.ts`: defaults, clean list, ids from names and reserved ones, removal refused while it holds something, current falls back, loose scopes map to the right folder, focus fallback and ranges, `computeByArea` sums.
+- `src/projects/settings.ts` (`repoKey` for scp/https/ssh remotes, validation before any write, other keys kept, `detectRepos` with the container layout); `src/profile/profile.ts` (sections kept, `cleanLayout`, `cleanProjectOrder`, machine name); `/api/profile`, `/api/avatar`, `/api/layout` validation; `readLimits` defaults and ranges.
+- `createProject` / `updateProject` / `renameProject` (custom id and slug fallback, rename updates every reference, invalid or duplicate id refused with nothing left behind, stale, validation); `checkDescription`; `renderPulse` round trip, unknown keys and sections kept, `## Open questions` dropped.
+- `src/ui-server/launch.ts`: `openCommand` per platform and the WSL order; `probeUi` (Forge, another app, nothing listening).
+- Sync with two homes and a bare remote: levels, auto-sync, interval clamping, enabling on a remote with data, conflict and `keep`, a failure leaves no `.git`.
+- The rich editor's markdown round trip (`happy-dom`): each fixture text unchanged by `getMarkdown()`, tables and checklists included.
+- The Home widget derivations in `ui/home-widgets.tsx`; `/api/home/tasks`.

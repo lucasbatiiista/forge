@@ -37,5 +37,5 @@
     ".next-synctest/types/**/*.ts",
     ".next-synctest/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules", ".next", ".next-*", "out", "main.tsx"]
+  "exclude": ["node_modules", ".next", ".next-*", "out"]
 }

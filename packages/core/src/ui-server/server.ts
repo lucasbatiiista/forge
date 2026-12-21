@@ -5,7 +5,6 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { fail, ok } from "@forge/shared";
 import pkg from "../../package.json" with { type: "json" };
-import page from "../../ui/index.html";
 import {
   connection,
   detectLocal,
@@ -88,6 +87,7 @@ import {
   syncStatus,
   writeSyncPrefs,
 } from "../sync/sync.ts";
+import { staticHandler } from "./static.ts";
 
 const PROJECT_STATUS = { "not-found": 404, invalid: 400, stale: 409, exists: 409 } as const;
 const SYNC_STATUS = {
@@ -134,6 +134,7 @@ async function llmCall(fn: () => Promise<unknown>): Promise<Response> {
 }
 
 export function startUi(home: string, port: number) {
+  const page = staticHandler();
   startAutoSync(home);
   const json = () => ok(loadHome(home));
   const avatarVersion = () => {
@@ -153,15 +154,7 @@ export function startUi(home: string, port: number) {
     hostname: "127.0.0.1",
     port,
     idleTimeout: 0, // SSE connections stay open
-    development: process.env.NODE_ENV !== "production" && !process.env.FORGE_COMPILED ? { hmr: true } : false,
     routes: {
-      "/": page,
-      /* the client's own views (routeFrom in ui/App.tsx): a link opened directly must get the page too */
-      "/projects": page,
-      "/projects/*": page,
-      "/tasks": page,
-      "/notes": page,
-      "/settings": page,
       /* identity, so a second `forge ui` can reuse this one instead of failing (D192) */
       "/api/forge": () => Response.json(ok({ app: "forge-ui", home, version: pkg.version })),
       "/api/home": () => Response.json(json()),
@@ -711,8 +704,11 @@ export function startUi(home: string, port: number) {
         });
       },
     },
-    fetch() {
-      return new Response("Not found", { status: 404 });
+    /* everything that is not /api: the page and its assets (the Next static export, src/ui-server/static.ts) */
+    fetch(req) {
+      const path = new URL(req.url).pathname;
+      if (path.startsWith("/api/") || req.method !== "GET") return new Response("Not found", { status: 404 });
+      return page(decodeURIComponent(path));
     },
   });
 }

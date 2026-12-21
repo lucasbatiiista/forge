@@ -63,6 +63,10 @@ paths:
 - Settings UI and the profile hook live in `ui/profile.tsx`; `app/settings/page.tsx` renders the same client, which picks the view from the path.
 - `src/profile/profile.ts` writes a whole `[section]` and keeps the rest of `config.toml` as it is.
 
+## Build (2026-12-21)
+
+`bun run build` (`packages/core/scripts/build.ts`): `next build` writes the static export to `ui/out/` (with `NEXT_DIST_DIR=out`; it rewrites `ui/tsconfig.json`, so the script puts the file back), then a generated `dist/entry.gen.ts` imports every file of the export `with { type: "file" }`, sets `globalThis.__FORGE_UI__` (URL path → embedded file) and imports `src/cli.ts`, and Bun compiles that entry (about 107 MB, 45 UI files). `install-local` copies it to `~/.local/bin/forge` by copy-then-rename. The Bun server serves the page through `staticHandler()` in `src/ui-server/static.ts` from its `fetch` fallback (everything that is not `/api`): the embedded map, else `ui/out/` on disk (from source after a build), else a short page pointing to `forge-dev ui` (503). A path is the file itself, else `<path>.html`, else its view's page (`VIEWS`: `/projects/*` → `projects.html`, and `tasks`, `notes`, `settings`), else `404.html`; `/_next/static/` is cached as immutable. The old Bun HTML entry (`ui/index.html`, `ui/main.tsx`, `bunfig.toml` with `bun-plugin-tailwind`) was removed: there is no Bun HMR page any more, development is `forge-dev ui`.
+
 ## Running in dev
 
 **Shortcut (D192):** `forge-dev ui` (real `~/.forge`: API 5180, Next 5170) or `forge-dev ui --demo` (fixtures: 5181, 5171), from any folder: starts what is not running, opens the browser, Ctrl+C stops what it started. `scripts/forge-dev`, linked into `~/.local/bin/forge-dev`; any other argument runs the CLI from the source. It checks ports with `ss`, never by connecting: under WSL a connect to a closed port hangs for about two minutes. `GET /api/forge` (`{ app: "forge-ui", home, version }`) is how `forge ui` recognizes a UI already running (`src/ui-server/launch.ts`).

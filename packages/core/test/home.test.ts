@@ -68,7 +68,10 @@ describe("signals", () => {
   test("C3: due soon within 14 days, overdue before today, nothing beyond", () => {
     expect(byId("acme-portal").signals).toContainEqual({ kind: "due-soon", days: 13 });
     expect(kinds("acme-portal", home(new Date("2026-12-10T12:00:00-03:00")))).toEqual([]); // 23 days ahead
-    expect(byId("acme-portal", home(new Date("2027-01-05T12:00:00-03:00"))).signals).toContainEqual({ kind: "overdue", days: 3 });
+    expect(byId("acme-portal", home(new Date("2027-01-05T12:00:00-03:00"))).signals).toContainEqual({
+      kind: "overdue",
+      days: 3,
+    });
   });
   test("paused projects get no deadline or cooling signals", () => {
     expect(kinds("travel-map")).toEqual([]);
@@ -82,17 +85,26 @@ describe("signals", () => {
 describe("summary and order", () => {
   test("C1: groups in order active, waiting, paused", () => {
     const st = home().projects.map((p) => p.status);
-    expect(st).toEqual([...st].sort((a, b) => ["active", "waiting", "paused"].indexOf(a) - ["active", "waiting", "paused"].indexOf(b)));
+    expect(st).toEqual(
+      [...st].sort((a, b) => ["active", "waiting", "paused"].indexOf(a) - ["active", "waiting", "paused"].indexOf(b)),
+    );
   });
   test("active: nearest deadline first, then most recent session", () => {
-    const active = home().projects.filter((p) => p.status === "active" && !p.signals.some((s) => s.kind === "invalid-pulse"));
+    const active = home().projects.filter(
+      (p) => p.status === "active" && !p.signals.some((s) => s.kind === "invalid-pulse"),
+    );
     expect(active.map((p) => p.id)).toEqual(["acme-portal", "finannze", "spanish-b2"]);
   });
   test("C4: over the WIP limit only past 4 active; nothing is blocked", () => {
     const d = home();
     expect(d.summary.active).toBe(4); // includes the invalid one, whose status is unknown → active
     expect(d.summary.overWip).toBe(false);
-    const more = computeHome({ projects: readProjects(HOME), machine: "x", now: NOW, limits: { coolingDays: 7, wipLimit: 3, deadlineHorizonDays: 14 } });
+    const more = computeHome({
+      projects: readProjects(HOME),
+      machine: "x",
+      now: NOW,
+      limits: { coolingDays: 7, wipLimit: 3, deadlineHorizonDays: 14 },
+    });
     expect(more.summary.overWip).toBe(true);
     expect(more.projects.length).toBe(d.projects.length);
   });

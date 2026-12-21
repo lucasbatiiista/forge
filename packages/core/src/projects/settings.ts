@@ -32,7 +32,10 @@ export function repoKey(remote: string): string | null {
   if (scp) return `${scp[1]}/${scp[2]}`.toLowerCase();
   try {
     const u = new URL(r);
-    const path = u.pathname.replace(/^\/+/, "").replace(/\.git\/?$/, "").replace(/\/$/, "");
+    const path = u.pathname
+      .replace(/^\/+/, "")
+      .replace(/\.git\/?$/, "")
+      .replace(/\/$/, "");
     if (!u.hostname || !path.includes("/")) return null;
     return `${u.hostname}/${path}`.toLowerCase();
   } catch {
@@ -41,8 +44,15 @@ export function repoKey(remote: string): string | null {
 }
 
 const expand = (p: string) => (p === "~" ? homedir() : p.startsWith("~/") ? join(homedir(), p.slice(2)) : p);
-const tilde = (p: string) => (p === homedir() ? "~" : p.startsWith(homedir() + "/") ? `~${p.slice(homedir().length)}` : p);
-const isDir = (p: string) => { try { return statSync(p).isDirectory(); } catch { return false; } };
+const tilde = (p: string) =>
+  p === homedir() ? "~" : p.startsWith(homedir() + "/") ? `~${p.slice(homedir().length)}` : p;
+const isDir = (p: string) => {
+  try {
+    return statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+};
 
 function projectDir(home: string, id: string): string {
   const file = pulseFile(home, id); // validates the id
@@ -59,14 +69,19 @@ function readYaml(file: string): Record<string, unknown> {
     throw new ProjectError("invalid", `${basename(file)} is not valid YAML; fix it by hand first`);
   }
 }
-const writeYaml = (file: string, data: Record<string, unknown>) => writeFileSync(file, Bun.YAML.stringify(data, null, 2) + "\n");
+const writeYaml = (file: string, data: Record<string, unknown>) =>
+  writeFileSync(file, Bun.YAML.stringify(data, null, 2) + "\n");
 
 type Machine = { projects?: Record<string, { folder?: unknown }>; repos?: Record<string, unknown> };
 const machineFile = (home: string) => join(home, "local", "machine.toml");
 function readMachine(home: string): Machine {
   const file = machineFile(home);
   if (!existsSync(file)) return {};
-  try { return Bun.TOML.parse(readFileSync(file, "utf8")) as Machine; } catch { return {}; }
+  try {
+    return Bun.TOML.parse(readFileSync(file, "utf8")) as Machine;
+  } catch {
+    return {};
+  }
 }
 const tomlString = (s: string) => JSON.stringify(s);
 
@@ -83,7 +98,15 @@ export function readSettings(home: string, id: string): Settings {
     const key = repoKey(remote);
     if (!key) return [];
     const path = typeof map[key] === "string" ? (map[key] as string) : null;
-    return [{ name: typeof name === "string" && name ? name : key.split("/").pop()!, remote, key, path, found: !!path && isDir(expand(path)) }];
+    return [
+      {
+        name: typeof name === "string" && name ? name : key.split("/").pop()!,
+        remote,
+        key,
+        path,
+        found: !!path && isDir(expand(path)),
+      },
+    ];
   });
   const folder = machine.projects?.[id]?.folder;
   const sync = SYNC_LEVELS.includes(config.sync as SyncLevel) ? (config.sync as SyncLevel) : "full";
@@ -98,7 +121,8 @@ export function readSettings(home: string, id: string): Settings {
 /** A project's description is required (it is its line in the list) and short. */
 export function checkDescription(value: unknown): string {
   if (value === undefined || value === null) throw new ProjectError("invalid", "the description is required");
-  if (typeof value !== "string" || value.length > DESCRIPTION_MAX) throw new ProjectError("invalid", `the description takes up to ${DESCRIPTION_MAX} characters`);
+  if (typeof value !== "string" || value.length > DESCRIPTION_MAX)
+    throw new ProjectError("invalid", `the description takes up to ${DESCRIPTION_MAX} characters`);
   const description = value.trim();
   if (!description) throw new ProjectError("invalid", "the description is required");
   return description;
@@ -123,12 +147,17 @@ export function writeSettings(home: string, id: string, input: SettingsInput): S
 
   let paths: Record<string, string | null | undefined> | null = null;
   if (input.repos !== undefined) {
-    if (!Array.isArray(input.repos) || input.repos.length > REPOS_MAX) throw new ProjectError("invalid", `up to ${REPOS_MAX} repos`);
+    if (!Array.isArray(input.repos) || input.repos.length > REPOS_MAX)
+      throw new ProjectError("invalid", `up to ${REPOS_MAX} repos`);
     const seen = new Set<string>();
     paths = {};
     const repos: RepoRef[] = input.repos.map((r) => {
       const { name, remote, path } = (r ?? {}) as Record<string, unknown>;
-      if (typeof remote !== "string" || !remoteOk(remote)) throw new ProjectError("invalid", `"${String(remote ?? "")}" is not a git remote (e.g. git@github.com:you/repo.git or https://github.com/you/repo)`);
+      if (typeof remote !== "string" || !remoteOk(remote))
+        throw new ProjectError(
+          "invalid",
+          `"${String(remote ?? "")}" is not a git remote (e.g. git@github.com:you/repo.git or https://github.com/you/repo)`,
+        );
       const key = repoKey(remote)!;
       if (seen.has(key)) throw new ProjectError("invalid", `${key} is listed twice`);
       seen.add(key);
@@ -139,7 +168,8 @@ export function writeSettings(home: string, id: string, input: SettingsInput): S
     plan.push(() => {
       const file = join(dir, "project.yaml");
       const data = readYaml(file);
-      if (repos.length) data.repos = repos; else delete data.repos;
+      if (repos.length) data.repos = repos;
+      else delete data.repos;
       writeYaml(file, data);
     });
   }
@@ -148,12 +178,14 @@ export function writeSettings(home: string, id: string, input: SettingsInput): S
   if (input.folder !== undefined) folder = checkPath(input.folder, "folder");
 
   if (input.sync !== undefined) {
-    if (!SYNC_LEVELS.includes(input.sync as SyncLevel)) throw new ProjectError("invalid", "sync is full, index or none");
+    if (!SYNC_LEVELS.includes(input.sync as SyncLevel))
+      throw new ProjectError("invalid", "sync is full, index or none");
     const sync = input.sync as SyncLevel;
     plan.push(() => {
       const file = join(dir, "config.yaml");
       const data = readYaml(file);
-      if (sync === "full") delete data.sync; else data.sync = sync;
+      if (sync === "full") delete data.sync;
+      else data.sync = sync;
       if (Object.keys(data).length || existsSync(file)) writeYaml(file, data);
     });
   }
@@ -161,14 +193,19 @@ export function writeSettings(home: string, id: string, input: SettingsInput): S
   if (folder !== undefined || paths) {
     plan.push(() => {
       const file = machineFile(home);
-      if (folder !== undefined) writeTomlSection(file, `projects.${id}`, folder ? `folder = ${tomlString(folder)}` : "");
+      if (folder !== undefined)
+        writeTomlSection(file, `projects.${id}`, folder ? `folder = ${tomlString(folder)}` : "");
       if (paths) {
         const map = { ...(readMachine(home).repos ?? {}) } as Record<string, unknown>;
         for (const [k, v] of Object.entries(paths)) {
           if (v === undefined) continue; // path not sent: keep this machine's mapping
-          if (v) map[k] = v; else delete map[k];
+          if (v) map[k] = v;
+          else delete map[k];
         }
-        const body = Object.entries(map).filter(([, v]) => typeof v === "string").map(([k, v]) => `${tomlString(k)} = ${tomlString(v as string)}`).join("\n");
+        const body = Object.entries(map)
+          .filter(([, v]) => typeof v === "string")
+          .map(([k, v]) => `${tomlString(k)} = ${tomlString(v as string)}`)
+          .join("\n");
         writeTomlSection(file, "repos", body);
       }
     });
@@ -212,7 +249,11 @@ export function detectRepos(folder: unknown): (RepoRef & { key: string; path: st
     }
     if (depth >= 2) return;
     let entries: string[] = [];
-    try { entries = readdirSync(dir); } catch { return; }
+    try {
+      entries = readdirSync(dir);
+    } catch {
+      return;
+    }
     for (const e of entries.sort()) {
       if (e.startsWith(".") || e === "node_modules") continue;
       const p = join(dir, e);

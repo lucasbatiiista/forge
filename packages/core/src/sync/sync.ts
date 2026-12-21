@@ -9,7 +9,11 @@ import { homeSignature, readMachineName } from "../projects/home.ts";
 import type { SyncLevel } from "../projects/settings.ts";
 
 export class SyncError extends Error {
-  constructor(public code: "invalid-remote" | "already-on" | "not-on" | "no-git" | "git-failed" | "conflict", message: string, public files?: string[]) {
+  constructor(
+    public code: "invalid-remote" | "already-on" | "not-on" | "no-git" | "git-failed" | "conflict",
+    message: string,
+    public files?: string[],
+  ) {
     super(message);
   }
 }
@@ -37,20 +41,33 @@ const stateFile = (home: string) => join(home, "local", "sync.json");
 export const maskRemote = (url: string) => url.replace(/^(https?:\/\/)[^@/]+@/, "$1");
 const mask = (text: string) => text.replace(/(https?:\/\/)[^@\s/]+@/g, "$1");
 
-async function git(home: string, args: string[], timeoutMs = 90_000): Promise<{ code: number; out: string; err: string }> {
+async function git(
+  home: string,
+  args: string[],
+  timeoutMs = 90_000,
+): Promise<{ code: number; out: string; err: string }> {
   let proc;
   try {
     proc = Bun.spawn(["git", ...args], {
       cwd: home,
       stdout: "pipe",
       stderr: "pipe",
-      env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND ?? "ssh -o BatchMode=yes", LC_ALL: "C" },
+      env: {
+        ...process.env,
+        GIT_TERMINAL_PROMPT: "0",
+        GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND ?? "ssh -o BatchMode=yes",
+        LC_ALL: "C",
+      },
     });
   } catch {
     throw new SyncError("no-git", "git is not installed on this machine");
   }
   const timer = setTimeout(() => proc.kill(), timeoutMs);
-  const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
+  const [out, err, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
   clearTimeout(timer);
   return { code, out: out.trim(), err: mask(err.trim()) };
 }
@@ -61,7 +78,12 @@ async function must(home: string, args: string[]): Promise<string> {
   return r.out;
 }
 
-const lastLine = (s: string) => s.split("\n").map((l) => l.replace(/^(fatal|error): /, "").trim()).filter(Boolean).pop() ?? "";
+const lastLine = (s: string) =>
+  s
+    .split("\n")
+    .map((l) => l.replace(/^(fatal|error): /, "").trim())
+    .filter(Boolean)
+    .pop() ?? "";
 
 const isOn = (home: string) => existsSync(join(home, ".git"));
 const inFlight = new Map<string, Promise<unknown>>();
@@ -72,7 +94,9 @@ export function readSyncPrefs(home: string): { auto: boolean; intervalMinutes: n
   const file = join(home, "config.toml");
   if (!existsSync(file)) return { auto: true, intervalMinutes: SYNC_INTERVAL_DEFAULT };
   try {
-    const parsed = Bun.TOML.parse(readFileSync(file, "utf8")) as { sync?: { auto?: unknown; interval_minutes?: unknown } };
+    const parsed = Bun.TOML.parse(readFileSync(file, "utf8")) as {
+      sync?: { auto?: unknown; interval_minutes?: unknown };
+    };
     const auto = typeof parsed.sync?.auto === "boolean" ? parsed.sync.auto : true;
     const raw = parsed.sync?.interval_minutes;
     const n = typeof raw === "number" && Number.isFinite(raw) ? Math.round(raw) : SYNC_INTERVAL_DEFAULT;
@@ -83,29 +107,42 @@ export function readSyncPrefs(home: string): { auto: boolean; intervalMinutes: n
   }
 }
 
-export function writeSyncPrefs(home: string, patch: { auto?: boolean; intervalMinutes?: number }): { auto: boolean; intervalMinutes: number } {
+export function writeSyncPrefs(
+  home: string,
+  patch: { auto?: boolean; intervalMinutes?: number },
+): { auto: boolean; intervalMinutes: number } {
   const cur = readSyncPrefs(home);
   const auto = patch.auto ?? cur.auto;
   let intervalMinutes = cur.intervalMinutes;
   if (patch.intervalMinutes !== undefined) {
     const n = Math.round(patch.intervalMinutes);
     if (!Number.isFinite(n) || n < SYNC_INTERVAL_RANGE[0] || n > SYNC_INTERVAL_RANGE[1]) {
-      throw new SyncError("invalid-remote", `interval must be between ${SYNC_INTERVAL_RANGE[0]} and ${SYNC_INTERVAL_RANGE[1]} minutes`);
+      throw new SyncError(
+        "invalid-remote",
+        `interval must be between ${SYNC_INTERVAL_RANGE[0]} and ${SYNC_INTERVAL_RANGE[1]} minutes`,
+      );
     }
     intervalMinutes = n;
   }
-  writeTomlSection(join(home, "config.toml"), "sync", `auto = ${auto ? "true" : "false"}\ninterval_minutes = ${intervalMinutes}`);
+  writeTomlSection(
+    join(home, "config.toml"),
+    "sync",
+    `auto = ${auto ? "true" : "false"}\ninterval_minutes = ${intervalMinutes}`,
+  );
   return { auto, intervalMinutes };
 }
 
 function record(home: string, ok: boolean, message?: string, conflict?: string[]) {
   mkdirSync(join(home, "local"), { recursive: true });
-  writeFileSync(stateFile(home), JSON.stringify({
-    at: new Date().toISOString(),
-    ok,
-    ...(message ? { message } : {}),
-    ...(conflict?.length ? { conflict } : {}),
-  }) + "\n");
+  writeFileSync(
+    stateFile(home),
+    JSON.stringify({
+      at: new Date().toISOString(),
+      ok,
+      ...(message ? { message } : {}),
+      ...(conflict?.length ? { conflict } : {}),
+    }) + "\n",
+  );
 }
 
 function readLast(home: string): SyncStatus["last"] {
@@ -127,7 +164,9 @@ function readLast(home: string): SyncStatus["last"] {
 /* read straight from the project's config.yaml: a project that is not valid (no pulse) must still keep its level */
 function syncLevel(home: string, id: string): SyncLevel {
   try {
-    const m = readFileSync(join(home, "projects", id, "config.yaml"), "utf8").match(/^sync:\s*["']?(full|index|none)["']?\s*$/m);
+    const m = readFileSync(join(home, "projects", id, "config.yaml"), "utf8").match(
+      /^sync:\s*["']?(full|index|none)["']?\s*$/m,
+    );
     return (m?.[1] as SyncLevel | undefined) ?? "full";
   } catch {
     return "full";
@@ -136,9 +175,19 @@ function syncLevel(home: string, id: string): SyncLevel {
 
 /* .gitignore is Forge's: local/ never leaves the machine; `index` projects send only their pulse; `none` nothing (D185) */
 export function renderIgnore(home: string): string {
-  const lines = ["# Managed by Forge: sync levels per project (D185). Changes here are overwritten.", "local/", ".DS_Store", ""];
+  const lines = [
+    "# Managed by Forge: sync levels per project (D185). Changes here are overwritten.",
+    "local/",
+    ".DS_Store",
+    "",
+  ];
   const dir = join(home, "projects");
-  const ids = existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort() : [];
+  const ids = existsSync(dir)
+    ? readdirSync(dir, { withFileTypes: true })
+        .filter((d) => d.isDirectory())
+        .map((d) => d.name)
+        .sort()
+    : [];
   for (const id of ids) {
     const level = syncLevel(home, id);
     if (level === "none") lines.push(`# ${id}: nothing`, `projects/${id}/`);
@@ -168,7 +217,18 @@ async function ensureIdentity(home: string) {
 export async function syncStatus(home: string): Promise<SyncStatus> {
   const { auto, intervalMinutes } = readSyncPrefs(home);
   const running = isSyncRunning(home);
-  if (!isOn(home)) return { enabled: false, auto, intervalMinutes, intervalRange: SYNC_INTERVAL_RANGE, running, remote: null, changes: 0, ahead: 0, last: readLast(home) };
+  if (!isOn(home))
+    return {
+      enabled: false,
+      auto,
+      intervalMinutes,
+      intervalRange: SYNC_INTERVAL_RANGE,
+      running,
+      remote: null,
+      changes: 0,
+      ahead: 0,
+      last: readLast(home),
+    };
   const remote = await git(home, ["remote", "get-url", "origin"]);
   const status = await git(home, ["status", "--porcelain"]);
   const ahead = await git(home, ["rev-list", "--count", `origin/${BRANCH}..HEAD`]);
@@ -237,7 +297,8 @@ export async function runSync(home: string, keep?: Keep): Promise<SyncStatus & {
       const pull = await git(home, ["pull", "-q", "--rebase", ...side, "origin", BRANCH]);
       if (pull.code !== 0) {
         const files = (await git(home, ["diff", "--name-only", "--diff-filter=U"])).out.split("\n").filter(Boolean);
-        if (existsSync(join(home, ".git", "rebase-merge")) || existsSync(join(home, ".git", "rebase-apply"))) await git(home, ["rebase", "--abort"]);
+        if (existsSync(join(home, ".git", "rebase-merge")) || existsSync(join(home, ".git", "rebase-apply")))
+          await git(home, ["rebase", "--abort"]);
         if (files.length) throw new SyncError("conflict", "this machine and the remote changed the same files", files);
         throw new SyncError("git-failed", lastLine(pull.err || pull.out) || "git pull failed");
       }
@@ -268,7 +329,13 @@ export async function runSync(home: string, keep?: Keep): Promise<SyncStatus & {
 const AUTO_DEBOUNCE_MS = 10_000;
 
 export function startAutoSync(home: string): () => void {
-  const mtime = (f: string) => { try { return statSync(f).mtimeMs; } catch { return 0; } };
+  const mtime = (f: string) => {
+    try {
+      return statSync(f).mtimeMs;
+    } catch {
+      return 0;
+    }
+  };
   const snap = () => `${homeSignature(home)}|${mtime(join(home, "config.toml"))}|${mtime(avatarFile(home))}`;
 
   let lastSnap = snap();
@@ -280,8 +347,12 @@ export function startAutoSync(home: string): () => void {
     if (readLast(home)?.conflict?.length) return; // wait for user to pick a side
     lastPeriodic = Date.now();
     runSync(home)
-      .then(() => { lastSnap = snap(); })
-      .catch(() => { lastSnap = snap(); });
+      .then(() => {
+        lastSnap = snap();
+      })
+      .catch(() => {
+        lastSnap = snap();
+      });
   };
 
   const poll = setInterval(() => {
@@ -291,7 +362,10 @@ export function startAutoSync(home: string): () => void {
     if (cur !== lastSnap) {
       lastSnap = cur;
       if (debounce) clearTimeout(debounce);
-      debounce = setTimeout(() => { debounce = null; trigger(); }, AUTO_DEBOUNCE_MS);
+      debounce = setTimeout(() => {
+        debounce = null;
+        trigger();
+      }, AUTO_DEBOUNCE_MS);
       return;
     }
     const lastAt = readLast(home)?.at ? Date.parse(readLast(home)!.at) : 0;

@@ -25,16 +25,25 @@ export function renderTerminal(d: HomeData, color = useColor()): string {
   const dim = (s: string) => c("2", s);
   const amber = (s: string) => c("33", s);
   const date = new Date(d.now).toLocaleDateString("en", { month: "short", day: "numeric" });
-  const width = Math.max(12, ...d.projects.filter((p) => p.status !== "paused" && p.status !== "planned").map((p) => p.name.length)) + 2;
+  const width =
+    Math.max(
+      12,
+      ...d.projects.filter((p) => p.status !== "paused" && p.status !== "planned").map((p) => p.name.length),
+    ) + 2;
   const pad = (s: string) => s.padEnd(width);
   const warn = (p: ProjectView) => p.signals.some((s) => s.kind !== "due-soon");
   const sigs = (p: ProjectView) => p.signals.map(signalText).join(" · ");
-  const ago = (p: ProjectView) => (!p.lastSession ? "—" : p.lastSession.days === 0 ? "today" : `${p.lastSession.days}d`);
+  const ago = (p: ProjectView) =>
+    !p.lastSession ? "—" : p.lastSession.days === 0 ? "today" : `${p.lastSession.days}d`;
 
   const out: string[] = [];
   out.push(`${bold(`⌂ ${t("home.title")}`)} · ${d.machine.name} · ${date}`);
   const active = d.projects.filter((p) => p.status === "active");
-  out.push("", bold(`${t("home.active")} (${d.limits.wipEnabled ? `${active.length}/${d.limits.wipLimit}` : active.length})`) + (d.summary.overWip ? amber("  over the WIP limit") : ""));
+  out.push(
+    "",
+    bold(`${t("home.active")} (${d.limits.wipEnabled ? `${active.length}/${d.limits.wipLimit}` : active.length})`) +
+      (d.summary.overWip ? amber("  over the WIP limit") : ""),
+  );
   for (const p of active) {
     const line = `  ${pad(p.name)}${p.headline || dim("—")} · ${ago(p)}`;
     out.push(warn(p) ? amber(line) : line);
@@ -45,13 +54,20 @@ export function renderTerminal(d: HomeData, color = useColor()): string {
     out.push("", bold(t("home.waiting")));
     for (const p of waiting) out.push(`  ${pad(p.name)}${p.waitingOn ?? ""}`);
   }
-  const due = d.projects.filter((p) => p.deadline && p.signals.some((s) => s.kind === "due-soon" || s.kind === "overdue"));
+  const due = d.projects.filter(
+    (p) => p.deadline && p.signals.some((s) => s.kind === "due-soon" || s.kind === "overdue"),
+  );
   if (due.length) {
     out.push("", bold(t("home.dueSoon")));
     for (const p of due) out.push(`  ${p.deadline}  ${p.name}`);
   }
   const paused = d.projects.filter((p) => p.status === "paused");
   const planned = d.projects.filter((p) => p.status === "planned");
-  out.push("", dim(`${planned.length ? `${t("home.planned")}: ${planned.length} · ` : ""}${t("home.paused")}: ${paused.length}`), "", dim(t("home.tip")));
+  out.push(
+    "",
+    dim(`${planned.length ? `${t("home.planned")}: ${planned.length} · ` : ""}${t("home.paused")}: ${paused.length}`),
+    "",
+    dim(t("home.tip")),
+  );
   return out.join("\n");
 }

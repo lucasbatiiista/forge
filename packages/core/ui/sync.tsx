@@ -11,14 +11,35 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Field, SaveBar, Section, Stepper, Switch } from "./profile";
 
-type Status = { enabled: boolean; auto: boolean; intervalMinutes: number; intervalRange: [number, number]; running: boolean; remote: string | null; changes: number; ahead: number; last: { at: string; ok: boolean; message?: string; conflict?: string[] } | null };
+type Status = {
+  enabled: boolean;
+  auto: boolean;
+  intervalMinutes: number;
+  intervalRange: [number, number];
+  running: boolean;
+  remote: string | null;
+  changes: number;
+  ahead: number;
+  last: { at: string; ok: boolean; message?: string; conflict?: string[] } | null;
+};
 type Keep = "mine" | "theirs";
 class SyncFail extends Error {
-  constructor(public code: string, message: string, public files?: string[]) { super(message); }
+  constructor(
+    public code: string,
+    message: string,
+    public files?: string[],
+  ) {
+    super(message);
+  }
 }
 
 async function call<T>(url: string, body?: unknown, method?: string): Promise<T> {
-  const r = await fetch(url, body === undefined ? undefined : { method: method ?? "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch(
+    url,
+    body === undefined
+      ? undefined
+      : { method: method ?? "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+  );
   const j = await r.json().catch(() => null);
   if (!j?.ok) throw new SyncFail(j?.error?.code ?? "failed", j?.error?.message ?? r.statusText, j?.files);
   return j.data as T;
@@ -36,15 +57,27 @@ const reasonOf = (e: unknown) => {
 /* one shared status: the sidebar and the card refresh together */
 let shared: Status | null = null;
 const listeners = new Set<(s: Status) => void>();
-const publish = (s: Status) => { shared = s; listeners.forEach((f) => f(s)); };
+const publish = (s: Status) => {
+  shared = s;
+  listeners.forEach((f) => f(s));
+};
 let inflight: Promise<void> | null = null;
 let queued = false;
 const refresh = () => {
-  if (inflight) { queued = true; return inflight; }
-  inflight = call<Status>("/api/sync").then(publish).catch(() => {}).finally(() => {
-    inflight = null;
-    if (queued) { queued = false; refresh(); }
-  });
+  if (inflight) {
+    queued = true;
+    return inflight;
+  }
+  inflight = call<Status>("/api/sync")
+    .then(publish)
+    .catch(() => {})
+    .finally(() => {
+      inflight = null;
+      if (queued) {
+        queued = false;
+        refresh();
+      }
+    });
   return inflight;
 };
 let busy = false;
@@ -53,7 +86,9 @@ let stopWatch: (() => void) | null = null;
 function ensureWatch() {
   if (stopWatch) return;
   /* refresh immediately on any live home/config/sync event so pending changes show up without F5 */
-  const onEvent = () => { refresh(); };
+  const onEvent = () => {
+    refresh();
+  };
   const timer = setInterval(onEvent, 30_000);
   window.addEventListener("focus", onEvent);
   window.addEventListener("forge:home", onEvent);
@@ -87,7 +122,10 @@ export function useSync() {
   return { s, running };
 }
 
-const setBusy = (v: boolean) => { busy = v; window.dispatchEvent(new Event("forge:sync-run")); };
+const setBusy = (v: boolean) => {
+  busy = v;
+  window.dispatchEvent(new Event("forge:sync-run"));
+};
 
 export async function syncNow(keep?: Keep) {
   if (busy) return;
@@ -95,15 +133,33 @@ export async function syncNow(keep?: Keep) {
   try {
     const r = await call<Status & { sent: boolean; received: boolean }>("/api/sync/run", keep ? { keep } : {});
     publish(r);
-    toast.success(r.sent && r.received ? t("sync.doneBoth") : r.sent ? t("sync.doneSent") : r.received ? t("sync.doneReceived") : t("sync.doneNothing"));
+    toast.success(
+      r.sent && r.received
+        ? t("sync.doneBoth")
+        : r.sent
+          ? t("sync.doneSent")
+          : r.received
+            ? t("sync.doneReceived")
+            : t("sync.doneNothing"),
+    );
   } catch (e) {
     refresh();
     if (e instanceof SyncFail && e.code === "conflict") {
       /* nothing was lost: this machine's commit stays; the dev picks which side wins */
       toast.error(reasonOf(e), {
         duration: Infinity,
-        action: { label: t("sync.keepMine"), onClick: () => { syncNow("mine"); } },
-        cancel: { label: t("sync.keepTheirs"), onClick: () => { syncNow("theirs"); } },
+        action: {
+          label: t("sync.keepMine"),
+          onClick: () => {
+            syncNow("mine");
+          },
+        },
+        cancel: {
+          label: t("sync.keepTheirs"),
+          onClick: () => {
+            syncNow("theirs");
+          },
+        },
       });
     } else toast.error(reasonOf(e));
   } finally {
@@ -129,9 +185,15 @@ export function SyncSettings() {
   const [intervalDraft, setIntervalDraft] = useState<number | null>(null);
   const enable = async () => {
     setEnabling(true);
-    try { publish(await call<Status>("/api/sync/enable", { remote })); toast.success(t("sync.on")); setRemote(""); }
-    catch (e) { toast.error(reasonOf(e)); }
-    finally { setEnabling(false); }
+    try {
+      publish(await call<Status>("/api/sync/enable", { remote }));
+      toast.success(t("sync.on"));
+      setRemote("");
+    } catch (e) {
+      toast.error(reasonOf(e));
+    } finally {
+      setEnabling(false);
+    }
   };
   if (!s) return null;
   const auto = autoDraft ?? s.auto;
@@ -143,7 +205,10 @@ export function SyncSettings() {
     setAutoDraft(null);
     setIntervalDraft(null);
   };
-  const discardPrefs = () => { setAutoDraft(null); setIntervalDraft(null); };
+  const discardPrefs = () => {
+    setAutoDraft(null);
+    setIntervalDraft(null);
+  };
   const activeRun = running || s.running;
   return (
     <Section
@@ -165,25 +230,53 @@ export function SyncSettings() {
           </div>
           <AnimatePresence initial={false}>
             {auto && (
-              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18, ease: "easeOut" }} className="overflow-hidden">
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.18, ease: "easeOut" }}
+                className="overflow-hidden"
+              >
                 <Field label={t("sync.interval")} hint={t("sync.intervalHint")}>
-                  <Stepper value={interval} range={s.intervalRange ?? [1, 120]} onChange={setIntervalDraft} unit={t("sync.minutes")} />
+                  <Stepper
+                    value={interval}
+                    range={s.intervalRange ?? [1, 120]}
+                    onChange={setIntervalDraft}
+                    unit={t("sync.minutes")}
+                  />
                 </Field>
               </motion.div>
             )}
           </AnimatePresence>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <SyncLine s={s} />
-            <Button size="sm" onClick={() => syncNow()} disabled={activeRun}>{activeRun ? <Loader2 className="animate-spin" /> : <RefreshCw />}{t("sync.now")}</Button>
+            <Button size="sm" onClick={() => syncNow()} disabled={activeRun}>
+              {activeRun ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+              {t("sync.now")}
+            </Button>
           </div>
         </>
       ) : (
-        <form onSubmit={(e) => { e.preventDefault(); enable(); }} className="space-y-4">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            enable();
+          }}
+          className="space-y-4"
+        >
           <Field label={t("sync.remote")} hint={t("sync.remoteHint")}>
-            <input value={remote} onChange={(e) => setRemote(e.target.value)} placeholder="git@github.com:you/forge-sync.git" spellCheck={false}
-              className="bg-background focus-visible:ring-ring/40 focus-visible:border-ring h-10 w-full rounded-lg border px-3 font-mono text-sm outline-none focus-visible:ring-3" />
+            <input
+              value={remote}
+              onChange={(e) => setRemote(e.target.value)}
+              placeholder="git@github.com:you/forge-sync.git"
+              spellCheck={false}
+              className="bg-background focus-visible:ring-ring/40 focus-visible:border-ring h-10 w-full rounded-lg border px-3 font-mono text-sm outline-none focus-visible:ring-3"
+            />
           </Field>
-          <Button type="submit" size="sm" disabled={!remote.trim() || enabling}>{enabling ? <Loader2 className="animate-spin" /> : <CloudUpload />}{t("sync.turnOn")}</Button>
+          <Button type="submit" size="sm" disabled={!remote.trim() || enabling}>
+            {enabling ? <Loader2 className="animate-spin" /> : <CloudUpload />}
+            {t("sync.turnOn")}
+          </Button>
         </form>
       )}
     </Section>
@@ -194,15 +287,29 @@ function SyncLine({ s }: { s: Status }) {
   const pending = s.changes + s.ahead;
   return (
     <div className="text-muted-foreground space-y-0.5 text-sm">
-      <div>{s.last ? (s.last.ok ? t("sync.lastOk", { when: ago(s.last.at) }) : t("sync.lastFail", { when: ago(s.last.at) })) : t("sync.never")}</div>
-      <div className={cn("text-xs", pending > 0 && "text-warning")}>{pending > 0 ? (pending === 1 ? t("sync.pendingOne") : t("sync.pending", { n: pending })) : t("sync.upToDate")}</div>
+      <div>
+        {s.last
+          ? s.last.ok
+            ? t("sync.lastOk", { when: ago(s.last.at) })
+            : t("sync.lastFail", { when: ago(s.last.at) })
+          : t("sync.never")}
+      </div>
+      <div className={cn("text-xs", pending > 0 && "text-warning")}>
+        {pending > 0 ? (pending === 1 ? t("sync.pendingOne") : t("sync.pending", { n: pending })) : t("sync.upToDate")}
+      </div>
     </div>
   );
 }
 
 function formatSyncDate(iso: string) {
   const locale = typeof document !== "undefined" ? document.documentElement.lang || undefined : undefined;
-  return new Date(iso).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+  return new Date(iso).toLocaleString(locale, {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
 }
 
 /* the sidebar button, only when sync is on: a glance at the state, one click to sync */
@@ -213,20 +320,48 @@ export function SyncButton({ collapsed }: { collapsed: boolean }) {
   const pending = s.changes + s.ahead;
   const failed = s.last && !s.last.ok;
   return (
-    <motion.button type="button" whileTap={{ scale: 0.97 }} onClick={() => syncNow()} disabled={activeRun} aria-label={t("sync.now")}
-      className="hover:bg-sidebar-active/60 text-muted-foreground hover:text-foreground mb-1 flex w-full items-center gap-3 overflow-hidden rounded-lg px-4 py-2 text-left text-sm transition-colors [&>svg]:size-4 [&>svg]:shrink-0">
-      {activeRun ? <Loader2 className="animate-spin" /> : failed ? <AlertTriangle className="text-warning" /> : <RefreshCw />}
+    <motion.button
+      type="button"
+      whileTap={{ scale: 0.97 }}
+      onClick={() => syncNow()}
+      disabled={activeRun}
+      aria-label={t("sync.now")}
+      className="hover:bg-sidebar-active/60 text-muted-foreground hover:text-foreground mb-1 flex w-full items-center gap-3 overflow-hidden rounded-lg px-4 py-2 text-left text-sm transition-colors [&>svg]:size-4 [&>svg]:shrink-0"
+    >
+      {activeRun ? (
+        <Loader2 className="animate-spin" />
+      ) : failed ? (
+        <AlertTriangle className="text-warning" />
+      ) : (
+        <RefreshCw />
+      )}
       {/* stays mounted and fades, like the other sidebar texts; the icon keeps its x */}
-      <motion.span initial={false} animate={{ opacity: collapsed ? 0 : 1 }} transition={railFade(collapsed)} aria-hidden={collapsed} className="flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap">
+      <motion.span
+        initial={false}
+        animate={{ opacity: collapsed ? 0 : 1 }}
+        transition={railFade(collapsed)}
+        aria-hidden={collapsed}
+        className="flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap"
+      >
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
-            <span className="text-foreground/90 truncate text-sm leading-tight">{activeRun ? t("sync.running") : t("sync.now")}</span>
-            {s.auto && <span className="bg-primary/12 text-primary shrink-0 rounded px-1.5 py-0.5 text-[0.6rem] leading-none font-medium">{t("sync.autoBadge")}</span>}
+            <span className="text-foreground/90 truncate text-sm leading-tight">
+              {activeRun ? t("sync.running") : t("sync.now")}
+            </span>
+            {s.auto && (
+              <span className="bg-primary/12 text-primary shrink-0 rounded px-1.5 py-0.5 text-[0.6rem] leading-none font-medium">
+                {t("sync.autoBadge")}
+              </span>
+            )}
           </span>
           <span className="text-muted-foreground mt-0.5 flex items-center gap-1 truncate text-[0.7rem] leading-tight tabular-nums">
-            {!activeRun && failed && <span className="text-warning shrink-0 font-medium">{t("sync.lastFailShort")}</span>}
+            {!activeRun && failed && (
+              <span className="text-warning shrink-0 font-medium">{t("sync.lastFailShort")}</span>
+            )}
             {!activeRun && !failed && pending > 0 && (
-              <span className="text-warning shrink-0 font-medium">{pending === 1 ? t("sync.pendingShortOne") : t("sync.pendingShort", { n: pending })}</span>
+              <span className="text-warning shrink-0 font-medium">
+                {pending === 1 ? t("sync.pendingShortOne") : t("sync.pendingShort", { n: pending })}
+              </span>
             )}
             {!activeRun && (failed || pending > 0) && s.last && <span aria-hidden="true">·</span>}
             <span className="truncate">{s.last ? formatSyncDate(s.last.at) : t("sync.never")}</span>

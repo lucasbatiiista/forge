@@ -10,11 +10,41 @@ import { join } from "node:path";
 import { writeTomlSection } from "../profile/profile.ts";
 
 export const PROVIDERS = {
-  local: { name: "Local server", baseUrl: "http://127.0.0.1:11434/v1", protocol: "openai", keyEnv: null, needsKey: false },
-  openai: { name: "OpenAI", baseUrl: "https://api.openai.com/v1", protocol: "openai", keyEnv: "OPENAI_API_KEY", needsKey: true },
-  anthropic: { name: "Anthropic", baseUrl: "https://api.anthropic.com", protocol: "anthropic", keyEnv: "ANTHROPIC_API_KEY", needsKey: true },
-  gemini: { name: "Google Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", protocol: "openai", keyEnv: "GEMINI_API_KEY", needsKey: true },
-  openrouter: { name: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", protocol: "openai", keyEnv: "OPENROUTER_API_KEY", needsKey: true },
+  local: {
+    name: "Local server",
+    baseUrl: "http://127.0.0.1:11434/v1",
+    protocol: "openai",
+    keyEnv: null,
+    needsKey: false,
+  },
+  openai: {
+    name: "OpenAI",
+    baseUrl: "https://api.openai.com/v1",
+    protocol: "openai",
+    keyEnv: "OPENAI_API_KEY",
+    needsKey: true,
+  },
+  anthropic: {
+    name: "Anthropic",
+    baseUrl: "https://api.anthropic.com",
+    protocol: "anthropic",
+    keyEnv: "ANTHROPIC_API_KEY",
+    needsKey: true,
+  },
+  gemini: {
+    name: "Google Gemini",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    protocol: "openai",
+    keyEnv: "GEMINI_API_KEY",
+    needsKey: true,
+  },
+  openrouter: {
+    name: "OpenRouter",
+    baseUrl: "https://openrouter.ai/api/v1",
+    protocol: "openai",
+    keyEnv: "OPENROUTER_API_KEY",
+    needsKey: true,
+  },
   custom: { name: "Other (OpenAI API)", baseUrl: "", protocol: "openai", keyEnv: null, needsKey: false },
 } as const;
 export type Provider = keyof typeof PROVIDERS;
@@ -23,7 +53,12 @@ const isProvider = (v: unknown): v is Provider => typeof v === "string" && v in 
 export type LlmConfig = { provider: Provider; baseUrl: string; model: string; keyEnv: string | null };
 type Conn = { provider: Provider; baseUrl: string; apiKey: string | null };
 export class LlmError extends Error {
-  constructor(public code: "not-configured" | "unreachable" | "invalid" | "bad-answer" | "no-key", message: string) { super(message); }
+  constructor(
+    public code: "not-configured" | "unreachable" | "invalid" | "bad-answer" | "no-key",
+    message: string,
+  ) {
+    super(message);
+  }
 }
 
 /* where local servers usually listen */
@@ -41,7 +76,8 @@ export function readLlm(home: string): LlmConfig | null {
   if (!existsSync(file)) return null;
   try {
     const llm = (Bun.TOML.parse(readFileSync(file, "utf8")) as { llm?: Record<string, unknown> }).llm;
-    if (!llm || typeof llm.base_url !== "string" || typeof llm.model !== "string" || !llm.base_url || !llm.model) return null;
+    if (!llm || typeof llm.base_url !== "string" || typeof llm.model !== "string" || !llm.base_url || !llm.model)
+      return null;
     const provider = isProvider(llm.provider) ? llm.provider : "local"; // older files had no provider
     const keyEnv = typeof llm.api_key_env === "string" && ENV_RE.test(llm.api_key_env) ? llm.api_key_env : null;
     return { provider, baseUrl: llm.base_url, model: llm.model, keyEnv };
@@ -53,7 +89,11 @@ export function readLlm(home: string): LlmConfig | null {
 export function cleanBaseUrl(v: unknown): string {
   if (typeof v !== "string" || v.length > 300) throw new LlmError("invalid", "invalid address");
   let u: URL;
-  try { u = new URL(v.trim()); } catch { throw new LlmError("invalid", "invalid address"); }
+  try {
+    u = new URL(v.trim());
+  } catch {
+    throw new LlmError("invalid", "invalid address");
+  }
   if (u.protocol !== "http:" && u.protocol !== "https:") throw new LlmError("invalid", "invalid address");
   return u.toString().replace(/\/+$/, "");
 }
@@ -64,7 +104,12 @@ const secretName = (p: Provider) => ({ service: "forge", name: `llm-${p}` });
 let keychainOk: boolean | undefined;
 export async function keychainAvailable(): Promise<boolean> {
   if (keychainOk === undefined) {
-    try { await Bun.secrets.get(secretName("local")); keychainOk = true; } catch { keychainOk = false; }
+    try {
+      await Bun.secrets.get(secretName("local"));
+      keychainOk = true;
+    } catch {
+      keychainOk = false;
+    }
   }
   return keychainOk;
 }
@@ -83,7 +128,7 @@ async function findKey(provider: Provider, keyEnv: string | null): Promise<{ key
 }
 
 export async function keySource(cfg: LlmConfig | null): Promise<KeySource> {
-  return cfg ? (await findKey(cfg.provider, cfg.keyEnv))?.source ?? null : null;
+  return cfg ? ((await findKey(cfg.provider, cfg.keyEnv))?.source ?? null) : null;
 }
 
 /* ---------- reading and writing the setting ---------- */
@@ -95,7 +140,8 @@ export async function writeLlm(home: string, input: Record<string, unknown>): Pr
   }
   const provider = isProvider(input.provider) ? input.provider : "local";
   const baseUrl = cleanBaseUrl(input.baseUrl);
-  if (typeof input.model !== "string" || !input.model.trim() || input.model.length > 200) throw new LlmError("invalid", "pick a model");
+  if (typeof input.model !== "string" || !input.model.trim() || input.model.length > 200)
+    throw new LlmError("invalid", "pick a model");
   const model = input.model.trim();
   const keyEnv = typeof input.keyEnv === "string" && input.keyEnv.trim() ? input.keyEnv.trim() : null;
   if (keyEnv && !ENV_RE.test(keyEnv)) throw new LlmError("invalid", "invalid variable name");
@@ -106,7 +152,11 @@ export async function writeLlm(home: string, input: Record<string, unknown>): Pr
   } else if (input.clearKey === true && (await keychainAvailable())) {
     await Bun.secrets.delete(secretName(provider)).catch(() => {});
   }
-  const lines = [`provider = ${JSON.stringify(provider)}`, `base_url = ${JSON.stringify(baseUrl)}`, `model = ${JSON.stringify(model)}`];
+  const lines = [
+    `provider = ${JSON.stringify(provider)}`,
+    `base_url = ${JSON.stringify(baseUrl)}`,
+    `model = ${JSON.stringify(model)}`,
+  ];
   if (keyEnv) lines.push(`api_key_env = ${JSON.stringify(keyEnv)}`);
   writeTomlSection(machineFile(home), "llm", lines.join("\n"));
   return { provider, baseUrl, model, keyEnv };
@@ -116,7 +166,12 @@ export async function writeLlm(home: string, input: Record<string, unknown>): Pr
 export async function connection(input: Record<string, unknown>, saved: LlmConfig | null): Promise<Conn> {
   const provider = isProvider(input.provider) ? input.provider : "local";
   const baseUrl = cleanBaseUrl(input.baseUrl);
-  const keyEnv = typeof input.keyEnv === "string" && ENV_RE.test(input.keyEnv.trim()) ? input.keyEnv.trim() : saved?.provider === provider ? saved.keyEnv : null;
+  const keyEnv =
+    typeof input.keyEnv === "string" && ENV_RE.test(input.keyEnv.trim())
+      ? input.keyEnv.trim()
+      : saved?.provider === provider
+        ? saved.keyEnv
+        : null;
   const typed = typeof input.apiKey === "string" && input.apiKey.trim() ? input.apiKey.trim() : null;
   return { provider, baseUrl, apiKey: typed ?? (await findKey(provider, keyEnv))?.key ?? null };
 }
@@ -127,10 +182,13 @@ function anthropicClient(c: Conn, timeout: number) {
 }
 
 function anthropicError(e: unknown, c: Conn): LlmError {
-  if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return new LlmError("no-key", "the API key was refused");
+  if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError)
+    return new LlmError("no-key", "the API key was refused");
   if (e instanceof Anthropic.APIConnectionTimeoutError) return new LlmError("unreachable", "the model took too long");
-  if (e instanceof Anthropic.APIError && e.status) return new LlmError("unreachable", `${c.baseUrl} answered ${e.status}: ${e.message.slice(0, 200)}`);
-  if (e instanceof Error && /credentials|api key|apiKey|authToken/i.test(e.message)) return new LlmError("no-key", "no API key on this machine");
+  if (e instanceof Anthropic.APIError && e.status)
+    return new LlmError("unreachable", `${c.baseUrl} answered ${e.status}: ${e.message.slice(0, 200)}`);
+  if (e instanceof Error && /credentials|api key|apiKey|authToken/i.test(e.message))
+    return new LlmError("no-key", "no API key on this machine");
   return new LlmError("unreachable", `no answer from ${c.baseUrl}`);
 }
 
@@ -143,7 +201,9 @@ export async function listModels(c: Conn, timeoutMs = 6000): Promise<string[]> {
       const ids: string[] = [];
       for await (const m of anthropicClient(c, timeoutMs).models.list({ limit: 100 })) ids.push(m.id);
       return ids;
-    } catch (e) { throw anthropicError(e, c); }
+    } catch (e) {
+      throw anthropicError(e, c);
+    }
   }
   if (PROVIDERS[c.provider].needsKey && !c.apiKey) throw new LlmError("no-key", "no API key on this machine");
   let r: Response;
@@ -157,16 +217,26 @@ export async function listModels(c: Conn, timeoutMs = 6000): Promise<string[]> {
   const body = (await r.json().catch(() => null)) as { data?: { id?: unknown }[] } | null;
   let ids = (body?.data ?? []).map((m) => m.id).filter((id): id is string => typeof id === "string");
   /* OpenAI lists embeddings, audio, image and moderation models too: keep the chat ones */
-  if (c.provider === "openai") ids = ids.filter((id) => /^(gpt|o\d|chatgpt)/.test(id) && !/audio|realtime|image|transcribe|tts|search/.test(id));
-  if (c.provider === "gemini") ids = ids.map((id) => id.replace(/^models\//, "")).filter((id) => /gemini/.test(id) && !/embedding|image|tts/.test(id));
+  if (c.provider === "openai")
+    ids = ids.filter((id) => /^(gpt|o\d|chatgpt)/.test(id) && !/audio|realtime|image|transcribe|tts|search/.test(id));
+  if (c.provider === "gemini")
+    ids = ids
+      .map((id) => id.replace(/^models\//, ""))
+      .filter((id) => /gemini/.test(id) && !/embedding|image|tts/.test(id));
   return ids.sort();
 }
 
 /* the known local servers that answer right now, with their models */
 export async function detectLocal(): Promise<{ name: string; baseUrl: string; models: string[] }[]> {
-  const found = await Promise.all(KNOWN_LOCAL.map(async (s) => {
-    try { return { ...s, models: await listModels({ provider: "local", baseUrl: s.baseUrl, apiKey: null }, 1500) }; } catch { return null; }
-  }));
+  const found = await Promise.all(
+    KNOWN_LOCAL.map(async (s) => {
+      try {
+        return { ...s, models: await listModels({ provider: "local", baseUrl: s.baseUrl, apiKey: null }, 1500) };
+      } catch {
+        return null;
+      }
+    }),
+  );
   return found.filter((x): x is NonNullable<typeof x> => x !== null);
 }
 
@@ -177,7 +247,9 @@ function parseObject(content: string): Record<string, unknown> {
   try {
     const v = JSON.parse(json);
     if (v && typeof v === "object" && !Array.isArray(v)) return v;
-  } catch { /* fall through */ }
+  } catch {
+    /* fall through */
+  }
   throw new LlmError("bad-answer", "the model's answer was not the expected JSON");
 }
 
@@ -185,7 +257,13 @@ function parseObject(content: string): Record<string, unknown> {
 const FALLBACK_MODELS = /^claude-(fable-5-[12]|opus-5(-5)?|sonnet-5-5)$/;
 
 /* one request asking for a JSON object back */
-export async function chatJson(home: string, cfg: LlmConfig, system: string, user: string, timeoutMs = 240_000): Promise<Record<string, unknown>> {
+export async function chatJson(
+  home: string,
+  cfg: LlmConfig,
+  system: string,
+  user: string,
+  timeoutMs = 240_000,
+): Promise<Record<string, unknown>> {
   const c = await connection({ provider: cfg.provider, baseUrl: cfg.baseUrl, keyEnv: cfg.keyEnv ?? undefined }, cfg);
   if (PROVIDERS[cfg.provider].protocol === "anthropic") {
     try {
@@ -195,7 +273,9 @@ export async function chatJson(home: string, cfg: LlmConfig, system: string, use
         system,
         messages: [{ role: "user", content: user }],
         output_config: { effort: "low" }, // a short draft: no need for long reasoning
-        ...(FALLBACK_MODELS.test(cfg.model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
+        ...(FALLBACK_MODELS.test(cfg.model)
+          ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
+          : {}),
       });
       if (res.stop_reason === "refusal") throw new LlmError("bad-answer", "the model declined to answer");
       const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
@@ -214,7 +294,10 @@ export async function chatJson(home: string, cfg: LlmConfig, system: string, use
       headers: { "Content-Type": "application/json", ...authHeaders(c) },
       body: JSON.stringify({
         model: cfg.model,
-        messages: [{ role: "system", content: system }, { role: "user", content: user }],
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
         ...(local ? { temperature: 0.3 } : {}), // some hosted reasoning models refuse a non-default temperature
         stream: false,
         response_format: { type: "json_object" },
@@ -222,7 +305,10 @@ export async function chatJson(home: string, cfg: LlmConfig, system: string, use
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (e) {
-    throw new LlmError("unreachable", (e as Error).name === "TimeoutError" ? `${cfg.model} took too long` : `no answer from ${c.baseUrl}`);
+    throw new LlmError(
+      "unreachable",
+      (e as Error).name === "TimeoutError" ? `${cfg.model} took too long` : `no answer from ${c.baseUrl}`,
+    );
   }
   if (r.status === 401 || r.status === 403) throw new LlmError("no-key", "the API key was refused");
   if (!r.ok) throw new LlmError("unreachable", `${c.baseUrl} answered ${r.status}: ${(await r.text()).slice(0, 200)}`);

@@ -12,7 +12,8 @@ Usage:
   forge --version       version
 
 FORGE_HOME overrides ~/.forge.`,
-  "help.noProjects": "No projects yet in {home}/projects. Run `forge init` to create one (coming in Phase 0), or add a pulse.md by hand.",
+  "help.noProjects":
+    "No projects yet in {home}/projects. Run `forge init` to create one (coming in Phase 0), or add a pulse.md by hand.",
   "err.unknownCommand": "unknown command: {cmd}",
   "err.unknownFlag": "unknown flag: {flag}",
   "err.seeHelp": "run `forge --help`",

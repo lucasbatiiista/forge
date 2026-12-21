@@ -5,28 +5,107 @@ import { join } from "node:path";
 import { fail, ok } from "@forge/shared";
 import page from "../../ui/index.html";
 import { homeSignature } from "../projects/home.ts";
-import { createFolder, createNote, deleteNote, listNotes, moveNote, noteImageFile, readNote, recentNotes, reorderNotes, restoreNote, saveNote, saveNoteImage, searchNotes, transferNote } from "../projects/notes.ts";
+import {
+  createFolder,
+  createNote,
+  deleteNote,
+  listNotes,
+  moveNote,
+  noteImageFile,
+  readNote,
+  recentNotes,
+  reorderNotes,
+  restoreNote,
+  saveNote,
+  saveNoteImage,
+  searchNotes,
+  transferNote,
+} from "../projects/notes.ts";
 import { computeByArea, loadHome } from "../projects/index.ts";
-import { AREA_COLORS, AREA_ICONS, areaCounts, looseIds, projectArea, readAreas, readCurrentArea, saveAreas, setProjectArea, writeCurrentArea } from "../projects/areas.ts";
-import { ProjectError, createProject, imageFile, projectImagePath, renameProject, updateProject } from "../projects/projects.ts";
+import {
+  AREA_COLORS,
+  AREA_ICONS,
+  areaCounts,
+  looseIds,
+  projectArea,
+  readAreas,
+  readCurrentArea,
+  saveAreas,
+  setProjectArea,
+  writeCurrentArea,
+} from "../projects/areas.ts";
+import {
+  ProjectError,
+  createProject,
+  imageFile,
+  projectImagePath,
+  renameProject,
+  updateProject,
+} from "../projects/projects.ts";
 import { checkDescription, detectRepos, readSettings, settingsSummary, writeSettings } from "../projects/settings.ts";
 import { createTask, deleteTask, readBoard, taskSummary, updateTask, writeColumns } from "../projects/tasks.ts";
 import { addComment, deleteComment, editComment, listComments } from "../projects/comments.ts";
 import { draftSummary } from "../projects/summary.ts";
-import { LlmError, PROVIDERS, connection, detectLocal, keySource, keychainAvailable, listModels, readLlm, writeLlm } from "../llm/llm.ts";
+import {
+  LlmError,
+  PROVIDERS,
+  connection,
+  detectLocal,
+  keySource,
+  keychainAvailable,
+  listModels,
+  readLlm,
+  writeLlm,
+} from "../llm/llm.ts";
 import { computeHome } from "../projects/compute.ts";
 import { MACHINE_NAME_MAX, readMachineName, readProjects, writeMachineName } from "../projects/home.ts";
 import { hostname } from "node:os";
-import { SyncError, enableSync, isSyncRunning, runSync, startAutoSync, syncStatus, writeSyncPrefs } from "../sync/sync.ts";
-import { AVATAR_MAX, LIMIT_RANGE, NAME_MAX, avatarFile, cleanLayout, cleanLimits, cleanProjectOrder, readProjectOrder, writeProjectOrder, isWebp, readHomeLayout, readLimits, readUserName, writeHomeLayout, writeLimits, writeUserName } from "../profile/profile.ts";
+import {
+  SyncError,
+  enableSync,
+  isSyncRunning,
+  runSync,
+  startAutoSync,
+  syncStatus,
+  writeSyncPrefs,
+} from "../sync/sync.ts";
+import {
+  AVATAR_MAX,
+  LIMIT_RANGE,
+  NAME_MAX,
+  avatarFile,
+  cleanLayout,
+  cleanLimits,
+  cleanProjectOrder,
+  readProjectOrder,
+  writeProjectOrder,
+  isWebp,
+  readHomeLayout,
+  readLimits,
+  readUserName,
+  writeHomeLayout,
+  writeLimits,
+  writeUserName,
+} from "../profile/profile.ts";
 
 const PROJECT_STATUS = { "not-found": 404, invalid: 400, stale: 409, exists: 409 } as const;
-const SYNC_STATUS = { "invalid-remote": 400, "already-on": 409, "not-on": 409, "no-git": 500, "git-failed": 502, conflict: 409 } as const;
+const SYNC_STATUS = {
+  "invalid-remote": 400,
+  "already-on": 409,
+  "not-on": 409,
+  "no-git": 500,
+  "git-failed": 502,
+  conflict: 409,
+} as const;
 async function syncCall(fn: () => Promise<unknown>): Promise<Response> {
   try {
     return Response.json(ok(await fn()));
   } catch (e) {
-    if (e instanceof SyncError) return Response.json({ ...fail(e.code, e.message), ...(e.files ? { files: e.files } : {}) }, { status: SYNC_STATUS[e.code] });
+    if (e instanceof SyncError)
+      return Response.json(
+        { ...fail(e.code, e.message), ...(e.files ? { files: e.files } : {}) },
+        { status: SYNC_STATUS[e.code] },
+      );
     throw e;
   }
 }
@@ -44,7 +123,10 @@ async function llmCall(fn: () => Promise<unknown>): Promise<Response> {
   try {
     return Response.json(ok(await fn()));
   } catch (e) {
-    if (e instanceof LlmError) return Response.json(fail(e.code, e.message), { status: e.code === "invalid" ? 400 : e.code === "not-configured" || e.code === "no-key" ? 409 : 502 });
+    if (e instanceof LlmError)
+      return Response.json(fail(e.code, e.message), {
+        status: e.code === "invalid" ? 400 : e.code === "not-configured" || e.code === "no-key" ? 409 : 502,
+      });
     if (e instanceof ProjectError) return Response.json(fail(e.code, e.message), { status: PROJECT_STATUS[e.code] });
     throw e;
   }
@@ -53,8 +135,19 @@ async function llmCall(fn: () => Promise<unknown>): Promise<Response> {
 export function startUi(home: string, port: number) {
   startAutoSync(home);
   const json = () => ok(loadHome(home));
-  const avatarVersion = () => { try { return Math.round(statSync(avatarFile(home)).mtimeMs); } catch { return null; } };
-  const profile = () => ({ name: readUserName(home), limits: readLimits(home), limitRange: LIMIT_RANGE, avatar: avatarVersion() });
+  const avatarVersion = () => {
+    try {
+      return Math.round(statSync(avatarFile(home)).mtimeMs);
+    } catch {
+      return null;
+    }
+  };
+  const profile = () => ({
+    name: readUserName(home),
+    limits: readLimits(home),
+    limitRange: LIMIT_RANGE,
+    avatar: avatarVersion(),
+  });
   return Bun.serve({
     hostname: "127.0.0.1",
     port,
@@ -77,28 +170,44 @@ export function startUi(home: string, port: number) {
         GET: () => Response.json(ok({ name: readMachineName(home), hostname: hostname(), max: MACHINE_NAME_MAX })),
         PUT: async (req) => {
           const name = ((await req.json().catch(() => null)) as { name?: unknown } | null)?.name;
-          if (typeof name !== "string") return Response.json(fail("invalid-machine", "The name must be text."), { status: 400 });
-          try { return Response.json(ok({ name: writeMachineName(home, name), hostname: hostname(), max: MACHINE_NAME_MAX })); }
-          catch (e) { return Response.json(fail("invalid-machine", (e as Error).message), { status: 400 }); }
+          if (typeof name !== "string")
+            return Response.json(fail("invalid-machine", "The name must be text."), { status: 400 });
+          try {
+            return Response.json(
+              ok({ name: writeMachineName(home, name), hostname: hostname(), max: MACHINE_NAME_MAX }),
+            );
+          } catch (e) {
+            return Response.json(fail("invalid-machine", (e as Error).message), { status: 400 });
+          }
         },
       },
       /* git sync of ~/.forge (D185/D186): status, turn on with the dev's own remote, sync now */
       "/api/sync": { GET: async () => Response.json(ok(await syncStatus(home))) },
-      "/api/sync/enable": { POST: async (req) => syncCall(async () => enableSync(home, ((await req.json().catch(() => null)) as { remote?: unknown } | null)?.remote)) },
+      "/api/sync/enable": {
+        POST: async (req) =>
+          syncCall(async () =>
+            enableSync(home, ((await req.json().catch(() => null)) as { remote?: unknown } | null)?.remote),
+          ),
+      },
       "/api/sync/prefs": {
         PUT: async (req) => {
           const body = (await req.json().catch(() => null)) as { auto?: unknown; intervalMinutes?: unknown } | null;
           const patch: { auto?: boolean; intervalMinutes?: number } = {};
           if (body && "auto" in body) {
-            if (typeof body.auto !== "boolean") return Response.json(fail("invalid", "auto must be a boolean"), { status: 400 });
+            if (typeof body.auto !== "boolean")
+              return Response.json(fail("invalid", "auto must be a boolean"), { status: 400 });
             patch.auto = body.auto;
           }
           if (body && "intervalMinutes" in body) {
-            if (typeof body.intervalMinutes !== "number" || !Number.isFinite(body.intervalMinutes)) return Response.json(fail("invalid", "intervalMinutes must be a number"), { status: 400 });
+            if (typeof body.intervalMinutes !== "number" || !Number.isFinite(body.intervalMinutes))
+              return Response.json(fail("invalid", "intervalMinutes must be a number"), { status: 400 });
             patch.intervalMinutes = body.intervalMinutes;
           }
           if (!Object.keys(patch).length) return Response.json(fail("invalid", "nothing to update"), { status: 400 });
-          return syncCall(() => { writeSyncPrefs(home, patch); return syncStatus(home); });
+          return syncCall(() => {
+            writeSyncPrefs(home, patch);
+            return syncStatus(home);
+          });
         },
       },
       "/api/sync/run": {
@@ -112,7 +221,8 @@ export function startUi(home: string, port: number) {
         GET: () => Response.json(ok({ order: readProjectOrder(home) })),
         PUT: async (req) => {
           const order = cleanProjectOrder(((await req.json().catch(() => null)) as { order?: unknown } | null)?.order);
-          if (!order) return Response.json(fail("invalid-order", "The order must be a list of project ids."), { status: 400 });
+          if (!order)
+            return Response.json(fail("invalid-order", "The order must be a list of project ids."), { status: 400 });
           writeProjectOrder(home, order);
           return Response.json(ok({ order }));
         },
@@ -127,11 +237,14 @@ export function startUi(home: string, port: number) {
           if (body.name !== undefined) {
             name = typeof body.name === "string" ? body.name.trim().replace(/\s+/g, " ") : "";
             if (!name || name.length > NAME_MAX) {
-              return Response.json(fail("invalid-name", `The name must have 1 to ${NAME_MAX} characters.`), { status: 400 });
+              return Response.json(fail("invalid-name", `The name must have 1 to ${NAME_MAX} characters.`), {
+                status: 400,
+              });
             }
           }
           const limits = body.limits === undefined ? undefined : cleanLimits(body.limits);
-          if (limits === null) return Response.json(fail("invalid-limits", "A limit is out of range."), { status: 400 });
+          if (limits === null)
+            return Response.json(fail("invalid-limits", "A limit is out of range."), { status: 400 });
           if (name) writeUserName(home, name);
           if (limits && Object.keys(limits).length) writeLimits(home, limits);
           return Response.json(ok(profile()));
@@ -143,10 +256,35 @@ export function startUi(home: string, port: number) {
           const raw = readProjects(home);
           const data = computeByArea(home, raw, new Date(), true, readAreas(home), "all"); // signals by each project's own area focus
           const mtime = Object.fromEntries(raw.map((r) => [r.id, r.mtimeMs]));
-          const updated = Object.fromEntries(raw.map((r) => { const p = r.result.ok ? r.result.pulse : r.result.partial; return [r.id, { updated: p.updated ?? null, machine: p.machine ?? null }]; }));
-          const image = (id: string) => { try { return Math.round(statSync(imageFile(home, id)).mtimeMs); } catch { return null; } };
+          const updated = Object.fromEntries(
+            raw.map((r) => {
+              const p = r.result.ok ? r.result.pulse : r.result.partial;
+              return [r.id, { updated: p.updated ?? null, machine: p.machine ?? null }];
+            }),
+          );
+          const image = (id: string) => {
+            try {
+              return Math.round(statSync(imageFile(home, id)).mtimeMs);
+            } catch {
+              return null;
+            }
+          };
           const areas = readAreas(home);
-          return Response.json(ok({ ...data, order: readProjectOrder(home), projects: data.projects.map((p) => ({ ...p, area: projectArea(home, p.id, areas), mtime: mtime[p.id], ...updated[p.id], image: image(p.id), ...settingsSummary(home, p.id), ...taskSummary(home, p.id) })) }));
+          return Response.json(
+            ok({
+              ...data,
+              order: readProjectOrder(home),
+              projects: data.projects.map((p) => ({
+                ...p,
+                area: projectArea(home, p.id, areas),
+                mtime: mtime[p.id],
+                ...updated[p.id],
+                image: image(p.id),
+                ...settingsSummary(home, p.id),
+                ...taskSummary(home, p.id),
+              })),
+            }),
+          );
         },
         POST: async (req) => {
           const body = await req.json().catch(() => null);
@@ -154,7 +292,8 @@ export function startUi(home: string, port: number) {
           return projectCall(() => {
             const { description, area, ...pulse } = (body ?? {}) as Record<string, unknown>;
             const text = checkDescription(description);
-            if (area !== undefined && !readAreas(home).some((a) => a.id === area)) throw new ProjectError("invalid", "no such area");
+            if (area !== undefined && !readAreas(home).some((a) => a.id === area))
+              throw new ProjectError("invalid", "no such area");
             const id = createProject(home, pulse);
             writeSettings(home, id, { description: text });
             if (area !== undefined) setProjectArea(home, id, area);
@@ -164,27 +303,56 @@ export function startUi(home: string, port: number) {
       },
       /* areas above projects: the list (config.toml, synced), this machine's choice (machine.toml), a project's area */
       "/api/areas": {
-        GET: () => projectCall(() => {
-          const areas = readAreas(home);
-          return { areas, current: readCurrentArea(home, areas), counts: areaCounts(home, readProjects(home).map((r) => r.id)), colors: AREA_COLORS, icons: AREA_ICONS };
-        }),
+        GET: () =>
+          projectCall(() => {
+            const areas = readAreas(home);
+            return {
+              areas,
+              current: readCurrentArea(home, areas),
+              counts: areaCounts(
+                home,
+                readProjects(home).map((r) => r.id),
+              ),
+              colors: AREA_COLORS,
+              icons: AREA_ICONS,
+            };
+          }),
         PUT: async (req) => {
           const body = (await req.json().catch(() => null)) as { areas?: unknown } | null;
-          return projectCall(() => ({ areas: saveAreas(home, body?.areas, readProjects(home).map((r) => r.id)) }));
+          return projectCall(() => ({
+            areas: saveAreas(
+              home,
+              body?.areas,
+              readProjects(home).map((r) => r.id),
+            ),
+          }));
         },
       },
       "/api/areas/current": {
-        PUT: async (req) => { const body = (await req.json().catch(() => null)) as { area?: unknown } | null; return projectCall(() => writeCurrentArea(home, body?.area)); },
+        PUT: async (req) => {
+          const body = (await req.json().catch(() => null)) as { area?: unknown } | null;
+          return projectCall(() => writeCurrentArea(home, body?.area));
+        },
       },
       "/api/projects/:id/area": {
-        PUT: async (req) => { const body = (await req.json().catch(() => null)) as { area?: unknown } | null; return projectCall(() => setProjectArea(home, req.params.id, body?.area)); },
+        PUT: async (req) => {
+          const body = (await req.json().catch(() => null)) as { area?: unknown } | null;
+          return projectCall(() => setProjectArea(home, req.params.id, body?.area));
+        },
       },
       "/api/llm": {
         /* the key is write-only: the page learns where it comes from, never its value */
-        GET: () => llmCall(async () => { const config = readLlm(home); return { config, key: await keySource(config), keychain: await keychainAvailable(), providers: PROVIDERS }; }),
+        GET: () =>
+          llmCall(async () => {
+            const config = readLlm(home);
+            return { config, key: await keySource(config), keychain: await keychainAvailable(), providers: PROVIDERS };
+          }),
         PUT: async (req) => {
           const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-          return llmCall(async () => { const config = await writeLlm(home, body ?? {}); return { config, key: await keySource(config) }; });
+          return llmCall(async () => {
+            const config = await writeLlm(home, body ?? {});
+            return { config, key: await keySource(config) };
+          });
         },
       },
       "/api/llm/models": {
@@ -211,7 +379,9 @@ export function startUi(home: string, port: number) {
         GET: (req) => {
           const raw = Number(new URL(req.url).searchParams.get("limit") || 40);
           const limit = Number.isFinite(raw) ? Math.max(1, Math.min(500, Math.floor(raw))) : 40;
-          return Response.json(ok(recentNotes(home, [...looseIds(home), ...readProjects(home).map((r) => r.id)], limit)));
+          return Response.json(
+            ok(recentNotes(home, [...looseIds(home), ...readProjects(home).map((r) => r.id)], limit)),
+          );
         },
       },
       "/api/home/tasks": {
@@ -222,8 +392,19 @@ export function startUi(home: string, port: number) {
             try {
               const b = readBoard(home, id);
               boards[id] = b;
-              for (const x of b.tasks) if (x.comments) for (const c of listComments(home, id, x.id)) comments.push({ project: id, task: x.id, author: c.author, machine: c.machine, created: c.created });
-            } catch { /* a project without a readable board shows no tasks */ }
+              for (const x of b.tasks)
+                if (x.comments)
+                  for (const c of listComments(home, id, x.id))
+                    comments.push({
+                      project: id,
+                      task: x.id,
+                      author: c.author,
+                      machine: c.machine,
+                      created: c.created,
+                    });
+            } catch {
+              /* a project without a readable board shows no tasks */
+            }
           }
           comments.sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
           return Response.json(ok({ boards, comments: comments.slice(0, 50) }));
@@ -239,7 +420,9 @@ export function startUi(home: string, port: number) {
       "/api/projects/:id/tasks/:task": {
         PATCH: async (req) => {
           const body = await req.json().catch(() => null);
-          return projectCall(() => updateTask(home, req.params.id, req.params.task, body && typeof body === "object" ? body : {}));
+          return projectCall(() =>
+            updateTask(home, req.params.id, req.params.task, body && typeof body === "object" ? body : {}),
+          );
         },
         DELETE: (req) => projectCall(() => deleteTask(home, req.params.id, req.params.task)),
       },
@@ -247,13 +430,23 @@ export function startUi(home: string, port: number) {
         GET: (req) => projectCall(() => listComments(home, req.params.id, req.params.task)),
         POST: async (req) => {
           const body = await req.json().catch(() => null);
-          return projectCall(() => addComment(home, req.params.id, req.params.task, body && typeof body === "object" ? body : {}));
+          return projectCall(() =>
+            addComment(home, req.params.id, req.params.task, body && typeof body === "object" ? body : {}),
+          );
         },
       },
       "/api/projects/:id/tasks/:task/comments/:comment": {
         PATCH: async (req) => {
           const body = await req.json().catch(() => null);
-          return projectCall(() => editComment(home, req.params.id, req.params.task, req.params.comment, body && typeof body === "object" ? body : {}));
+          return projectCall(() =>
+            editComment(
+              home,
+              req.params.id,
+              req.params.task,
+              req.params.comment,
+              body && typeof body === "object" ? body : {},
+            ),
+          );
         },
         DELETE: (req) => projectCall(() => deleteComment(home, req.params.id, req.params.task, req.params.comment)),
       },
@@ -261,29 +454,73 @@ export function startUi(home: string, port: number) {
       "/api/projects/:id/notes": { GET: (req) => projectCall(() => listNotes(home, req.params.id)) },
       "/api/projects/:id/notes/file": {
         GET: (req) => projectCall(() => readNote(home, req.params.id, new URL(req.url).searchParams.get("path"))),
-        POST: async (req) => { const b = await req.json().catch(() => ({})); return projectCall(() => createNote(home, req.params.id, b ?? {})); },
-        PUT: async (req) => { const b = await req.json().catch(() => ({})); return projectCall(() => saveNote(home, req.params.id, b ?? {})); },
+        POST: async (req) => {
+          const b = await req.json().catch(() => ({}));
+          return projectCall(() => createNote(home, req.params.id, b ?? {}));
+        },
+        PUT: async (req) => {
+          const b = await req.json().catch(() => ({}));
+          return projectCall(() => saveNote(home, req.params.id, b ?? {}));
+        },
       },
-      "/api/projects/:id/notes/folder": { POST: async (req) => { const b = await req.json().catch(() => ({})); return projectCall(() => createFolder(home, req.params.id, b ?? {})); } },
-      "/api/projects/:id/notes/move": { POST: async (req) => { const b = await req.json().catch(() => ({})); return projectCall(() => moveNote(home, req.params.id, b ?? {})); } },
-      "/api/projects/:id/notes/order": { PUT: async (req) => { const b = await req.json().catch(() => ({})); return projectCall(() => reorderNotes(home, req.params.id, b ?? {})); } },
-      "/api/notes/transfer": { POST: async (req) => { const b = await req.json().catch(() => ({})); return projectCall(() => transferNote(home, b ?? {})); } },
-      "/api/projects/:id/notes/delete": { POST: async (req) => { const b = await req.json().catch(() => ({})); return projectCall(() => deleteNote(home, req.params.id, b ?? {})); } },
-      "/api/projects/:id/notes/restore": { POST: async (req) => { const b = await req.json().catch(() => ({})); return projectCall(() => restoreNote(home, req.params.id, b ?? {})); } },
+      "/api/projects/:id/notes/folder": {
+        POST: async (req) => {
+          const b = await req.json().catch(() => ({}));
+          return projectCall(() => createFolder(home, req.params.id, b ?? {}));
+        },
+      },
+      "/api/projects/:id/notes/move": {
+        POST: async (req) => {
+          const b = await req.json().catch(() => ({}));
+          return projectCall(() => moveNote(home, req.params.id, b ?? {}));
+        },
+      },
+      "/api/projects/:id/notes/order": {
+        PUT: async (req) => {
+          const b = await req.json().catch(() => ({}));
+          return projectCall(() => reorderNotes(home, req.params.id, b ?? {}));
+        },
+      },
+      "/api/notes/transfer": {
+        POST: async (req) => {
+          const b = await req.json().catch(() => ({}));
+          return projectCall(() => transferNote(home, b ?? {}));
+        },
+      },
+      "/api/projects/:id/notes/delete": {
+        POST: async (req) => {
+          const b = await req.json().catch(() => ({}));
+          return projectCall(() => deleteNote(home, req.params.id, b ?? {}));
+        },
+      },
+      "/api/projects/:id/notes/restore": {
+        POST: async (req) => {
+          const b = await req.json().catch(() => ({}));
+          return projectCall(() => restoreNote(home, req.params.id, b ?? {}));
+        },
+      },
       /* images in notes: upload the raw bytes with their Content-Type; read by name */
       "/api/projects/:id/notes/image": {
-        POST: async (req) => { const bytes = new Uint8Array(await req.arrayBuffer()); return projectCall(() => saveNoteImage(home, req.params.id, req.headers.get("content-type") ?? "", bytes)); },
+        POST: async (req) => {
+          const bytes = new Uint8Array(await req.arrayBuffer());
+          return projectCall(() => saveNoteImage(home, req.params.id, req.headers.get("content-type") ?? "", bytes));
+        },
         GET: (req) => {
           try {
             const { file, type } = noteImageFile(home, req.params.id, new URL(req.url).searchParams.get("name"));
-            return new Response(Bun.file(file), { headers: { "Content-Type": type, "Cache-Control": "private, max-age=31536000, immutable" } });
+            return new Response(Bun.file(file), {
+              headers: { "Content-Type": type, "Cache-Control": "private, max-age=31536000, immutable" },
+            });
           } catch (e) {
-            if (e instanceof ProjectError) return Response.json(fail(e.code, e.message), { status: PROJECT_STATUS[e.code] });
+            if (e instanceof ProjectError)
+              return Response.json(fail(e.code, e.message), { status: PROJECT_STATUS[e.code] });
             throw e;
           }
         },
       },
-      "/api/projects/:id/notes/search": { GET: (req) => projectCall(() => searchNotes(home, req.params.id, new URL(req.url).searchParams.get("q"))) },
+      "/api/projects/:id/notes/search": {
+        GET: (req) => projectCall(() => searchNotes(home, req.params.id, new URL(req.url).searchParams.get("q"))),
+      },
       "/api/projects/:id/board": {
         PUT: async (req) => {
           const body = await req.json().catch(() => null);
@@ -300,22 +537,37 @@ export function startUi(home: string, port: number) {
       "/api/projects/:id/detect": {
         POST: async (req) => {
           const body = (await req.json().catch(() => null)) as { folder?: unknown } | null;
-          return projectCall(() => { readSettings(home, req.params.id); return { repos: detectRepos(body?.folder) }; });
+          return projectCall(() => {
+            readSettings(home, req.params.id);
+            return { repos: detectRepos(body?.folder) };
+          });
         },
       },
       "/api/projects/:id/image": {
         GET: (req) => {
           try {
             const file = projectImagePath(home, req.params.id);
-            return existsSync(file) ? new Response(Bun.file(file), { headers: { "Content-Type": "image/webp", "Cache-Control": "no-cache" } }) : new Response(null, { status: 404 });
-          } catch { return new Response(null, { status: 404 }); }
+            return existsSync(file)
+              ? new Response(Bun.file(file), { headers: { "Content-Type": "image/webp", "Cache-Control": "no-cache" } })
+              : new Response(null, { status: 404 });
+          } catch {
+            return new Response(null, { status: 404 });
+          }
         },
         PUT: async (req) => {
           const bytes = new Uint8Array(await req.arrayBuffer());
-          if (bytes.length > AVATAR_MAX || !isWebp(bytes)) return Response.json(fail("invalid-image", "The image must be a WebP under 512 KB."), { status: 400 });
-          return projectCall(() => { writeFileSync(projectImagePath(home, req.params.id), bytes); return {}; });
+          if (bytes.length > AVATAR_MAX || !isWebp(bytes))
+            return Response.json(fail("invalid-image", "The image must be a WebP under 512 KB."), { status: 400 });
+          return projectCall(() => {
+            writeFileSync(projectImagePath(home, req.params.id), bytes);
+            return {};
+          });
         },
-        DELETE: (req) => projectCall(() => { rmSync(projectImagePath(home, req.params.id), { force: true }); return {}; }),
+        DELETE: (req) =>
+          projectCall(() => {
+            rmSync(projectImagePath(home, req.params.id), { force: true });
+            return {};
+          }),
       },
       "/api/projects/:id": {
         PATCH: async (req) => {
@@ -324,10 +576,18 @@ export function startUi(home: string, port: number) {
         },
       },
       "/api/avatar": {
-        GET: () => (existsSync(avatarFile(home)) ? new Response(Bun.file(avatarFile(home)), { headers: { "Content-Type": "image/webp", "Cache-Control": "no-cache" } }) : new Response(null, { status: 404 })),
+        GET: () =>
+          existsSync(avatarFile(home))
+            ? new Response(Bun.file(avatarFile(home)), {
+                headers: { "Content-Type": "image/webp", "Cache-Control": "no-cache" },
+              })
+            : new Response(null, { status: 404 }),
         PUT: async (req) => {
           const bytes = new Uint8Array(await req.arrayBuffer());
-          if (bytes.length > AVATAR_MAX || !isWebp(bytes)) return Response.json(fail("invalid-avatar", "The photo must be a WebP image under 512 KB."), { status: 400 });
+          if (bytes.length > AVATAR_MAX || !isWebp(bytes))
+            return Response.json(fail("invalid-avatar", "The photo must be a WebP image under 512 KB."), {
+              status: 400,
+            });
           writeFileSync(avatarFile(home), bytes);
           return Response.json(ok(profile()));
         },
@@ -345,8 +605,19 @@ export function startUi(home: string, port: number) {
             let lastConfig: number | null = null;
             let lastSyncRunning = isSyncRunning(home);
             const configMtime = () => {
-              const m = (f: string) => { try { return statSync(f).mtimeMs; } catch { return 0; } };
-              return m(join(home, "config.toml")) + m(avatarFile(home)) + m(join(home, "local", "machine.toml")) + m(join(home, "local", "sync.json")); // machine name & sync state show everywhere
+              const m = (f: string) => {
+                try {
+                  return statSync(f).mtimeMs;
+                } catch {
+                  return 0;
+                }
+              };
+              return (
+                m(join(home, "config.toml")) +
+                m(avatarFile(home)) +
+                m(join(home, "local", "machine.toml")) +
+                m(join(home, "local", "sync.json"))
+              ); // machine name & sync state show everywhere
             };
             let day = new Date().toDateString();
             let beat = 0;
@@ -383,7 +654,9 @@ export function startUi(home: string, port: number) {
             timer = setInterval(tick, 1000);
             req.signal.addEventListener("abort", () => {
               clearInterval(timer);
-              try { controller.close(); } catch {}
+              try {
+                controller.close();
+              } catch {}
             });
           },
           cancel() {
@@ -391,7 +664,12 @@ export function startUi(home: string, port: number) {
           },
         });
         return new Response(stream, {
-          headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" },
+          headers: {
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache, no-transform",
+            Connection: "keep-alive",
+            "X-Accel-Buffering": "no",
+          },
         });
       },
     },

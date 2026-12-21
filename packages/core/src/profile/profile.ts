@@ -44,7 +44,13 @@ export function writeUserName(home: string, name: string): void {
 /* ---------- Home layout: [ui.home] in config.toml, synced with the rest of the preferences ----------
    One array of inline tables per breakpoint: lg = [ { i = "active", x = 0, y = 3, w = 12, h = 7 }, ... ] */
 
-export interface LayoutCell { i: string; x: number; y: number; w: number; h: number }
+export interface LayoutCell {
+  i: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 export type HomeLayout = Record<string, LayoutCell[]>;
 
 const BREAKPOINT_RE = /^[a-z]{1,8}$/;
@@ -60,7 +66,9 @@ export function cleanLayout(input: unknown): HomeLayout | null {
     out[bp] = cells
       .filter((c): c is LayoutCell => {
         const o = c as Record<string, unknown>;
-        return !!o && typeof o.i === "string" && WIDGET_RE.test(o.i) && ["x", "y", "w", "h"].every((k) => isCellNumber(o[k]));
+        return (
+          !!o && typeof o.i === "string" && WIDGET_RE.test(o.i) && ["x", "y", "w", "h"].every((k) => isCellNumber(o[k]))
+        );
       })
       .map(({ i, x, y, w, h }) => ({ i, x, y, w, h }));
   }
@@ -80,7 +88,10 @@ export function readHomeLayout(home: string): HomeLayout | null {
 
 export function writeHomeLayout(home: string, layout: HomeLayout): void {
   const body = Object.entries(layout)
-    .map(([bp, cells]) => `${bp} = [\n${cells.map((c) => `  { i = ${JSON.stringify(c.i)}, x = ${c.x}, y = ${c.y}, w = ${c.w}, h = ${c.h} },`).join("\n")}\n]`)
+    .map(
+      ([bp, cells]) =>
+        `${bp} = [\n${cells.map((c) => `  { i = ${JSON.stringify(c.i)}, x = ${c.x}, y = ${c.y}, w = ${c.w}, h = ${c.h} },`).join("\n")}\n]`,
+    )
     .join("\n");
   writeSection(home, "ui.home", body);
 }
@@ -108,7 +119,11 @@ export function readProjectOrder(home: string): string[] {
 }
 
 export function writeProjectOrder(home: string, order: string[]): void {
-  writeSection(home, "ui.projects", order.length ? `order = [${order.map((id) => JSON.stringify(id)).join(", ")}]` : "");
+  writeSection(
+    home,
+    "ui.projects",
+    order.length ? `order = [${order.map((id) => JSON.stringify(id)).join(", ")}]` : "",
+  );
 }
 
 /* Replaces a whole [section] (header to the next header), or appends it; the rest of the file stays as it is. */
@@ -145,11 +160,22 @@ export function writeTomlSection(file: string, header: string, body: string): vo
 import { DEFAULT_LIMITS, type Limits } from "../projects/types.ts";
 
 type NumericLimit = "wipLimit" | "coolingDays" | "deadlineHorizonDays";
-export const LIMIT_RANGE: Record<NumericLimit, readonly [number, number]> = { wipLimit: [1, 20], coolingDays: [1, 90], deadlineHorizonDays: [1, 90] };
-const LIMIT_KEYS = { wipEnabled: "wip_enabled", wipLimit: "wip", coolingDays: "cooling_days", deadlineHorizonDays: "deadline_horizon_days" } as const;
+export const LIMIT_RANGE: Record<NumericLimit, readonly [number, number]> = {
+  wipLimit: [1, 20],
+  coolingDays: [1, 90],
+  deadlineHorizonDays: [1, 90],
+};
+const LIMIT_KEYS = {
+  wipEnabled: "wip_enabled",
+  wipLimit: "wip",
+  coolingDays: "cooling_days",
+  deadlineHorizonDays: "deadline_horizon_days",
+} as const;
 
 const valid = (k: keyof Limits, v: unknown) =>
-  k === "wipEnabled" ? typeof v === "boolean" : Number.isInteger(v) && (v as number) >= LIMIT_RANGE[k][0] && (v as number) <= LIMIT_RANGE[k][1];
+  k === "wipEnabled"
+    ? typeof v === "boolean"
+    : Number.isInteger(v) && (v as number) >= LIMIT_RANGE[k][0] && (v as number) <= LIMIT_RANGE[k][1];
 
 export function readLimits(home: string): Limits {
   const file = configFile(home);
@@ -181,7 +207,11 @@ export function cleanLimits(input: unknown): Partial<Limits> | null {
 
 export function writeLimits(home: string, patch: Partial<Limits>): Limits {
   const next = { ...readLimits(home), ...patch };
-  writeSection(home, "limits", (Object.keys(LIMIT_KEYS) as (keyof Limits)[]).map((k) => `${LIMIT_KEYS[k]} = ${next[k]}`).join("\n"));
+  writeSection(
+    home,
+    "limits",
+    (Object.keys(LIMIT_KEYS) as (keyof Limits)[]).map((k) => `${LIMIT_KEYS[k]} = ${next[k]}`).join("\n"),
+  );
   return next;
 }
 
@@ -191,4 +221,6 @@ export const AVATAR_MAX = 512 * 1024;
 export const avatarFile = (home: string) => join(home, "avatar.webp");
 
 export const isWebp = (b: Uint8Array) =>
-  b.length > 12 && String.fromCharCode(...b.slice(0, 4)) === "RIFF" && String.fromCharCode(...b.slice(8, 12)) === "WEBP";
+  b.length > 12 &&
+  String.fromCharCode(...b.slice(0, 4)) === "RIFF" &&
+  String.fromCharCode(...b.slice(8, 12)) === "WEBP";

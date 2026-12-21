@@ -10,7 +10,11 @@ import SUMMARY_PROMPT from "../prompts/summary.md" with { type: "text" };
 
 const LANGS: Record<string, string> = { pt: "Brazilian Portuguese", en: "English" };
 
-export async function draftSummary(home: string, id: string, lang: string): Promise<{ headline: string; summary: string; model: string; openTasks: number }> {
+export async function draftSummary(
+  home: string,
+  id: string,
+  lang: string,
+): Promise<{ headline: string; summary: string; model: string; openTasks: number }> {
   const cfg = readLlm(home);
   if (!cfg) throw new LlmError("not-configured", "no model is set on this machine");
   const file = pulseFile(home, id);
@@ -20,20 +24,37 @@ export async function draftSummary(home: string, id: string, lang: string): Prom
   const settings = readSettings(home, id);
   const cat = new Map(columns.map((c) => [c.id, c]));
   const DEFAULT_NAMES: Record<string, string> = { todo: "To do", doing: "Doing", done: "Done" };
-  const status = (cid: string) => { const c = cat.get(cid); return c ? `${c.name ?? DEFAULT_NAMES[c.id] ?? c.id} (${c.category})` : cid; };
+  const status = (cid: string) => {
+    const c = cat.get(cid);
+    return c ? `${c.name ?? DEFAULT_NAMES[c.id] ?? c.id} (${c.category})` : cid;
+  };
   const open = tasks.filter((t) => cat.get(t.column)?.category !== "done");
-  const done = tasks.filter((t) => cat.get(t.column)?.category === "done").sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, 8);
+  const done = tasks
+    .filter((t) => cat.get(t.column)?.category === "done")
+    .sort((a, b) => b.updated.localeCompare(a.updated))
+    .slice(0, 8);
   const task = (t: (typeof tasks)[number]) => {
     const list = checklistOf(t.body);
     return {
-      title: t.title, status: status(t.column), priority: t.priority ?? undefined, due: t.due ?? undefined, labels: t.labels.length ? t.labels : undefined,
+      title: t.title,
+      status: status(t.column),
+      priority: t.priority ?? undefined,
+      due: t.due ?? undefined,
+      labels: t.labels.length ? t.labels : undefined,
       checklist: list ? `${list.done}/${list.total}` : undefined,
-      notes: t.body ? t.body.slice(0, 300) : undefined, updated: t.updated || undefined,
+      notes: t.body ? t.body.slice(0, 300) : undefined,
+      updated: t.updated || undefined,
     };
   };
   const data = {
     today: new Date().toISOString().slice(0, 10),
-    project: { name: p.name ?? id, description: settings.description || undefined, status: p.status, waitingOn: p.waitingOn ?? undefined, deadline: p.deadline ?? undefined },
+    project: {
+      name: p.name ?? id,
+      description: settings.description || undefined,
+      status: p.status,
+      waitingOn: p.waitingOn ?? undefined,
+      deadline: p.deadline ?? undefined,
+    },
     currentSummary: { headline: p.headline || undefined, description: p.summary || undefined },
     openTasks: open.map(task),
     recentlyDone: done.map(task),

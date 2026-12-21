@@ -53,12 +53,16 @@ export function parsePulse(text: string): PulseResult {
     summary: body["summary"] ?? body["state"] ?? "",
   };
   const status = str(fm.status) ?? "active";
-  if (!(STATUSES as readonly string[]).includes(status)) return { ok: false, reason: `unknown status "${status}"`, partial };
+  if (!(STATUSES as readonly string[]).includes(status))
+    return { ok: false, reason: `unknown status "${status}"`, partial };
   partial.status = status as Status;
   if (!partial.name) return { ok: false, reason: "missing name", partial };
-  if (status === "waiting" && !partial.waitingOn) return { ok: false, reason: "a waiting project needs waiting_on", partial };
-  if (partial.deadline && !/^\d{4}-\d{2}-\d{2}$/.test(partial.deadline)) return { ok: false, reason: "deadline must be an ISO date (YYYY-MM-DD)", partial };
-  if (partial.updated && Number.isNaN(Date.parse(partial.updated))) return { ok: false, reason: "updated must be an ISO timestamp", partial };
+  if (status === "waiting" && !partial.waitingOn)
+    return { ok: false, reason: "a waiting project needs waiting_on", partial };
+  if (partial.deadline && !/^\d{4}-\d{2}-\d{2}$/.test(partial.deadline))
+    return { ok: false, reason: "deadline must be an ISO date (YYYY-MM-DD)", partial };
+  if (partial.updated && Number.isNaN(Date.parse(partial.updated)))
+    return { ok: false, reason: "updated must be an ISO timestamp", partial };
   return { ok: true, pulse: partial as Pulse };
 }
 
@@ -75,7 +79,13 @@ export interface PulsePatch {
   summary?: string;
 }
 
-const FM_KEYS: Record<string, keyof PulsePatch> = { name: "name", status: "status", headline: "headline", deadline: "deadline", waiting_on: "waitingOn" };
+const FM_KEYS: Record<string, keyof PulsePatch> = {
+  name: "name",
+  status: "status",
+  headline: "headline",
+  deadline: "deadline",
+  waiting_on: "waitingOn",
+};
 
 /* Every string is written double-quoted (JSON is valid YAML), so text starting with !, -, #, : … stays text. */
 const yamlValue = (v: unknown) => (typeof v === "number" || typeof v === "boolean" ? String(v) : JSON.stringify(v));
@@ -93,14 +103,19 @@ function splitSections(body: string): { preamble: string; sections: { title: str
   return { preamble: pre.join("\n").trim(), sections };
 }
 
-export function renderPulse(previous: string | null, patch: PulsePatch, stamp: { updated: string; machine: string }): string {
+export function renderPulse(
+  previous: string | null,
+  patch: PulsePatch,
+  stamp: { updated: string; machine: string },
+): string {
   let fm: Record<string, unknown> = {};
   let body = "";
   if (previous) {
     const m = FRONTMATTER.exec(previous);
     if (m) {
       const parsed = Bun.YAML.parse(m[1]!);
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) fm = { ...(parsed as Record<string, unknown>) };
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
+        fm = { ...(parsed as Record<string, unknown>) };
       body = m[2] ?? "";
     } else body = previous;
   }
@@ -120,7 +135,9 @@ export function renderPulse(previous: string | null, patch: PulsePatch, stamp: {
   fm.machine = stamp.machine;
   const order = ["schema", "name", "status", "headline", "deadline", "waiting_on", "updated", "machine"];
   const keys = [...order.filter((k) => k in fm), ...Object.keys(fm).filter((k) => !order.includes(k))];
-  const head = keys.map((k) => `${k}: ${yamlValue(fm[k] instanceof Date ? (fm[k] as Date).toISOString() : fm[k])}`).join("\n");
+  const head = keys
+    .map((k) => `${k}: ${yamlValue(fm[k] instanceof Date ? (fm[k] as Date).toISOString() : fm[k])}`)
+    .join("\n");
 
   const { preamble, sections } = splitSections(body);
   const set = (title: string, text: string | undefined) => {
@@ -138,6 +155,8 @@ export function renderPulse(previous: string | null, patch: PulsePatch, stamp: {
   const oq = sections.findIndex((s) => s.title.toLowerCase() === "open questions");
   if (oq !== -1) sections.splice(oq, 1);
   if (!sections.some((s) => s.title.toLowerCase() === "summary")) sections.unshift({ title: "Summary", text: "" });
-  const out = [preamble, ...sections.map((s) => `## ${s.title}\n${s.text.trim()}`)].filter((x) => x !== "").join("\n\n");
+  const out = [preamble, ...sections.map((s) => `## ${s.title}\n${s.text.trim()}`)]
+    .filter((x) => x !== "")
+    .join("\n\n");
   return `---\n${head}\n---\n\n${out}\n`;
 }

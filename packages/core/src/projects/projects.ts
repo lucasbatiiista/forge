@@ -10,7 +10,10 @@ import { parsePulse, renderPulse, type PulsePatch } from "./pulse.ts";
 import { STATUSES } from "./types.ts";
 
 export class ProjectError extends Error {
-  constructor(public code: "not-found" | "invalid" | "stale" | "exists", message: string) {
+  constructor(
+    public code: "not-found" | "invalid" | "stale" | "exists",
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -19,7 +22,8 @@ export class ProjectError extends Error {
 
 export const ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const checkProjectId = (input: unknown): string => {
-  if (typeof input !== "string") throw new ProjectError("invalid", "id must use lowercase letters, numbers and hyphens");
+  if (typeof input !== "string")
+    throw new ProjectError("invalid", "id must use lowercase letters, numbers and hyphens");
   const id = input.trim().toLowerCase();
   if (!ID_RE.test(id)) throw new ProjectError("invalid", "id must use lowercase letters, numbers and hyphens");
   return id;
@@ -38,7 +42,13 @@ export function isoNow(d = new Date()): string {
 }
 
 export const slugify = (name: string) =>
-  name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "project";
+  name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48) || "project";
 
 function cleanPatch(input: unknown): PulsePatch {
   if (!input || typeof input !== "object") throw new ProjectError("invalid", "the change must be an object");
@@ -109,7 +119,8 @@ export function createProject(home: string, input: unknown): string {
   let id: string;
   if (typeof rawId === "string" && rawId.trim()) {
     id = checkProjectId(rawId);
-    if (existsSync(join(home, "projects", id))) throw new ProjectError("exists", `a project with id "${id}" already exists`);
+    if (existsSync(join(home, "projects", id)))
+      throw new ProjectError("exists", `a project with id "${id}" already exists`);
   } else {
     const base = slugify(patch.name);
     id = base;
@@ -154,7 +165,9 @@ export function renameProject(home: string, oldId: string, newIdInput: unknown):
         writeTomlSection(mf, `projects.${newId}`, `folder = ${JSON.stringify(folder)}`);
         writeTomlSection(mf, `projects.${oldId}`, "");
       }
-    } catch { /* leave malformed machine.toml untouched */ }
+    } catch {
+      /* leave malformed machine.toml untouched */
+    }
   }
 
   /* local deleted notes trash folder */
@@ -169,7 +182,9 @@ export function renameProject(home: string, oldId: string, newIdInput: unknown):
         const dst = join(newTrash, entry);
         if (!existsSync(dst)) renameSync(src, dst);
       }
-      try { rmSync(oldTrash, { recursive: true, force: true }); } catch {}
+      try {
+        rmSync(oldTrash, { recursive: true, force: true });
+      } catch {}
     }
   }
 

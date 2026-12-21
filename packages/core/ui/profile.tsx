@@ -48,20 +48,51 @@ export function useProfile() {
     /* undefined while loading, null when not set: the Home asks for it */
     name: loaded ? (profile?.name ?? null) : undefined,
     save: (patch: { name?: string; limits?: Partial<Limits> }) =>
-      send(fetch("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) })),
-    saveName: (name: string) => send(fetch("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) })),
-    uploadAvatar: async (file: Blob, area: Area) => send(fetch("/api/avatar", { method: "PUT", headers: { "Content-Type": "image/webp" }, body: await cropToWebp(file, area) })),
+      send(
+        fetch("/api/profile", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch),
+        }),
+      ),
+    saveName: (name: string) =>
+      send(
+        fetch("/api/profile", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name }),
+        }),
+      ),
+    uploadAvatar: async (file: Blob, area: Area) =>
+      send(
+        fetch("/api/avatar", {
+          method: "PUT",
+          headers: { "Content-Type": "image/webp" },
+          body: await cropToWebp(file, area),
+        }),
+      ),
     removeAvatar: () => send(fetch("/api/avatar", { method: "DELETE" })),
   };
 }
 export type ProfileApi = ReturnType<typeof useProfile>;
 
 const initials = (name: string | null | undefined) =>
-  (name ?? "").split(" ").filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?";
+  (name ?? "")
+    .split(" ")
+    .filter(Boolean)
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase() || "?";
 
 export function Avatar({ profile, className }: { profile: Profile | null; className?: string }) {
   return (
-    <span className={cn("bg-primary/15 text-primary relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold select-none", className)}>
+    <span
+      className={cn(
+        "bg-primary/15 text-primary relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold select-none",
+        className,
+      )}
+    >
       <AnimatePresence initial={false}>
         {profile?.avatar ? (
           <motion.img
@@ -85,7 +116,17 @@ export function Avatar({ profile, className }: { profile: Profile | null; classN
 
 /* ---------- settings page ---------- */
 
-export function Section({ title, description, children, footer }: { title: string; description: string; children: ReactNode; footer?: ReactNode }) {
+export function Section({
+  title,
+  description,
+  children,
+  footer,
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
   return (
     <motion.section
       initial={{ opacity: 0, y: 12 }}
@@ -108,7 +149,8 @@ export function Section({ title, description, children, footer }: { title: strin
 }
 
 /* the one text field look of the settings pages */
-export const inputCls = "bg-background focus-visible:ring-ring/40 focus-visible:border-ring w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-3";
+export const inputCls =
+  "bg-background focus-visible:ring-ring/40 focus-visible:border-ring w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-3";
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -120,12 +162,30 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
-export function Stepper({ value, range, onChange, unit }: { value: number; range: readonly [number, number]; onChange: (v: number) => void; unit?: string }) {
+export function Stepper({
+  value,
+  range,
+  onChange,
+  unit,
+}: {
+  value: number;
+  range: readonly [number, number];
+  onChange: (v: number) => void;
+  unit?: string;
+}) {
   const clamp = (v: number) => Math.min(range[1], Math.max(range[0], v));
   return (
     <div className="flex items-center gap-2">
       <div className="bg-background inline-flex items-center rounded-lg border">
-        <button type="button" aria-label="−" onClick={() => onChange(clamp(value - 1))} disabled={value <= range[0]} className="text-muted-foreground hover:text-foreground disabled:opacity-40 grid size-9 place-items-center [&>svg]:size-4"><Minus /></button>
+        <button
+          type="button"
+          aria-label="−"
+          onClick={() => onChange(clamp(value - 1))}
+          disabled={value <= range[0]}
+          className="text-muted-foreground hover:text-foreground disabled:opacity-40 grid size-9 place-items-center [&>svg]:size-4"
+        >
+          <Minus />
+        </button>
         <input
           type="number"
           inputMode="numeric"
@@ -135,14 +195,30 @@ export function Stepper({ value, range, onChange, unit }: { value: number; range
           onChange={(e) => e.target.value !== "" && onChange(clamp(Math.round(Number(e.target.value))))}
           className="w-12 [appearance:textfield] bg-transparent text-center text-sm tabular-nums outline-none [&::-webkit-inner-spin-button]:appearance-none"
         />
-        <button type="button" aria-label="+" onClick={() => onChange(clamp(value + 1))} disabled={value >= range[1]} className="text-muted-foreground hover:text-foreground disabled:opacity-40 grid size-9 place-items-center [&>svg]:size-4"><Plus /></button>
+        <button
+          type="button"
+          aria-label="+"
+          onClick={() => onChange(clamp(value + 1))}
+          disabled={value >= range[1]}
+          className="text-muted-foreground hover:text-foreground disabled:opacity-40 grid size-9 place-items-center [&>svg]:size-4"
+        >
+          <Plus />
+        </button>
       </div>
       {unit && <span className="text-muted-foreground text-sm">{unit}</span>}
     </div>
   );
 }
 
-export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Switch({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+}) {
   return (
     <button
       type="button"
@@ -150,27 +226,51 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={cn("relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors", checked ? "bg-primary justify-end" : "bg-muted-foreground/30 justify-start")}
+      className={cn(
+        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors",
+        checked ? "bg-primary justify-end" : "bg-muted-foreground/30 justify-start",
+      )}
     >
-      <motion.span layout transition={{ type: "spring", stiffness: 600, damping: 35 }} className="bg-background size-5 rounded-full shadow-sm" />
+      <motion.span
+        layout
+        transition={{ type: "spring", stiffness: 600, damping: 35 }}
+        className="bg-background size-5 rounded-full shadow-sm"
+      />
     </button>
   );
 }
 
 /* Save and Discard stay with the card; the outcome ("Saved", or why not) goes to the toast. */
-export function SaveBar({ dirty, onSave, onDiscard }: { dirty: boolean; onSave: () => Promise<void>; onDiscard: () => void }) {
+export function SaveBar({
+  dirty,
+  onSave,
+  onDiscard,
+}: {
+  dirty: boolean;
+  onSave: () => Promise<void>;
+  onDiscard: () => void;
+}) {
   const [saving, setSaving] = useState(false);
   return (
     <>
-      {dirty && <Button size="sm" variant="ghost" onClick={onDiscard}>{t("set.discard")}</Button>}
+      {dirty && (
+        <Button size="sm" variant="ghost" onClick={onDiscard}>
+          {t("set.discard")}
+        </Button>
+      )}
       <Button
         size="sm"
         disabled={!dirty || saving}
         onClick={async () => {
           setSaving(true);
-          try { await onSave(); toast.success(t("set.saved")); }
-          catch (e) { toast.error((e as Error).message || t("prj.failed")); }
-          finally { setSaving(false); }
+          try {
+            await onSave();
+            toast.success(t("set.saved"));
+          } catch (e) {
+            toast.error((e as Error).message || t("prj.failed"));
+          } finally {
+            setSaving(false);
+          }
         }}
       >
         {saving && <Loader2 className="animate-spin" />}
@@ -184,7 +284,16 @@ export function SaveBar({ dirty, onSave, onDiscard }: { dirty: boolean; onSave: 
 function MachineSettings() {
   const [saved, setSaved] = useState<{ name: string; hostname: string; max: number } | null>(null);
   const [name, setName] = useState("");
-  const load = () => fetch("/api/machine").then((r) => r.json()).then((j) => { if (j.ok) { setSaved(j.data); setName(j.data.name === j.data.hostname ? "" : j.data.name); } }).catch(() => {});
+  const load = () =>
+    fetch("/api/machine")
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.ok) {
+          setSaved(j.data);
+          setName(j.data.name === j.data.hostname ? "" : j.data.name);
+        }
+      })
+      .catch(() => {});
   useEffect(() => {
     load();
     window.addEventListener("forge:config", load);
@@ -193,29 +302,66 @@ function MachineSettings() {
   if (!saved) return null;
   const current = saved.name === saved.hostname ? "" : saved.name;
   return (
-    <Section title={t("set.machine")} description={t("set.machineDesc")}
-      footer={<SaveBar dirty={name.trim() !== current} onDiscard={() => setName(current)} onSave={async () => {
-        const r = await fetch("/api/machine", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) }).then((x) => x.json());
-        if (!r.ok) throw new Error(r.error?.message ?? "?"); // SaveBar reports the outcome in a toast
-        setSaved(r.data); setName(r.data.name === r.data.hostname ? "" : r.data.name);
-      }} />}>
+    <Section
+      title={t("set.machine")}
+      description={t("set.machineDesc")}
+      footer={
+        <SaveBar
+          dirty={name.trim() !== current}
+          onDiscard={() => setName(current)}
+          onSave={async () => {
+            const r = await fetch("/api/machine", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name }),
+            }).then((x) => x.json());
+            if (!r.ok) throw new Error(r.error?.message ?? "?"); // SaveBar reports the outcome in a toast
+            setSaved(r.data);
+            setName(r.data.name === r.data.hostname ? "" : r.data.name);
+          }}
+        />
+      }
+    >
       <Field label={t("set.machineName")} hint={t("set.machineHint")}>
-        <input value={name} maxLength={saved.max} onChange={(e) => setName(e.target.value)} placeholder={t("set.machinePh")}
-          className="bg-background focus-visible:ring-ring/40 focus-visible:border-ring h-10 w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-3" />
+        <input
+          value={name}
+          maxLength={saved.max}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={t("set.machinePh")}
+          className="bg-background focus-visible:ring-ring/40 focus-visible:border-ring h-10 w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-3"
+        />
       </Field>
     </Section>
   );
 }
 
 type SettingsTab = "profile" | "areas" | "general";
-const readTab = (): SettingsTab => { const v = typeof window === "undefined" ? null : new URLSearchParams(location.search).get("tab"); return v === "areas" || v === "general" ? v : "profile"; };
+const readTab = (): SettingsTab => {
+  const v = typeof window === "undefined" ? null : new URLSearchParams(location.search).get("tab");
+  return v === "areas" || v === "general" ? v : "profile";
+};
 
-export function SettingsPage({ api, preferences, machine }: { api: ProfileApi; preferences: ReactNode; machine?: string | null }) {
+export function SettingsPage({
+  api,
+  preferences,
+  machine,
+}: {
+  api: ProfileApi;
+  preferences: ReactNode;
+  machine?: string | null;
+}) {
   const p = api.profile;
   /* the tab lives in the address (?tab=areas), so reload, back and "Manage areas" land on it */
   const [tab, setTabState] = useState<SettingsTab>(readTab);
-  useEffect(() => { const on = () => setTabState(readTab()); window.addEventListener("popstate", on); return () => window.removeEventListener("popstate", on); }, []);
-  const setTab = (k: SettingsTab) => { history.replaceState(null, "", k === "profile" ? "/settings" : `/settings?tab=${k}`); setTabState(k); };
+  useEffect(() => {
+    const on = () => setTabState(readTab());
+    window.addEventListener("popstate", on);
+    return () => window.removeEventListener("popstate", on);
+  }, []);
+  const setTab = (k: SettingsTab) => {
+    history.replaceState(null, "", k === "profile" ? "/settings" : `/settings?tab=${k}`);
+    setTabState(k);
+  };
   const [name, setName] = useState("");
   const [limits, setLimits] = useState<Limits | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -262,10 +408,25 @@ export function SettingsPage({ api, preferences, machine }: { api: ProfileApi; p
 
       <div role="tablist" className="flex gap-1 border-b">
         {(["profile", "areas", "general"] as const).map((k) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={cn("relative inline-flex cursor-pointer items-center px-3 pt-1 pb-2.5 text-sm transition-colors", tab === k ? "text-foreground font-medium" : "text-muted-foreground hover:text-foreground")}>
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={tab === k}
+            onClick={() => setTab(k)}
+            className={cn(
+              "relative inline-flex cursor-pointer items-center px-3 pt-1 pb-2.5 text-sm transition-colors",
+              tab === k ? "text-foreground font-medium" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
             {t(`set.tab.${k}`)}
-            {tab === k && <motion.span layoutId="settings-tab" className="bg-primary absolute inset-x-1 -bottom-px h-0.5 rounded-full" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
+            {tab === k && (
+              <motion.span
+                layoutId="settings-tab"
+                className="bg-primary absolute inset-x-1 -bottom-px h-0.5 rounded-full"
+                transition={{ type: "spring", stiffness: 500, damping: 40 }}
+              />
+            )}
           </button>
         ))}
       </div>
@@ -275,61 +436,101 @@ export function SettingsPage({ api, preferences, machine }: { api: ProfileApi; p
       <Swap id={tab} className="space-y-6">
         {tab === "profile" ? (
           <>
-      <Section
-        title={t("set.profile")}
-        description={t("set.profileDesc")}
-        footer={
-          <SaveBar
-            dirty={cleanName !== savedName}
-            onDiscard={() => setName(savedName)}
-            onSave={async () => {
-              if (!cleanName) throw new Error(t("set.nameEmpty"));
-              await api.save({ name: cleanName });
-            }}
-          />
-        }
-      >
-        <div className="space-y-1.5">
-          <span className="text-sm font-medium">{t("set.photo")}</span>
-          <div
-            className={cn("flex items-center gap-5 rounded-xl border border-dashed border-transparent p-2 -m-2 transition-colors", dragOver && "border-primary bg-primary/5")}
-            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={(e) => { e.preventDefault(); setDragOver(false); upload(e.dataTransfer.files[0]); }}
-          >
-            <button type="button" onClick={() => fileRef.current?.click()} className="group relative rounded-full" aria-label={t("set.upload")}>
-              <Avatar profile={p} className="size-20 text-2xl" />
-              <span className="absolute inset-0 grid place-items-center rounded-full bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 [&>svg]:size-5">
-                {uploading ? <Loader2 className="animate-spin" /> : <ImageUp />}
-              </span>
-            </button>
-            <div className="space-y-2">
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading}>
-                  {uploading ? <Loader2 className="animate-spin" /> : <ImageUp />}
-                  {p.avatar ? t("set.change") : t("set.upload")}
-                </Button>
-                {p.avatar && (
-                  <Button size="sm" variant="ghost" onClick={() => api.removeAvatar().then(() => toast(t("toast.photoRemoved")))} disabled={uploading}>
-                    <Trash2 />{t("set.remove")}
-                  </Button>
-                )}
+            <Section
+              title={t("set.profile")}
+              description={t("set.profileDesc")}
+              footer={
+                <SaveBar
+                  dirty={cleanName !== savedName}
+                  onDiscard={() => setName(savedName)}
+                  onSave={async () => {
+                    if (!cleanName) throw new Error(t("set.nameEmpty"));
+                    await api.save({ name: cleanName });
+                  }}
+                />
+              }
+            >
+              <div className="space-y-1.5">
+                <span className="text-sm font-medium">{t("set.photo")}</span>
+                <div
+                  className={cn(
+                    "flex items-center gap-5 rounded-xl border border-dashed border-transparent p-2 -m-2 transition-colors",
+                    dragOver && "border-primary bg-primary/5",
+                  )}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragOver(true);
+                  }}
+                  onDragLeave={() => setDragOver(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragOver(false);
+                    upload(e.dataTransfer.files[0]);
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    className="group relative rounded-full"
+                    aria-label={t("set.upload")}
+                  >
+                    <Avatar profile={p} className="size-20 text-2xl" />
+                    <span className="absolute inset-0 grid place-items-center rounded-full bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 [&>svg]:size-5">
+                      {uploading ? <Loader2 className="animate-spin" /> : <ImageUp />}
+                    </span>
+                  </button>
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading}>
+                        {uploading ? <Loader2 className="animate-spin" /> : <ImageUp />}
+                        {p.avatar ? t("set.change") : t("set.upload")}
+                      </Button>
+                      {p.avatar && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => api.removeAvatar().then(() => toast(t("toast.photoRemoved")))}
+                          disabled={uploading}
+                        >
+                          <Trash2 />
+                          {t("set.remove")}
+                        </Button>
+                      )}
+                    </div>
+                    <p className="text-muted-foreground text-xs">{t("set.photoHint")}</p>
+                  </div>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      upload(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                  <AnimatePresence>
+                    {pending && (
+                      <CropDialog
+                        key={pending.name + pending.lastModified}
+                        file={pending}
+                        shape="round"
+                        onCancel={() => setPending(null)}
+                        onConfirm={confirmCrop}
+                      />
+                    )}
+                  </AnimatePresence>
+                </div>
               </div>
-              <p className="text-muted-foreground text-xs">{t("set.photoHint")}</p>
-            </div>
-            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
-            <AnimatePresence>{pending && <CropDialog key={pending.name + pending.lastModified} file={pending} shape="round" onCancel={() => setPending(null)} onConfirm={confirmCrop} />}</AnimatePresence>
-          </div>
-        </div>
-        <Field label={t("set.name")} hint={t("set.nameHint")}>
-          <input
-            value={name}
-            maxLength={40}
-            onChange={(e) => setName(e.target.value)}
-            className="bg-background focus-visible:ring-ring/40 focus-visible:border-ring h-10 w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-3"
-          />
-        </Field>
-      </Section>
+              <Field label={t("set.name")} hint={t("set.nameHint")}>
+                <input
+                  value={name}
+                  maxLength={40}
+                  onChange={(e) => setName(e.target.value)}
+                  className="bg-background focus-visible:ring-ring/40 focus-visible:border-ring h-10 w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-3"
+                />
+              </Field>
+            </Section>
 
             <Section title={t("set.prefs")} description={t("set.prefsDesc")}>
               {preferences}

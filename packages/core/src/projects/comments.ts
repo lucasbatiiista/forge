@@ -10,7 +10,14 @@ import { isLoose, looseRoot } from "./areas.ts";
 import { ProjectError, isoNow, pulseFile } from "./projects.ts";
 import { readUserName } from "../profile/profile.ts";
 
-export type Comment = { id: string; author: string; machine: string; created: string; edited: string | null; body: string };
+export type Comment = {
+  id: string;
+  author: string;
+  machine: string;
+  created: string;
+  edited: string | null;
+  body: string;
+};
 
 const TASK_RE = /^t[a-z0-9]{4,24}$/;
 const COMMENT_RE = /^c[a-z0-9]{4,32}$/;
@@ -32,14 +39,27 @@ function parse(cid: string, text: string): Comment | null {
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
   if (!m) return null;
   let fm: Record<string, unknown>;
-  try { fm = (Bun.YAML.parse(m[1]!) ?? {}) as Record<string, unknown>; } catch { return null; }
+  try {
+    fm = (Bun.YAML.parse(m[1]!) ?? {}) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
   const s = (v: unknown) => (typeof v === "string" ? v : "");
-  return { id: cid, author: s(fm.author), machine: s(fm.machine), created: s(fm.created), edited: s(fm.edited) || null, body: m[2]!.replace(/^\n+/, "").replace(/\s+$/, "") };
+  return {
+    id: cid,
+    author: s(fm.author),
+    machine: s(fm.machine),
+    created: s(fm.created),
+    edited: s(fm.edited) || null,
+    body: m[2]!.replace(/^\n+/, "").replace(/\s+$/, ""),
+  };
 }
 function render(c: Comment): string {
   const fm: Record<string, string> = { author: c.author, machine: c.machine, created: c.created };
   if (c.edited) fm.edited = c.edited;
-  return `---\n${Object.entries(fm).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join("\n")}\n---\n\n${c.body}\n`;
+  return `---\n${Object.entries(fm)
+    .map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
+    .join("\n")}\n---\n\n${c.body}\n`;
 }
 function cleanBody(body: unknown): string {
   if (typeof body !== "string" || !body.trim()) throw new ProjectError("invalid", "a comment needs text");
@@ -61,17 +81,33 @@ export function listComments(home: string, id: string, tid: string): Comment[] {
 
 export function commentCount(projectDir: string, tid: string): number {
   const dir = join(projectDir, "tasks", "comments", tid);
-  try { return readdirSync(dir).filter((f) => f.endsWith(".md")).length; } catch { return 0; }
+  try {
+    return readdirSync(dir).filter((f) => f.endsWith(".md")).length;
+  } catch {
+    return 0;
+  }
 }
 
 /* an id and a date are accepted only to restore a comment just deleted (Undo) */
-export function addComment(home: string, id: string, tid: string, input: { body?: unknown; id?: unknown; created?: unknown; author?: unknown; machine?: unknown }): Comment {
+export function addComment(
+  home: string,
+  id: string,
+  tid: string,
+  input: { body?: unknown; id?: unknown; created?: unknown; author?: unknown; machine?: unknown },
+): Comment {
   const dir = commentsDir(home, id, tid);
   const taskPath = join(isLoose(id) ? looseRoot(home, id) : join(home, "projects", id), "tasks", `${tid}.md`);
   if (!existsSync(taskPath)) throw new ProjectError("not-found", `no task "${tid}"`);
   const restore = typeof input.id === "string" && COMMENT_RE.test(input.id) && !existsSync(join(dir, `${input.id}.md`));
   const str = (v: unknown, d: string) => (restore && typeof v === "string" && v ? v : d);
-  const c: Comment = { id: restore ? (input.id as string) : newCommentId(), author: str(input.author, readUserName(home) ?? ""), machine: str(input.machine, readMachineName(home)), created: str(input.created, isoNow()), edited: null, body: cleanBody(input.body) };
+  const c: Comment = {
+    id: restore ? (input.id as string) : newCommentId(),
+    author: str(input.author, readUserName(home) ?? ""),
+    machine: str(input.machine, readMachineName(home)),
+    created: str(input.created, isoNow()),
+    edited: null,
+    body: cleanBody(input.body),
+  };
   mkdirSync(dir, { recursive: true });
   writeFileSync(commentFile(dir, c.id), render(c));
   return c;
@@ -92,7 +128,11 @@ export function deleteComment(home: string, id: string, tid: string, cid: string
   if (!existsSync(file)) throw new ProjectError("not-found", `no comment "${cid}"`);
   const c = parse(cid, readFileSync(file, "utf8"));
   rmSync(file);
-  try { if (!readdirSync(join(file, "..")).length) rmSync(join(file, ".."), { recursive: true }); } catch { /* already gone */ }
+  try {
+    if (!readdirSync(join(file, "..")).length) rmSync(join(file, ".."), { recursive: true });
+  } catch {
+    /* already gone */
+  }
   return c ?? { id: cid, author: "", machine: "", created: "", edited: null, body: "" };
 }
 
@@ -100,13 +140,19 @@ export function deleteComment(home: string, id: string, tid: string, cid: string
 export function commentsSignature(projectDir: string): string {
   const root = join(projectDir, "tasks", "comments");
   if (!existsSync(root)) return "";
-  let n = 0, newest = statSync(root).mtimeMs;
+  let n = 0,
+    newest = statSync(root).mtimeMs;
   for (const d of readdirSync(root)) {
     try {
       const dir = join(root, d);
       newest = Math.max(newest, statSync(dir).mtimeMs);
-      for (const f of readdirSync(dir)) { n++; newest = Math.max(newest, statSync(join(dir, f)).mtimeMs); }
-    } catch { /* removed meanwhile */ }
+      for (const f of readdirSync(dir)) {
+        n++;
+        newest = Math.max(newest, statSync(join(dir, f)).mtimeMs);
+      }
+    } catch {
+      /* removed meanwhile */
+    }
   }
   return `${n}:${newest}`;
 }

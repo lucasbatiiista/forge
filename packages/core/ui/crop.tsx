@@ -21,7 +21,17 @@ export async function cropToWebp(file: Blob, area: Area): Promise<Blob> {
 
 /* Crop before upload (the GitHub/Slack pattern): round mask for people, a rounded square for projects, drag to position, zoom with the slider, the buttons or
    the wheel. Enter confirms, Esc cancels. */
-export function CropDialog({ file, shape, onCancel, onConfirm }: { file: File; shape: "round" | "rect"; onCancel: () => void; onConfirm: (area: Area) => Promise<void> }) {
+export function CropDialog({
+  file,
+  shape,
+  onCancel,
+  onConfirm,
+}: {
+  file: File;
+  shape: "round" | "rect";
+  onCancel: () => void;
+  onConfirm: (area: Area) => Promise<void>;
+}) {
   const [src, setSrc] = useState<string>();
   useEffect(() => {
     const url = URL.createObjectURL(file);
@@ -35,7 +45,11 @@ export function CropDialog({ file, shape, onCancel, onConfirm }: { file: File; s
   const confirm = async () => {
     if (!area || busy) return;
     setBusy(true);
-    try { await onConfirm(area); } finally { setBusy(false); }
+    try {
+      await onConfirm(area);
+    } finally {
+      setBusy(false);
+    }
   };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -47,7 +61,13 @@ export function CropDialog({ file, shape, onCancel, onConfirm }: { file: File; s
   });
   const step = (d: number) => setZoom((z) => Math.min(4, Math.max(1, +(z + d).toFixed(2))));
   return (
-    <motion.div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
+    <motion.div
+      className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4 backdrop-blur-sm"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onMouseDown={(e) => e.target === e.currentTarget && onCancel()}
+    >
       <motion.div
         role="dialog"
         aria-modal="true"
@@ -62,23 +82,32 @@ export function CropDialog({ file, shape, onCancel, onConfirm }: { file: File; s
           <p className="text-muted-foreground mt-0.5 text-sm">{t("crop.hint")}</p>
         </div>
         <div className="relative h-80 bg-neutral-950">
-          {src && <Cropper
-            image={src}
-            crop={crop}
-            zoom={zoom}
-            minZoom={1}
-            maxZoom={4}
-            aspect={1}
-            cropShape={shape}
-            classes={shape === "rect" ? { cropAreaClassName: "rounded-[22%]" } : undefined}
-            showGrid={false}
-            onCropChange={setCrop}
-            onZoomChange={setZoom}
-            onCropComplete={(_, px) => setArea(px)}
-          />}
+          {src && (
+            <Cropper
+              image={src}
+              crop={crop}
+              zoom={zoom}
+              minZoom={1}
+              maxZoom={4}
+              aspect={1}
+              cropShape={shape}
+              classes={shape === "rect" ? { cropAreaClassName: "rounded-[22%]" } : undefined}
+              showGrid={false}
+              onCropChange={setCrop}
+              onZoomChange={setZoom}
+              onCropComplete={(_, px) => setArea(px)}
+            />
+          )}
         </div>
         <div className="flex items-center gap-3 px-6 py-4">
-          <button type="button" onClick={() => step(-0.2)} aria-label={t("crop.zoomOut")} className="text-muted-foreground hover:text-foreground [&>svg]:size-4"><ZoomOut /></button>
+          <button
+            type="button"
+            onClick={() => step(-0.2)}
+            aria-label={t("crop.zoomOut")}
+            className="text-muted-foreground hover:text-foreground [&>svg]:size-4"
+          >
+            <ZoomOut />
+          </button>
           <input
             type="range"
             min={1}
@@ -89,11 +118,31 @@ export function CropDialog({ file, shape, onCancel, onConfirm }: { file: File; s
             aria-label={t("crop.zoom")}
             className="accent-primary h-1.5 flex-1 cursor-pointer"
           />
-          <button type="button" onClick={() => step(0.2)} aria-label={t("crop.zoomIn")} className="text-muted-foreground hover:text-foreground [&>svg]:size-4"><ZoomIn /></button>
-          <button type="button" onClick={() => { setZoom(1); setCrop({ x: 0, y: 0 }); }} title={t("crop.reset")} aria-label={t("crop.reset")} className="text-muted-foreground hover:text-foreground ml-1 [&>svg]:size-4"><RotateCcw /></button>
+          <button
+            type="button"
+            onClick={() => step(0.2)}
+            aria-label={t("crop.zoomIn")}
+            className="text-muted-foreground hover:text-foreground [&>svg]:size-4"
+          >
+            <ZoomIn />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setZoom(1);
+              setCrop({ x: 0, y: 0 });
+            }}
+            title={t("crop.reset")}
+            aria-label={t("crop.reset")}
+            className="text-muted-foreground hover:text-foreground ml-1 [&>svg]:size-4"
+          >
+            <RotateCcw />
+          </button>
         </div>
         <div className="bg-muted/40 flex justify-end gap-2 border-t px-6 py-3">
-          <Button size="sm" variant="ghost" onClick={onCancel} disabled={busy}>{t("setup.cancel")}</Button>
+          <Button size="sm" variant="ghost" onClick={onCancel} disabled={busy}>
+            {t("setup.cancel")}
+          </Button>
           <Button size="sm" onClick={confirm} disabled={!area || busy}>
             {busy && <Loader2 className="animate-spin" />}
             {t("crop.apply")}
@@ -103,4 +152,3 @@ export function CropDialog({ file, shape, onCancel, onConfirm }: { file: File; s
     </motion.div>
   );
 }
-

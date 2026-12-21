@@ -38,7 +38,8 @@ export function readMachineName(home: string): string {
 export const MACHINE_NAME_MAX = 40;
 export function writeMachineName(home: string, name: string): string {
   const clean = name.trim();
-  if (clean.length > MACHINE_NAME_MAX || /[\n\r]/.test(clean)) throw new Error(`the machine name takes up to ${MACHINE_NAME_MAX} characters, on one line`);
+  if (clean.length > MACHINE_NAME_MAX || /[\n\r]/.test(clean))
+    throw new Error(`the machine name takes up to ${MACHINE_NAME_MAX} characters, on one line`);
   const file = join(home, "local", "machine.toml");
   mkdirSync(join(home, "local"), { recursive: true });
   writeTomlSection(file, "machine", clean ? `name = ${JSON.stringify(clean)}` : "");

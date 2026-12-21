@@ -49,7 +49,8 @@ async function ui(args: string[]) {
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--port") {
       const v = Number(args[++i]);
-      if (!Number.isInteger(v) || v < 0 || v > 65535) usage(false, "BAD_PORT", t("err.badPort", { port: String(args[i]) }));
+      if (!Number.isInteger(v) || v < 0 || v > 65535)
+        usage(false, "BAD_PORT", t("err.badPort", { port: String(args[i]) }));
       port = v;
     } else usage(false, "UNKNOWN_FLAG", t("err.unknownFlag", { flag: args[i]! }));
   }
@@ -58,7 +59,8 @@ async function ui(args: string[]) {
     const server = startUi(forgeHome(), port);
     print(t("ui.listening", { url: `http://127.0.0.1:${server.port}/` }));
   } catch (e) {
-    if ((e as { code?: string }).code === "EADDRINUSE") envError(false, "PORT_IN_USE", t("err.port", { port }), t("err.portHint"));
+    if ((e as { code?: string }).code === "EADDRINUSE")
+      envError(false, "PORT_IN_USE", t("err.port", { port }), t("err.portHint"));
     throw e;
   }
 }

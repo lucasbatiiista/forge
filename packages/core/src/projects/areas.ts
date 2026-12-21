@@ -17,7 +17,18 @@ export const DEFAULT_AREA = "personal";
 export const ALL_AREAS = "all";
 export const AREA_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 export const AREA_COLORS = ["blue", "green", "amber", "violet", "rose", "teal", "orange", "slate"] as const;
-export const AREA_ICONS = ["user", "briefcase", "graduation-cap", "heart", "house", "rocket", "book", "dumbbell", "palette", "users"] as const;
+export const AREA_ICONS = [
+  "user",
+  "briefcase",
+  "graduation-cap",
+  "heart",
+  "house",
+  "rocket",
+  "book",
+  "dumbbell",
+  "palette",
+  "users",
+] as const;
 export const AREAS_MAX = 12;
 export const AREA_NAME_MAX = 30;
 const RESERVED = new Set([ALL_AREAS, "general"]);
@@ -25,14 +36,29 @@ const RESERVED = new Set([ALL_AREAS, "general"]);
 /* focus: the area's own limits (2026-12-21: focus is per area): how many active projects (and whether that limit is
    on), when an active project cools, how far ahead deadlines show. Missing keys fall back to the old global [limits]
    in config.toml, then to the D184 defaults. */
-export interface Area { id: string; name: string; color: string; icon: string; focus: Limits }
+export interface Area {
+  id: string;
+  name: string;
+  color: string;
+  icon: string;
+  focus: Limits;
+}
 
 /* name "" = the default name in the page's language (the first area, before the user names it) */
-const defaultAreas = (base: Limits): Area[] => [{ id: DEFAULT_AREA, name: "", color: "blue", icon: "user", focus: base }];
+const defaultAreas = (base: Limits): Area[] => [
+  { id: DEFAULT_AREA, name: "", color: "blue", icon: "user", focus: base },
+];
 
-const FOCUS_KEYS = { wipEnabled: "wip_enabled", wipLimit: "wip", coolingDays: "cooling_days", deadlineHorizonDays: "deadline_horizon_days" } as const;
+const FOCUS_KEYS = {
+  wipEnabled: "wip_enabled",
+  wipLimit: "wip",
+  coolingDays: "cooling_days",
+  deadlineHorizonDays: "deadline_horizon_days",
+} as const;
 const focusOk = (k: keyof Limits, v: unknown) =>
-  k === "wipEnabled" ? typeof v === "boolean" : Number.isInteger(v) && (v as number) >= LIMIT_RANGE[k][0] && (v as number) <= LIMIT_RANGE[k][1];
+  k === "wipEnabled"
+    ? typeof v === "boolean"
+    : Number.isInteger(v) && (v as number) >= LIMIT_RANGE[k][0] && (v as number) <= LIMIT_RANGE[k][1];
 /* from the file's keys (snake_case) or the page's (camelCase); anything out of range keeps the fallback */
 function cleanFocus(o: Record<string, unknown>, base: Limits): Limits {
   const out = { ...base };
@@ -47,7 +73,11 @@ const configFile = (home: string) => join(home, "config.toml");
 const machineFile = (home: string) => join(home, "local", "machine.toml");
 const parse = (file: string): Record<string, unknown> => {
   if (!existsSync(file)) return {};
-  try { return Bun.TOML.parse(readFileSync(file, "utf8")) as Record<string, unknown>; } catch { return {}; }
+  try {
+    return Bun.TOML.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
 };
 
 function cleanArea(input: unknown, base: Limits): Area | null {
@@ -69,8 +99,10 @@ export function readAreas(home: string): Area[] {
 }
 
 function writeAreaList(home: string, areas: Area[]) {
-  const f = (a: Area) => (Object.keys(FOCUS_KEYS) as (keyof Limits)[]).map((k) => `${FOCUS_KEYS[k]} = ${a.focus[k]}`).join(", ");
-  const row = (a: Area) => `  { id = ${JSON.stringify(a.id)}, name = ${JSON.stringify(a.name)}, color = ${JSON.stringify(a.color)}, icon = ${JSON.stringify(a.icon)}, ${f(a)} },`;
+  const f = (a: Area) =>
+    (Object.keys(FOCUS_KEYS) as (keyof Limits)[]).map((k) => `${FOCUS_KEYS[k]} = ${a.focus[k]}`).join(", ");
+  const row = (a: Area) =>
+    `  { id = ${JSON.stringify(a.id)}, name = ${JSON.stringify(a.name)}, color = ${JSON.stringify(a.color)}, icon = ${JSON.stringify(a.icon)}, ${f(a)} },`;
   writeTomlSection(configFile(home), "areas", `list = [\n${areas.map(row).join("\n")}\n]`);
 }
 
@@ -96,7 +128,12 @@ export const looseIds = (home: string) => readAreas(home).map((a) => looseId(a.i
 const projectYaml = (home: string, id: string) => join(home, "projects", id, "project.yaml");
 const readYaml = (file: string): Record<string, unknown> => {
   if (!existsSync(file)) return {};
-  try { const d = Bun.YAML.parse(readFileSync(file, "utf8")); return d && typeof d === "object" ? (d as Record<string, unknown>) : {}; } catch { return {}; }
+  try {
+    const d = Bun.YAML.parse(readFileSync(file, "utf8"));
+    return d && typeof d === "object" ? (d as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
 };
 
 export function projectArea(home: string, id: string, areas = readAreas(home)): string {
@@ -125,7 +162,8 @@ export function readCurrentArea(home: string, areas = readAreas(home)): string {
 
 export function writeCurrentArea(home: string, area: unknown): { current: string } {
   const areas = readAreas(home);
-  if (area !== ALL_AREAS && !(typeof area === "string" && areas.some((a) => a.id === area))) throw new ProjectError("invalid", "no such area");
+  if (area !== ALL_AREAS && !(typeof area === "string" && areas.some((a) => a.id === area)))
+    throw new ProjectError("invalid", "no such area");
   mkdirSync(join(home, "local"), { recursive: true });
   writeTomlSection(machineFile(home), "areas", `current = ${JSON.stringify(area)}`);
   return { current: area as string };
@@ -144,12 +182,20 @@ const countFiles = (dir: string, ext: string): number => {
   return n;
 };
 
-export function areaCounts(home: string, projectIds: string[]): Record<string, { projects: number; tasks: number; notes: number }> {
+export function areaCounts(
+  home: string,
+  projectIds: string[],
+): Record<string, { projects: number; tasks: number; notes: number }> {
   const areas = readAreas(home);
-  const out = Object.fromEntries(areas.map((a) => {
-    const root = looseRoot(home, looseId(a.id));
-    return [a.id, { projects: 0, tasks: countFiles(join(root, "tasks"), ".md"), notes: countFiles(join(root, "notes"), ".md") }];
-  }));
+  const out = Object.fromEntries(
+    areas.map((a) => {
+      const root = looseRoot(home, looseId(a.id));
+      return [
+        a.id,
+        { projects: 0, tasks: countFiles(join(root, "tasks"), ".md"), notes: countFiles(join(root, "notes"), ".md") },
+      ];
+    }),
+  );
   for (const id of projectIds) out[projectArea(home, id, areas)]!.projects++;
   return out;
 }
@@ -162,23 +208,29 @@ export function saveAreas(home: string, input: unknown, projectIds: string[]): A
   if (input.length > AREAS_MAX) throw new ProjectError("invalid", `up to ${AREAS_MAX} areas`);
   const before = readAreas(home);
   const base = readLimits(home);
-  const taken = new Set(input.map((x) => (x as Record<string, unknown>)?.id).filter((x): x is string => typeof x === "string"));
+  const taken = new Set(
+    input.map((x) => (x as Record<string, unknown>)?.id).filter((x): x is string => typeof x === "string"),
+  );
   const next: Area[] = input.map((raw) => {
     const o = { ...((raw ?? {}) as Record<string, unknown>) };
     const name = typeof o.name === "string" ? o.name.trim() : "";
     if (!o.id) {
       if (!name) throw new ProjectError("invalid", "a new area needs a name");
-      const base = slugify(name).slice(0, 28).replace(/^project$/, "area");
+      const base = slugify(name)
+        .slice(0, 28)
+        .replace(/^project$/, "area");
       let id = RESERVED.has(base) ? `${base}-2` : base;
       for (let n = 2; taken.has(id) || RESERVED.has(id); n++) id = `${base}-${n}`;
       taken.add(id);
       o.id = id;
     } else if (!before.some((b) => b.id === o.id)) throw new ProjectError("invalid", `no area "${String(o.id)}"`);
-    if (typeof o.name === "string" && o.name.trim().length > AREA_NAME_MAX) throw new ProjectError("invalid", `an area's name takes up to ${AREA_NAME_MAX} characters`);
+    if (typeof o.name === "string" && o.name.trim().length > AREA_NAME_MAX)
+      throw new ProjectError("invalid", `an area's name takes up to ${AREA_NAME_MAX} characters`);
     if (!name && o.id !== DEFAULT_AREA) throw new ProjectError("invalid", "every area needs a name");
     const prev = before.find((b) => b.id === o.id)?.focus ?? base; // a new area starts from the defaults
     const f = (o.focus ?? {}) as Record<string, unknown>;
-    for (const k of Object.keys(FOCUS_KEYS) as (keyof Limits)[]) if (k in f && !focusOk(k, f[k])) throw new ProjectError("invalid", `${FOCUS_KEYS[k]} is out of range`);
+    for (const k of Object.keys(FOCUS_KEYS) as (keyof Limits)[])
+      if (k in f && !focusOk(k, f[k])) throw new ProjectError("invalid", `${FOCUS_KEYS[k]} is out of range`);
     const a = cleanArea(o, prev);
     if (!a) throw new ProjectError("invalid", "an area is not valid");
     return a;
@@ -187,7 +239,11 @@ export function saveAreas(home: string, input: unknown, projectIds: string[]): A
   const counts = areaCounts(home, projectIds);
   for (const gone of before.filter((b) => !next.some((a) => a.id === b.id))) {
     const c = counts[gone.id]!;
-    if (c.projects || c.tasks || c.notes) throw new ProjectError("invalid", "move this area's projects, tasks and notes to another area before removing it");
+    if (c.projects || c.tasks || c.notes)
+      throw new ProjectError(
+        "invalid",
+        "move this area's projects, tasks and notes to another area before removing it",
+      );
   }
   writeAreaList(home, next);
   /* projects of the old first area that never wrote `area:` must stay where they were */
@@ -197,6 +253,7 @@ export function saveAreas(home: string, input: unknown, projectIds: string[]): A
       if (typeof a !== "string" || !before.some((b) => b.id === a)) setProjectArea(home, id, before[0]!.id);
     }
   }
-  if (readCurrentArea(home, next) !== ALL_AREAS && !next.some((a) => a.id === readCurrentArea(home, next))) writeCurrentArea(home, next[0]!.id);
+  if (readCurrentArea(home, next) !== ALL_AREAS && !next.some((a) => a.id === readCurrentArea(home, next)))
+    writeCurrentArea(home, next[0]!.id);
   return next;
 }

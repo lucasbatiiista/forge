@@ -33,7 +33,13 @@ export interface ComputeInput {
   includeArchived?: boolean;
 }
 
-export function computeHome({ projects, machine, now, limits = DEFAULT_LIMITS, includeArchived = false }: ComputeInput): HomeData {
+export function computeHome({
+  projects,
+  machine,
+  now,
+  limits = DEFAULT_LIMITS,
+  includeArchived = false,
+}: ComputeInput): HomeData {
   const views: ProjectView[] = [];
   for (const raw of projects) {
     const r = raw.result;
@@ -75,7 +81,8 @@ export function computeHome({ projects, machine, now, limits = DEFAULT_LIMITS, i
     if (a.status === "active") {
       const o = overdue(b) - overdue(a);
       if (o !== 0) return o;
-      if (a.deadline !== b.deadline) return a.deadline === null ? 1 : b.deadline === null ? -1 : a.deadline < b.deadline ? -1 : 1;
+      if (a.deadline !== b.deadline)
+        return a.deadline === null ? 1 : b.deadline === null ? -1 : a.deadline < b.deadline ? -1 : 1;
       const la = a.lastSession?.at ? Date.parse(a.lastSession.at) : 0;
       const lb = b.lastSession?.at ? Date.parse(b.lastSession.at) : 0;
       if (la !== lb) return lb - la;

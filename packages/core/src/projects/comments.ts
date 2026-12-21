@@ -5,10 +5,10 @@
    Deleting a task keeps its comments, so Undo brings the task back whole. */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { readMachineName } from "./home.ts";
-import { isLoose, looseRoot } from "./areas.ts";
-import { ProjectError, isoNow, pulseFile } from "./projects.ts";
 import { readUserName } from "../profile/profile.ts";
+import { isLoose, looseRoot } from "./areas.ts";
+import { readMachineName } from "./home.ts";
+import { isoNow, ProjectError, pulseFile } from "./projects.ts";
 
 export type Comment = {
   id: string;

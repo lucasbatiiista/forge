@@ -1,7 +1,4 @@
 "use client";
-/* Git sync of ~/.forge (D185/D186), manual for now: the Settings card turns it on with the dev's own private remote,
-   and "Sync now" (the card and the sidebar) commits this machine's changes, pulls and pushes. */
-import { railFade } from "./swap";
 import { t } from "@forge/shared";
 import { AlertTriangle, CloudUpload, Loader2, RefreshCw } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -10,6 +7,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Field, SaveBar, Section, Stepper, Switch } from "./profile";
+/* Git sync of ~/.forge (D185/D186), manual for now: the Settings card turns it on with the dev's own private remote,
+   and "Sync now" (the card and the sidebar) commits this machine's changes, pulls and pushes. */
+import { railFade } from "./swap";
 
 type Status = {
   enabled: boolean;
@@ -59,7 +59,7 @@ let shared: Status | null = null;
 const listeners = new Set<(s: Status) => void>();
 const publish = (s: Status) => {
   shared = s;
-  listeners.forEach((f) => f(s));
+  for (const f of listeners) f(s);
 };
 let inflight: Promise<void> | null = null;
 let queued = false;

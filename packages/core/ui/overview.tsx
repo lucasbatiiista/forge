@@ -5,13 +5,12 @@
 import { t } from "@forge/shared";
 import {
   AlertTriangle,
-  ArrowRight,
   BookOpen,
-  FileText,
   CalendarClock,
   CheckCircle2,
   ChevronRight,
   Clock,
+  FileText,
   FolderOpen,
   GitBranch,
   Hourglass,
@@ -23,23 +22,23 @@ import {
   Sparkles,
 } from "lucide-react";
 import { motion } from "motion/react";
-import { toast } from "sonner";
-import { Markdown } from "./md";
 import { type ReactNode, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { Markdown } from "./md";
 import { noteUrl, openNote } from "./notes";
 import {
+  type Board,
   CATEGORY_DOT,
-  PRIORITY_CLS,
   checklist,
   colName,
   dueLabel,
   isDone,
   openTask,
-  taskPath,
-  type Board,
+  PRIORITY_CLS,
   type Task,
+  taskPath,
 } from "./tasks";
 
 type Summary = {
@@ -448,7 +447,6 @@ function Progress({
   );
 }
 
-const go = (path: string) => window.dispatchEvent(new CustomEvent("forge:navigate", { detail: path }));
 const noteTitle = (path: string) => path.split("/").at(-1)!.replace(/\.md$/i, "");
 const NoteLink = ({ projectId, path }: { projectId: string; path: string }) => (
   <a
@@ -592,6 +590,7 @@ function Activity({
         <ol className="relative space-y-3 px-5 pb-5">
           <span className="bg-border absolute top-2 bottom-7 left-[1.94rem] w-px" />
           {evs.slice(0, 8).map((e, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a timeline of past events, rebuilt whole on each change
             <li key={i} className="relative flex items-start gap-3 text-sm">
               <span className="bg-card text-muted-foreground relative grid size-6 shrink-0 place-items-center rounded-full border [&>svg]:size-3">
                 {e.icon}

@@ -1,10 +1,54 @@
 /* forge ui (D99, D188): Bun.serve on 127.0.0.1 while open; the page is a thin client of /api/home.
    Live updates: poll the home's signature every second and push through Server-Sent Events. */
 import { existsSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { fail, ok } from "@forge/shared";
 import page from "../../ui/index.html";
-import { homeSignature } from "../projects/home.ts";
+import {
+  connection,
+  detectLocal,
+  keychainAvailable,
+  keySource,
+  LlmError,
+  listModels,
+  PROVIDERS,
+  readLlm,
+  writeLlm,
+} from "../llm/llm.ts";
+import {
+  AVATAR_MAX,
+  avatarFile,
+  cleanLayout,
+  cleanLimits,
+  cleanProjectOrder,
+  isWebp,
+  LIMIT_RANGE,
+  NAME_MAX,
+  readHomeLayout,
+  readLimits,
+  readProjectOrder,
+  readUserName,
+  writeHomeLayout,
+  writeLimits,
+  writeProjectOrder,
+  writeUserName,
+} from "../profile/profile.ts";
+import {
+  AREA_COLORS,
+  AREA_ICONS,
+  areaCounts,
+  looseIds,
+  projectArea,
+  readAreas,
+  readCurrentArea,
+  saveAreas,
+  setProjectArea,
+  writeCurrentArea,
+} from "../projects/areas.ts";
+import { addComment, deleteComment, editComment, listComments } from "../projects/comments.ts";
+import { homeSignature, MACHINE_NAME_MAX, readMachineName, readProjects, writeMachineName } from "../projects/home.ts";
+import { computeByArea, loadHome } from "../projects/index.ts";
 import {
   createFolder,
   createNote,
@@ -21,72 +65,26 @@ import {
   searchNotes,
   transferNote,
 } from "../projects/notes.ts";
-import { computeByArea, loadHome } from "../projects/index.ts";
 import {
-  AREA_COLORS,
-  AREA_ICONS,
-  areaCounts,
-  looseIds,
-  projectArea,
-  readAreas,
-  readCurrentArea,
-  saveAreas,
-  setProjectArea,
-  writeCurrentArea,
-} from "../projects/areas.ts";
-import {
-  ProjectError,
   createProject,
   imageFile,
+  ProjectError,
   projectImagePath,
   renameProject,
   updateProject,
 } from "../projects/projects.ts";
 import { checkDescription, detectRepos, readSettings, settingsSummary, writeSettings } from "../projects/settings.ts";
-import { createTask, deleteTask, readBoard, taskSummary, updateTask, writeColumns } from "../projects/tasks.ts";
-import { addComment, deleteComment, editComment, listComments } from "../projects/comments.ts";
 import { draftSummary } from "../projects/summary.ts";
+import { createTask, deleteTask, readBoard, taskSummary, updateTask, writeColumns } from "../projects/tasks.ts";
 import {
-  LlmError,
-  PROVIDERS,
-  connection,
-  detectLocal,
-  keySource,
-  keychainAvailable,
-  listModels,
-  readLlm,
-  writeLlm,
-} from "../llm/llm.ts";
-import { computeHome } from "../projects/compute.ts";
-import { MACHINE_NAME_MAX, readMachineName, readProjects, writeMachineName } from "../projects/home.ts";
-import { hostname } from "node:os";
-import {
-  SyncError,
   enableSync,
   isSyncRunning,
   runSync,
+  SyncError,
   startAutoSync,
   syncStatus,
   writeSyncPrefs,
 } from "../sync/sync.ts";
-import {
-  AVATAR_MAX,
-  LIMIT_RANGE,
-  NAME_MAX,
-  avatarFile,
-  cleanLayout,
-  cleanLimits,
-  cleanProjectOrder,
-  readProjectOrder,
-  writeProjectOrder,
-  isWebp,
-  readHomeLayout,
-  readLimits,
-  readUserName,
-  writeHomeLayout,
-  writeLimits,
-  writeUserName,
-} from "../profile/profile.ts";
 
 const PROJECT_STATUS = { "not-found": 404, invalid: 400, stale: 409, exists: 409 } as const;
 const SYNC_STATUS = {

@@ -239,6 +239,7 @@ export function DatePicker({
                 </div>
                 <div className="text-muted-foreground mb-1 grid grid-cols-7 text-center text-[0.7rem] font-medium uppercase">
                   {weekdays.map((w, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: weekday initials can repeat (S, S); the column is the identity
                     <span key={i} className="py-1">
                       {w}
                     </span>

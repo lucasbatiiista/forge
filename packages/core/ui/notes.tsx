@@ -25,7 +25,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Popover } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { RootCrumbs, navTo } from "./crumbs";
+import { navTo, RootCrumbs } from "./crumbs";
 import { RichEditor } from "./rich-editor";
 
 export type NoteEntry = { path: string; kind: "note" | "folder"; mtime: number };
@@ -124,7 +124,7 @@ export function buildTree(entries: Entry[], locale: string, order: NoteOrder = {
       }
       return a.kind === z.kind ? c.compare(a.name, z.name) : a.kind === "folder" ? -1 : 1;
     });
-    list.forEach((n) => sort(n.children, n.path));
+    for (const n of list) sort(n.children, n.path);
   };
   sort(root, "");
   return root;
@@ -622,7 +622,7 @@ export function canDropIntoDir(drag: NoteDrag | null, dir: string, toProject: st
   if (!allowCross && drag.projectId !== toProject) return false;
   if (drag.projectId === toProject) {
     if (parentOf(drag.path) === dir) return false;
-    if (drag.kind === "folder" && (dir === drag.path || (dir + "/").startsWith(drag.path + "/"))) return false;
+    if (drag.kind === "folder" && (dir === drag.path || `${dir}/`.startsWith(`${drag.path}/`))) return false;
   }
   return true;
 }
@@ -632,7 +632,7 @@ function canDropNear(drag: NoteDrag | null, target: Node, toProject: string, all
   if (drag.projectId === toProject) {
     if (drag.path === target.path) return false;
     const dir = parentOf(target.path);
-    if (drag.kind === "folder" && (dir === drag.path || (dir + "/").startsWith(drag.path + "/"))) return false;
+    if (drag.kind === "folder" && (dir === drag.path || `${dir}/`.startsWith(`${drag.path}/`))) return false;
   }
   return true;
 }
@@ -1219,6 +1219,7 @@ export function NoteEditor({
           <nav className="text-muted-foreground flex min-w-0 flex-1 items-center gap-1 text-sm">
             {prefix}
             {parts.map((p, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: parts of a path, identified by their place
               <span key={i} className="flex min-w-0 items-center gap-1">
                 {(i > 0 || prefix) && <ChevronRight className="size-3.5 shrink-0 opacity-60" />}
                 <span className={cn("truncate", i === parts.length - 1 && "text-foreground font-medium")}>{p}</span>
@@ -1441,6 +1442,7 @@ export function NoteModal({
               </>
             )}
             {folders.map((f, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: parts of a path, identified by their place
               <span key={i} className="flex min-w-0 items-center gap-1.5">
                 <ChevronRight className="size-3.5 shrink-0 opacity-60" />
                 <span className="truncate">{f}</span>

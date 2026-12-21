@@ -2,7 +2,7 @@
 import { t } from "@forge/shared";
 import type { HomeData, ProjectView, Signal } from "./types.ts";
 
-export function useColor(stream: { isTTY?: boolean } = process.stdout, env = process.env): boolean {
+export function colorOn(stream: { isTTY?: boolean } = process.stdout, env = process.env): boolean {
   return Boolean(stream.isTTY) && !env.NO_COLOR;
 }
 
@@ -19,7 +19,7 @@ export function signalText(s: Signal): string {
   }
 }
 
-export function renderTerminal(d: HomeData, color = useColor()): string {
+export function renderTerminal(d: HomeData, color = colorOn()): string {
   const c = (code: string, s: string) => (color ? `\x1b[${code}m${s}\x1b[0m` : s);
   const bold = (s: string) => c("1", s);
   const dim = (s: string) => c("2", s);

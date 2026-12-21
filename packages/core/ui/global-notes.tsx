@@ -17,8 +17,8 @@ import {
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Popover } from "@/components/ui/popover";
@@ -26,28 +26,28 @@ import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { navTo } from "./crumbs";
 import {
-  Mark,
-  NoteEditor,
-  Tree,
   buildTree,
   canDropIntoDir,
   clearNoteDrag,
   freeName,
   getNoteDrag,
   join,
+  Mark,
   moveInto,
+  NoteEditor,
+  type NoteEntry,
+  type NoteHit,
+  type NoteOrder,
+  type NoteTransfer,
   noteApi,
   noteTitle,
   noteUrl,
   openNote,
   parentOf,
+  Tree,
   useFillHeight,
-  type NoteEntry,
-  type NoteHit,
-  type NoteOrder,
-  type NoteTransfer,
 } from "./notes";
-import { ProjectImage, generalProject, isGeneral, useLooseProjects, useProjects, type Project } from "./projects";
+import { isGeneral, type Project, ProjectImage, useLooseProjects, useProjects } from "./projects";
 
 type Selected = { projectId: string; path: string };
 

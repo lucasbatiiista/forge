@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { readProjectOrder, writeProjectOrder, writeTomlSection } from "../profile/profile.ts";
 import { renderIgnore } from "../sync/sync.ts";
 import { readMachineName } from "./home.ts";
-import { parsePulse, renderPulse, type PulsePatch } from "./pulse.ts";
+import { type PulsePatch, parsePulse, renderPulse } from "./pulse.ts";
 import { STATUSES } from "./types.ts";
 
 export class ProjectError extends Error {

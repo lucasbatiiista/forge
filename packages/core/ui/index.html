@@ -7,9 +7,9 @@
     <link rel="stylesheet" href="./styles/globals.css" />
     <script>
       /* theme before paint: saved choice, else the system's */
-      (function () {
+      (() => {
         var t = null;
-        try { t = localStorage.getItem("forge-theme"); } catch (e) {}
+        try { t = localStorage.getItem("forge-theme"); } catch {}
         if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         if (t === "dark") document.documentElement.classList.add("dark");
       })();

@@ -1,27 +1,22 @@
 "use client";
-/* A project's tasks: one set of tasks, seen as a board (columns you shape) or as a list. Files: projects/<id>/tasks/
-   (one .md per task, board.yaml for the columns), Forge's own format. Moving a card sends only that card. */
-import { Select } from "@/components/ui/select";
-import { Swap } from "./swap";
 import {
+  type CollisionDetection,
+  closestCorners,
   DndContext,
+  type DragEndEvent,
+  type DragOverEvent,
   DragOverlay,
+  type DragStartEvent,
   KeyboardSensor,
   PointerSensor,
-  closestCenter,
-  closestCorners,
   useDroppable,
   useSensor,
   useSensors,
-  type CollisionDetection,
-  type DragEndEvent,
-  type DragOverEvent,
-  type DragStartEvent,
 } from "@dnd-kit/core";
 import {
-  SortableContext,
   arrayMove,
   horizontalListSortingStrategy,
+  SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
@@ -43,20 +38,22 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
-  Tag,
   Trash2,
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CreateTask } from "./task-create";
-import { ActiveFilters, FilterButton, NO_FILTER, NO_STATUS, applyFilter, type TaskFilter } from "./task-filter";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+/* A project's tasks: one set of tasks, seen as a board (columns you shape) or as a list. Files: projects/<id>/tasks/
+   (one .md per task, board.yaml for the columns), Forge's own format. Moving a card sends only that card. */
+import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { RichEditor } from "./rich-editor";
 import { Modal } from "./projects";
+import { Swap } from "./swap";
+import { CreateTask } from "./task-create";
+import { ActiveFilters, applyFilter, FilterButton, NO_FILTER, NO_STATUS, type TaskFilter } from "./task-filter";
 
 type Priority = "low" | "medium" | "high";
 export type Category = "todo" | "doing" | "done";

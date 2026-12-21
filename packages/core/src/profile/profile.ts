@@ -185,7 +185,7 @@ export function readLimits(home: string): Limits {
     const out: Limits = { ...DEFAULT_LIMITS };
     for (const k of Object.keys(LIMIT_KEYS) as (keyof Limits)[]) {
       const v = parsed.limits?.[LIMIT_KEYS[k]];
-      if (valid(k, v)) (out as Record<string, unknown>)[k] = v;
+      if (valid(k, v)) (out as unknown as Record<string, unknown>)[k] = v;
     }
     return out;
   } catch {

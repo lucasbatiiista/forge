@@ -2,7 +2,7 @@
    description (the "## Summary" section), written by the AI model from the project and its tasks; there is no "next
    step" (2026-12-21). Older files are read as they are (`next` as the headline, "## State" as the summary) and are
    converted on their next save; an "## Open questions" section is dropped then too. */
-import { STATUSES, type Pulse, type Status } from "./types.ts";
+import { type Pulse, STATUSES, type Status } from "./types.ts";
 
 export type PulseResult = { ok: true; pulse: Pulse } | { ok: false; reason: string; partial: Partial<Pulse> };
 
@@ -24,7 +24,7 @@ function sections(body: string): Record<string, string> {
       current = h[1]!.toLowerCase();
       out[current] = "";
     } else if (current) {
-      out[current] += line + "\n";
+      out[current] += `${line}\n`;
     }
   }
   for (const k of Object.keys(out)) out[k] = out[k]!.trim();
@@ -50,7 +50,7 @@ export function parsePulse(text: string): PulseResult {
     waitingOn: str(fm.waiting_on),
     updated: str(fm.updated),
     machine: str(fm.machine),
-    summary: body["summary"] ?? body["state"] ?? "",
+    summary: body.summary ?? body.state ?? "",
   };
   const status = str(fm.status) ?? "active";
   if (!(STATUSES as readonly string[]).includes(status))
@@ -97,7 +97,7 @@ function splitSections(body: string): { preamble: string; sections: { title: str
   for (const line of lines) {
     const h = /^##\s+(.+?)\s*$/.exec(line);
     if (h) sections.push({ title: h[1]!, text: "" });
-    else if (sections.length) sections[sections.length - 1]!.text += line + "\n";
+    else if (sections.length) sections[sections.length - 1]!.text += `${line}\n`;
     else pre.push(line);
   }
   return { preamble: pre.join("\n").trim(), sections };

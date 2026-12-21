@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { RichEditor } from "./rich-editor";
 import { Details } from "./task-page";
-import { api, openTask, type Board, type Task } from "./tasks";
+import { api, type Board, openTask, type Task } from "./tasks";
 
 type Draft = {
   title: string;

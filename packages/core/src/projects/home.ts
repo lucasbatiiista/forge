@@ -2,11 +2,11 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { join } from "node:path";
-import { parsePulse, type PulseResult } from "./pulse.ts";
-import { tasksSignature } from "./tasks.ts";
-import { notesSignature } from "./notes.ts";
 import { writeTomlSection } from "../profile/profile.ts";
 import { looseIds, looseRoot } from "./areas.ts";
+import { notesSignature } from "./notes.ts";
+import { type PulseResult, parsePulse } from "./pulse.ts";
+import { tasksSignature } from "./tasks.ts";
 
 export function forgeHome(env: Record<string, string | undefined> = process.env): string {
   return env.FORGE_HOME && env.FORGE_HOME.trim() !== "" ? env.FORGE_HOME : join(homedir(), ".forge");

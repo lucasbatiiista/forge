@@ -103,7 +103,7 @@ describe("summary and order", () => {
       projects: readProjects(HOME),
       machine: "x",
       now: NOW,
-      limits: { coolingDays: 7, wipLimit: 3, deadlineHorizonDays: 14 },
+      limits: { coolingDays: 7, wipEnabled: true, wipLimit: 3, deadlineHorizonDays: 14 },
     });
     expect(more.summary.overWip).toBe(true);
     expect(more.projects.length).toBe(d.projects.length);

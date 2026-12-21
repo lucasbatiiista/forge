@@ -2,7 +2,7 @@
    Supports both manual "Sync now" and background auto-sync (~10 s after local edits + periodic remote check, default 10 min).
    Credentials are the user's own git setup (SSH keys or a credential helper); Forge never stores or asks for them,
    and git never prompts. */
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { avatarFile, readUserName, writeTomlSection } from "../profile/profile.ts";
 import { homeSignature, readMachineName } from "../projects/home.ts";
@@ -46,9 +46,9 @@ async function git(
   args: string[],
   timeoutMs = 90_000,
 ): Promise<{ code: number; out: string; err: string }> {
-  let proc;
-  try {
-    proc = Bun.spawn(["git", ...args], {
+  /* a function, so the type keeps the piped stdout/stderr that Bun infers from the options */
+  const spawn = () =>
+    Bun.spawn(["git", ...args], {
       cwd: home,
       stdout: "pipe",
       stderr: "pipe",
@@ -59,6 +59,9 @@ async function git(
         LC_ALL: "C",
       },
     });
+  let proc: ReturnType<typeof spawn>;
+  try {
+    proc = spawn();
   } catch {
     throw new SyncError("no-git", "git is not installed on this machine");
   }
@@ -136,12 +139,12 @@ function record(home: string, ok: boolean, message?: string, conflict?: string[]
   mkdirSync(join(home, "local"), { recursive: true });
   writeFileSync(
     stateFile(home),
-    JSON.stringify({
+    `${JSON.stringify({
       at: new Date().toISOString(),
       ok,
       ...(message ? { message } : {}),
       ...(conflict?.length ? { conflict } : {}),
-    }) + "\n",
+    })}\n`,
   );
 }
 
@@ -193,7 +196,7 @@ export function renderIgnore(home: string): string {
     if (level === "none") lines.push(`# ${id}: nothing`, `projects/${id}/`);
     if (level === "index") lines.push(`# ${id}: only the pulse`, `projects/${id}/*`, `!projects/${id}/pulse.md`);
   }
-  return lines.join("\n") + "\n";
+  return `${lines.join("\n")}\n`;
 }
 
 async function stageAll(home: string, machine: string, message: string): Promise<boolean> {

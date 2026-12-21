@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { Field, SaveBar, Section, inputCls } from "./profile";
+import { Field, inputCls, SaveBar, Section } from "./profile";
 
 type Provider = "local" | "openai" | "anthropic" | "gemini" | "openrouter" | "custom";
 type Preset = { name: string; baseUrl: string; keyEnv: string | null; needsKey: boolean };
@@ -41,7 +41,7 @@ export function LlmSettings({ machine }: { machine: string | null }) {
   return <LlmCard key={JSON.stringify([state.config, state.key])} s={state} machine={machine} onSaved={load} />;
 }
 
-function LlmCard({ s, machine, onSaved }: { s: State; machine: string | null; onSaved: () => void }) {
+function LlmCard({ s, onSaved }: { s: State; machine: string | null; onSaved: () => void }) {
   const saved = s.config;
   const [provider, setProvider] = useState<Provider>(saved?.provider ?? "local");
   const [baseUrl, setBaseUrl] = useState(saved?.baseUrl ?? s.providers.local.baseUrl);
@@ -287,7 +287,7 @@ function LlmCard({ s, machine, onSaved }: { s: State; machine: string | null; on
 
       <Field label={t("llm.model")}>
         <div className="flex gap-2">
-          {models && models.length ? (
+          {models?.length ? (
             <Select
               className="flex-1"
               mono

@@ -2,15 +2,15 @@
 /* forge (core). Phase 0 · Home slice 1: forge, forge home [--json], forge ui [--port n]. */
 import { EXIT, fail, ok, t } from "@forge/shared";
 import "./messages.ts";
-import { forgeHome, loadHome } from "./projects/index.ts";
-import { HomeError } from "./projects/home.ts";
-import { renderTerminal } from "./projects/terminal.ts";
 import pkg from "../package.json" with { type: "json" };
+import { HomeError } from "./projects/home.ts";
+import { forgeHome, loadHome } from "./projects/index.ts";
+import { renderTerminal } from "./projects/terminal.ts";
 
 const DEFAULT_PORT = 5170;
 
 function print(s: string) {
-  process.stdout.write(s + "\n");
+  process.stdout.write(`${s}\n`);
 }
 
 function usage(json: boolean, code: string, message: string): never {
@@ -29,7 +29,7 @@ function showHome(args: string[], bare: boolean) {
   const json = args.includes("--json");
   for (const a of args) if (a !== "--json") usage(json, "UNKNOWN_FLAG", t("err.unknownFlag", { flag: a }));
   const home = forgeHome();
-  let data;
+  let data: ReturnType<typeof loadHome>;
   try {
     data = loadHome(home);
   } catch (e) {
@@ -39,7 +39,7 @@ function showHome(args: string[], bare: boolean) {
   if (json) return print(JSON.stringify(ok(data)));
   if (bare && data.projects.length === 0) {
     print(t("help.body", { version: pkg.version }));
-    return print("\n" + t("help.noProjects", { home }));
+    return print(`\n${t("help.noProjects", { home })}`);
   }
   print(renderTerminal(data));
 }

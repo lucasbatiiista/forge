@@ -1,20 +1,20 @@
 "use client";
+import { t } from "@forge/shared";
+import { ImageUp, Loader2, Minus, Plus, Trash2 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { Area } from "react-easy-crop";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import type { Limits } from "../src/projects/types.ts";
 /* The dev's profile: name, focus limits and photo. Name and limits live in ~/.forge/config.toml ([user], [limits]),
    the photo in ~/.forge/avatar.webp; all of it syncs with the home. */
 import { AreasSettings } from "./areas";
-import { Swap } from "./swap";
-import { t } from "@forge/shared";
-import { Check, ImageUp, Loader2, Minus, Plus, Trash2 } from "lucide-react";
-import type { Area } from "react-easy-crop";
-import { toast } from "sonner";
 import { CropDialog, cropToWebp } from "./crop";
 import { LlmSettings } from "./llm-settings";
+import { Swap } from "./swap";
 import { SyncSettings } from "./sync";
-import { AnimatePresence, motion } from "motion/react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import type { Limits } from "../src/projects/types.ts";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 type Range = Record<"wipLimit" | "coolingDays" | "deadlineHorizonDays", readonly [number, number]>;
 export interface Profile {
@@ -154,6 +154,7 @@ export const inputCls =
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: the control is the field passed as children
     <label className="block space-y-1.5">
       <span className="block text-sm font-medium">{label}</span>
       {children}

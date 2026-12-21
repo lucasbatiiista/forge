@@ -2,20 +2,20 @@
 /* Global Tasks (/tasks): every task across every project, grouped by project, status category or flat,
    with project picker, search and filter popover. Clicking a task opens the quick-view modal in place. */
 import {
+  closestCenter,
+  closestCorners,
   DndContext,
+  type DragEndEvent,
   DragOverlay,
   KeyboardSensor,
   PointerSensor,
-  closestCenter,
-  closestCorners,
   useDroppable,
   useSensor,
   useSensors,
-  type DragEndEvent,
 } from "@dnd-kit/core";
 import {
-  SortableContext,
   arrayMove,
+  SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
@@ -44,31 +44,23 @@ import { Popover } from "@/components/ui/popover";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { navTo } from "./crumbs";
-import {
-  ProjectImage,
-  STATUS_DOT,
-  generalProject,
-  isGeneral,
-  useLooseProjects,
-  useProjects,
-  type Project,
-} from "./projects";
+import { isGeneral, type Project, ProjectImage, STATUS_DOT, useLooseProjects, useProjects } from "./projects";
 import { Swap } from "./swap";
 import { CreateTask } from "./task-create";
-import { type DueFilter } from "./task-filter";
+import type { DueFilter } from "./task-filter";
 import { TaskModal } from "./task-page";
 import {
-  CATEGORY_DOT,
-  LabelChip,
-  PRIORITY_CLS,
   api,
+  type Board,
+  CATEGORY_DOT,
+  type Category,
+  type Column,
   checklist,
   colName,
   dueLabel,
+  LabelChip,
   orderUpdates,
-  type Board,
-  type Category,
-  type Column,
+  PRIORITY_CLS,
   type Task,
 } from "./tasks";
 

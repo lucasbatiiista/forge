@@ -7,9 +7,8 @@ function inline(text: string, key: string): ReactNode[] {
   const out: ReactNode[] = [];
   const re = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*)/g;
   let last = 0,
-    m: RegExpExecArray | null,
     i = 0;
-  while ((m = re.exec(text))) {
+  for (const m of text.matchAll(re)) {
     if (m.index > last) out.push(text.slice(last, m.index));
     const tok = m[0];
     const k = `${key}-${i++}`;
@@ -47,9 +46,11 @@ export function Markdown({ text, className }: { text: string; className?: string
     const k = `l${blocks.length}`;
     const items = list.items.map((it, i) => {
       const box = /^\[( |x|X)\]\s+(.*)$/.exec(it); // "- [ ] a" / "- [x] b": a checklist item
+      // biome-ignore lint/suspicious/noArrayIndexKey: items of a parsed text, identified by their place
       if (!box) return <li key={i}>{inline(it, `${k}-${i}`)}</li>;
       const done = box[1] !== " ";
       return (
+        // biome-ignore lint/suspicious/noArrayIndexKey: items of a parsed text, identified by their place
         <li key={i} className="-ml-5 flex list-none items-start gap-2">
           <span
             className={cn(

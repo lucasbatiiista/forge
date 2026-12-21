@@ -1,78 +1,78 @@
 "use client";
+
+import type { Envelope } from "@forge/shared";
 /* Forge Home: the start screen (projects, software or not; knowledge; the software factory on top of them).
    Thin client of /api/home (D190), live through /api/events. Exploration phase: fast iterations, consolidate later. */
-import { setLang, t, type Lang } from "@forge/shared";
-import { Markdown, plain } from "./md";
+import { type Lang, setLang, t } from "@forge/shared";
 import {
   AlertTriangle,
   Brain,
   CalendarClock,
   Check,
-  GripVertical,
-  Info,
-  Moon as MoonIcon,
-  Pencil,
-  Plus,
-  RotateCcw,
-  Sunrise,
-  Sunset,
-  X,
   ChevronDown,
+  ChevronRight,
   Clock,
   Factory,
+  FileText,
   FolderKanban,
-  Hourglass,
+  FolderOpen,
+  GripVertical,
   Home,
+  Hourglass,
+  Info,
   Library,
+  Lightbulb,
+  ListChecks,
   MessageSquare,
+  Moon as MoonIcon,
+  NotebookPen,
   PanelLeftClose,
   PanelLeftOpen,
   PauseCircle,
+  Pencil,
+  Plus,
+  RotateCcw,
   Settings,
-  Zap,
   Sparkles,
-  Lightbulb,
-  FolderOpen,
-  ListChecks,
-  NotebookPen,
-  FileText,
-  ChevronRight,
+  Sunrise,
+  Sunset,
+  X,
+  Zap,
 } from "lucide-react";
+import { AnimatePresence, MotionConfig, motion, type Transition, type Variants } from "motion/react";
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { railFade, swapIn, swapMotion, swapOut } from "./swap";
+import { type Layout, type LayoutItem, Responsive, type ResponsiveLayouts, useContainerWidth } from "react-grid-layout";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import type { HomeData, ProjectView, Signal } from "../src/projects/types.ts";
 import {
   ActivityWidget,
   AttentionWidget,
   ContinueWidget,
   DeadlinesWidget,
   DoingWidget,
+  homeStats,
   NotesWidget,
   PlannedWidget,
   ProjectsWidget,
   QuickNoteWidget,
-  homeStats,
   useHomeData,
 } from "./home-widgets";
-import { AnimatePresence, LayoutGroup, MotionConfig, motion, type Transition, type Variants } from "motion/react";
-import { Responsive, useContainerWidth, type Layout, type LayoutItem, type ResponsiveLayouts } from "react-grid-layout";
-import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
-
-import type { Envelope } from "@forge/shared";
-import type { HomeData, ProjectView, Signal } from "../src/projects/types.ts";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Markdown, plain } from "./md";
+import { railFade, swapIn, swapMotion, swapOut } from "./swap";
 import { SyncButton } from "./sync";
 import "./messages.ts";
-import { Avatar, SettingsPage, useProfile, type Profile } from "./profile";
-import { ProjectImage, ProjectPage, ProjectsPage, isGeneral } from "./projects";
-import { AreaSwitcher } from "./areas";
-import { GlobalTasksPage } from "./global-tasks";
-import { GlobalNotesPage } from "./global-notes";
-import { openTask } from "./tasks";
-import { TaskModal } from "./task-page";
-import { NoteModal, openNote } from "./notes";
 import { Toaster } from "sonner";
+import { AreaSwitcher } from "./areas";
+import { GlobalNotesPage } from "./global-notes";
+import { GlobalTasksPage } from "./global-tasks";
+import { NoteModal, openNote } from "./notes";
+import { Avatar, type Profile, SettingsPage, useProfile } from "./profile";
+import { isGeneral, ProjectImage, ProjectPage, ProjectsPage } from "./projects";
+import { TaskModal } from "./task-page";
+import { openTask } from "./tasks";
 
 /* ---------- data, theme, language ---------- */
 
@@ -81,8 +81,12 @@ function useHome() {
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState(false);
   useEffect(() => {
-    const apply = (env: Envelope<HomeData>) =>
-      env.ok ? (setData(env.data), setError(null)) : setError(env.error.message);
+    const apply = (env: Envelope<HomeData>) => {
+      if (env.ok) {
+        setData(env.data);
+        setError(null);
+      } else setError(env.error.message);
+    };
     fetch("/api/home")
       .then((r) => r.json())
       .then(apply)
@@ -370,7 +374,11 @@ const stackLayout = (wide: Layout): Layout => {
   let y = 0;
   return [...wide]
     .sort((a, b) => a.y - b.y || a.x - b.x)
-    .map((it) => ({ i: it.i, x: 0, y: (y += it.h) - it.h, w: 1, h: it.h }));
+    .map((it) => {
+      const at = y;
+      y += it.h;
+      return { i: it.i, x: 0, y: at, w: 1, h: it.h };
+    });
 };
 
 /* The layout lives in ~/.forge/config.toml [ui.home] (synced): read through /api/layout, written on every change. */
@@ -607,6 +615,7 @@ function CapacityMeter({ used, cap }: { used: number; cap: number }) {
     <div className="mt-2.5 flex gap-1" role="img" aria-label={`${used}/${cap}`}>
       {Array.from({ length: n }, (_, i) => (
         <motion.span
+          // biome-ignore lint/suspicious/noArrayIndexKey: capacity segments, identified by their place
           key={i}
           initial={{ scaleX: 0 }}
           animate={{ scaleX: 1 }}
@@ -758,6 +767,7 @@ function ProjectCard({ p, locale }: { p: ProjectView; locale: string }) {
         )}
         {hasDetails && (
           <button
+            type="button"
             className="hover:text-foreground inline-flex items-center gap-1"
             onClick={() => setOpen(!open)}
             aria-expanded={open}
@@ -1140,6 +1150,7 @@ function Segmented<T extends string>({
     <div role="group" aria-label={label} className="bg-muted flex rounded-lg p-0.5 text-xs font-medium">
       {options.map(([v, text]) => (
         <button
+          type="button"
           key={v}
           onClick={() => onChange(v)}
           className={cn(
@@ -1267,6 +1278,7 @@ function Greeting({
         </AnimatePresence>
         {name && !editing && (
           <button
+            type="button"
             onClick={() => setEditing(true)}
             title={t("setup.edit")}
             aria-label={t("setup.edit")}
@@ -1327,6 +1339,7 @@ function WidgetChrome({
             className="bg-card absolute -top-3 left-1/2 z-10 -ml-[29px] flex items-center gap-0.5 rounded-lg border p-0.5 shadow-sm"
           >
             <button
+              type="button"
               title={t("w.drag")}
               aria-label={t("w.drag")}
               className="widget-drag text-muted-foreground hover:text-foreground hover:bg-muted cursor-grab rounded-md p-1 touch-none active:cursor-grabbing"
@@ -1334,6 +1347,7 @@ function WidgetChrome({
               <GripVertical className="size-4" />
             </button>
             <button
+              type="button"
               onClick={onRemove}
               title={t("w.remove")}
               aria-label={t("w.remove")}
@@ -1381,7 +1395,11 @@ function ResetLayoutButton({ onReset }: { onReset: () => void }) {
       size="sm"
       variant="ghost"
       className={cn(armed && "text-destructive hover:text-destructive")}
-      onClick={() => (armed ? (onReset(), setArmed(false)) : setArmed(true))}
+      onClick={() => {
+        if (!armed) return setArmed(true);
+        onReset();
+        setArmed(false);
+      }}
     >
       <RotateCcw />
       <AnimatePresence mode="wait" initial={false}>
@@ -1443,6 +1461,7 @@ function AddWidgetMenu({ hidden, onAdd }: { hidden: WidgetId[]; onAdd: (id: Widg
             ) : (
               hidden.map((id) => (
                 <button
+                  type="button"
                   key={id}
                   onClick={() => {
                     onAdd(id);
@@ -1696,14 +1715,13 @@ export function App() {
       }
       case "stat-doing": {
         const list = home.d?.doing ?? [];
-        const doingHint =
-          stats && stats.doing
-            ? stats.doingProjects === 0
-              ? t("stat.doingGeneral")
-              : stats.doingProjects === 1
-                ? t("stat.doingOne")
-                : t("stat.doingHint", { n: stats.doingProjects })
-            : t("stat.doingNone");
+        const doingHint = stats?.doing
+          ? stats.doingProjects === 0
+            ? t("stat.doingGeneral")
+            : stats.doingProjects === 1
+              ? t("stat.doingOne")
+              : t("stat.doingHint", { n: stats.doingProjects })
+          : t("stat.doingNone");
         return (
           <Stat icon={<ListChecks />} label={t("stat.doing")} value={stats?.doing ?? "–"} hint={doingHint}>
             {list.length ? (
@@ -1737,13 +1755,13 @@ export function App() {
             label={t("stat.due")}
             value={stats?.dates ?? "–"}
             hint={
-              stats && stats.late
+              stats?.late
                 ? stats.late === 1
                   ? t("stat.lateOne")
                   : t("stat.late", { n: stats.late })
                 : t("stat.dueHint", { days: horizon })
             }
-            tone={stats && stats.late ? "warning" : undefined}
+            tone={stats?.late ? "warning" : undefined}
           >
             {list.length ? (
               <ul>

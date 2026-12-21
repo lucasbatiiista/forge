@@ -23,7 +23,7 @@ import {
   Users,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Popover } from "@/components/ui/popover";
 import { Select } from "@/components/ui/select";
@@ -53,7 +53,9 @@ export const looseArea = (id: string) => (id === "_general" ? DEFAULT_AREA : id.
 /* ---------- one store for the page ---------- */
 let state: State | null = null;
 const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((l) => l());
+const emit = () => {
+  for (const l of listeners) l();
+};
 let inflight: Promise<void> | null = null;
 export function refreshAreas(): Promise<void> {
   inflight ??= fetch("/api/areas")

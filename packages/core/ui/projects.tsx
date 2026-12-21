@@ -1,40 +1,50 @@
 "use client";
-/* Projects: see and manage every project (FL-HOME-02, D181, D184). Status changes are clicks (`forge project
-   pause|activate|archive`); the text of the pulse is edited on the project page. WIP is soft: activating past the limit
-   asks which project to pause, and never blocks. Nothing is deleted: archive, and restore from Archived. */
-import { DatePicker } from "@/components/ui/date-picker";
+import {
+  type CollisionDetection,
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  DragOverlay,
+  KeyboardSensor,
+  MeasuringStrategy,
+  type Modifier,
+  PointerSensor,
+  pointerWithin,
+  useDroppable,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { t } from "@forge/shared";
 import {
   ArrowLeft,
+  ArrowRight,
+  CalendarClock,
   Check,
   ChevronDown,
-  GripVertical,
-  ArrowRight,
-  Undo2,
-  CalendarClock,
-  ChevronRight,
   Clock,
   FolderKanban,
-  HelpCircle,
+  GitBranch,
+  GripVertical,
   Hourglass,
   ImageUp,
   Inbox,
+  ListChecks,
   Loader2,
   Pause,
   Plus,
-  RefreshCw,
   Settings,
-  Sparkles,
   Trash2,
-  GitBranch,
-  ListChecks,
+  Undo2,
 } from "lucide-react";
-import { toast } from "sonner";
-import { CropDialog, cropToWebp } from "./crop";
 import { AnimatePresence, motion } from "motion/react";
-import { RootCrumbs } from "./crumbs";
-import { NotesView } from "./notes";
-import { Swap, swapMotion } from "./swap";
 import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -45,39 +55,24 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  DndContext,
-  DragOverlay,
-  KeyboardSensor,
-  MeasuringStrategy,
-  PointerSensor,
-  closestCenter,
-  pointerWithin,
-  useDroppable,
-  useSensor,
-  useSensors,
-  type CollisionDetection,
-  type DragEndEvent,
-  type Modifier,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  arrayMove,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import type { Limits, ProjectView, Status } from "../src/projects/types.ts";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+/* Projects: see and manage every project (FL-HOME-02, D181, D184). Status changes are clicks (`forge project
+   pause|activate|archive`); the text of the pulse is edited on the project page. WIP is soft: activating past the limit
+   asks which project to pause, and never blocks. Nothing is deleted: archive, and restore from Archived. */
+import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/utils";
-import { SignalBadge, type ProjectSection } from "./App";
+import type { Limits, ProjectView, Status } from "../src/projects/types.ts";
+import { type ProjectSection, SignalBadge } from "./App";
+import { ALL_AREAS, AreaSelect, areaName, isLoose, looseId, useAreas } from "./areas";
+import { CropDialog, cropToWebp } from "./crop";
+import { RootCrumbs } from "./crumbs";
+import { NotesView } from "./notes";
+import { type Draft, ProjectOverview } from "./overview";
 import { DESCRIPTION_SHORT, ProjectSettings } from "./project-settings";
+import { Swap, swapMotion } from "./swap";
 import { TaskPage } from "./task-page";
 import { TasksView } from "./tasks";
-import { ProjectOverview, type Draft } from "./overview";
-import { plain } from "./md";
-import { ALL_AREAS, AreaSelect, areaName, isLoose, looseId, useAreas } from "./areas";
 
 export type Project = ProjectView & {
   area?: string;
@@ -245,54 +240,12 @@ const inputCls =
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: the control is the field passed as children
     <label className="block space-y-1.5">
       <span className="block text-sm font-medium">{label}</span>
       {children}
       {hint && <span className="text-muted-foreground block text-xs">{hint}</span>}
     </label>
-  );
-}
-
-/* Five statuses do not fit side by side in the side column: a vertical list, one line each, with what it means. */
-function StatusPicker({
-  value,
-  onChange,
-  compact,
-}: {
-  value: Status;
-  onChange: (s: Status) => void;
-  compact?: boolean;
-}) {
-  const uid = useId();
-  return (
-    <div role="radiogroup" aria-label={t("prj.status")} className="bg-muted/60 space-y-0.5 rounded-xl p-1">
-      {TABS.map((s) => (
-        <button
-          key={s}
-          type="button"
-          role="radio"
-          aria-checked={s === value}
-          onClick={() => onChange(s)}
-          className={cn(
-            "relative flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors",
-            s === value ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {s === value && (
-            <motion.span
-              layoutId={`st-${uid}`}
-              className="bg-background absolute inset-0 rounded-lg shadow-xs"
-              transition={{ type: "spring", stiffness: 500, damping: 38 }}
-            />
-          )}
-          <span className={cn("relative size-2 shrink-0 rounded-full", STATUS_DOT[s])} />
-          <span className="relative font-medium">{t(`prj.st.${s}`)}</span>
-          {!compact && (
-            <span className="text-muted-foreground relative ml-auto truncate text-xs">{t(`prj.stHint.${s}`)}</span>
-          )}
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -402,7 +355,7 @@ function ImagePicker({
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
-  const pick = (f?: File) => f && f.type.startsWith("image/") && setPending(f);
+  const pick = (f?: File) => f?.type.startsWith("image/") && setPending(f);
   return (
     <>
       <button
@@ -994,8 +947,8 @@ function ProjectCardItem({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="truncate text-base font-semibold tracking-tight">{p.name}</span>
                 <StatusMenu p={p} onChange={onStatus} />
-                {p.signals.map((s, i) => (
-                  <SignalBadge key={i} s={s} />
+                {p.signals.map((s) => (
+                  <SignalBadge key={s.kind} s={s} />
                 ))}
               </div>
             </div>
@@ -1148,6 +1101,7 @@ function StatusTab({
   const { setNodeRef, isOver } = useDroppable({ id: `tab:${s}` });
   return (
     <button
+      type="button"
       ref={setNodeRef}
       role="tab"
       data-drop-tab={s}
@@ -1532,8 +1486,8 @@ export function ProjectPage({
               <h1 className="truncate text-2xl font-bold tracking-tight">{p.name}</h1>
               {/* the status beside the name, as in the list */}
               <StatusMenu p={p} size="md" onChange={(s, w) => actions.change(p, s, w)} />
-              {p.signals.map((s, i) => (
-                <SignalBadge key={i} s={s} />
+              {p.signals.map((s) => (
+                <SignalBadge key={s.kind} s={s} />
               ))}
             </div>
             {p.description && (

@@ -1,8 +1,8 @@
+import { ALL_AREAS, projectArea, readAreas, readCurrentArea } from "./areas.ts";
 import { computeHome } from "./compute.ts";
+import type { RawProject } from "./home.ts";
 import { forgeHome, readMachineName, readProjects } from "./home.ts";
 import type { HomeData } from "./types.ts";
-import type { RawProject } from "./home.ts";
-import { ALL_AREAS, projectArea, readAreas, readCurrentArea } from "./areas.ts";
 
 /* Reads $FORGE_HOME and computes the Home now. Throws HomeError when the home is unreadable. */
 export function loadHome(home = forgeHome(), now = new Date()): HomeData {
@@ -56,5 +56,5 @@ export function computeByArea(
     unavailable: parts.flatMap((p) => p.unavailable),
   };
 }
-export { computeHome, forgeHome };
 export * from "./types.ts";
+export { computeHome, forgeHome };

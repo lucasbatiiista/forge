@@ -1,10 +1,4 @@
 "use client";
-/* A task's own page (/projects/<id>/tasks/<task>), the Jira issue view: read first, edit in place. Title, description
-   (formatted; ticking a checklist item saves at once; "Edit" opens the editor), comments, and a details side card
-   whose fields save as soon as they change. */
-import { DatePicker, formatDate } from "@/components/ui/date-picker";
-import { Select } from "@/components/ui/select";
-import { navTo, RootCrumbs } from "./crumbs";
 import { t } from "@forge/shared";
 import {
   ArrowLeft,
@@ -26,22 +20,28 @@ import { AnimatePresence, motion, useAnimate, useReducedMotion } from "motion/re
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+/* A task's own page (/projects/<id>/tasks/<task>), the Jira issue view: read first, edit in place. Title, description
+   (formatted; ticking a checklist item saves at once; "Edit" opens the editor), comments, and a details side card
+   whose fields save as soon as they change. */
+import { DatePicker, formatDate } from "@/components/ui/date-picker";
+import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { navTo, RootCrumbs } from "./crumbs";
 import { Avatar, useProfile } from "./profile";
 import { RichEditor } from "./rich-editor";
 import {
+  api,
   type Board,
   CATEGORY_DOT,
   type Column,
-  LabelsField,
-  PRIORITY_CLS,
-  type Task,
-  api,
   checklist,
   colName,
   dueLabel,
   isDone,
+  LabelsField,
   openTask,
+  PRIORITY_CLS,
+  type Task,
   taskPath,
   useBoard,
 } from "./tasks";

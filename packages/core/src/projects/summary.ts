@@ -1,12 +1,13 @@
 /* Write a project's summary (a headline and a markdown description) with the configured LLM, from the project's own data:
    its pulse, description and tasks. Returned to the page, which saves it with Undo; never typed by hand (2026-12-21). */
-import { readLlm, chatJson, LlmError } from "../llm/llm.ts";
+
+import { existsSync, readFileSync } from "node:fs";
+import { chatJson, LlmError, readLlm } from "../llm/llm.ts";
+import SUMMARY_PROMPT from "../prompts/summary.md" with { type: "text" };
 import { pulseFile } from "./projects.ts";
 import { parsePulse } from "./pulse.ts";
 import { readSettings } from "./settings.ts";
 import { checklistOf, readBoard } from "./tasks.ts";
-import { existsSync, readFileSync } from "node:fs";
-import SUMMARY_PROMPT from "../prompts/summary.md" with { type: "text" };
 
 const LANGS: Record<string, string> = { pt: "Brazilian Portuguese", en: "English" };
 

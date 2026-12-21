@@ -9,8 +9,8 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   renameSync,
   rmSync,
   statSync,
@@ -27,6 +27,7 @@ export type NoteHit = { path: string; line: number; snippet: string; inTitle: bo
 const PART_MAX = 120;
 const DEPTH_MAX = 8;
 const BODY_MAX = 500_000;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are refused in file names on purpose
 const BAD = /[<>:"|?*\\\u0000-\u001f]/;
 
 function notesDir(home: string, id: string): string {
@@ -103,7 +104,7 @@ export function listNotes(home: string, id: string): { entries: NoteEntry[]; ord
       if (name.startsWith(".")) continue;
       const full = join(dir, name);
       const path = rel ? `${rel}/${name}` : name;
-      let st;
+      let st: ReturnType<typeof statSync>;
       try {
         st = statSync(full);
       } catch {
@@ -197,7 +198,7 @@ export function moveNote(
     if (Array.isArray(input.order)) reorderNotes(home, id, { dir: dirOf(to), order: input.order });
     return { path: to };
   }
-  if (kind === "folder" && (to + "/").startsWith(from + "/"))
+  if (kind === "folder" && `${to}/`.startsWith(`${from}/`))
     throw new ProjectError("invalid", "a folder cannot go inside itself");
   const src = join(root, from),
     dst = join(root, to);
@@ -287,8 +288,7 @@ export function transferNote(
     const file = join(toRoot, relInDst);
     const text = readFileSync(file, "utf8");
     const imgRe = /\]\((?:\.\.\/)*\.attachments\/([a-z0-9][a-z0-9-]*\.(?:png|jpg|webp|gif))/g;
-    let m: RegExpExecArray | null;
-    while ((m = imgRe.exec(text)) !== null) {
+    for (const m of text.matchAll(imgRe)) {
       const name = m[1]!;
       const imgSrc = join(fromRoot, ATTACH_DIR, name);
       const imgDst = join(toRoot, ATTACH_DIR, name);

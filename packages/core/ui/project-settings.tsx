@@ -1,36 +1,36 @@
 "use client";
-/* A project's settings (/projects/<id>/settings), split by where each fact lives (D104, D167, D185):
-   General (name in the pulse; description in project.yaml), Folder and repos (repos by remote in project.yaml; the
-   folder and each clone's path only for this machine, local/machine.toml), Sync (config.yaml). */
-import { DatePicker } from "@/components/ui/date-picker";
-import { Select } from "@/components/ui/select";
-import { t } from "@forge/shared";
 import {
+  closestCenter,
   DndContext,
+  type DragEndEvent,
   KeyboardSensor,
   PointerSensor,
-  closestCenter,
   useSensor,
   useSensors,
-  type DragEndEvent,
 } from "@dnd-kit/core";
 import {
-  SortableContext,
   arrayMove,
+  SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { t } from "@forge/shared";
 import { Check, FolderOpen, FolderSearch, GitBranch, GripVertical, Loader2, Plus, Trash2, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+/* A project's settings (/projects/<id>/settings), split by where each fact lives (D104, D167, D185):
+   General (name in the pulse; description in project.yaml), Folder and repos (repos by remote in project.yaml; the
+   folder and each clone's path only for this machine, local/machine.toml), Sync (config.yaml). */
+import { DatePicker } from "@/components/ui/date-picker";
+import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { Field, SaveBar, Section, inputCls } from "./profile";
 import { AreaSelect, areaName, refreshAreas, useAreas } from "./areas";
-import { CATEGORIES, CATEGORY_DOT, colName, type Board, type Category, type Column } from "./tasks";
+import { Field, inputCls, SaveBar, Section } from "./profile";
+import { type Board, CATEGORIES, CATEGORY_DOT, type Category, type Column, colName } from "./tasks";
 
 type Sync = "full" | "index" | "none";
 type Repo = { name: string; remote: string; key?: string; path: string | null; found?: boolean };
@@ -50,11 +50,14 @@ async function api(url: string, method = "GET", body?: unknown) {
 
 /* the server's reasons, in the page's language */
 function why(m: string): string {
-  let x: RegExpExecArray | null;
-  if ((x = /^"(.*)" is not a git remote/.exec(m))) return t("ps.err.remote", { v: x[1]! });
-  if ((x = /^(.*) is not a folder on this machine$/.exec(m))) return t("ps.err.folder", { v: x[1]! });
-  if ((x = /^(.*) is listed twice$/.exec(m))) return t("ps.err.twice", { v: x[1]! });
-  if ((x = /^a project with id "(.*)" already exists$/.exec(m))) return t("ps.err.idExists", { v: x[1]! });
+  const remote = /^"(.*)" is not a git remote/.exec(m);
+  if (remote) return t("ps.err.remote", { v: remote[1]! });
+  const folder = /^(.*) is not a folder on this machine$/.exec(m);
+  if (folder) return t("ps.err.folder", { v: folder[1]! });
+  const twice = /^(.*) is listed twice$/.exec(m);
+  if (twice) return t("ps.err.twice", { v: twice[1]! });
+  const taken = /^a project with id "(.*)" already exists$/.exec(m);
+  if (taken) return t("ps.err.idExists", { v: taken[1]! });
   if (/^id must use lowercase/.test(m)) return t("ps.err.idFormat");
   if (/^use a full path/.test(m)) return t("ps.err.full");
   return m || t("prj.failed");
@@ -403,7 +406,9 @@ function Repos({
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => fresh.forEach((d) => add({ name: d.name, remote: d.remote, path: d.path }))}
+                  onClick={() => {
+                    for (const d of fresh) add({ name: d.name, remote: d.remote, path: d.path });
+                  }}
                 >
                   <Plus />
                   {t("ps.addAll")}

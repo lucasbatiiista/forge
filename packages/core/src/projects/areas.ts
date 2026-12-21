@@ -10,8 +10,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { LIMIT_RANGE, readLimits, writeTomlSection } from "../profile/profile.ts";
-import type { Limits } from "./types.ts";
 import { ProjectError, pulseFile, slugify } from "./projects.ts";
+import type { Limits } from "./types.ts";
 
 export const DEFAULT_AREA = "personal";
 export const ALL_AREAS = "all";
@@ -148,7 +148,7 @@ export function setProjectArea(home: string, id: string, area: unknown): { area:
   const file = projectYaml(home, id);
   const data = readYaml(file);
   data.area = area;
-  writeFileSync(file, Bun.YAML.stringify(data, null, 2) + "\n");
+  writeFileSync(file, `${Bun.YAML.stringify(data, null, 2)}\n`);
   return { area };
 }
 

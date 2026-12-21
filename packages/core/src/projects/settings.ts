@@ -45,7 +45,7 @@ export function repoKey(remote: string): string | null {
 
 const expand = (p: string) => (p === "~" ? homedir() : p.startsWith("~/") ? join(homedir(), p.slice(2)) : p);
 const tilde = (p: string) =>
-  p === homedir() ? "~" : p.startsWith(homedir() + "/") ? `~${p.slice(homedir().length)}` : p;
+  p === homedir() ? "~" : p.startsWith(`${homedir()}/`) ? `~${p.slice(homedir().length)}` : p;
 const isDir = (p: string) => {
   try {
     return statSync(p).isDirectory();
@@ -70,7 +70,7 @@ function readYaml(file: string): Record<string, unknown> {
   }
 }
 const writeYaml = (file: string, data: Record<string, unknown>) =>
-  writeFileSync(file, Bun.YAML.stringify(data, null, 2) + "\n");
+  writeFileSync(file, `${Bun.YAML.stringify(data, null, 2)}\n`);
 
 type Machine = { projects?: Record<string, { folder?: unknown }>; repos?: Record<string, unknown> };
 const machineFile = (home: string) => join(home, "local", "machine.toml");

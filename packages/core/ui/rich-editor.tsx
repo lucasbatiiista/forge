@@ -4,8 +4,8 @@
    onChange fires only on the user's own edits: opening a text never rewrites it. */
 import { t } from "@forge/shared";
 import Image from "@tiptap/extension-image";
-import { TableKit } from "@tiptap/extension-table";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
+import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
 import { Markdown } from "@tiptap/markdown";
 import { type Editor, EditorContent, useEditor, useEditorState } from "@tiptap/react";

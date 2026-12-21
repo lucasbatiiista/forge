@@ -10,7 +10,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { CATEGORY_DOT, LabelChip, PRIORITY_CLS, colName, type Board, type Task } from "./tasks";
+import { type Board, CATEGORY_DOT, colName, LabelChip, PRIORITY_CLS, type Task } from "./tasks";
 
 export type DueFilter = "late" | "week" | "none" | "any";
 export type TaskFilter = {

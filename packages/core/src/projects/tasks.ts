@@ -7,11 +7,12 @@
    place in its column is a fractional `order`, so moving a card rewrites only that card. Lists and boards are two
    views of the same tasks. A task with `column: ""` has no status yet (a loose task, outside every column); it counts as
    open, and is moved into a status when the dev wants. */
-import { commentCount, commentsSignature } from "./comments.ts";
+
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isLoose, looseRoot } from "./areas.ts";
-import { ProjectError, isoNow, pulseFile } from "./projects.ts";
+import { commentCount, commentsSignature } from "./comments.ts";
+import { isoNow, ProjectError, pulseFile } from "./projects.ts";
 
 export const PRIORITIES = ["low", "medium", "high"] as const;
 export type Priority = (typeof PRIORITIES)[number];

@@ -1,8 +1,9 @@
 /* Compiles the core into one binary with the UI embedded (D171, D188). `--install` copies it to ~/.local/bin/forge (D175). */
-import tailwind from "bun-plugin-tailwind";
+
 import { chmodSync, copyFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import tailwind from "bun-plugin-tailwind";
 
 const root = join(import.meta.dir, "..");
 const outfile = join(root, "dist", "forge");

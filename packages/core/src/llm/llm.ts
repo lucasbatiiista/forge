@@ -4,9 +4,10 @@
    goes into a file: the OS keychain when this machine has one, or an environment variable (D13 covers the coding
    agents, which use the subscription; a drafting model may use a key). Two adapters: the OpenAI chat API, and the
    Anthropic Messages API through the official SDK. */
-import Anthropic from "@anthropic-ai/sdk";
+
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import Anthropic from "@anthropic-ai/sdk";
 import { writeTomlSection } from "../profile/profile.ts";
 
 export const PROVIDERS = {
@@ -258,7 +259,7 @@ const FALLBACK_MODELS = /^claude-(fable-5-[12]|opus-5(-5)?|sonnet-5-5)$/;
 
 /* one request asking for a JSON object back */
 export async function chatJson(
-  home: string,
+  _home: string,
   cfg: LlmConfig,
   system: string,
   user: string,

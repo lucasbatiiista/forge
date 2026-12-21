@@ -19,25 +19,24 @@ import {
   RefreshCw,
   Snowflake,
 } from "lucide-react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { RichEditor } from "./rich-editor";
-import { openNote } from "./notes";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { openNote } from "./notes";
 import {
+  isGeneral,
+  type Project,
   ProjectImage,
   STATUS_DOT,
   StatusMenu,
-  generalProject,
-  isGeneral,
-  useLooseProjects,
   useActions,
+  useLooseProjects,
   useProjects,
-  type Project,
 } from "./projects";
-import { checklist, dueLabel, isDone, openTask, PRIORITY_CLS, type Board, type Task } from "./tasks";
+import { RichEditor } from "./rich-editor";
+import { type Board, checklist, dueLabel, openTask, PRIORITY_CLS, type Task } from "./tasks";
 
 type HomeNotes = {
   notes: { project: string; path: string; mtime: number; snippet: string }[];
@@ -504,6 +503,7 @@ export function DeadlinesWidget({ home, locale }: { home: Home; locale: string }
       {d.dated.map((x) => {
         const date = new Date(dayOf(x.date)).toLocaleDateString(locale, { month: "short", day: "numeric" });
         const chip = (
+          // biome-ignore lint/correctness/useJsxKeyInIterable: rendered inside the keyed element below, not as a list item
           <span
             className={cn(
               "w-16 shrink-0 whitespace-nowrap rounded-md py-1 text-center text-xs font-medium tabular-nums",
@@ -758,6 +758,7 @@ export function ProjectsWidget({ home }: { home: Home }) {
 
 /* ---------- Quick note: write it down now, sort it later ---------- */
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are refused in note names on purpose
 const NAME_BAD = /[<>:"|?*\\/\u0000-\u001f]/g;
 /* the note's name: the title typed, else its first line, else the date and time */
 function quickName(title: string, md: string, locale: string): string {

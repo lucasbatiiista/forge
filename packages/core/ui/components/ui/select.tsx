@@ -5,14 +5,14 @@
 import { Check, ChevronDown, Search } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import {
+  type CSSProperties,
+  type ReactNode,
   useEffect,
   useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
-  type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
@@ -268,7 +268,7 @@ export function Select({
                   {shown.length === 0 && <li className="text-muted-foreground px-2.5 py-2 text-sm">{empty}</li>}
                   {shown.map((o, i) => (
                     <li
-                      key={o.value + i}
+                      key={o.value}
                       data-i={i}
                       role="option"
                       aria-selected={o.value === value}

@@ -8,9 +8,7 @@ import {
   Check,
   ChevronDown,
   GitMerge,
-  Link2,
   Loader2,
-  MessagesSquare,
   Plus,
   Split as SplitIcon,
   Trash2,
@@ -18,7 +16,6 @@ import {
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -35,7 +32,20 @@ import {
   type WorkType,
 } from "../src/flow/types.ts";
 import { navTo } from "./crumbs";
-import { Block, Card, InChat, intentPath, NewIntent, StateBadge, useLive, viaName } from "./intents";
+import {
+  Block,
+  Card,
+  InChat,
+  intentPath,
+  NewIntent,
+  PANEL,
+  Row,
+  RowLink,
+  RowTitle,
+  StateBadge,
+  useLive,
+  viaName,
+} from "./intents";
 import { RichEditor } from "./rich-editor";
 import { api } from "./tasks";
 
@@ -93,7 +103,7 @@ export function Questions({ intent, rounds, onChanged }: { intent: IntentView; r
   return (
     <Card tone="warning">
       <div>
-        <h2 className="text-sm font-semibold">{t("sp.questions")}</h2>
+        <h2 className="text-base font-semibold">{t("sp.questions")}</h2>
         <p className="text-muted-foreground mt-1 text-sm">
           {t("sp.questionsHint", { agent: viaName(rounds.at(-1)?.via ?? "") })}
         </p>
@@ -218,10 +228,10 @@ export function Answers({ rounds }: { rounds: Round[] }) {
   const settled = rounds.flatMap((r) => r.questions).filter((q) => q.state !== "open");
   if (!settled.length) return null;
   return (
-    <Block title={t("sp.answers")} icon={<MessagesSquare />}>
-      <dl className="bg-card divide-y rounded-xl border text-sm shadow-xs">
+    <Block title={t("sp.answers")}>
+      <dl className={cn(PANEL, "divide-y text-sm")}>
         {settled.map((q) => (
-          <div key={q.id} className="px-4 py-3">
+          <div key={q.id} className="px-5 py-3.5">
             <dt className="text-muted-foreground">{q.text}</dt>
             <dd className="mt-0.5 font-medium whitespace-pre-wrap">
               {q.state === "answered" ? q.answer : t("sp.notNow")}
@@ -263,7 +273,7 @@ export function SplitEditor({ intent, onChanged }: { intent: IntentView; onChang
   if (split.confirmed)
     return (
       <Card tone="warning">
-        <h2 className="text-sm font-semibold">{t("sp.cut")}</h2>
+        <h2 className="text-base font-semibold">{t("sp.cut")}</h2>
         <p className="text-muted-foreground text-sm">{t("sp.cutHint")}</p>
         <Button disabled={busy} onClick={create}>
           {busy ? <Loader2 className="animate-spin" /> : <SplitIcon />}
@@ -274,7 +284,7 @@ export function SplitEditor({ intent, onChanged }: { intent: IntentView; onChang
   return (
     <Card tone="warning">
       <div>
-        <h2 className="text-sm font-semibold">{t("sp.list")}</h2>
+        <h2 className="text-base font-semibold">{t("sp.list")}</h2>
         <p className="text-muted-foreground mt-1 text-sm">{t("sp.listHint", { agent: viaName(split.via) })}</p>
       </div>
       {newer && (
@@ -541,74 +551,159 @@ function IntentLink({ project, to, children }: { project: string; to: string; ch
   );
 }
 
+/* one intent of a divided one: the whole line opens it */
+function Delivery({ intent: c }: { intent: IntentView }) {
+  const waits = unmet(c);
+  const s = standing(c);
+  return (
+    <RowLink intent={c} className="flex-wrap gap-x-4 gap-y-1 rounded-lg px-3 py-1.5">
+      <span className="min-w-0 flex-1 basis-64">
+        <RowTitle intent={c} className="font-medium" />
+        {(waits.length > 0 || s === "ready") && s !== "done" && (
+          <span className={cn("mt-0.5 block text-xs", s === "ready" ? "text-primary" : "text-muted-foreground")}>
+            {s === "ready" ? t("sp.canStart") : t("sp.after", { list: waits.map((d) => d.id).join(", ") })}
+          </span>
+        )}
+      </span>
+      <StateBadge intent={c} quiet />
+    </RowLink>
+  );
+}
+
+type Standing = "done" | "waiting" | "running" | "ready" | "later";
+/* what one of its intents is to the user now: in the order they are told */
+const STANDINGS: Standing[] = ["waiting", "running", "ready", "later", "done"];
+const STANDING_BAR: Record<Standing, string> = {
+  done: "bg-success",
+  waiting: "bg-warning",
+  running: "bg-info",
+  ready: "bg-primary/40",
+  later: "bg-muted-foreground/25",
+};
+const isDone = (c: IntentView) => c.stages.some((s) => s.id === "closing" && s.state === "done");
+const standing = (c: IntentView): Standing => {
+  if (isDone(c)) return "done";
+  if (c.needsYou) return "waiting";
+  if (c.stage.state === "running") return "running";
+  return c.stage.available && c.stage.state === "pending" && !unmet(c).length ? "ready" : "later";
+};
+
+const Pieces = ({ of }: { of: IntentView[] }) => (
+  <span aria-hidden className="flex gap-1">
+    {of.map((c) => (
+      <span key={c.ref} className={cn("h-1.5 min-w-1 flex-1 rounded-full", STANDING_BAR[standing(c)])} />
+    ))}
+  </span>
+);
+
+/* the same, small, for a line of a list: the bar and what matters most now */
+export function Progress({ of }: { of: IntentView[] }) {
+  const s = STANDINGS.find((x) => of.some((c) => standing(c) === x));
+  if (!s) return null;
+  return (
+    <span className="flex shrink-0 items-center gap-3">
+      <span className="w-28">
+        <Pieces of={of} />
+      </span>
+      <span className={cn("text-xs", s === "waiting" ? "text-warning font-medium" : "text-muted-foreground")}>
+        {t(`sp.is.${s}`, { n: of.filter((c) => standing(c) === s).length })}
+      </span>
+    </span>
+  );
+}
+
 export function Deliveries({ intent, all, locale }: { intent: IntentView; all: IntentView[]; locale: string }) {
   const [adding, setAdding] = useState(false);
-  const children = all.filter((c) => c.status === "active");
-  const phases = [...new Set(children.map((c) => c.phase))].sort((a, b) => a - b);
-  const { done, total } = intent.children ?? { done: 0, total: 0 };
+  const children = all
+    .filter((c) => c.status === "active")
+    .sort((a, b) => a.phase - b.phase || (a.order ?? 1e9) - (b.order ?? 1e9));
+  const phases = [...new Set(children.map((c) => c.phase))];
+  const count = (s: Standing) => children.filter((c) => standing(c) === s).length;
   return (
     <>
-      <Block title={t("sp.deliveries")} icon={<SplitIcon />}>
-        <div className="bg-card space-y-5 rounded-2xl border p-5 shadow-xs">
-          <div className="flex flex-wrap items-center gap-3">
-            <div
-              role="progressbar"
-              aria-valuenow={done}
-              aria-valuemin={0}
-              aria-valuemax={total}
-              aria-label={t("sp.progress", { done, total })}
-              className="bg-muted h-1.5 min-w-24 flex-1 overflow-hidden rounded-full"
-            >
-              <div className="bg-success h-full" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+      <section className={PANEL}>
+        <header className="space-y-4 border-b p-5">
+          <div className="flex items-start gap-4">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-base font-semibold">{t("sp.dividedIn", { n: children.length })}</h2>
+              {children.length > 0 && (
+                <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                  {STANDINGS.filter((s) => count(s)).map((s) => (
+                    <span key={s} className="text-muted-foreground inline-flex items-center gap-1.5">
+                      <span aria-hidden className={cn("size-2 rounded-full", STANDING_BAR[s])} />
+                      {t(`sp.is.${s}`, { n: count(s) })}
+                    </span>
+                  ))}
+                </p>
+              )}
             </div>
-            <span className="text-muted-foreground text-xs">{t("sp.progress", { done, total })}</span>
             {intent.status === "active" && (
               <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
                 <Plus />
-                {t("sp.add")}
+                {t("sp.addShort")}
               </Button>
             )}
           </div>
-          {phases.map((n) => {
-            const here = children.filter((c) => c.phase === n);
-            return (
-              <section key={n} className="space-y-2">
-                <h3 className="text-muted-foreground text-xs font-medium">
-                  {t("sp.phase", { n })}
-                  {here.length > 1 ? ` · ${t("sp.parallel")}` : ""}
-                </h3>
-                <ul className="divide-y rounded-xl border">
-                  {here.map((c) => {
-                    const waits = unmet(c);
-                    return (
-                      <li key={c.ref} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-                        <div className="min-w-0 flex-1 basis-60 text-sm">
-                          <IntentLink project={c.project} to={c.ref}>
-                            <span className="text-muted-foreground mr-2 font-mono text-xs tabular-nums">{c.id}</span>
-                            <span className="font-medium">{c.title}</span>
-                          </IntentLink>
-                          <p className={cn("text-xs", waits.length ? "text-muted-foreground" : "text-success")}>
-                            {waits.length
-                              ? t("sp.waitsFor", { list: waits.map((d) => d.id).join(", ") })
-                              : c.stage.state === "pending" && c.stage.id === "triage"
-                                ? t("sp.canStart")
-                                : ""}
-                          </p>
-                        </div>
-                        <StateBadge intent={c} />
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            );
-          })}
-          {!children.length && <p className="text-muted-foreground text-sm">{t("sp.noDeliveries")}</p>}
-        </div>
-      </Block>
+          {/* one piece for each intent, in their order */}
+          {children.length > 0 && <Pieces of={children} />}
+        </header>
+        {children.length > 0 ? (
+          <ol className="p-5 pb-3">
+            {phases.map((phase, n) => {
+              const here = children.filter((c) => c.phase === phase);
+              const done = here.every(isDone);
+              const now = here.some((c) => ["waiting", "running", "ready"].includes(standing(c)));
+              return (
+                <li key={phase} className="relative flex gap-3 pb-3">
+                  {n < phases.length - 1 && (
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "absolute top-8 -bottom-1 left-3.5 w-px -translate-x-1/2",
+                        done ? "bg-success/50" : "bg-border",
+                      )}
+                    />
+                  )}
+                  <span
+                    className={cn(
+                      "bg-card mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border text-xs font-medium tabular-nums [&>svg]:size-3.5",
+                      done
+                        ? "border-success/40 text-success bg-success/10"
+                        : now
+                          ? "border-primary text-primary"
+                          : "text-muted-foreground",
+                    )}
+                  >
+                    {done ? <Check /> : n + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    {here.length > 1 && (
+                      <p className="text-muted-foreground flex min-h-8 items-center px-3 text-xs">
+                        {t("sp.together", { n: here.length })}
+                      </p>
+                    )}
+                    <ul>
+                      {here.map((c) => (
+                        <li key={c.ref}>
+                          <Delivery intent={c} />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        ) : (
+          <p className="text-muted-foreground p-5 text-sm">{t("sp.noDeliveries")}</p>
+        )}
+        {children.some((c) => unmet(c).length) && (
+          <p className="text-muted-foreground border-t px-5 py-3.5 text-xs">{t("sp.laterHint")}</p>
+        )}
+      </section>
       {intent.split && (
-        <Block title={t("sp.overview")} icon={<MessagesSquare />}>
-          <div className="bg-card rounded-xl border px-4 py-3.5 text-sm shadow-xs">
+        <Block title={t("sp.overview")}>
+          <div className={cn(PANEL, "p-5 text-sm")}>
             <RichEditor readOnly imagesAsLinks value={intent.split.overview} />
           </div>
         </Block>
@@ -647,92 +742,97 @@ export function Relations({ intent, tick, onChanged }: { intent: IntentView; tic
       !refs.includes(i.ref) &&
       !closes(i.ref),
   );
-  if (!intent.parent && !refs.length && !(editable && free.length)) return null;
   const waiting = unmet(intent);
   const lost = intent.released ? [] : intent.dependsOn.filter((d) => d.status !== "active");
   return (
-    <Block title={t("sp.relations")} icon={<Link2 />}>
-      <div className="bg-card space-y-3 rounded-xl border px-4 py-3.5 text-sm shadow-xs">
-        {intent.parent && (
-          <p>
-            <span className="text-muted-foreground">{t("sp.partOf")} </span>
-            <IntentLink project={intent.project} to={intent.parent.ref}>
-              <span className="font-medium">
-                {intent.parent.id} {intent.parent.title}
-              </span>
-            </IntentLink>
-          </p>
-        )}
-        {refs.length > 0 && (
-          <div>
-            <p className="text-muted-foreground mb-1">{t("sp.dependsOn")}</p>
-            <ul className="space-y-1">
-              {intent.dependsOn.map((d) => (
-                <li key={d.ref} className="flex items-center gap-2">
+    <>
+      {intent.parent && (
+        <Row label={t("sp.partOf")}>
+          <IntentLink project={intent.project} to={intent.parent.ref}>
+            <Named {...intent.parent} />
+          </IntentLink>
+        </Row>
+      )}
+      {(refs.length > 0 || (editable && free.length > 0)) && (
+        <Row label={t("sp.dependsOn")}>
+          <ul className="space-y-1.5">
+            {intent.dependsOn.map((d) => (
+              <li key={d.ref} className="flex items-start gap-2">
+                <span className="min-w-0 flex-1">
                   <IntentLink project={intent.project} to={d.ref}>
-                    <span className={cn("font-medium", d.status !== "active" && "line-through")}>
-                      {d.id} {d.title}
-                    </span>
+                    <Named {...d} gone={d.status !== "active"} />
                   </IntentLink>
-                  {d.done ? (
-                    <Badge variant="outline">{t("in.state.done")}</Badge>
-                  ) : (
-                    d.status !== "active" && <Badge variant="secondary">{t(`sp.dep.${d.status}`)}</Badge>
+                  {(d.done || d.status !== "active") && (
+                    <span className={cn("block text-xs", d.done ? "text-success" : "text-muted-foreground")}>
+                      {t(d.done ? "in.state.done" : `sp.dep.${d.status}`)}
+                    </span>
                   )}
-                  {editable && (
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      disabled={busy}
-                      aria-label={t("sp.removeDep", { id: d.id })}
-                      title={t("sp.removeDep", { id: d.id })}
-                      onClick={() => save({ depends_on: refs.filter((x) => x !== d.ref) })}
-                    >
-                      <X />
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {editable && lost.length > 0 && <p className="text-warning text-xs">{t("sp.lost")}</p>}
-        {editable && !lost.length && waiting.length > 0 && (
-          <p className="text-muted-foreground text-xs">{t("sp.waitHint")}</p>
-        )}
-        {intent.released && refs.length > 0 && <p className="text-muted-foreground text-xs">{t("sp.releasedHint")}</p>}
-        {editable && (
-          <div className="flex flex-wrap items-center gap-2">
-            {free.length > 0 && (
-              <Select
-                value=""
-                onChange={(v) => save({ depends_on: [...refs, v] })}
-                ariaLabel={t("sp.addDep")}
-                search
-                menuWidth={360}
-                options={free.map((i) => ({ value: i.ref, text: `${i.id} ${i.title}`, label: `${i.id} ${i.title}` }))}
-                trigger={
-                  <span className="inline-flex items-center gap-1.5 [&>svg]:size-3.5">
-                    <Plus />
-                    {t("sp.addDep")}
-                  </span>
-                }
-                triggerClassName="hover:bg-muted h-8 rounded-md border px-3 text-sm font-medium transition-colors"
-              />
-            )}
-            {waiting.length > 0 && (
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => save({ release: true })}>
-                {t("sp.release")}
-              </Button>
-            )}
-            {intent.released && refs.length > 0 && (
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => save({ release: false })}>
-                {t("sp.hold")}
-              </Button>
-            )}
-          </div>
-        )}
-      </div>
-    </Block>
+                </span>
+                {editable && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-label={t("sp.removeDep", { id: d.id })}
+                    title={t("sp.removeDep", { id: d.id })}
+                    onClick={() => save({ depends_on: refs.filter((x) => x !== d.ref) })}
+                    className="text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/40 grid size-5 shrink-0 cursor-pointer place-items-center rounded outline-none focus-visible:ring-2 [&>svg]:size-3.5"
+                  >
+                    <X />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {editable && lost.length > 0 && <p className="text-warning mt-1.5 text-xs">{t("sp.lost")}</p>}
+          {editable && !lost.length && waiting.length > 0 && (
+            <p className="text-muted-foreground mt-1.5 text-xs">{t("sp.waitHint")}</p>
+          )}
+          {intent.released && refs.length > 0 && (
+            <p className="text-muted-foreground mt-1.5 text-xs">{t("sp.releasedHint")}</p>
+          )}
+          {editable && (
+            <div className={cn("flex flex-col items-start gap-1", refs.length > 0 && "mt-2")}>
+              {free.length > 0 && (
+                <Select
+                  value=""
+                  onChange={(v) => save({ depends_on: [...refs, v] })}
+                  ariaLabel={t("sp.addDep")}
+                  search
+                  menuWidth={360}
+                  options={free.map((i) => ({ value: i.ref, text: `${i.id} ${i.title}`, label: `${i.id} ${i.title}` }))}
+                  trigger={
+                    <span className="inline-flex items-center gap-1 [&>svg]:size-3.5">
+                      <Plus />
+                      {t("sp.addShort")}
+                    </span>
+                  }
+                  triggerClassName={QUIET}
+                />
+              )}
+              {waiting.length > 0 && (
+                <button type="button" disabled={busy} onClick={() => save({ release: true })} className={QUIET}>
+                  {t("sp.release")}
+                </button>
+              )}
+              {intent.released && refs.length > 0 && (
+                <button type="button" disabled={busy} onClick={() => save({ release: false })} className={QUIET}>
+                  {t("sp.hold")}
+                </button>
+              )}
+            </div>
+          )}
+        </Row>
+      )}
+    </>
   );
 }
+
+const QUIET =
+  "text-primary leading-5 focus-visible:ring-ring/40 cursor-pointer rounded text-xs font-medium underline-offset-2 outline-none hover:underline focus-visible:ring-2";
+
+const Named = ({ id, title, gone }: { id: string; title: string; gone?: boolean }) => (
+  <span className={cn(gone && "line-through")}>
+    <span className="text-muted-foreground mr-1.5 font-mono text-xs tabular-nums">{id}</span>
+    {title}
+  </span>
+);

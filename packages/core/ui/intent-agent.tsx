@@ -3,6 +3,7 @@
 import { t } from "@forge/shared";
 import {
   Bot,
+  ChevronDown,
   FileText,
   Loader2,
   Search,
@@ -15,9 +16,10 @@ import {
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import type { IntentView, LiveItem, LiveView } from "../src/flow/types.ts";
-import { Card, openOn, TERMINAL, useAgents, viaName } from "./intents";
+import { agentOptions, Card, openOn, TERMINAL, useAgents, viaName } from "./intents";
 import { RichEditor } from "./rich-editor";
 import { api } from "./tasks";
 
@@ -29,6 +31,7 @@ export type Live = {
   running: boolean;
   start: (body?: { agent?: string; message?: string }) => Promise<boolean>;
   stop: () => Promise<void>;
+  choose: (agent: string) => Promise<void>;
 };
 
 const LiveContext = createContext<Live | null>(null);
@@ -100,10 +103,27 @@ export function LiveAgent({ intent, children }: { intent: IntentView; children: 
   const stop = useCallback(async () => {
     await api(`${base}/stop`, "POST").catch((e) => toast.error((e as Error).message));
   }, [base]);
+  const choose = useCallback(
+    async (agent: string) => {
+      try {
+        const view = (await api(base, "PUT", { agent })) as LiveView;
+        setState((s) => s && { ...s, view });
+      } catch (e) {
+        toast.error((e as Error).message);
+      }
+    },
+    [base],
+  );
   const live = useMemo(
     () =>
-      state && { ...state, running: state.view.state === "running" || state.view.state === "stopping", start, stop },
-    [state, start, stop],
+      state && {
+        ...state,
+        running: state.view.state === "running" || state.view.state === "stopping",
+        start,
+        stop,
+        choose,
+      },
+    [state, start, stop, choose],
   );
   return <LiveContext.Provider value={live}>{children}</LiveContext.Provider>;
 }
@@ -147,18 +167,20 @@ export function Working({ live }: { live: Live }) {
 }
 
 /* it ended without delivering: why, and going on */
-export function Paused({ live }: { live: Live }) {
+export function Paused({ live, children }: { live: Live; children?: ReactNode }) {
   const { state } = live.view;
   const failure = state === "failed" ? live.items.findLast((x) => x.kind === "note")?.detail : null;
   return (
     <Card tone={state === "idle" ? undefined : "warning"}>
       <p className="text-sm font-medium">{t(`ag.paused.${state}`, { agent: viaName(live.view.agent ?? "") })}</p>
-      <p className="text-muted-foreground text-sm">{t("ag.pausedHint")}</p>
+      <p className="text-muted-foreground text-sm">{t(children ? "ag.pausedOther" : "ag.pausedHint")}</p>
       {failure && <p className="text-destructive text-sm break-words">{failure}</p>}
-      <Button onClick={() => live.start()}>
-        <Bot />
-        {t("ag.goOn")}
-      </Button>
+      {children || (
+        <Button onClick={() => live.start()}>
+          <Bot />
+          {t("ag.goOn")}
+        </Button>
+      )}
     </Card>
   );
 }
@@ -212,9 +234,48 @@ const Mine = ({ text, waiting }: { text: string; waiting?: boolean }) => (
   </div>
 );
 
+/* the same agent, in its own CLI: every agent has it (D203) */
+function TerminalButton({ intent, agent, live }: { intent: IntentView; agent: AgentOf; live: Live }) {
+  const [busy, setBusy] = useState(false);
+  const open = async () => {
+    setBusy(true);
+    try {
+      const r = await openOn(intent, agent!.id);
+      if (r.opened) toast.success(t("ag.opened", { agent: agent!.name }));
+      else toast.warning(t("in.notOpened"), { description: r.command, duration: 20_000 });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const noServer = agent?.registered === false;
+  const label = !agent
+    ? t("in.pickAgent")
+    : live.running
+      ? t("ag.stopFirst")
+      : noServer
+        ? `${t("in.noServer", { agent: agent.name })} forge mcp install`
+        : t("ag.openTerminal", { agent: agent.name });
+  return (
+    <span title={label}>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        aria-label={label}
+        disabled={busy || !agent || noServer || live.running}
+        onClick={open}
+      >
+        {busy ? <Loader2 className="animate-spin" /> : <SquareTerminal />}
+      </Button>
+    </span>
+  );
+}
+type AgentOf = ReturnType<typeof useAgents>["agent"];
+
 export function AgentPanel({ intent }: { intent: IntentView }) {
   const live = useLiveAgent();
-  const { agents } = useAgents(intent.project);
+  const { known, agent, pick } = useAgents(intent.project, live);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const list = useRef<HTMLDivElement>(null);
@@ -222,11 +283,12 @@ export function AgentPanel({ intent }: { intent: IntentView }) {
   useEffect(() => {
     if (follow.current && list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [live?.items, live?.partial, live?.view]);
-  const inside = agents.find((a) => a.inside);
-  if (!live || !inside) return null;
+  if (!live || !known.length) return null;
   const { view, items, partial, running } = live;
-  if (view.state === "none" && (!intent.stage.available || intent.children)) return null;
+  if (view.state === "none" && (!intent.stage.available || intent.children || intent.status === "canceled"))
+    return null;
   const closed = intent.status === "canceled";
+  const inTerminal = !!view.chosen?.endsWith(TERMINAL);
   const groups: LiveItem[][] = [];
   for (const x of items) {
     if (x.kind === "tool" && groups.at(-1)?.[0]?.kind === "tool") groups.at(-1)!.push(x);
@@ -236,49 +298,43 @@ export function AgentPanel({ intent }: { intent: IntentView }) {
     if (!text.trim() || sending) return;
     setSending(true);
     follow.current = true;
-    if (await live.start({ message: text.trim(), agent: view.agent ?? inside.id })) setText("");
+    if (await live.start({ message: text.trim(), agent: agent?.id })) setText("");
     setSending(false);
-  };
-  const toTerminal = async () => {
-    try {
-      const r = await openOn(intent, `${view.agent ?? inside.id}${TERMINAL}`);
-      if (r.opened) toast.success(t("ag.opened"));
-      else toast.warning(t("in.notOpened"), { description: r.command, duration: 20_000 });
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
   };
   const { usage } = view;
   return (
     <section
       id="agent"
       aria-label={t("ag.title")}
-      className="bg-card flex max-h-[min(38rem,calc(100dvh-3rem))] flex-col overflow-hidden rounded-2xl border shadow-xs"
+      className="bg-card flex max-h-[min(32rem,calc(100dvh-3rem))] flex-col overflow-hidden rounded-xl lg:max-h-[min(32rem,calc(100dvh-20rem))] border shadow-xs"
     >
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b pr-2 pl-4">
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b pr-3 pl-5">
         {running ? (
           <Loader2 className="text-info size-4 shrink-0 animate-spin" />
         ) : (
           <Bot className="text-muted-foreground size-4 shrink-0" />
         )}
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">
-          {view.agent ? viaName(view.agent) : inside.name}
+        <h2 className="min-w-0 flex-1">
+          {closed ? (
+            <span className="block truncate text-sm font-semibold">{viaName(view.agent ?? "claude-code")}</span>
+          ) : (
+            <Select
+              value={agent?.id ?? ""}
+              onChange={(id) => id !== agent?.id && void pick(id)}
+              ariaLabel={t("ag.change")}
+              options={agentOptions(known)}
+              trigger={
+                <span className="flex min-w-0 items-center gap-1 text-sm font-semibold">
+                  <span className="truncate">{agent?.name ?? t("in.pickAgent")}</span>
+                  <ChevronDown className="text-muted-foreground size-4 shrink-0" />
+                </span>
+              }
+              triggerClassName="hover:bg-muted -ml-1 max-w-full rounded-md px-1.5 py-1"
+            />
+          )}
         </h2>
-        {running ? (
-          <StopButton live={live} small />
-        ) : (
-          !closed && (
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label={t("ag.terminal")}
-              title={t("ag.terminal")}
-              onClick={toTerminal}
-            >
-              <SquareTerminal />
-            </Button>
-          )
-        )}
+        {running && <StopButton live={live} small />}
+        {!closed && <TerminalButton intent={intent} agent={agent} live={live} />}
       </header>
       <div
         ref={list}
@@ -286,9 +342,15 @@ export function AgentPanel({ intent }: { intent: IntentView }) {
           const el = e.currentTarget;
           follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
         }}
-        className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4"
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4"
       >
-        {!items.length && !running && <p className="text-muted-foreground text-sm">{t("ag.empty")}</p>}
+        {!items.length && !running && (
+          <p className="text-muted-foreground text-sm">
+            {t(!agent ? "in.pickAgentHint" : agent.inside ? "ag.empty" : "ag.emptyTerminal", {
+              agent: agent?.name ?? "",
+            })}
+          </p>
+        )}
         {groups.map((g) => {
           const x = g[0]!;
           if (x.kind === "tool") return <Actions key={x.id} items={g} />;
@@ -310,8 +372,21 @@ export function AgentPanel({ intent }: { intent: IntentView }) {
           <Mine key={q} text={q} waiting />
         ))}
       </div>
-      {!closed && (
-        <footer className="shrink-0 border-t p-3">
+      {!closed && inTerminal && agent?.inside && (
+        <footer className="text-muted-foreground flex shrink-0 items-center gap-3 border-t px-5 py-4 text-sm">
+          <span className="min-w-0 flex-1">{t("ag.isInTerminal", { agent: agent.name })}</span>
+          <Button size="sm" variant="outline" onClick={() => live.choose(agent.id)}>
+            {t("ag.backHere")}
+          </Button>
+        </footer>
+      )}
+      {!closed && agent && !agent.inside && items.length > 0 && (
+        <footer className="text-muted-foreground shrink-0 border-t px-5 py-4 text-sm">
+          {t("ag.goesOnIn", { agent: agent.name })}
+        </footer>
+      )}
+      {!closed && !inTerminal && agent?.inside && (
+        <footer className="shrink-0 border-t p-4">
           <div className="bg-background focus-within:border-ring focus-within:ring-ring/40 flex items-end gap-1 rounded-xl border p-1 focus-within:ring-3">
             <textarea
               value={text}

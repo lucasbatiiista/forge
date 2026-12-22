@@ -10,7 +10,7 @@ import { ProjectError } from "../projects/projects.ts";
 import { expand, readSettings } from "../projects/settings.ts";
 import { currentEnv, type LaunchEnv } from "../ui-server/launch.ts";
 import { getIntent, type IntentView } from "./intents.ts";
-import { liveView, resumable } from "./live.ts";
+import { chosenFor, keepChoice, liveView, resumable, TERMINAL } from "./live.ts";
 
 /* ---------- the agents ---------- */
 
@@ -18,6 +18,7 @@ import { liveView, resumable } from "./live.ts";
 type Runner = { id: string; bin: string; inside?: true; args: (message: string, session: string | null) => string[] };
 const RUNNERS: Runner[] = [
   { id: "claude-code", bin: "claude", inside: true, args: (m, s) => (s ? ["--resume", s, m] : [m]) },
+  { id: "codex", bin: "codex", args: (m) => [m] },
   { id: "opencode", bin: "opencode", args: (m) => ["--prompt", m] },
   { id: "antigravity", bin: "agy", args: (m) => ["-i", m] },
 ];
@@ -30,18 +31,25 @@ export type AgentView = {
   inside: boolean;
 };
 
-/* the agents Forge can open that are installed here (C17) */
-export function installedAgents(): AgentView[] {
+/* every agent Forge can open, installed here or not: the page shows the missing ones, disabled */
+export function knownAgents(): (AgentView & { installed: boolean })[] {
   const known = new Set(RUNNERS.map((r) => r.id));
   return mcpStatus()
-    .filter((a) => a.found && known.has(a.agent))
+    .filter((a) => known.has(a.agent))
     .map((a) => ({
+      installed: a.found,
       id: a.agent,
       name: a.name,
       registered: a.registered,
       inside: !!RUNNERS.find((r) => r.id === a.agent)?.inside,
     }));
 }
+
+/* the ones that can be opened here (C17) */
+export const installedAgents = (): AgentView[] =>
+  knownAgents()
+    .filter((a) => a.installed)
+    .map(({ installed: _, ...a }) => a);
 
 type Machine = {
   intents?: { agents?: Record<string, unknown> };
@@ -78,7 +86,10 @@ export function rememberAgent(home: string, project: string, agent: string) {
 export function chooseAgent(home: string, project: string, wanted?: unknown, needsServer = true): AgentView {
   const here = installedAgents();
   if (!here.length)
-    throw new ProjectError("invalid", "no agent Forge can open is installed here (Claude Code, OpenCode, Antigravity)");
+    throw new ProjectError(
+      "invalid",
+      "no agent Forge can open is installed here (Claude Code, Codex, OpenCode, Antigravity)",
+    );
   const list = here.map((a) => a.id).join(", ");
   const id = wanted ?? lastAgent(home, project) ?? (here.length === 1 ? here[0]!.id : null);
   if (!id) throw new ProjectError("invalid", `say which agent: ${list}`);
@@ -116,11 +127,15 @@ export function agentRun(home: string, project: string, ref: unknown, wanted?: u
   const i = getIntent(home, project, ref);
   openable(i);
   const cwd = folderOf(home, project);
-  const agent = chooseAgent(home, project, wanted);
+  const agent = chooseAgent(home, project, wanted ?? chosenFor(home, project, i.ref)?.replace(TERMINAL, ""));
   const runner = RUNNERS.find((r) => r.id === agent.id)!;
   rememberAgent(home, project, agent.id);
+  keepChoice(home, project, i.ref, agent.inside ? agent.id + TERMINAL : agent.id);
   return {
-    cmd: [Bun.which(runner.bin)!, ...runner.args(messageFor(i), resumable(home, project, i.ref, agent.id))],
+    cmd: [
+      Bun.which(runner.bin, { PATH: process.env.PATH ?? "" })!,
+      ...runner.args(messageFor(i), resumable(home, project, i.ref, agent.id)),
+    ],
     cwd,
     agent,
   };
@@ -138,7 +153,7 @@ const customHome = () => (process.env.FORGE_HOME ? resolve(process.env.FORGE_HOM
 /* for a person to paste (C18): `forge` by name when that is this very program, otherwise its full path */
 export function copyCommand(i: IntentView, agent: string, platform: NodeJS.Platform = process.platform): string {
   const own = forgeCommand();
-  const named = Bun.which("forge");
+  const named = Bun.which("forge", { PATH: process.env.PATH ?? "" });
   const same = own.length === 1 && named && realpathSync(named) === realpathSync(own[0]!);
   const q = platform === "win32" ? cmdQuote : quote;
   const line = [...(same ? ["forge"] : own), ...continueArgs(i, agent)].map(q).join(" ");
@@ -267,6 +282,7 @@ export async function openAgent(
   const cwd = folderOf(home, project);
   const agent = chooseAgent(home, project, wanted);
   rememberAgent(home, project, agent.id);
+  keepChoice(home, project, i.ref, agent.inside ? agent.id + TERMINAL : agent.id);
   const argv = [...forgeCommand(), ...continueArgs(i, agent.id)];
   const answer = (opened: boolean): Opened => ({ opened, command: copyCommand(i, agent.id), agent: agent.id });
 

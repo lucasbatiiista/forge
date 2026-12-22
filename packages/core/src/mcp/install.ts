@@ -175,7 +175,7 @@ const firstLine = (s: string) => s.split("\n").find((l) => l.trim()) ?? "";
 
 export function mcpStatus(): AgentResult[] {
   return AGENTS.map((a) => {
-    const found = !!Bun.which(a.bin);
+    const found = !!Bun.which(a.bin, { PATH: process.env.PATH ?? "" });
     const registered = found ? a.registered() : false;
     return { agent: a.id, name: a.name, found, registered, ok: true };
   });
@@ -185,7 +185,7 @@ export function mcpInstall(): AgentResult[] {
   const cmd = serverCommand();
   const env = serverEnv();
   return AGENTS.map((a): AgentResult => {
-    const bin = Bun.which(a.bin);
+    const bin = Bun.which(a.bin, { PATH: process.env.PATH ?? "" });
     if (!bin) return { agent: a.id, name: a.name, found: false, registered: false, ok: true };
     if (!a.add)
       return {
@@ -215,7 +215,7 @@ export function mcpInstall(): AgentResult[] {
 
 export function mcpUninstall(): AgentResult[] {
   return AGENTS.map((a): AgentResult => {
-    const bin = Bun.which(a.bin);
+    const bin = Bun.which(a.bin, { PATH: process.env.PATH ?? "" });
     if (!bin) return { agent: a.id, name: a.name, found: false, registered: false, ok: true };
     if (a.registered() !== true)
       return { agent: a.id, name: a.name, found: true, registered: a.registered(), ok: true };

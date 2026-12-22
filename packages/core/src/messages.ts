@@ -33,7 +33,7 @@ Usage:
                         opens the agent (claude-code, opencode, antigravity;
                         the last one used by default) on an intent, here
   forge approve <intent> triage --profile p --type t [--title "…"]
-                        confirms the workflow profile
+                        confirms the intent type
   forge approve <intent> triage --split
                         splits a large intent into several instead
   forge approve <intent> split --version n [--file f] | --one

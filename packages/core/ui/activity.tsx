@@ -82,6 +82,7 @@ export type ActivityCtx = {
   noteExists?: (path: string) => boolean;
   projectName?: (id: string) => string;
   areaName?: (id: string) => string;
+  own?: boolean; // on the intent's own page: its title is not said again
   plain?: boolean; // no links inside the line (the row itself is a button)
 };
 
@@ -439,7 +440,9 @@ export function describe(
     case "intent.split":
     case "intent.related":
     case "intent.released":
-    case "intent.held":
+    case "intent.held": {
+      const what = `${ev.kind.slice(7)}${ev.kind === "intent.related" && !ev.to ? "None" : ""}`;
+      const actKey = ctx.own && OWN.has(what) ? `act.own.${what}` : `act.intent_${what}`;
       return {
         icon: icon(
           {
@@ -459,27 +462,42 @@ export function describe(
         ),
         text: (
           <>
-            {t(`act.${ev.kind.replace(".", "_")}${ev.kind === "intent.related" && !ev.to ? "None" : ""}`, {
-              n: ev.to ?? "",
-            })}{" "}
+            {t(actKey, { n: ev.to ?? "" })}{" "}
             {ev.to && (ev.kind === "intent.proposed" || ev.kind === "intent.profile") && (
               <>
-                <b className="font-medium">{profileLabel(ev.to)}</b> ·{" "}
+                <b className="font-medium">{profileLabel(ev.to)}</b>
+                {!ctx.own && " · "}
               </>
             )}
-            <Q>
-              <b className="font-medium">{r.title}</b>
-            </Q>
+            {!ctx.own && (
+              <Q>
+                <b className="font-medium">{r.title}</b>
+              </Q>
+            )}
           </>
         ),
         open: r.intent ? () => navTo(`/projects/${ev.scope}/intents/${r.intent}`) : undefined,
       };
+    }
     case "board.statuses":
       return { icon: icon(Settings2), text: t("act.statuses") };
     default:
       return { icon: icon(Pencil), text: ev.kind };
   }
 }
+
+/* the lines that end in "of" or "for" have their own words when no title follows */
+const OWN = new Set([
+  "kept_one",
+  "asked",
+  "answered",
+  "split_proposed",
+  "split",
+  "related",
+  "relatedNone",
+  "released",
+  "held",
+]);
 
 /* "feature · feat" as logged → the profile's name as the screens show it */
 const profileLabel = (to: string) => {

@@ -172,9 +172,10 @@ describe("API", () => {
     const r = (await (await fetch(`${url}/agents`)).json()) as { data: unknown };
     expect(r.data).toMatchObject({
       agents: [
-        { id: "claude-code", registered: true },
-        { id: "opencode", registered: false },
-        { id: "antigravity", registered: null },
+        { id: "claude-code", installed: true, registered: true },
+        { id: "codex", installed: false, registered: false },
+        { id: "opencode", installed: true, registered: false },
+        { id: "antigravity", installed: true, registered: null },
       ],
       last: "claude-code",
     });

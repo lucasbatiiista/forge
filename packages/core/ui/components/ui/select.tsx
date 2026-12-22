@@ -21,6 +21,7 @@ export interface SelectOption {
   value: string;
   label?: ReactNode;
   hint?: ReactNode;
+  disabled?: boolean; // shown in gray, and cannot be chosen
   text?: string; // what the search looks at when the label is not plain text
 }
 
@@ -161,6 +162,7 @@ export function Select({
   }, [active]);
 
   const pick = (v: string) => {
+    if (options.find((o) => o.value === v)?.disabled) return;
     onChange(v);
     setOpen(false);
     root.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
@@ -274,12 +276,14 @@ export function Select({
                       data-i={i}
                       role="option"
                       aria-selected={o.value === value}
+                      aria-disabled={o.disabled || undefined}
                       onMouseMove={() => setActive(i)}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => pick(o.value)}
                       className={cn(
                         "flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm",
-                        i === active && "bg-accent text-accent-foreground",
+                        i === active && !o.disabled && "bg-accent text-accent-foreground",
+                        o.disabled && "text-muted-foreground cursor-not-allowed opacity-60",
                       )}
                     >
                       <span

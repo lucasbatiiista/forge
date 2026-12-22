@@ -7,13 +7,14 @@ import {
   ArrowRight,
   Ban,
   Bot,
+  Bug,
   Check,
   ChevronDown,
   CircleDashed,
   CircleDot,
+  Compass,
   Copy,
   FolderCog,
-  History,
   Hourglass,
   Lightbulb,
   ListChecks,
@@ -24,7 +25,9 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Sparkles,
   Split as SplitIcon,
+  Wrench,
   X,
   Zap,
 } from "lucide-react";
@@ -43,15 +46,14 @@ import {
   PROFILES,
   type Profile,
   type Round,
-  type StageView,
   type State,
   TYPES,
   type WorkType,
 } from "../src/flow/types.ts";
 import { type ActivityEvent, describe } from "./activity";
 import { navTo, RootCrumbs, Sep } from "./crumbs";
-import { AgentPanel, LiveAgent, Paused, useLiveAgent, Working } from "./intent-agent";
-import { Answers, Deliveries, KeepAsOne, Questions, Relations, SplitEditor } from "./intent-split";
+import { AgentPanel, type Live, LiveAgent, Paused, useLiveAgent, Working } from "./intent-agent";
+import { Answers, Deliveries, KeepAsOne, Progress, Questions, Relations, SplitEditor } from "./intent-split";
 import { FolderForm } from "./project-settings";
 import { type Project, ProjectImage, useProjects } from "./projects";
 import { RichEditor } from "./rich-editor";
@@ -96,6 +98,7 @@ export function viaName(via: string): string {
     "claude-code": "Claude Code",
     opencode: "OpenCode",
     codex: "Codex",
+    "codex-mcp-client": "Codex",
     "antigravity-client": "Antigravity",
   };
   return known[via] ?? via;
@@ -127,7 +130,8 @@ export function useLive<T>(
 
 /* ---------- pieces ---------- */
 
-export function StateBadge({ intent }: { intent: IntentView }) {
+/* quiet: what asks for nothing is plain text, so that in a long list only what matters stands out */
+export function StateBadge({ intent, quiet }: { intent: IntentView; quiet?: boolean }) {
   if (intent.invalid) return <Badge variant="destructive">{t("in.invalid")}</Badge>;
   if (intent.status === "canceled") return <Badge variant="secondary">{t("in.canceled")}</Badge>;
   const { state, id, available } = intent.stage;
@@ -143,6 +147,7 @@ export function StateBadge({ intent }: { intent: IntentView }) {
       className={cn(
         "inline-flex w-fit shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap [&>svg]:size-3",
         STATE_CLS[state],
+        quiet && (state === "pending" || !available) && "border-transparent px-0 font-normal",
       )}
     >
       <Icon />
@@ -173,81 +178,151 @@ function OriginText({ intent }: { intent: IntentView }) {
   );
 }
 
-function IntentRow({
+/* a link that the app follows without a reload, and the browser opens elsewhere when asked to */
+export function RowLink({
   intent,
-  project,
-  locale,
-  under,
+  className,
+  children,
 }: {
   intent: IntentView;
-  project?: Project;
-  locale: string;
-  under?: boolean;
+  className?: string;
+  children: ReactNode;
 }) {
   const path = intentPath(intent.project, intent.ref);
   return (
-    <li>
-      <a
-        href={path}
-        onClick={(e) => {
-          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-          e.preventDefault();
-          navTo(path);
-        }}
+    <a
+      href={path}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        navTo(path);
+      }}
+      className={cn(
+        "group/row hover:bg-muted/50 focus-visible:ring-ring/40 flex min-w-0 cursor-pointer items-center outline-none transition-colors focus-visible:ring-3 focus-visible:ring-inset",
+        className,
+      )}
+    >
+      {children}
+    </a>
+  );
+}
+
+export function RowTitle({ intent, className }: { intent: IntentView; className?: string }) {
+  return (
+    <span className="flex min-w-0 items-baseline gap-2">
+      <span className="text-muted-foreground shrink-0 font-mono text-xs tabular-nums">{intent.id}</span>
+      <span
+        title={intent.title}
         className={cn(
-          "group hover:bg-muted/50 flex cursor-pointer items-center gap-4 px-4 py-3 transition-colors",
-          under && "pl-10",
+          "group-hover/row:text-primary truncate text-sm transition-colors",
+          className,
+          intent.status === "canceled" && "text-muted-foreground line-through",
         )}
       >
-        {project && !under && <ProjectImage p={project} className="size-8 shrink-0 rounded-lg text-xs" />}
-        <span className="min-w-0 flex-1">
-          <span className="flex min-w-0 items-baseline gap-2">
-            <span className="text-muted-foreground shrink-0 font-mono text-xs tabular-nums">{intent.id}</span>
-            <span
-              className={cn(
-                "group-hover:text-primary truncate text-sm font-medium transition-colors",
-                intent.status === "canceled" && "text-muted-foreground line-through",
+        {intent.title}
+      </span>
+    </span>
+  );
+}
+
+const CLOSED_KEY = "forge-intents-closed";
+const readClosed = (): string[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLOSED_KEY) ?? "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+};
+
+/* one intent, or a divided one with its own inside it, which can be folded away */
+function IntentCard({ intent, under, locale }: { intent: IntentView; under: IntentView[]; locale: string }) {
+  const key = `${intent.project}/${intent.ref}`;
+  const [open, setOpen] = useState(() => !readClosed().includes(key));
+  const toggle = () => {
+    const others = readClosed().filter((k) => k !== key);
+    localStorage.setItem(CLOSED_KEY, JSON.stringify(open ? [...others, key] : others));
+    setOpen(!open);
+  };
+  const parts = intent.status === "active" && intent.children ? under.filter((c) => c.status === "active") : [];
+  return (
+    <li className="bg-card overflow-hidden rounded-2xl border shadow-xs">
+      <div className="flex items-stretch">
+        <RowLink intent={intent} className="flex-1 flex-wrap gap-x-4 gap-y-2 px-4 py-3">
+          <span className="min-w-0 flex-1 basis-60">
+            <RowTitle intent={intent} className="font-semibold" />
+            <span className="text-muted-foreground mt-0.5 flex min-w-0 items-center gap-2 text-xs">
+              {intent.invalid ? (
+                <span className="text-destructive truncate">{intent.invalid}</span>
+              ) : (
+                <>
+                  <span className="shrink-0">{profileText(intent)}</span>
+                  <span aria-hidden>·</span>
+                  <OriginText intent={intent} />
+                  <span aria-hidden>·</span>
+                  <span className="shrink-0">{ago(intent.last.at, locale)}</span>
+                </>
               )}
-            >
-              {intent.title}
             </span>
           </span>
-          <span className="text-muted-foreground mt-0.5 flex min-w-0 items-center gap-2 text-xs">
-            {project && <span className="truncate">{project.name}</span>}
-            {project && <span aria-hidden>·</span>}
-            {intent.invalid ? (
-              <span className="text-destructive truncate">{intent.invalid}</span>
-            ) : (
-              <>
-                <span className="shrink-0">{profileText(intent)}</span>
-                <span aria-hidden>·</span>
-                <OriginText intent={intent} />
-                <span aria-hidden>·</span>
-                <span className="shrink-0">{ago(intent.last.at, locale)}</span>
-              </>
-            )}
-          </span>
-        </span>
-        <StateBadge intent={intent} />
-      </a>
+          {parts.length > 0 && !intent.invalid ? <Progress of={parts} /> : <StateBadge intent={intent} />}
+        </RowLink>
+        {under.length > 0 && (
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={open}
+            aria-label={t(open ? "in.fold" : "in.unfold", { id: intent.id })}
+            title={t(open ? "in.fold" : "in.unfold", { id: intent.id })}
+            className="text-muted-foreground hover:text-foreground hover:bg-muted/50 focus-visible:ring-ring/40 grid w-11 shrink-0 cursor-pointer place-items-center border-l outline-none transition-colors focus-visible:ring-3 focus-visible:ring-inset"
+          >
+            <ChevronDown className={cn("size-4 transition-transform", !open && "-rotate-90")} />
+          </button>
+        )}
+      </div>
+      {open && under.length > 0 && (
+        <ul className="bg-background/40 border-t py-1.5">
+          {under.map((c, n) => (
+            <li key={c.ref} className="relative">
+              {/* the guide that ties each one to the intent it is part of */}
+              <span
+                aria-hidden
+                className={cn(
+                  "bg-border absolute left-6 w-px",
+                  n === 0 ? "-top-1.5" : "top-0",
+                  n === under.length - 1 ? "bottom-1/2" : "bottom-0",
+                )}
+              />
+              <span aria-hidden className="bg-border absolute top-1/2 left-6 h-px w-3" />
+              <RowLink intent={c} className="flex-wrap gap-x-3 gap-y-1 py-2 pr-4 pl-12">
+                <span className="min-w-0 flex-1 basis-72">
+                  <RowTitle intent={c} />
+                </span>
+                {c.profile && !c.invalid && (
+                  <span className="text-muted-foreground hidden shrink-0 text-xs sm:inline">{profileText(c)}</span>
+                )}
+                <StateBadge intent={c} quiet />
+              </RowLink>
+            </li>
+          ))}
+        </ul>
+      )}
     </li>
   );
 }
 
-/* the deliveries of a divided intent right under it, which goes where its most urgent one would */
-function nested(list: IntentView[]): { intent: IntentView; under: boolean }[] {
-  const key = (i: { project: string }, ref: string) => `${i.project}/${ref}`;
-  const here = new Set(list.map((i) => key(i, i.ref)));
-  const under = (i: IntentView) => !!i.parent && here.has(key(i, i.parent.ref));
-  const seen = new Set<string>();
+/* each intent with the ones it was divided into; the group goes where its most urgent one would */
+function grouped(list: IntentView[]): { intent: IntentView; under: IntentView[] }[] {
+  const parentOf = (i: IntentView) => i.parent && list.find((p) => p.project === i.project && p.ref === i.parent?.ref);
+  const seen = new Set<IntentView>();
   return list.flatMap((i) => {
-    const top = under(i) ? list.find((p) => p.project === i.project && p.ref === i.parent!.ref)! : i;
-    if (seen.has(key(top, top.ref))) return [];
-    seen.add(key(top, top.ref));
-    const children = list
+    const top = parentOf(i) ?? i;
+    if (seen.has(top)) return [];
+    seen.add(top);
+    const under = list
       .filter((c) => c.project === top.project && c.parent?.ref === top.ref)
       .sort((a, b) => a.phase - b.phase || (a.order ?? 1e9) - (b.order ?? 1e9));
-    return [{ intent: top, under: false }, ...children.map((c) => ({ intent: c, under: true }))];
+    return [{ intent: top, under }];
   });
 }
 
@@ -265,6 +340,7 @@ function IntentList({
   const [canceled, setCanceled] = useState(false);
   const gone = list.filter((i) => i.status === "canceled").length;
   const shown = list.filter((i) => canceled || i.status === "active");
+  const projects = [...new Set(shown.map((i) => i.project))];
   return (
     <div className="space-y-4">
       <div className="flex min-h-8 flex-wrap items-center gap-3">
@@ -283,17 +359,27 @@ function IntentList({
         </div>
       </div>
       {shown.length ? (
-        <ul className="bg-card divide-y overflow-hidden rounded-2xl border shadow-xs">
-          {nested(shown).map(({ intent: i, under }) => (
-            <IntentRow
-              key={`${i.project}/${i.ref}`}
-              under={under}
-              intent={i}
-              project={projectOf?.(i.project)}
-              locale={locale}
-            />
-          ))}
-        </ul>
+        <div className="space-y-8">
+          {projects.map((id) => {
+            const project = projectOf?.(id);
+            const groups = grouped(shown.filter((i) => i.project === id));
+            return (
+              <section key={id} className="space-y-3">
+                {project && (
+                  <h2 className="flex min-w-0 items-center gap-2.5 text-sm font-semibold">
+                    <ProjectImage p={project} className="size-6 shrink-0 rounded-md text-[10px]" />
+                    <span className="truncate">{project.name}</span>
+                  </h2>
+                )}
+                <ul className="space-y-2.5">
+                  {groups.map(({ intent: i, under }) => (
+                    <IntentCard key={`${i.project}/${i.ref}`} intent={i} under={under} locale={locale} />
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
       ) : (
         <div className="text-muted-foreground flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-14 text-center text-sm [&>svg]:size-6">
           <Zap />
@@ -396,35 +482,22 @@ export function IntentPage({
           <span className="text-foreground truncate">{intent.title}</span>
         </nav>
 
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_25rem]">
-          <div className="min-w-0 space-y-6">
-            <header className="space-y-3">
-              <h1 className="text-2xl leading-snug font-bold tracking-tight text-balance">
-                <span className="text-muted-foreground mr-2 font-mono text-lg font-medium tabular-nums">
-                  {intent.id}
-                </span>
-                {intent.title}
-              </h1>
-              <div className="flex min-h-8 flex-wrap items-center gap-2">
-                <StateBadge intent={intent} />
-                {!intent.invalid && (
-                  <>
-                    <Badge variant="outline">{profileText(intent)}</Badge>
-                    {intent.type && <Badge variant="outline">{intent.type}</Badge>}
-                    <span className="text-muted-foreground text-xs">
-                      {t("in.lastActivity", {
-                        when: ago(intent.last.at, locale),
-                        via: viaName(intent.last.via),
-                        machine: intent.last.machine,
-                      })}
-                    </span>
-                    <span className="ml-auto">
-                      <CancelOrReopen intent={intent} onChanged={load} />
-                    </span>
-                  </>
-                )}
-              </div>
-            </header>
+        <header className="space-y-6">
+          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+            <h1 className="min-w-0 flex-1 basis-72 text-2xl leading-snug font-bold tracking-tight text-balance">
+              <span className="text-muted-foreground mr-2 font-mono text-lg font-medium tabular-nums">{intent.id}</span>
+              {intent.title}
+            </h1>
+            <div className="flex min-h-9 items-center gap-2">
+              {(intent.invalid || intent.status === "canceled") && <StateBadge intent={intent} />}
+              {!intent.invalid && <CancelOrReopen intent={intent} onChanged={load} />}
+            </div>
+          </div>
+          {!intent.invalid && !intent.children && <Stages intent={intent} />}
+        </header>
+
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
+          <div className="min-w-0 space-y-8">
             {intent.invalid ? (
               <div className="border-destructive/40 bg-destructive/5 text-destructive rounded-xl border px-4 py-3 text-sm">
                 {t("in.invalidWhy", { reason: intent.invalid })}
@@ -433,20 +506,19 @@ export function IntentPage({
               <>
                 <NextAction key={intent.ref} intent={intent} rounds={data.rounds} locale={locale} onChanged={load} />
                 {intent.children && <Deliveries intent={intent} all={data.children} locale={locale} />}
-                <Relations key={`relations-${intent.ref}`} intent={intent} tick={tick} onChanged={load} />
                 <OriginCard intent={intent} issue={data.issue} locale={locale} />
                 <Answers rounds={data.rounds} />
               </>
             )}
-            <Block title={t("in.history")} icon={<History />}>
+            <Block title={t("in.history")}>
               <HistoryList events={data.history} locale={locale} />
             </Block>
           </div>
           {!intent.invalid && (
-            <div className="space-y-6 lg:sticky lg:top-6">
+            <aside className="min-w-0 space-y-4 lg:sticky lg:top-6">
               <AgentPanel intent={intent} />
-              <Stages intent={intent} locale={locale} />
-            </div>
+              <Details intent={intent} tick={tick} locale={locale} onChanged={load} />
+            </aside>
           )}
         </div>
       </div>
@@ -454,14 +526,64 @@ export function IntentPage({
   );
 }
 
-export function Block({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
+/* the surface of everything on an intent's page */
+export const PANEL = "bg-card rounded-xl border shadow-xs";
+
+export function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-2.5">
-      <h2 className="text-muted-foreground flex items-center gap-2 text-xs font-semibold tracking-wide uppercase [&>svg]:size-3.5">
-        {icon}
-        {title}
-      </h2>
+    <section className="space-y-3">
+      <h2 className="text-sm font-semibold">{title}</h2>
       {children}
+    </section>
+  );
+}
+
+/* a property of the intent: its name, and its value beside it */
+export function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+    </div>
+  );
+}
+
+/* what the intent is, beside what is being done with it */
+function Details({
+  intent,
+  tick,
+  locale,
+  onChanged,
+}: {
+  intent: IntentView;
+  tick: unknown;
+  locale: string;
+  onChanged: () => Promise<void>;
+}) {
+  return (
+    <section aria-label={t("in.details")} className={cn(PANEL, "p-5 text-sm")}>
+      <h2 className="mb-4 font-semibold">{t("in.details")}</h2>
+      <dl className="space-y-3">
+        <Row label={t("in.row.type")}>
+          {intent.profile || intent.stages.some((s) => s.id === "split") ? (
+            profileText(intent)
+          ) : (
+            <span className="text-muted-foreground">{t("in.row.noType")}</span>
+          )}
+        </Row>
+        {intent.type && (
+          <Row label={t("in.row.label")}>
+            <span className="font-mono text-xs">{intent.type}</span>
+          </Row>
+        )}
+        <Relations key={`relations-${intent.ref}`} intent={intent} tick={tick} onChanged={onChanged} />
+        <Row label={t("in.row.last")}>
+          {ago(intent.last.at, locale)}
+          <span className="text-muted-foreground block text-xs">
+            {viaName(intent.last.via)} · {intent.last.machine}
+          </span>
+        </Row>
+      </dl>
     </section>
   );
 }
@@ -469,12 +591,11 @@ export function Block({ title, icon, children }: { title: string; icon: ReactNod
 /* where it came from: the task (while it exists) or the idea as it was written */
 function OriginCard({ intent, issue, locale }: { intent: IntentView; issue: string | null; locale: string }) {
   const o = intent.origin;
-  const Icon = ORIGIN_ICON[o.kind];
   const board = useLive<Board>(o.kind === "task" ? `/api/projects/${intent.project}/tasks` : null, intent.ref).data;
   const task = o.kind === "task" ? board?.tasks.find((x) => x.id === o.task) : undefined;
   return (
-    <Block title={t("in.startedFrom")} icon={<Icon />}>
-      <div className="bg-card rounded-xl border px-4 py-3.5 text-sm shadow-xs">
+    <Block title={t("in.startedFrom")}>
+      <div className={cn(PANEL, "p-5 text-sm")}>
         {o.kind === "task" ? (
           <>
             {task ? (
@@ -543,15 +664,18 @@ function IssueText({ text }: { text: string }) {
 function HistoryList({ events, locale }: { events: ActivityEvent[]; locale: string }) {
   if (!events.length) return <p className="text-muted-foreground text-sm">{t("in.noHistory")}</p>;
   return (
-    <ol className="space-y-3">
-      {events.map((e) => {
-        const d = describe(e, { plain: true });
+    <ol className={cn(PANEL, "p-5")}>
+      {events.map((e, i) => {
+        const d = describe(e, { plain: true, own: true });
         return (
-          <li key={`${e.at}${e.kind}`} className="flex items-start gap-3">
+          <li key={`${e.at}${e.kind}`} className="relative flex items-start gap-3 pb-5 last:pb-0">
+            {i < events.length - 1 && (
+              <span aria-hidden className="bg-border absolute top-7 bottom-1 left-3 w-px -translate-x-1/2" />
+            )}
             <span className="bg-card text-muted-foreground grid size-6 shrink-0 place-items-center rounded-full border [&>svg]:size-3">
               {d.icon}
             </span>
-            <span className="min-w-0 flex-1 text-sm">
+            <span className="min-w-0 flex-1 pt-0.5 text-sm">
               {d.text}
               <span className="text-muted-foreground block text-xs">
                 {ago(e.at, locale)} · {e.ref?.via ? `${viaName(e.ref.via)} · ` : ""}
@@ -565,62 +689,70 @@ function HistoryList({ events, locale }: { events: ActivityEvent[]; locale: stri
   );
 }
 
-function Stages({ intent, locale }: { intent: IntentView; locale: string }) {
+/* where the intent is, in its header and only there: the first stage starts where the title does, the last one ends
+   where the page does, and only the current one says its state */
+function Stages({ intent }: { intent: IntentView }) {
+  const { stage, stages } = intent;
+  const few = stages.length < 4;
   return (
-    <aside className="bg-card rounded-2xl border p-5 shadow-xs">
-      <h2 className="text-muted-foreground mb-4 text-xs font-semibold tracking-wide uppercase">{t("in.stages")}</h2>
-      <ol>
-        {intent.stages.map((s, i) => (
-          <StageItem
-            key={s.id}
-            stage={s}
-            current={intent.status === "active" && s.id === intent.stage.id}
-            last={i === intent.stages.length - 1}
-            locale={locale}
-          />
-        ))}
+    <div className="@container">
+      <ol aria-label={t("in.stages")} className={cn("flex", few && "max-w-md")}>
+        {stages.map((s, i) => {
+          const Icon = STATE_ICON[s.state];
+          const last = i === stages.length - 1;
+          const current = intent.status === "active" && s.id === stage.id;
+          const state = t(s.available ? `in.state.${s.state}` : "in.notAvailable");
+          return (
+            <li
+              key={s.id}
+              aria-current={current ? "step" : undefined}
+              title={`${t(`in.stage.${s.id}`)}: ${state}`}
+              className={cn("min-w-0", last ? "flex-none" : "flex-1")}
+            >
+              <span className="flex items-center">
+                <span
+                  className={cn(
+                    "bg-card grid size-7 shrink-0 place-items-center rounded-full border [&>svg]:size-3.5",
+                    STATE_CLS[s.state],
+                    !s.available && "border-dashed",
+                    !s.available && !current && "opacity-60",
+                    current && s.state === "pending" && "border-primary text-primary",
+                  )}
+                >
+                  <Icon />
+                </span>
+                {!last && (
+                  <span
+                    aria-hidden
+                    className={cn("mx-2.5 h-px flex-1", s.state === "done" ? "bg-success/50" : "bg-border")}
+                  />
+                )}
+              </span>
+              <span
+                className={cn(
+                  "mt-2 block text-xs whitespace-nowrap @2xl:text-sm",
+                  current ? "font-semibold" : "font-medium",
+                  !current && s.state !== "done" && "text-muted-foreground",
+                  /* no room for every name: the others keep theirs for the pointer and the screen reader */
+                  !current && !few && "@max-[30rem]:sr-only",
+                )}
+              >
+                {t(`in.stage.${s.id}`)}
+              </span>
+              <span
+                className={cn(
+                  "block text-xs whitespace-nowrap",
+                  s.available && s.state === "waiting" ? "text-warning" : "text-muted-foreground",
+                  !current && "sr-only",
+                )}
+              >
+                {state}
+              </span>
+            </li>
+          );
+        })}
       </ol>
-    </aside>
-  );
-}
-
-function StageItem({
-  stage,
-  current,
-  last,
-  locale,
-}: {
-  stage: StageView;
-  current: boolean;
-  last: boolean;
-  locale: string;
-}) {
-  const Icon = STATE_ICON[stage.state];
-  return (
-    <li className="relative flex gap-3 pb-5 last:pb-0" aria-current={current ? "step" : undefined}>
-      {!last && <span className="bg-border absolute top-7 bottom-1 left-3 w-px -translate-x-1/2" aria-hidden />}
-      <span
-        className={cn(
-          "bg-card grid size-6 shrink-0 place-items-center rounded-full border [&>svg]:size-3.5",
-          STATE_CLS[stage.state],
-          !stage.available && "border-dashed opacity-60",
-          current && stage.available && stage.state === "pending" && "border-primary text-primary",
-        )}
-      >
-        <Icon />
-      </span>
-      <div className={cn("min-w-0 pt-0.5", !stage.available && "opacity-60")}>
-        <div className={cn("text-sm", current ? "font-semibold" : "font-medium")}>{t(`in.stage.${stage.id}`)}</div>
-        <div className="text-muted-foreground text-xs">
-          {!stage.available
-            ? t("in.notAvailable")
-            : `${t(`in.state.${stage.state}`)}${stage.state === "done" && stage.at ? ` · ${ago(stage.at, locale)}` : ""}`}
-        </div>
-        {current && stage.available && (
-          <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">{t(`in.about.${stage.id}`)}</p>
-        )}
-      </div>
-    </li>
+    </div>
   );
 }
 
@@ -667,6 +799,7 @@ function CancelOrReopen({ intent, onChanged }: { intent: IntentView; onChanged: 
     <Button
       size="sm"
       variant={armed ? "destructive" : "ghost"}
+      className={cn(!armed && "text-muted-foreground -mr-2.5")}
       disabled={busy}
       onClick={() => (armed ? run("cancel") : setArmed(true))}
     >
@@ -678,12 +811,21 @@ function CancelOrReopen({ intent, onChanged }: { intent: IntentView; onChanged: 
 
 /* ---------- the agent ---------- */
 
-type Agent = { id: string; name: string; registered: boolean | null; inside: boolean };
-/* an agent that runs inside the page is also offered in a terminal, as a choice of its own */
+type Agent = { id: string; name: string; registered: boolean | null; inside: boolean; installed: boolean };
+/* how the choice of an intent says that the agent works in a terminal, and not in the page */
 export const TERMINAL = ":terminal";
+/* the ones not installed here stay in view, in gray */
+export const agentOptions = (known: Agent[]) =>
+  known.map((a) => ({
+    value: a.id,
+    label: a.name,
+    disabled: !a.installed,
+    hint: a.installed ? undefined : t("ag.notInstalled"),
+  }));
 type Opened = { opened: boolean; command: string; agent: string };
 
-export function useAgents(project: string | null) {
+/* with `live`, the agent of that intent: choosing one is kept in it */
+export function useAgents(project: string | null, live?: Live | null) {
   /* installing an agent or its server changes nothing in the Forge home: look again when the user comes back */
   const [focus, setFocus] = useState(0);
   useEffect(() => {
@@ -696,22 +838,29 @@ export function useAgents(project: string | null) {
     focus,
   );
   const [picked, setPicked] = useState<string | null>(null);
-  const found = data?.agents ?? [];
-  const agents = found.flatMap((a) =>
-    a.inside
-      ? [a, { ...a, id: `${a.id}${TERMINAL}`, name: t("ag.inTerminal", { agent: a.name }), inside: false }]
-      : [a],
-  );
+  const known = data?.agents ?? [];
+  const agents = known.filter((a) => a.installed);
   /* the last one used here, or the only one; with several and no history the user says which */
-  const id = picked ?? data?.last ?? (found.length === 1 ? found[0]!.id : "");
-  return { agents, agent: agents.find((a) => a.id === id) ?? null, pick: setPicked, loaded: data !== undefined };
+  const chosen = live?.view.chosen?.replace(TERMINAL, "");
+  const id =
+    picked ??
+    (agents.some((a) => a.id === chosen) ? chosen : null) ??
+    data?.last ??
+    (agents.length === 1 ? agents[0]!.id : "");
+  return {
+    known,
+    agents,
+    agent: agents.find((a) => a.id === id) ?? null,
+    pick: live ? live.choose : setPicked,
+    loaded: data !== undefined,
+  };
 }
 
 /* whether it can work with what is installed: inside the page, Forge gives it the server itself */
 const usableAgent = (a: Agent) => a.inside || a.registered !== false;
 
 export const openOn = (i: IntentView, agent: string): Promise<Opened> =>
-  api(`/api/projects/${i.project}/intents/${i.ref}/open`, "POST", { agent: agent.replace(TERMINAL, "") });
+  api(`/api/projects/${i.project}/intents/${i.ref}/open`, "POST", { agent });
 
 /* what the last "open" answered, kept for the intent's page the user lands on after creating one */
 let lastOpened: { of: string; answer: Opened; at: number } | null = null;
@@ -753,7 +902,7 @@ function NoServer({ agent }: { agent: Agent }) {
    the agent answers: a terminal that opened does not mean the agent started. */
 export function OpenAgent({ intent, label, quiet }: { intent: IntentView; label: string; quiet?: boolean }) {
   const live = useLiveAgent();
-  const { agents, agent, pick, loaded } = useAgents(intent.project);
+  const { known, agents, agent, pick, loaded } = useAgents(intent.project, live);
   const [folder, readFolder] = useFolder(intent.project);
   const [busy, setBusy] = useState(false);
   const [opened, setOpened] = useState<{ answer: Opened; at: number } | null>(() =>
@@ -796,7 +945,7 @@ export function OpenAgent({ intent, label, quiet }: { intent: IntentView; label:
           value={agent?.id ?? ""}
           onChange={pick}
           ariaLabel={t("in.pickAgent")}
-          options={agents.map((a) => ({ value: a.id, label: a.name }))}
+          options={agentOptions(known)}
           trigger={<ChevronDown className="size-4" />}
           triggerClassName={cn(
             "grid h-9 w-9 place-items-center rounded-r-md",
@@ -848,17 +997,20 @@ function NextAction({
   if (intent.status === "canceled" || intent.children) return null;
   if (!stage.available)
     return (
-      <Card>
-        <p className="text-sm font-medium">{t("in.upToHere")}</p>
-        <p className="text-muted-foreground text-sm">
-          {t(
-            intent.profile && intent.profile !== "feature" && stage.id === "interview"
-              ? "in.profileLater"
-              : "in.stageLater",
-            { profile: profileText(intent), stage: t(`in.stage.${stage.id}`) },
-          )}
-        </p>
-      </Card>
+      <div className="flex gap-3 rounded-xl border border-dashed px-5 py-4">
+        <Check className="text-success mt-0.5 size-4 shrink-0" />
+        <div className="space-y-1">
+          <p className="text-sm font-medium">{t("in.upToHere")}</p>
+          <p className="text-muted-foreground text-sm">
+            {t(
+              intent.profile && intent.profile !== "feature" && stage.id === "interview"
+                ? "in.profileLater"
+                : "in.stageLater",
+              { profile: profileText(intent), stage: t(`in.stage.${stage.id}`) },
+            )}
+          </p>
+        </div>
+      </div>
     );
   if (live?.running && !stage.waitingFor) return <Working live={live} />;
   if (stage.waitingFor === "answers")
@@ -868,7 +1020,13 @@ function NextAction({
   if (stage.id === "triage" && (stage.state === "waiting" || stage.state === "pending") && intent.proposal)
     return <Triage key={intent.proposal.at} intent={intent} onChanged={onChanged} />;
   if (live && stage.state === "running" && live.view.state !== "none" && !live.view.busyElsewhere)
-    return <Paused live={live} />;
+    return (
+      <Paused live={live}>
+        {live.view.chosen?.replace(TERMINAL, "") !== live.view.agent && (
+          <OpenAgent intent={intent} label={t("ag.goOn")} />
+        )}
+      </Paused>
+    );
   if (stage.state === "running" && !isStalled(intent, now))
     return (
       <Card>
@@ -904,13 +1062,99 @@ function NextAction({
 export function Card({ tone, children }: { tone?: "warning"; children: ReactNode }) {
   return (
     <section
-      className={cn(
-        "space-y-3 rounded-2xl border p-5 shadow-xs",
-        tone === "warning" ? "border-warning/40 bg-warning/10" : "bg-card",
-      )}
+      className={cn(PANEL, "flex flex-col gap-4 p-5 [&>button]:self-start", tone === "warning" && "border-warning/50")}
     >
       {children}
     </section>
+  );
+}
+
+function typeFor(profile: Profile, p: { profile: Profile; type: WorkType }): WorkType {
+  if (profile === p.profile) return p.type;
+  if (profile === "bugfix") return "fix";
+  if (profile === "refactor") return "refactor";
+  return p.type === "fix" || p.type === "refactor" ? "feat" : p.type;
+}
+
+const PROFILE_ICON: Record<Profile, LucideIcon> = {
+  bugfix: Bug,
+  express: Zap,
+  refactor: Wrench,
+  feature: Sparkles,
+  exploration: Compass,
+};
+
+/* the chosen type, and the others behind "Change". Once open it stays open, so the arrow keys can go through them. */
+function ProfilePicker({
+  value,
+  suggested,
+  onChange,
+}: {
+  value: Profile;
+  suggested: Profile;
+  onChange: (p: Profile) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <fieldset>
+      <legend className="sr-only">{t("in.profileLabel")}</legend>
+      <div className="space-y-2">
+        {PROFILES.filter((x) => open || x === value).map((x) => {
+          const Icon = PROFILE_ICON[x];
+          const on = x === value;
+          return (
+            <div
+              key={x}
+              className={cn(
+                "has-focus-visible:ring-ring/40 flex items-center gap-3 rounded-xl border p-3 has-focus-visible:ring-3",
+                on ? "border-primary/50 bg-primary/5" : "hover:bg-accent/50",
+              )}
+            >
+              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                <input
+                  type="radio"
+                  name="intent-type"
+                  value={x}
+                  checked={on}
+                  onChange={() => onChange(x)}
+                  className="sr-only"
+                />
+                <span
+                  className={cn(
+                    "grid size-9 shrink-0 place-items-center rounded-lg [&>svg]:size-4",
+                    on ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  <Icon aria-hidden />
+                </span>
+                <span className="min-w-0">
+                  <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                    {t(`in.profile.${x}`)}
+                    {x === suggested && (
+                      <span className="text-muted-foreground text-xs font-normal">{t("in.isSuggested")}</span>
+                    )}
+                  </span>
+                  <span className="text-muted-foreground block text-xs leading-relaxed">
+                    {t(`in.profileHelp.${x}`)}
+                  </span>
+                </span>
+              </label>
+              {!open && (
+                <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
+                  {t("in.change")}
+                </Button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {/* Feature's stages are the ones at the top of the page */}
+      {value !== "feature" && (
+        <p className="mt-2 text-xs leading-relaxed">
+          <span className="text-muted-foreground">{t("in.profilePath")}</span> {t(`in.profilePath.${value}`)}
+        </p>
+      )}
+    </fieldset>
   );
 }
 
@@ -919,7 +1163,9 @@ function Triage({ intent, onChanged }: { intent: IntentView; onChanged: () => Pr
   const p = intent.proposal!;
   const [title, setTitle] = useState(p.title);
   const [profile, setProfile] = useState<Profile>(p.profile);
-  const [type, setType] = useState<WorkType>(p.type);
+  /* out of sight, the type follows the profile until the user picks one */
+  const [picked, setPicked] = useState<WorkType | null>(null);
+  const type = picked ?? typeFor(profile, p);
   const [busy, setBusy] = useState(false);
   const large = !!p.large && !intent.parent;
   const divide = async () => {
@@ -928,6 +1174,7 @@ function Triage({ intent, onChanged }: { intent: IntentView; onChanged: () => Pr
       await api(`/api/projects/${intent.project}/intents/${intent.ref}/decisions`, "POST", {
         what: "triage",
         verdict: "split",
+        title: title.trim() || undefined,
       });
       toast.success(t("sp.dividedToast"));
       await onChanged();
@@ -947,85 +1194,80 @@ function Triage({ intent, onChanged }: { intent: IntentView; onChanged: () => Pr
         title: title.trim(),
       });
       await onChanged();
-      toast.success(t("in.confirmedToast", { profile: t(`in.profile.${profile}`), type }));
+      toast.success(t("in.confirmedToast", { profile: t(`in.profile.${profile}`) }));
     } catch (e) {
       toast.error((e as Error).message);
       setBusy(false);
     }
   };
   const label = "mb-1.5 block text-sm font-medium";
+  const next = profile === "feature" ? intent.stages.find((s) => s.id === "interview") : undefined;
   return (
     <Card tone={intent.needsYou ? "warning" : undefined}>
-      <div>
-        <h2 className="text-sm font-semibold">{t(large ? "sp.large" : "in.confirmProfile")}</h2>
-        <p className="first-letter:uppercase text-muted-foreground mt-1 text-sm leading-relaxed">
-          {t("in.suggested", { agent: viaName(p.via) })} {p.reason}
-        </p>
-      </div>
-      {large && (
-        <div className="space-y-2 border-b pb-4">
-          <Button onClick={divide} disabled={busy}>
-            <SplitIcon />
-            {t("sp.divide")}
-          </Button>
-          <p className="text-muted-foreground text-xs">{t("sp.divideHint")}</p>
-          <p className="pt-2 text-sm font-medium">{t("sp.orOne")}</p>
-        </div>
-      )}
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">
+      <div className="flex flex-col gap-5">
         <div>
-          <span className={label}>{t("in.profileLabel")}</span>
-          <Select
-            value={profile}
-            onChange={(v) => setProfile(v as Profile)}
-            ariaLabel={t("in.profileLabel")}
-            menuWidth={420}
-            options={PROFILES.map((x) => ({
-              value: x,
-              label: t(`in.profile.${x}`),
-              hint: x === p.profile ? t("in.isSuggested") : undefined,
-            }))}
-          />
+          <h2 className="text-base font-semibold">{t(large ? "sp.large" : "in.confirmProfile")}</h2>
+          <p className="first-letter:uppercase text-muted-foreground mt-1 text-sm leading-relaxed">
+            {t("in.suggested", { agent: viaName(p.via) })} {p.reason}
+          </p>
         </div>
-        <div>
-          <span className={label}>{t("in.typeLabel")}</span>
-          <Select
-            value={type}
-            onChange={(v) => setType(v as WorkType)}
-            ariaLabel={t("in.typeLabel")}
-            options={TYPES.map((x) => ({ value: x, hint: x === p.type ? t("in.isSuggested") : undefined }))}
-          />
-        </div>
-      </div>
-      <p className="text-muted-foreground text-xs">
-        {t(`in.profileHelp.${profile}`)}
-        {profile !== "feature" && ` ${t("in.onlyFeature")}`}
-      </p>
-      <label className="block">
-        <span className={label}>{t("in.titleLabel")}</span>
-        <input
-          value={title}
-          maxLength={160}
-          onChange={(e) => setTitle(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && title.trim() && !busy) void confirm();
-          }}
-          className="bg-background focus-visible:ring-ring/40 focus-visible:border-ring h-10 w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-3"
-        />
-      </label>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={confirm} variant={large ? "outline" : "default"} disabled={busy || !title.trim()}>
-          <Check />
-          {t(large ? "sp.confirmOne" : "in.confirm")}
-        </Button>
-        {!large && !intent.parent && (
-          <Button onClick={divide} variant="ghost" disabled={busy} title={t("sp.divideHint")}>
-            <SplitIcon />
-            {t("sp.divide")}
-          </Button>
+        {large && (
+          <div className="space-y-2 border-b pb-4">
+            <Button onClick={divide} disabled={busy}>
+              <SplitIcon />
+              {t("sp.divide")}
+            </Button>
+            <p className="text-muted-foreground text-xs">{t("sp.divideHint")}</p>
+            <p className="pt-2 text-sm font-medium">{t("sp.orOne")}</p>
+          </div>
         )}
+        <ProfilePicker value={profile} suggested={p.profile} onChange={setProfile} />
+        <label className="block">
+          <span className={label}>{t("in.titleLabel")}</span>
+          <input
+            value={title}
+            maxLength={160}
+            onChange={(e) => setTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && title.trim() && !busy) void confirm();
+            }}
+            className="bg-background focus-visible:ring-ring/40 focus-visible:border-ring h-10 w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-3"
+          />
+        </label>
+        {/* the agent nearly always gets it right, and it changes nothing in how the work goes */}
+        <details className="group">
+          <summary className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/40 flex w-fit cursor-pointer list-none items-center gap-1.5 rounded text-xs outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
+            <ChevronDown className="size-3.5 -rotate-90 transition-transform group-open:rotate-0" />
+            {t("in.typeLabel")} · <span className="font-mono">{type}</span>
+          </summary>
+          <div className="mt-3">
+            <Select
+              value={type}
+              onChange={(v) => setPicked(v as WorkType)}
+              ariaLabel={t("in.typeLabel")}
+              className="max-w-60"
+              options={TYPES.map((x) => ({ value: x, hint: x === p.type ? t("in.isSuggested") : undefined }))}
+            />
+            <p className="text-muted-foreground mt-2 text-xs">{t("in.typeHelp")}</p>
+          </div>
+        </details>
+        <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+          <Button onClick={confirm} variant={large ? "outline" : "default"} disabled={busy || !title.trim()}>
+            {next ? <ArrowRight /> : <Check />}
+            {t(large ? (next ? "sp.oneAndGo" : "sp.confirmOne") : next ? "in.goInterview" : "in.finishTriage")}
+          </Button>
+          {!large && !intent.parent && (
+            <Button onClick={divide} variant="ghost" disabled={busy} title={t("sp.divideHint")}>
+              <SplitIcon />
+              {t("sp.divide")}
+            </Button>
+          )}
+        </div>
+        {!next?.available && (
+          <p className="text-muted-foreground text-xs">{t(next ? "in.interviewLater" : "in.onlyFeature")}</p>
+        )}
+        <InChat intent={intent} />
       </div>
-      <InChat intent={intent} />
     </Card>
   );
 }
@@ -1034,9 +1276,9 @@ function Triage({ intent, onChanged }: { intent: IntentView; onChanged: () => Pr
 export function InChat({ intent }: { intent: IntentView }) {
   const review = intent.stage.state === "pending";
   const live = useLiveAgent();
-  const { agent } = useAgents(intent.project);
-  if (!review && live && agent?.inside)
-    /* one column: the conversation is further down */
+  const { agent } = useAgents(intent.project, live);
+  if (live && agent?.inside)
+    /* the conversation is beside it, or further down in one column */
     return (
       <Button
         variant="outline"
@@ -1409,7 +1651,7 @@ function NewIntentModal({ projectId, projects, locale, onClose, parent }: NewInt
   const [busy, setBusy] = useState(false);
   const [folder, readFolder] = useFolder(project || null);
   const board = useLive<Board>(project ? `/api/projects/${project}/tasks` : null, project).data;
-  const { agents, agent, pick, loaded } = useAgents(project || null);
+  const { known, agents, agent, pick, loaded } = useAgents(project || null);
   const [only, setOnly] = useState(false);
   const askAgent = loaded && agents.length > 0;
   const ready =
@@ -1583,10 +1825,7 @@ function NewIntentModal({ projectId, projects, locale, onClose, parent }: NewInt
                     }}
                     ariaLabel={t("in.agent")}
                     placeholder={t("in.pickAgent")}
-                    options={[
-                      ...agents.map((a) => ({ value: a.id, label: a.name })),
-                      { value: ONLY_CREATE, label: t("in.dontOpen") },
-                    ]}
+                    options={[...agentOptions(known), { value: ONLY_CREATE, label: t("in.dontOpen") }]}
                   />
                   {!only && agent && !agent.inside && agent.registered !== true && (
                     <div className="mt-2">
@@ -1630,7 +1869,7 @@ export function TaskIntent({ projectId, taskId, tick }: { projectId: string; tas
   const [busy, setBusy] = useState(false);
   const mine = data?.filter((i) => i.origin.kind === "task" && i.origin.task === taskId) ?? [];
   const intent = mine.find((i) => i.status === "active");
-  const { agents, agent, loaded } = useAgents(loose ? null : projectId);
+  const { known, agents, agent, loaded } = useAgents(loose ? null : projectId);
   const start = async (id: string | null) => {
     setWaiting(null);
     setBusy(true);
@@ -1667,10 +1906,10 @@ export function TaskIntent({ projectId, taskId, tick }: { projectId: string; tas
         ariaLabel={t("in.startIntent")}
         menuWidth={300}
         options={[
-          ...agents.filter(usableAgent).map((a) => ({
-            value: a.id,
-            label: t("in.withAgent", { agent: a.name }),
-            hint: a.id === agent?.id && agents.length > 1 ? t("in.lastUsed") : undefined,
+          ...agentOptions(known.filter((a) => !a.installed || usableAgent(a))).map((a) => ({
+            ...a,
+            label: t("in.withAgent", { agent: String(a.label) }),
+            hint: a.hint ? a.hint : a.value === agent?.id && agents.length > 1 ? t("in.lastUsed") : undefined,
           })),
           { value: ONLY_CREATE, label: t("in.dontOpen") },
         ]}

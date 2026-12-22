@@ -411,6 +411,8 @@ export function pick<T extends string>(v: unknown, of: readonly T[], what: strin
 
 /* An idea is only its description: the title comes from its first sentence, without the markdown, cut at a word. */
 const AUTO_TITLE = 80;
+/* nobody chose it: it is only the beginning of the idea, until an agent writes a better one */
+const isAutoTitle = (it: IntentFile) => it.origin.kind === "idea" && it.title === titleFrom(it.origin.text);
 export function titleFrom(idea: string): string {
   const lines = idea.split("\n").map((l) =>
     l
@@ -705,9 +707,10 @@ export function proposeProfile(
   const profile = pick(input.profile, PROFILES, "profile");
   const type = pick(input.type, TYPES, "type");
   const reason = oneLine(input.reason, "the reason", REASON_MAX);
-  const title = input.title === undefined ? null : oneLine(input.title, "the title", TITLE_MAX);
+  const title = input.title === undefined ? null : oneLine(input.title, "the title", AUTO_TITLE);
   const r = change(home, project, ref, by, (it) => {
     inTriage(it);
+    if (title && isAutoTitle(it)) it.title = title;
     if (input.large === true && it.parent) throw new ProjectError("invalid", ONE_LEVEL);
     it.proposal = {
       profile,
@@ -735,7 +738,7 @@ export type DecisionInput = { what?: unknown; verdict?: unknown; profile?: unkno
 export function decide(home: string, project: string, ref: unknown, input: DecisionInput, by: Actor): IntentView {
   pick(input.what, ["triage"] as const, "what");
   if (input.verdict !== undefined) pick(input.verdict, ["approved", "split"] as const, "the verdict on the triage");
-  if (input.verdict === "split") return chooseSplit(home, project, ref, by);
+  if (input.verdict === "split") return chooseSplit(home, project, ref, input.title, by);
   const profile = pick(input.profile, PROFILES, "profile");
   const type = pick(input.type, TYPES, "type");
   const title = input.title === undefined ? null : oneLine(input.title, "the title", TITLE_MAX);
@@ -761,10 +764,13 @@ export const ONE_LEVEL =
   "this intent is already a delivery of a split one, and there is only one level; suggest adding another delivery to its parent instead";
 
 /* The dev divides the intent instead of giving it a profile (C44): the split takes the place of the other stages. */
-function chooseSplit(home: string, project: string, ref: unknown, by: Actor): IntentView {
+function chooseSplit(home: string, project: string, ref: unknown, named: unknown, by: Actor): IntentView {
+  const title = named === undefined ? null : oneLine(named, "the title", TITLE_MAX);
   const r = change(home, project, ref, by, (it) => {
     inTriage(it);
     if (it.parent) throw new ProjectError("invalid", ONE_LEVEL);
+    if (title) it.title = title;
+    else if (it.proposal && isAutoTitle(it)) it.title = it.proposal.title;
     const at = stamp(home, by);
     it.stages = { triage: { state: "done", at: at.at }, split: { state: "pending", at: at.at } };
     it.decisions.push({ what: "triage", verdict: "split", who: readUserName(home) ?? "", ...at });

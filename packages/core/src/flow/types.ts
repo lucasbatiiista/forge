@@ -182,7 +182,8 @@ export type LiveItem = {
 /* how much of the plan's windows is used, in percent */
 export type LiveUsage = { session: number | null; week: number | null };
 export type LiveView = {
-  agent: string | null;
+  agent: string | null; // whose conversation it is
+  chosen: string | null; // who goes on with the intent: an agent's id, with ":terminal" when it works there
   /* none: never ran here · interrupted: Forge restarted in the middle of a turn */
   state: "none" | "running" | "stopping" | "idle" | "stopped" | "failed" | "interrupted";
   activity: LiveItem | null;

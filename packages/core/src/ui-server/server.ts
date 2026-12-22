@@ -6,7 +6,7 @@ import { hostname } from "node:os";
 import { join, resolve } from "node:path";
 import { fail, ok } from "@forge/shared";
 import pkg from "../../package.json" with { type: "json" };
-import { installedAgents, lastAgent, openAgent } from "../flow/agents.ts";
+import { knownAgents, lastAgent, openAgent } from "../flow/agents.ts";
 import {
   type Actor,
   cancelIntent,
@@ -22,6 +22,7 @@ import {
 import { issueToShow, listIssues } from "../flow/issues.ts";
 import {
   andGoOn,
+  chooseFor,
   endLeftovers,
   liveItems,
   livePartial,
@@ -638,11 +639,17 @@ export function startUi(home: string, port: number) {
         GET: (req) =>
           projectCall(() => {
             readSettings(home, req.params.id);
-            return { agents: installedAgents(), last: lastAgent(home, req.params.id) };
+            return { agents: knownAgents(), last: lastAgent(home, req.params.id) };
           }),
       },
       /* the agent working inside the page (D211): how it is, starting it or writing to it, stopping it */
       "/api/projects/:id/intents/:intent/agent": {
+        /* the user changes the agent, which may stop the one at work */
+        PUT: async (req) => {
+          if (fromElsewhere(req) || strangeHost(req)) return onlyForge("change the agent");
+          const body = await req.json().catch(() => null);
+          return projectCall(() => chooseFor(home, req.params.id, req.params.intent, body?.agent));
+        },
         GET: (req) =>
           strangeHost(req) ? onlyForge("see it") : projectCall(() => liveView(home, req.params.id, req.params.intent)),
         POST: async (req) => {

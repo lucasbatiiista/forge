@@ -55,7 +55,7 @@ const EMBEDDED = `You run inside the Forge page of this intent, not in a termina
 type Saved = {
   agent: string;
   session: string | null;
-  state: "running" | "idle" | "stopped" | "failed";
+  state: "running" | "idle" | "stopped" | "failed" | "interrupted";
   ended: string | null;
   usage?: LiveUsage;
   apiKey?: boolean;
@@ -91,6 +91,75 @@ function readItems(home: string, project: string, ref: string): LiveItem[] {
         return []; // cut by a crash
       }
     });
+}
+
+/* ---------- which agent goes on with an intent ---------- */
+
+/* `claude-code` works inside the page, `claude-code:terminal` in a terminal; one that never runs inside has no suffix */
+export const TERMINAL = ":terminal";
+
+export function chosenFor(home: string, project: string, ref: string): string | null {
+  try {
+    return readFileSync(`${base(home, project, ref)}.agent`, "utf8").trim() || null;
+  } catch {
+    return savedRun(home, project, ref)?.agent ?? null;
+  }
+}
+export function keepChoice(home: string, project: string, ref: string, id: string) {
+  const file = `${base(home, project, ref)}.agent`;
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${id}\n`, { mode: 0o600 });
+  const key = keyOf(home, project, ref);
+  if (listeners.has(key)) tell(key, { type: "view", view: liveView(home, project, ref) });
+}
+
+/* The user changes the agent of an intent, at any point: the next one goes on from the recorded state. One that was
+   working stops. It starts nothing by itself. */
+export function chooseFor(home: string, project: string, wanted: unknown, choice: unknown): LiveView {
+  const i = getIntent(home, project, wanted);
+  openable(i);
+  const id = typeof choice === "string" ? choice.replace(TERMINAL, "") : null;
+  const agent = installedAgents().find((a) => a.id === id);
+  if (!agent) throw new ProjectError("invalid", "that agent is not installed here");
+  const inside = agent.inside && choice === agent.id;
+  const turn = turns.has(keyOf(home, project, i.ref));
+  if (turn && !(inside && savedRun(home, project, i.ref)?.agent === agent.id)) stopLive(home, project, i.ref);
+  keepChoice(home, project, i.ref, String(choice));
+  if (inside && !turn) {
+    /* what a terminal did until now is known: from here on it is this one's turn */
+    const s = savedRun(home, project, i.ref);
+    endLeftover(s);
+    save(home, project, i.ref, {
+      ...(s ?? { ended: null }),
+      agent: agent.id,
+      session: s?.agent === agent.id ? s.session : null,
+      state: !s ? "idle" : s.state === "running" ? "interrupted" : s.state,
+      seen: agentActs(home, i).map((a) => a.key),
+    });
+  }
+  const view = liveView(home, project, i.ref);
+  tell(keyOf(home, project, i.ref), { type: "view", view });
+  return view;
+}
+
+const TALK_ITEMS = 20;
+const TALK_CHARS = 8_000;
+/* the end of the conversation in the page, for an agent that was not in it */
+export function talkBefore(home: string, i: IntentView, via: string): { who: string; text: string }[] {
+  const s = savedRun(home, i.project, i.ref);
+  if (!s || s.agent === via) return [];
+  const all = readItems(home, i.project, i.ref)
+    .filter((x) => x.kind === "user" || x.kind === "text")
+    .slice(-TALK_ITEMS)
+    .map((x) => ({ who: x.kind === "user" ? "user" : s.agent, text: x.text }));
+  const talk: typeof all = [];
+  let size = 0;
+  for (const x of all.reverse()) {
+    size += x.text.length;
+    if (size > TALK_CHARS) break;
+    talk.unshift(x);
+  }
+  return talk;
 }
 
 /* the session a terminal can go on with, while the agent still has it */
@@ -193,6 +262,7 @@ export function liveView(home: string, project: string, wanted: unknown): LiveVi
   const s = savedRun(home, project, i.ref);
   return {
     agent: s?.agent ?? null,
+    chosen: chosenFor(home, project, i.ref),
     /* it says running and nothing runs: Forge restarted in the middle */
     state: turn
       ? turn.stopping
@@ -201,7 +271,9 @@ export function liveView(home: string, project: string, wanted: unknown): LiveVi
       : s
         ? s.state === "running"
           ? "interrupted"
-          : s.state
+          : s.state === "idle" && !s.ended
+            ? "none" // chosen, and not started yet
+            : s.state
         : "none",
     activity: turn?.activity ?? null,
     queued: turn?.queue ?? [],
@@ -260,7 +332,7 @@ function begin(home: string, i: IntentView, agent: string, text: string | null, 
   const key = keyOf(home, project, ref);
   const before = savedRun(home, project, ref);
   const session = !fresh && before?.agent === agent ? before.session : null;
-  const step = `Call next_step for intent ${ref} of project ${project} and go on.`;
+  const step = `Call next_step for intent ${ref} of project ${project} and go on. Another agent may have worked on it since: trust what it returns over what you remember.`;
   const message = session
     ? (text ?? (byUser ? step : `The user decided or answered in the Forge page. ${step}`))
     : `${messageFor(i)}${text ? `\n\nThe user also wrote:\n${text}` : ""}`;
@@ -409,6 +481,8 @@ function begin(home: string, i: IntentView, agent: string, text: string | null, 
 const toDo = (i: IntentView) =>
   i.status === "active" && i.stage.available && (i.stage.state === "pending" || i.stage.state === "running");
 
+const insideOf = (chosen: string | null) => installedAgents().find((a) => a.inside && a.id === chosen)?.id;
+
 /* the last one used on the project when it runs here, else the first that does */
 function insideAgent(home: string, project: string): string | undefined {
   const here = installedAgents().filter((a) => a.inside);
@@ -435,7 +509,10 @@ export function startLive(home: string, project: string, wanted: unknown, input:
   const agent = chooseAgent(
     home,
     project,
-    input.agent ?? savedRun(home, project, i.ref)?.agent ?? insideAgent(home, project),
+    input.agent ??
+      insideOf(chosenFor(home, project, i.ref)) ??
+      savedRun(home, project, i.ref)?.agent ??
+      insideAgent(home, project),
     false,
   );
   if (!agent.inside)
@@ -446,6 +523,7 @@ export function startLive(home: string, project: string, wanted: unknown, input:
     throw new ProjectError("invalid", `${MAX_TURNS} agents are already working; wait for one or stop it`);
   folderOf(home, project);
   rememberAgent(home, project, agent.id);
+  keepChoice(home, project, i.ref, agent.id);
   begin(home, i, agent.id, text, true);
   return liveView(home, project, i.ref);
 }
@@ -479,7 +557,7 @@ export function stopLive(home: string, project: string, wanted: unknown): LiveVi
 export function andGoOn(home: string, project: string, wanted: unknown, act: () => IntentView): IntentView {
   const before = getIntent(home, project, wanted);
   const s = savedRun(home, project, before.ref);
-  const ours = !!s && !elsewhere(home, before);
+  const ours = !!s && chosenFor(home, project, before.ref) === s.agent && !elsewhere(home, before);
   const after = act();
   const turn = turns.get(keyOf(home, project, before.ref));
   if (turn) turn.again = !turn.stopping;

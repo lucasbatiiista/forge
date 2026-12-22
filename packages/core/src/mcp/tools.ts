@@ -954,7 +954,9 @@ export const TOOLS: Tool[] = [
         project: intentProjectArg,
         profile: s("Workflow profile", { enum: [...PROFILES] }),
         type: s("Kind of change", { enum: [...TYPES] }),
-        title: s("Short title, one line: the result for the user, in their language"),
+        title: s(
+          "3 to 8 words, up to 60 characters, in the user's language: what will exist when it is done, not their sentence",
+        ),
         reason: s("Why, in one or two sentences on one line, in the user's language"),
         large: {
           type: "boolean",

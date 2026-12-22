@@ -34,6 +34,7 @@ Known work not done yet. Add items here instead of doing them on the side; remov
 
 ## Features
 
+- Changing the agent: Codex is offered when installed but has not run; Antigravity took over only in tests and through the MCP server by hand, not in its own terminal.
 - The agent inside the page: permission buttons, for the stages that change files (`--permission-prompts host` alone did not send a request; try `--permission-prompt-tool stdio`); an integrated terminal in the page (Bun has a PTY); Antigravity through ACP (`agy acp`); a list of what is running, across intents; Windows and macOS have not run. Starting, stopping and writing to it is deliberately not in MCP. Ask Anthropic about Claude Code inside another screen before announcing it (`forge-docs` vision §6.4).
 - Software factory, the rest of milestone 1: the interview, the PRD (versions, approval), the PRD in a repo (with it, numbering also looks at the intents already in that repo).
 - Areas: migrate the global `[limits]` into each area and drop `limits` from `/api/profile`.

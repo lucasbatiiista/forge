@@ -3,10 +3,11 @@ import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { agentRun, openAgent } from "../src/flow/agents.ts";
+import { agentRun, installedAgents, knownAgents, openAgent } from "../src/flow/agents.ts";
 import { cancelIntent, createIntent, getIntent, proposeProfile, startStage } from "../src/flow/intents.ts";
 import {
   andGoOn,
+  chooseFor,
   liveItems,
   liveView,
   savedRun,
@@ -15,6 +16,7 @@ import {
   stopLive,
   subscribe,
 } from "../src/flow/live.ts";
+import { nextStep } from "../src/flow/next.ts";
 import { answerQuestions, askQuestions } from "../src/flow/rounds.ts";
 import { decideOn } from "../src/flow/split.ts";
 import type { LiveItem } from "../src/flow/types.ts";
@@ -28,7 +30,7 @@ const calls = join(root, "calls.jsonl");
 const P = "finannze";
 const ui = { via: "ui" };
 const agent = { via: "claude-code" };
-const PATH = process.env.PATH;
+const { PATH, HOME } = process.env;
 
 const FAKE = `#!${process.execPath}
 import { appendFileSync } from "node:fs";
@@ -102,10 +104,14 @@ beforeEach(() => {
   writeFileSync(join(bin, "claude"), FAKE);
   chmodSync(join(bin, "claude"), 0o755);
   process.env.PATH = `${bin}:/usr/bin:/bin`;
+  /* a machine of its own: what is installed here does not matter */
+  process.env.HOME = root;
+  writeFileSync(join(root, ".claude.json"), JSON.stringify({ mcpServers: { forge: {} } }));
   writeSettings(home, P, { folder: root });
 });
 afterAll(() => {
   process.env.PATH = PATH;
+  process.env.HOME = HOME;
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -358,6 +364,78 @@ describe("going on by itself", () => {
   });
 });
 
+describe("changing the agent", () => {
+  const fake = (name: string) => {
+    writeFileSync(join(bin, name), "#!/bin/sh\nexit 0\n");
+    chmodSync(join(bin, name), 0o755);
+  };
+  test("another one goes on from what is recorded, with the conversation; and back", async () => {
+    fake("codex");
+    const ref = create();
+    startLive(home, P, ref, { message: "keep it simple" });
+    startStage(home, P, ref, agent);
+    await rest(ref);
+    const session = savedRun(home, P, ref)!.session!;
+    expect(liveView(home, P, ref).chosen).toBe("claude-code");
+    expect(chooseFor(home, P, ref, "codex")).toMatchObject({ chosen: "codex", agent: "claude-code", state: "idle" });
+    /* the server missing in it is told by the open; here only what it would run */
+    const step = nextStep(home, P, ref, { via: "codex-mcp-client" });
+    expect(step.action).toBe("work");
+    expect(step.read!.conversation).toEqual([
+      { who: "user", text: "keep it simple" },
+      { who: "claude-code", text: "hello Work on Forg" },
+    ]);
+    expect(step.instructions).toContain("Another agent worked on this intent");
+    expect(nextStep(home, P, ref, agent).read!.conversation).toBeUndefined();
+    /* a decision on the page does not wake the one that was left */
+    const by = { via: "codex-mcp-client" };
+    proposeProfile(home, P, ref, { profile: "feature", type: "feat", reason: "x", large: true }, by);
+    andGoOn(home, P, ref, () => decideOn(home, P, ref, { what: "triage", verdict: "split" }, ui));
+    expect(seen()).toHaveLength(1);
+    /* back: what the other did is known, and it goes on after the user's next act */
+    askQuestions(home, P, ref, [{ text: "A?", recommended: "a" }], by);
+    expect(chooseFor(home, P, ref, "claude-code")).toMatchObject({ chosen: "claude-code", busyElsewhere: false });
+    andGoOn(home, P, ref, () => answerQuestions(home, P, ref, { all_recommended: true }, ui));
+    await rest(ref);
+    expect(after(seen()[1]!.args, "--resume")).toBe(session);
+  });
+  test("one chosen before it ever ran goes on by itself after the user answers", async () => {
+    const ref = create();
+    startStage(home, P, ref, { via: "opencode" });
+    proposeProfile(home, P, ref, { profile: "feature", type: "feat", reason: "x", large: true }, { via: "opencode" });
+    expect(chooseFor(home, P, ref, "claude-code")).toMatchObject({ state: "none", chosen: "claude-code" });
+    andGoOn(home, P, ref, () => decideOn(home, P, ref, { what: "triage", verdict: "split" }, ui));
+    await rest(ref);
+    expect(seen()[0]!.text).toStartWith("Work on Forge intent");
+  });
+  test("the one at work stops; an unknown one is refused; the terminal keeps its choice", async () => {
+    const ref = create();
+    startLive(home, P, ref, { message: "WAIT" });
+    await Bun.sleep(150);
+    expect(() => chooseFor(home, P, ref, "nope")).toThrow("not installed");
+    expect(chooseFor(home, P, ref, "claude-code").state).toBe("running");
+    expect(chooseFor(home, P, ref, "claude-code:terminal").state).toBe("stopping");
+    expect((await rest(ref)).state).toBe("stopped");
+    chooseFor(home, P, ref, "claude-code");
+    const told: unknown[] = [];
+    const off = subscribe(home, P, ref, (c) => told.push(c.type === "view" && c.view.chosen));
+    expect(agentRun(home, P, ref).agent.id).toBe("claude-code");
+    off();
+    expect(told).toEqual(["claude-code:terminal"]);
+    expect(liveView(home, P, ref).chosen).toBe("claude-code:terminal");
+  });
+});
+
+test("an agent that is not installed is listed, and cannot be chosen", () => {
+  const ref = create();
+  const codex = () => knownAgents().find((a) => a.id === "codex")!;
+  expect(knownAgents().find((a) => a.id === "claude-code")).toMatchObject({ installed: true, inside: true });
+  expect(codex()).toMatchObject({ installed: false, inside: false });
+  expect(installedAgents().map((a) => a.id)).toEqual(["claude-code"]);
+  expect(() => chooseFor(home, P, ref, "codex")).toThrow("not installed");
+  expect(() => agentRun(home, P, ref, "codex")).toThrow("not an agent installed here");
+});
+
 test("the API: only this page starts, reads and decides", async () => {
   const ref = create();
   const server = startUi(home, 0);
@@ -368,6 +446,9 @@ test("the API: only this page starts, reads and decides", async () => {
     const evil = { Origin: "https://evil.example" };
     for (const path of ["", `/${ref}/agent`, `/${ref}/agent/stop`, `/${ref}/decisions`, `/${ref}/answers`])
       expect((await post(path, { idea: "x" }, evil)).status).toBe(403);
+    const put = { method: "PUT", body: '{"agent":"claude-code"}' };
+    expect((await fetch(`${base}/${ref}/agent`, { ...put, headers: evil })).status).toBe(403);
+    expect((await fetch(`${base}/${ref}/agent`, put)).status).toBe(200);
     for (const path of ["agent", "agent/events"])
       expect((await fetch(`${base}/${ref}/${path}`, { headers: { Host: "evil.example" } })).status).toBe(403);
     expect(liveView(home, P, ref).state).toBe("none");

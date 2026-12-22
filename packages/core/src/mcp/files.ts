@@ -9,6 +9,8 @@ const LIST_MAX = 400;
 const FILES_MAX = 20_000;
 const MATCHES_MAX = 80;
 const SIZE_MAX = 1_000_000;
+const LINES_MAX = 600;
+const CHARS_MAX = 60_000;
 const SKIP = new Set(["node_modules", ".git", "dist", "build", "out", ".next", "target", "vendor", ".venv"]);
 
 const foldersOf = (home: string, project: string): string[] => {
@@ -68,6 +70,19 @@ export function listFiles(home: string, project: string, path?: string, pattern?
     .filter((f) => !glob || glob.match(f) || glob.match(basename(f)))
     .sort();
   return { folder, files: all.slice(0, LIST_MAX), total: all.length };
+}
+
+export function readFile(home: string, project: string, path: string, from = 1, count = LINES_MAX) {
+  const { folder, at } = placeOf(home, project, path);
+  const file = relative(folder, at);
+  if (!lstatSync(at).isFile()) throw new ProjectError("invalid", `"${path}" is not a file; use list_files`);
+  if (!filesIn(at).length) throw new ProjectError("invalid", `git ignores "${path}", so it is not shown`);
+  if (lstatSync(at).size > SIZE_MAX) throw new ProjectError("invalid", `"${path}" is too big to read here`);
+  const body = readFileSync(at, "utf8");
+  if (body.includes("\0")) throw new ProjectError("invalid", `"${path}" is not text`);
+  const lines = body.split("\n");
+  const part = lines.slice(from - 1, from - 1 + Math.min(count, LINES_MAX));
+  return { folder, file, from, lines: lines.length, text: part.join("\n").slice(0, CHARS_MAX) };
 }
 
 export function searchFiles(home: string, project: string, text: string, path?: string, pattern?: string) {

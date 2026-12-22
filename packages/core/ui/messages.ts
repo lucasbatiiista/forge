@@ -379,7 +379,8 @@ register("en", {
   "in.copyFail": "Could not copy. Select the text instead.",
   "in.noServer": "{agent} does not have Forge's MCP server yet. Run this in a terminal and try again:",
   "in.serverUnknown": "{agent}'s configuration could not be read. If it does not find Forge, run this in a terminal:",
-  "in.noAgents": "No agent that Forge can open was found on this machine: Claude Code, Codex, OpenCode or Antigravity.",
+  "in.noAgents":
+    "No agent that Forge can open was found on this machine: Claude Code, Codex, Gemini CLI, OpenCode or Antigravity.",
   "in.pickAgent": "Choose an agent",
   "in.pickAgentHint": "Choose which agent to use. Forge remembers it for this project.",
   "in.opened": "A terminal is opening with the agent on this intent. If it does not show up, run this in one:",
@@ -1526,7 +1527,7 @@ register("pt", {
   "in.serverUnknown":
     "Não foi possível ler a configuração do {agent}. Se ele não encontrar o Forge, rode isto num terminal:",
   "in.noAgents":
-    "Nenhum agente que o Forge sabe abrir foi encontrado nesta máquina: Claude Code, Codex, OpenCode ou Antigravity.",
+    "Nenhum agente que o Forge sabe abrir foi encontrado nesta máquina: Claude Code, Codex, Gemini CLI, OpenCode ou Antigravity.",
   "in.pickAgent": "Escolha um agente",
   "in.pickAgentHint": "Escolha qual agente usar. O Forge lembra a escolha neste projeto.",
   "in.opened": "Um terminal está abrindo com o agente nesta demanda. Se ele não aparecer, rode isto em um:",

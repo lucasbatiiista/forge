@@ -19,7 +19,8 @@ import { endTerminalOf } from "./terminal.ts";
 type Runner = { id: string; bin: string; inside?: true; args: (message: string, session: string | null) => string[] };
 const RUNNERS: Runner[] = [
   { id: "claude-code", bin: "claude", inside: true, args: (m, s) => (s ? ["--resume", s, m] : [m]) },
-  { id: "codex", bin: "codex", args: (m) => [m] },
+  { id: "codex", bin: "codex", inside: true, args: (m, s) => (s ? ["resume", s, m] : [m]) },
+  { id: "gemini", bin: "gemini", args: (m) => ["-i", m] },
   { id: "opencode", bin: "opencode", args: (m) => ["--prompt", m] },
   {
     id: "antigravity",
@@ -94,7 +95,7 @@ export function chooseAgent(home: string, project: string, wanted?: unknown, nee
   if (!here.length)
     throw new ProjectError(
       "invalid",
-      "no agent Forge can open is installed here (Claude Code, Codex, OpenCode, Antigravity)",
+      "no agent Forge can open is installed here (Claude Code, Codex, Gemini CLI, OpenCode, Antigravity)",
     );
   const list = here.map((a) => a.id).join(", ");
   const id = wanted ?? lastAgent(home, project) ?? (here.length === 1 ? here[0]!.id : null);
@@ -126,6 +127,10 @@ export function folderOf(home: string, project: string): string {
 export const messageFor = (i: IntentView, server = "forge") =>
   `Work on Forge intent ${i.ref} of project ${i.project}. Call the next_step tool of the ${server} MCP server with intent ${i.ref} and project ${i.project}, and follow what it says. Answer in the language of the intent${i.origin.kind === "github" || i.origin.kind === "gitlab" ? "'s project (its description), not the one of the issue" : ""}.`;
 
+/* a conversation of the page that goes on in a terminal was told of the page and of its server */
+const MOVED =
+  "You are in a terminal now, not inside the Forge page: what you were told about the page no longer holds, and the forge MCP server takes the place of the one you used.";
+
 export type AgentRun = { cmd: string[]; cwd: string; agent: AgentView };
 
 /* what `forge continue` runs in the terminal it is in */
@@ -137,10 +142,11 @@ export function agentRun(home: string, project: string, ref: unknown, wanted?: u
   const runner = RUNNERS.find((r) => r.id === agent.id)!;
   rememberAgent(home, project, agent.id);
   keepChoice(home, project, i.ref, agent.inside ? agent.id + TERMINAL : agent.id);
+  const session = resumable(home, project, i.ref, agent.id);
   return {
     cmd: [
       Bun.which(runner.bin, { PATH: process.env.PATH ?? "" })!,
-      ...runner.args(messageFor(i), resumable(home, project, i.ref, agent.id)),
+      ...runner.args(session ? `${MOVED} ${messageFor(i)}` : messageFor(i), session),
     ],
     cwd,
     agent,

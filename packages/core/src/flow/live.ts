@@ -11,9 +11,10 @@ import { expand, readSettings } from "../projects/settings.ts";
 import { chooseAgent, folderOf, installedAgents, lastAgent, messageFor, openable, rememberAgent } from "./agents.ts";
 import { getIntent, type IntentView, intentHistory } from "./intents.ts";
 import { canTerminal, endTerminalOf, stopAllTerminals, terminalOf } from "./terminal.ts";
-import type { Driver, TurnEvents } from "./turn.ts";
-import { acpTurn, PAGE_SERVER } from "./turn-acp.ts";
+import { type Driver, PAGE_SERVER, type TurnEvents } from "./turn.ts";
+import { acpTurn } from "./turn-acp.ts";
 import { claudeTurn } from "./turn-claude.ts";
+import { codexTurn } from "./turn-codex.ts";
 import { isStalled, type LiveItem, type LiveUsage, type LiveView } from "./types.ts";
 
 const MAX_TURNS = 3; // at once, across projects: plan limits assume one person's use
@@ -209,7 +210,7 @@ function endLeftover(s: Saved | null) {
   if (s?.state !== "running" || !s.pid || process.platform === "win32") return;
   const ps = Bun.spawnSync(["ps", "-p", String(s.pid), "-o", "command="], { stderr: "ignore" });
   /* the number may belong to another program by now */
-  if (!/--input-format stream-json|\bagy acp\b/.test(ps.stdout.toString())) return;
+  if (!/--input-format stream-json|\bagy acp\b|\bcodex app-server\b/.test(ps.stdout.toString())) return;
   try {
     process.kill(s.pid);
   } catch {
@@ -316,6 +317,7 @@ function drive(
   const tools = [...FORGE_TOOLS, ...(byUser ? USER_TOOLS : [])];
   const input = { home, project, cwd, folders: others.filter((p) => p !== cwd), session, message, tools };
   if (agent === "antigravity") return acpTurn({ ...input, tools: [...tools, ...FILE_TOOLS] }, on);
+  if (agent === "codex") return codexTurn({ ...input, tools: [...tools, ...FILE_TOOLS, "read_file"] }, on);
   return claudeTurn(input, byUser ? [] : USER_TOOLS, on);
 }
 
@@ -328,7 +330,7 @@ function begin(home: string, i: IntentView, agent: string, text: string | null, 
   const step = `Call next_step for intent ${ref} of project ${project} and go on. Another agent may have worked on it since: trust what it returns over what you remember.`;
   const message = session
     ? (text ?? (byUser ? step : `The user decided or answered in the Forge page. ${step}`))
-    : `${messageFor(i, agent === "antigravity" ? PAGE_SERVER : "forge")}${text ? `\n\nThe user also wrote:\n${text}` : ""}`;
+    : `${messageFor(i, agent === "claude-code" ? "forge" : PAGE_SERVER)}${text ? `\n\nThe user also wrote:\n${text}` : ""}`;
 
   const saved: Saved = { ...before, agent, session, state: "running", ended: before?.ended ?? null };
   /* how the other one was paid for says nothing of this one */

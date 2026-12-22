@@ -48,7 +48,7 @@ import {
   updateTask,
 } from "../projects/tasks.ts";
 import { applyUpdate, UpdateError, updateStatus } from "../update/update.ts";
-import { listFiles, searchFiles } from "./files.ts";
+import { listFiles, readFile, searchFiles } from "./files.ts";
 
 type Args = Record<string, unknown>;
 type Schema = { type: "object"; properties: Record<string, unknown>; required?: string[] };
@@ -1243,6 +1243,30 @@ export const PAGE_TOOLS: Tool[] = [
         text(args, "text", true)!,
         text(args, "path"),
         text(args, "pattern"),
+      ),
+  },
+  {
+    name: "read_file",
+    title: "Read a project's file",
+    description: "The text of a file of the project, up to 600 lines at a time. `lines` is how many it has.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: projectArg,
+        path: s("The file, from the project's folder or as an absolute path"),
+        from: { type: "integer", description: "First line, from 1" },
+        count: { type: "integer", description: "How many lines" },
+      },
+      required: ["project", "path"],
+    },
+    annotations: read,
+    run: (home, args) =>
+      readFile(
+        home,
+        scopeOf(home, args.project),
+        text(args, "path", true)!,
+        int(args, "from", 1, Number.MAX_SAFE_INTEGER),
+        int(args, "count", 600, 600),
       ),
   },
 ];

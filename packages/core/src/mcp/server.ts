@@ -38,7 +38,7 @@ export type Session = {
   only?: string[]; // the tools of a conversation inside the page (D216); the others do not exist in it
 };
 /* one agent, one name: how each calls itself when it is not how Forge does */
-const NAMES: Record<string, string> = { "antigravity-client": "antigravity" };
+const NAMES: Record<string, string> = { "antigravity-client": "antigravity", "codex-mcp-client": "codex" };
 const clientName = (info: unknown): string => {
   const name = (info as { name?: unknown } | undefined)?.name;
   const clean =

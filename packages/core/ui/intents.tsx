@@ -99,6 +99,8 @@ export function viaName(via: string): string {
     "claude-code": "Claude Code",
     opencode: "OpenCode",
     codex: "Codex",
+    gemini: "Gemini CLI",
+    "gemini-cli-mcp-client": "Gemini CLI",
     "codex-mcp-client": "Codex",
     antigravity: "Antigravity",
     "antigravity-client": "Antigravity",

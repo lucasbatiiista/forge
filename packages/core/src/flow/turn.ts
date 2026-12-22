@@ -35,6 +35,19 @@ export type Driver = {
 export const NOT_SIGNED_IN = "not-signed-in";
 export const ACTED_ALONE = "acted-alone";
 
+/* Forge's server in a conversation of the page, by a name of its own: the user may have `forge` registered, with every
+   tool and other permissions */
+export const PAGE_SERVER = "forge_page";
+
+/* a call to it, in Forge's words */
+export function pageTool(tool: string, args: unknown): NewItem {
+  const v = (typeof args === "object" && args !== null ? args : {}) as Record<string, unknown>;
+  if (tool === "read_file") return { kind: "tool", tool: "read", text: String(v.path ?? "") };
+  if (tool === "list_files" || tool === "search_files")
+    return { kind: "tool", tool: "search", text: String(v.text ?? v.pattern ?? v.path ?? ".") };
+  return { kind: "tool", tool, text: "" };
+}
+
 export const EMBEDDED = `You run inside the Forge page of this intent, not in a terminal. Beside this conversation the page shows the intent, and it draws questions, suggestions and lists as forms the user fills in or confirms. So after you deliver something, do not repeat it here: end with one short sentence. Do not tell the user to open the Forge UI, a terminal or another agent. When next_step says to ask the user, the page is already asking: stop there, unless the user wrote to you. Record a decision or an answer only from what the user wrote in this conversation. You can read the project's files and cannot change them.`;
 
 /* a file or folder as the user knows it: from the project's folder */

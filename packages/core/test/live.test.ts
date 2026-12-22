@@ -370,16 +370,20 @@ describe("changing the agent", () => {
     chmodSync(join(bin, name), 0o755);
   };
   test("another one goes on from what is recorded, with the conversation; and back", async () => {
-    fake("codex");
+    fake("opencode");
     const ref = create();
     startLive(home, P, ref, { message: "keep it simple" });
     startStage(home, P, ref, agent);
     await rest(ref);
     const session = savedRun(home, P, ref)!.session!;
     expect(liveView(home, P, ref).chosen).toBe("claude-code");
-    expect(chooseFor(home, P, ref, "codex")).toMatchObject({ chosen: "codex", agent: "claude-code", state: "idle" });
+    expect(chooseFor(home, P, ref, "opencode")).toMatchObject({
+      chosen: "opencode",
+      agent: "claude-code",
+      state: "idle",
+    });
     /* the server missing in it is told by the open; here only what it would run */
-    const step = nextStep(home, P, ref, { via: "codex-mcp-client" });
+    const step = nextStep(home, P, ref, { via: "opencode" });
     expect(step.action).toBe("work");
     expect(step.read!.conversation).toEqual([
       { who: "user", text: "keep it simple" },
@@ -388,7 +392,7 @@ describe("changing the agent", () => {
     expect(step.instructions).toContain("Another agent worked on this intent");
     expect(nextStep(home, P, ref, agent).read!.conversation).toBeUndefined();
     /* a decision on the page does not wake the one that was left */
-    const by = { via: "codex-mcp-client" };
+    const by = { via: "opencode" };
     proposeProfile(home, P, ref, { profile: "feature", type: "feat", reason: "x", large: true }, by);
     andGoOn(home, P, ref, () => decideOn(home, P, ref, { what: "triage", verdict: "split" }, ui));
     expect(seen()).toHaveLength(1);
@@ -430,7 +434,7 @@ test("an agent that is not installed is listed, and cannot be chosen", () => {
   const ref = create();
   const codex = () => knownAgents().find((a) => a.id === "codex")!;
   expect(knownAgents().find((a) => a.id === "claude-code")).toMatchObject({ installed: true, inside: true });
-  expect(codex()).toMatchObject({ installed: false, inside: false });
+  expect(codex()).toMatchObject({ installed: false, inside: true });
   expect(installedAgents().map((a) => a.id)).toEqual(["claude-code"]);
   expect(() => chooseFor(home, P, ref, "codex")).toThrow("not installed");
   expect(() => agentRun(home, P, ref, "codex")).toThrow("not an agent installed here");

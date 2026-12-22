@@ -189,7 +189,11 @@ export function InTerminal({ intent, live }: { intent: IntentView; live: Live })
   );
 }
 
-const SIGN_IN: Record<string, string> = { antigravity: "agy login", "claude-code": "claude /login" };
+const SIGN_IN: Record<string, string> = {
+  antigravity: "agy login",
+  codex: "codex login",
+  "claude-code": "claude /login",
+};
 const whyFailed = (detail: string, agent: string | null) =>
   detail === "not-signed-in"
     ? t("ag.notSignedIn", { agent: viaName(agent ?? ""), command: SIGN_IN[agent ?? ""] ?? "" })

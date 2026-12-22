@@ -14,13 +14,13 @@ import {
   eachMessage,
   NOT_SIGNED_IN,
   near,
+  PAGE_SERVER,
+  pageTool,
   type TurnEnd,
   type TurnEvents,
   type TurnInput,
 } from "./turn.ts";
 
-/* a name of its own: the user may have the `forge` server registered, with other tools allowed */
-export const PAGE_SERVER = "forge_page";
 const NUDGES = 2;
 const EXIT_MS = 2_000;
 const AUTH_REQUIRED = -32000;
@@ -97,10 +97,7 @@ export function acpTurn(input: TurnInput, on: TurnEvents): Driver {
       /* its own notes on the tools it has */
       if (!path.includes("/.gemini/")) on.item({ kind: "tool", tool: "read", text: near(cwd, path) });
     } else if (u.name === "call_mcp_tool") {
-      const a = v.Arguments ?? {};
-      const files = v.ToolName === "list_files" || v.ToolName === "search_files";
-      if (files) on.item({ kind: "tool", tool: "search", text: String(a.text ?? a.pattern ?? a.path ?? ".") });
-      else on.item({ kind: "tool", tool: String(v.ToolName), text: "" });
+      on.item(pageTool(String(v.ToolName), v.Arguments));
     } else on.item({ kind: "tool", tool: String(u.name ?? u.title ?? u.kind), text: "" });
   };
   const read = (m: Record<string, any>) => {

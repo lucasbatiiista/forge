@@ -173,7 +173,8 @@ describe("API", () => {
     expect(r.data).toMatchObject({
       agents: [
         { id: "claude-code", installed: true, registered: true },
-        { id: "codex", installed: false, registered: false },
+        { id: "codex", installed: false, registered: false, inside: true },
+        { id: "gemini", installed: false, inside: false },
         { id: "opencode", installed: true, registered: false },
         { id: "antigravity", installed: true, registered: null },
       ],

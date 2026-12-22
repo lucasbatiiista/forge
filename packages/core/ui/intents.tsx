@@ -24,6 +24,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Split as SplitIcon,
   X,
   Zap,
 } from "lucide-react";
@@ -41,6 +42,7 @@ import {
   isStalled,
   PROFILES,
   type Profile,
+  type Round,
   type StageView,
   type State,
   TYPES,
@@ -48,6 +50,7 @@ import {
 } from "../src/flow/types.ts";
 import { type ActivityEvent, describe } from "./activity";
 import { navTo, RootCrumbs, Sep } from "./crumbs";
+import { Answers, Deliveries, KeepAsOne, Questions, Relations, SplitEditor } from "./intent-split";
 import { FolderForm } from "./project-settings";
 import { type Project, ProjectImage, useProjects } from "./projects";
 import { RichEditor } from "./rich-editor";
@@ -100,7 +103,10 @@ export function viaName(via: string): string {
 /* ---------- data ---------- */
 
 /* an address read now and on every live update; undefined while loading, null when it answered an error */
-function useLive<T>(url: string | null, tick: unknown): { data: T | null | undefined; load: () => Promise<void> } {
+export function useLive<T>(
+  url: string | null,
+  tick: unknown,
+): { data: T | null | undefined; load: () => Promise<void> } {
   const [state, setState] = useState<{ url: string | null; data: T | null } | null>(null);
   const load = useCallback(async () => {
     if (!url) return;
@@ -120,10 +126,16 @@ function useLive<T>(url: string | null, tick: unknown): { data: T | null | undef
 
 /* ---------- pieces ---------- */
 
-function StateBadge({ intent }: { intent: IntentView }) {
+export function StateBadge({ intent }: { intent: IntentView }) {
   if (intent.invalid) return <Badge variant="destructive">{t("in.invalid")}</Badge>;
   if (intent.status === "canceled") return <Badge variant="secondary">{t("in.canceled")}</Badge>;
   const { state, id, available } = intent.stage;
+  if (intent.children)
+    return (
+      <Badge variant="outline" className="shrink-0">
+        {t("sp.progress", intent.children)}
+      </Badge>
+    );
   const Icon = STATE_ICON[state];
   return (
     <span
@@ -138,22 +150,39 @@ function StateBadge({ intent }: { intent: IntentView }) {
   );
 }
 
-const profileText = (i: IntentView) => (i.profile ? t(`in.profile.${i.profile}`) : t("in.noProfile"));
+const profileText = (i: IntentView) =>
+  i.stages.some((s) => s.id === "split")
+    ? t(i.children ? "sp.divided" : "sp.dividing")
+    : i.profile
+      ? t(`in.profile.${i.profile}`)
+      : t("in.noProfile");
 
 const ORIGIN_ICON = { idea: Lightbulb, task: ListChecks, github: CircleDot, gitlab: CircleDot } as const;
 
 function OriginText({ intent }: { intent: IntentView }) {
   const o = intent.origin;
-  const Icon = ORIGIN_ICON[o.kind];
+  const Icon = intent.parent ? SplitIcon : ORIGIN_ICON[o.kind];
   return (
     <span className="inline-flex min-w-0 items-center gap-1 [&>svg]:size-3 [&>svg]:shrink-0">
       <Icon />
-      <span className="truncate">{t(`in.origin.${o.kind}`)}</span>
+      <span className="truncate">
+        {intent.parent ? t("sp.partOfN", { id: intent.parent.id }) : t(`in.origin.${o.kind}`)}
+      </span>
     </span>
   );
 }
 
-function IntentRow({ intent, project, locale }: { intent: IntentView; project?: Project; locale: string }) {
+function IntentRow({
+  intent,
+  project,
+  locale,
+  under,
+}: {
+  intent: IntentView;
+  project?: Project;
+  locale: string;
+  under?: boolean;
+}) {
   const path = intentPath(intent.project, intent.ref);
   return (
     <li>
@@ -164,9 +193,12 @@ function IntentRow({ intent, project, locale }: { intent: IntentView; project?: 
           e.preventDefault();
           navTo(path);
         }}
-        className="group hover:bg-muted/50 flex cursor-pointer items-center gap-4 px-4 py-3 transition-colors"
+        className={cn(
+          "group hover:bg-muted/50 flex cursor-pointer items-center gap-4 px-4 py-3 transition-colors",
+          under && "pl-10",
+        )}
       >
-        {project && <ProjectImage p={project} className="size-8 shrink-0 rounded-lg text-xs" />}
+        {project && !under && <ProjectImage p={project} className="size-8 shrink-0 rounded-lg text-xs" />}
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-baseline gap-2">
             <span className="text-muted-foreground shrink-0 font-mono text-xs tabular-nums">{intent.id}</span>
@@ -199,6 +231,23 @@ function IntentRow({ intent, project, locale }: { intent: IntentView; project?: 
       </a>
     </li>
   );
+}
+
+/* the deliveries of a divided intent right under it, which goes where its most urgent one would */
+function nested(list: IntentView[]): { intent: IntentView; under: boolean }[] {
+  const key = (i: { project: string }, ref: string) => `${i.project}/${ref}`;
+  const here = new Set(list.map((i) => key(i, i.ref)));
+  const under = (i: IntentView) => !!i.parent && here.has(key(i, i.parent.ref));
+  const seen = new Set<string>();
+  return list.flatMap((i) => {
+    const top = under(i) ? list.find((p) => p.project === i.project && p.ref === i.parent!.ref)! : i;
+    if (seen.has(key(top, top.ref))) return [];
+    seen.add(key(top, top.ref));
+    const children = list
+      .filter((c) => c.project === top.project && c.parent?.ref === top.ref)
+      .sort((a, b) => a.phase - b.phase || (a.order ?? 1e9) - (b.order ?? 1e9));
+    return [{ intent: top, under: false }, ...children.map((c) => ({ intent: c, under: true }))];
+  });
 }
 
 function IntentList({
@@ -234,8 +283,14 @@ function IntentList({
       </div>
       {shown.length ? (
         <ul className="bg-card divide-y overflow-hidden rounded-2xl border shadow-xs">
-          {shown.map((i) => (
-            <IntentRow key={`${i.project}/${i.ref}`} intent={i} project={projectOf?.(i.project)} locale={locale} />
+          {nested(shown).map(({ intent: i, under }) => (
+            <IntentRow
+              key={`${i.project}/${i.ref}`}
+              under={under}
+              intent={i}
+              project={projectOf?.(i.project)}
+              locale={locale}
+            />
           ))}
         </ul>
       ) : (
@@ -303,10 +358,13 @@ export function IntentPage({
   onProject: () => void;
   onIntents: () => void;
 }) {
-  const { data, load } = useLive<{ intent: IntentView; history: ActivityEvent[]; issue: string | null }>(
-    `/api/projects/${projectId}/intents/${intentRef}`,
-    tick,
-  );
+  const { data, load } = useLive<{
+    intent: IntentView;
+    history: ActivityEvent[];
+    issue: string | null;
+    rounds: Round[];
+    children: IntentView[];
+  }>(`/api/projects/${projectId}/intents/${intentRef}`, tick);
   const intent = data?.intent;
   useEffect(() => {
     if (intent) document.title = `${intent.id} ${intent.title} · ${projectName} · Forge`;
@@ -369,8 +427,11 @@ export function IntentPage({
             </div>
           ) : (
             <>
-              <NextAction key={intent.ref} intent={intent} locale={locale} onChanged={load} />
+              <NextAction key={intent.ref} intent={intent} rounds={data.rounds} locale={locale} onChanged={load} />
+              {intent.children && <Deliveries intent={intent} all={data.children} locale={locale} />}
+              <Relations key={`relations-${intent.ref}`} intent={intent} tick={tick} onChanged={load} />
               <OriginCard intent={intent} issue={data.issue} locale={locale} />
+              <Answers rounds={data.rounds} />
             </>
           )}
           <Block title={t("in.history")} icon={<History />}>
@@ -383,7 +444,7 @@ export function IntentPage({
   );
 }
 
-function Block({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
+export function Block({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
   return (
     <section className="space-y-2.5">
       <h2 className="text-muted-foreground flex items-center gap-2 text-xs font-semibold tracking-wide uppercase [&>svg]:size-3.5">
@@ -670,7 +731,7 @@ function NoServer({ agent }: { agent: Agent }) {
 
 /* opens the agent on the intent, with the other installed ones a click away. The command to copy stays in view until
    the agent answers: a terminal that opened does not mean the agent started. */
-function OpenAgent({ intent, label, quiet }: { intent: IntentView; label: string; quiet?: boolean }) {
+export function OpenAgent({ intent, label, quiet }: { intent: IntentView; label: string; quiet?: boolean }) {
   const { agents, agent, pick, loaded } = useAgents(intent.project);
   const [folder, readFolder] = useFolder(intent.project);
   const [busy, setBusy] = useState(false);
@@ -746,16 +807,18 @@ function useNow(every = 30_000): number {
 /* the first thing on the page: what the intent waits for, with its action */
 function NextAction({
   intent,
+  rounds,
   locale,
   onChanged,
 }: {
   intent: IntentView;
+  rounds: Round[];
   locale: string;
   onChanged: () => Promise<void>;
 }) {
   const now = useNow();
   const { stage } = intent;
-  if (intent.status === "canceled") return null;
+  if (intent.status === "canceled" || intent.children) return null;
   if (!stage.available)
     return (
       <Card>
@@ -770,7 +833,11 @@ function NextAction({
         </p>
       </Card>
     );
-  if (stage.state === "waiting" && stage.waitingFor === "profile" && intent.proposal)
+  if (stage.waitingFor === "answers")
+    return <Questions key={rounds.length} intent={intent} rounds={rounds} onChanged={onChanged} />;
+  if (stage.waitingFor === "split" && intent.split) return <SplitEditor intent={intent} onChanged={onChanged} />;
+  /* a delivery of a divided intent comes with its suggestion: it can be confirmed without opening an agent */
+  if (stage.id === "triage" && (stage.state === "waiting" || stage.state === "pending") && intent.proposal)
     return <Triage key={intent.proposal.at} intent={intent} onChanged={onChanged} />;
   if (stage.state === "running" && !isStalled(intent, now))
     return (
@@ -788,14 +855,23 @@ function NextAction({
     <Card tone={stalled ? "warning" : undefined}>
       <p className="text-sm font-medium">{t(stalled ? "in.stalled" : "in.ready")}</p>
       <p className="text-muted-foreground text-sm">
-        {stalled ? t("in.stalledHint", { when: ago(intent.last.at, locale) }) : t(`in.about.${stage.id}`)}
+        {stalled
+          ? t("in.stalledHint", { when: ago(intent.last.at, locale) })
+          : stage.id === "split"
+            ? t(rounds.length ? "sp.readyAnswered" : "sp.ready")
+            : t(`in.about.${stage.id}`)}
       </p>
       <OpenAgent intent={intent} label={t(stalled ? "in.continue" : "in.openAgent")} />
+      {stage.id === "split" && (
+        <div className="border-t pt-3">
+          <KeepAsOne intent={intent} onChanged={onChanged} />
+        </div>
+      )}
     </Card>
   );
 }
 
-function Card({ tone, children }: { tone?: "warning"; children: ReactNode }) {
+export function Card({ tone, children }: { tone?: "warning"; children: ReactNode }) {
   return (
     <section
       className={cn(
@@ -815,6 +891,21 @@ function Triage({ intent, onChanged }: { intent: IntentView; onChanged: () => Pr
   const [profile, setProfile] = useState<Profile>(p.profile);
   const [type, setType] = useState<WorkType>(p.type);
   const [busy, setBusy] = useState(false);
+  const large = !!p.large && !intent.parent;
+  const divide = async () => {
+    setBusy(true);
+    try {
+      await api(`/api/projects/${intent.project}/intents/${intent.ref}/decisions`, "POST", {
+        what: "triage",
+        verdict: "split",
+      });
+      toast.success(t("sp.dividedToast"));
+      await onChanged();
+    } catch (e) {
+      toast.error((e as Error).message);
+      setBusy(false);
+    }
+  };
   const confirm = async () => {
     setBusy(true);
     try {
@@ -834,13 +925,23 @@ function Triage({ intent, onChanged }: { intent: IntentView; onChanged: () => Pr
   };
   const label = "mb-1.5 block text-sm font-medium";
   return (
-    <Card tone="warning">
+    <Card tone={intent.needsYou ? "warning" : undefined}>
       <div>
-        <h2 className="text-sm font-semibold">{t("in.confirmProfile")}</h2>
-        <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
+        <h2 className="text-sm font-semibold">{t(large ? "sp.large" : "in.confirmProfile")}</h2>
+        <p className="first-letter:uppercase text-muted-foreground mt-1 text-sm leading-relaxed">
           {t("in.suggested", { agent: viaName(p.via) })} {p.reason}
         </p>
       </div>
+      {large && (
+        <div className="space-y-2 border-b pb-4">
+          <Button onClick={divide} disabled={busy}>
+            <SplitIcon />
+            {t("sp.divide")}
+          </Button>
+          <p className="text-muted-foreground text-xs">{t("sp.divideHint")}</p>
+          <p className="pt-2 text-sm font-medium">{t("sp.orOne")}</p>
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">
         <div>
           <span className={label}>{t("in.profileLabel")}</span>
@@ -882,13 +983,23 @@ function Triage({ intent, onChanged }: { intent: IntentView; onChanged: () => Pr
           className="bg-background focus-visible:ring-ring/40 focus-visible:border-ring h-10 w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-3"
         />
       </label>
-      <Button onClick={confirm} disabled={busy || !title.trim()}>
-        <Check />
-        {t("in.confirm")}
-      </Button>
-      <div className="border-warning/30 space-y-3 border-t pt-4">
-        <p className="text-muted-foreground text-xs">{t("in.orChat")}</p>
-        <OpenAgent intent={intent} label={t("in.continue")} quiet />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button onClick={confirm} variant={large ? "outline" : "default"} disabled={busy || !title.trim()}>
+          <Check />
+          {t(large ? "sp.confirmOne" : "in.confirm")}
+        </Button>
+        {!large && !intent.parent && (
+          <Button onClick={divide} variant="ghost" disabled={busy} title={t("sp.divideHint")}>
+            <SplitIcon />
+            {t("sp.divide")}
+          </Button>
+        )}
+      </div>
+      <div className={cn("space-y-3 border-t pt-4", intent.needsYou && "border-warning/30")}>
+        <p className="text-muted-foreground text-xs">
+          {t(intent.stage.state === "pending" ? "sp.orReview" : "in.orChat")}
+        </p>
+        <OpenAgent intent={intent} label={t(intent.stage.state === "pending" ? "in.openAgent" : "in.continue")} quiet />
       </div>
     </Card>
   );
@@ -957,9 +1068,15 @@ function NoFolder({
   );
 }
 
-type NewIntentProps = { projectId?: string; projects?: Project[]; locale: string; onClose: () => void };
+type NewIntentProps = {
+  projectId?: string;
+  projects?: Project[];
+  locale: string;
+  onClose: () => void;
+  parent?: IntentView;
+};
 
-function NewIntent({ open, ...props }: NewIntentProps & { open: boolean }) {
+export function NewIntent({ open, ...props }: NewIntentProps & { open: boolean }) {
   return <AnimatePresence>{open && <NewIntentModal key="new" {...props} />}</AnimatePresence>;
 }
 
@@ -1230,7 +1347,7 @@ function IssuePicker({
   );
 }
 
-function NewIntentModal({ projectId, projects, locale, onClose }: NewIntentProps) {
+function NewIntentModal({ projectId, projects, locale, onClose, parent }: NewIntentProps) {
   const [project, setProject] = useState(projectId ?? (projects?.length === 1 ? projects[0]!.id : ""));
   const [from, setFrom] = useState<"idea" | "task" | "issue">("idea");
   const [task, setTask] = useState("");
@@ -1258,7 +1375,10 @@ function NewIntentModal({ projectId, projects, locale, onClose }: NewIntentProps
       const usable = !only && agent && agent.registered !== false ? agent.id : null;
       const r = await createAndOpen(
         project,
-        from === "task" ? { task } : from === "issue" ? { issue } : { idea },
+        {
+          ...(from === "task" ? { task } : from === "issue" ? { issue } : { idea }),
+          ...(parent ? { parent: parent.ref } : {}),
+        },
         usable,
       );
       onClose();
@@ -1306,7 +1426,7 @@ function NewIntentModal({ projectId, projects, locale, onClose }: NewIntentProps
         className="bg-background relative flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-2xl border shadow-2xl"
       >
         <header className="flex shrink-0 items-center gap-3 border-b px-5 py-3">
-          <h2 className="text-sm font-semibold">{t("in.new")}</h2>
+          <h2 className="text-sm font-semibold">{parent ? t("sp.newDelivery", { id: parent.id }) : t("in.new")}</h2>
           <Button size="icon-sm" variant="ghost" className="ml-auto" aria-label={t("tc.cancel")} onClick={onClose}>
             <X />
           </Button>

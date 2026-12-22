@@ -43,7 +43,16 @@ export type ActivityKind =
   | "intent.canceled"
   | "intent.reopened"
   | "intent.proposed"
-  | "intent.profile";
+  | "intent.profile"
+  | "intent.dividing" // the user chose to split it
+  | "intent.kept_one" // and changed their mind
+  | "intent.asked"
+  | "intent.answered"
+  | "intent.split_proposed"
+  | "intent.split"
+  | "intent.related"
+  | "intent.released"
+  | "intent.held";
 
 export interface ActivityRef {
   task?: string; // task id

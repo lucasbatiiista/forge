@@ -152,7 +152,7 @@ describe("core", () => {
     const agent = { via: "some-agent" };
     const first = nextStep(home, "finannze", i.ref, agent);
     expect(first).toMatchObject({ action: "work", deliver: { tool: "propose_profile" }, read: { folder } });
-    expect(first.instructions).toContain("too large for one intent");
+    expect(first.instructions).toContain("large: true");
     expect(first.intent).toMatchObject({ stage: { state: "running" }, last: { via: "some-agent" } });
     expect(nextStep(home, "finannze", i.ref, agent).action).toBe("work"); // asking again is safe
 

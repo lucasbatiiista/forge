@@ -23,6 +23,7 @@ Usage:
   forge intent create --project p
         (--task id | --issue link | --idea-file f | --title "…")
                       [--profile p --type t] [--json]
+                      [--parent i] [--depends-on i,j]
   forge intent show|cancel|reopen <intent> [--project p] [--json]
                         an intent is its number (0012) or its full name
   forge start --project p (--task id | --issue link | --idea-file f)
@@ -33,9 +34,22 @@ Usage:
                         the last one used by default) on an intent, here
   forge approve <intent> triage --profile p --type t [--title "…"]
                         confirms the workflow profile
+  forge approve <intent> triage --split
+                        splits a large intent into several instead
+  forge approve <intent> split --version n [--file f] | --one
+                        creates the proposed intents (f: the changed list), or
+                        goes back to a single one
+  forge interview answer <intent> --file f | --recommended
+                        answers the agent's open questions
+  forge intent relate <intent> [--depends-on i,j|none] [--order n|none]
+                      [--parent i|none] [--release|--hold]
+                        what it needs ready, and going on without waiting
   forge intent next <intent>
   forge intent propose <intent> --profile p --type t --title "…" --reason "…"
-                        for an agent: what to do now, and its suggestion
+                       [--large]
+  forge interview ask <intent> --file f
+  forge intent split <intent> --file f
+                        for an agent: what to do now, and what it delivers
   forge --help          this help
   forge --version       version
 
@@ -50,9 +64,15 @@ FORGE_HOME overrides ~/.forge.`,
   "issues.none": "no open issue",
   "err.needsProject": "say which project: --project <id>",
   "err.file": "cannot read {file}",
-  "err.approveUsage": "use: forge approve <intent> triage --profile <profile> --type <type>",
+  "err.approveUsage":
+    "use: forge approve <intent> triage --profile <profile> --type <type> (or --split), or forge approve <intent> split --version <n> (or --one)",
+  "err.interviewUsage": "use: forge interview answer <intent> --file <file> (or --recommended)",
   "err.continueUsage": "say which intent: forge continue <intent>",
   "agent.unknown": "could not read {name}'s config; if it does not find the forge MCP server, run `forge mcp install`",
+  "intent.deliveries": "Split · {done} of {total} done",
+  "intent.parent": "part of {id} · {title}",
+  "intent.dependsOn": "depends on {id} · {title}",
+  "intent.phase": "phase {n}",
   "intent.stalled": "may have stopped",
   "intent.none": "no intents in progress",
   "intent.created": "✔ intent {id} created: {title}",
@@ -61,6 +81,7 @@ FORGE_HOME overrides ~/.forge.`,
   "intent.invalid": "cannot be read: {reason}",
   "intent.notAvailable": "not available yet",
   "stage.triage": "Triage",
+  "stage.split": "Split",
   "stage.interview": "Interview",
   "stage.prd": "Requirements",
   "stage.spec": "Spec",

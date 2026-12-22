@@ -9,11 +9,12 @@ import { agentRun } from "./agents.ts";
 import {
   type Actor,
   cancelIntent,
-  decide,
+  childrenOf,
   findIntent,
   getIntent,
   type IntentView,
   intentHistory,
+  isObject,
   isStalled,
   listIntents,
   listIntentsAcross,
@@ -23,6 +24,8 @@ import {
 } from "./intents.ts";
 import { listIssues } from "./issues.ts";
 import { nextStep } from "./next.ts";
+import { answerQuestions, askQuestions, readRounds } from "./rounds.ts";
+import { type AnyDecision, decideOn, proposeSplit, setRelations } from "./split.ts";
 
 const CLI: Actor = { via: "cli" };
 
@@ -34,16 +37,18 @@ function stop(json: boolean, exit: number, code: string, message: string): never
   process.exit(exit);
 }
 
-/* flags that take a value, plus --json and --all; anything else is an error */
-function parse(args: string[], values: string[]) {
+/* flags that take a value, those that are only there or not, plus --json and --all; anything else is an error */
+function parse(args: string[], values: string[], switches: string[] = []) {
   const json = args.includes("--json");
   const flags: Record<string, string> = {};
   const rest: string[] = [];
+  const on = new Set<string>();
   let all = false;
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
     if (a === "--json") continue;
     if (a === "--all") all = true;
+    else if (a.startsWith("--") && switches.includes(a.slice(2))) on.add(a.slice(2));
     else if (a.startsWith("--")) {
       const name = a.slice(2);
       const v = args[i + 1];
@@ -54,7 +59,7 @@ function parse(args: string[], values: string[]) {
       i++;
     } else rest.push(a);
   }
-  return { json, all, flags, rest };
+  return { json, all, flags, rest, on };
 }
 
 /* runs a core call and turns its refusal into the envelope and the exit code */
@@ -84,7 +89,9 @@ const stageLine = (i: IntentView) =>
     ? t("intent.invalid", { reason: i.invalid })
     : i.status === "canceled"
       ? t("intent.canceled")
-      : `${t(`stage.${i.stage.id}`)} · ${t(`state.${i.stage.state}`)}${i.stage.available ? "" : ` (${t("intent.notAvailable")})`}${isStalled(i, Date.now()) ? ` · ${t("intent.stalled")}` : ""}`;
+      : i.children
+        ? t("intent.deliveries", { ...i.children })
+        : `${t(`stage.${i.stage.id}`)} · ${t(`state.${i.stage.state}`)}${i.stage.available ? "" : ` (${t("intent.notAvailable")})`}${isStalled(i, Date.now()) ? ` · ${t("intent.stalled")}` : ""}`;
 
 const line = (i: IntentView) => `  ${i.needsYou ? "▲" : " "} ${i.id}  ${i.title}  —  ${stageLine(i)}`;
 
@@ -111,6 +118,27 @@ export function status(args: string[]) {
   });
 }
 
+/* "0013,0014"; "none" for an empty list */
+const listOf = (v: string | undefined) =>
+  v === undefined ? undefined : v === "none" ? [] : v.split(",").map((x) => x.trim());
+
+/* a JSON or YAML file, `-` for stdin (S38) */
+function dataFrom(json: boolean, file: string | undefined): unknown {
+  if (!file) stop(json, EXIT.usage, "MISSING_VALUE", t("err.missingValue", { flag: "--file" }));
+  let text: string;
+  try {
+    text = readFileSync(file === "-" ? 0 : file, "utf8");
+  } catch {
+    stop(json, EXIT.usage, "FILE_UNREADABLE", t("err.file", { file }));
+  }
+  try {
+    return Bun.YAML.parse(text);
+  } catch (e) {
+    stop(json, EXIT.usage, "FILE_INVALID", `${file}: ${(e as Error).message}`);
+  }
+}
+const fieldOf = (data: unknown, name: string) => (Array.isArray(data) ? data : isObject(data) ? data[name] : undefined);
+
 /* `forge intent create` and `forge start`: the same options */
 function create(home: string, json: boolean, flags: Record<string, string>) {
   if (!flags.project) stop(json, EXIT.usage, "MISSING_PROJECT", t("err.needsProject"));
@@ -121,22 +149,31 @@ function create(home: string, json: boolean, flags: Record<string, string>) {
     } catch {
       stop(json, EXIT.usage, "FILE_UNREADABLE", t("err.file", { file: flags["idea-file"] }));
     }
-  const { title, task, issue, profile, type } = flags;
-  return startIntent(home, flags.project, { title, task, issue, idea, profile, type }, CLI);
+  const { title, task, issue, profile, type, parent } = flags;
+  const depends_on = listOf(flags["depends-on"]);
+  return startIntent(home, flags.project, { title, task, issue, idea, profile, type, parent, depends_on }, CLI);
 }
 
 export async function intent(args: string[]) {
   const [sub, ...more] = args;
-  const { json, flags, rest } = parse(more, [
-    "project",
-    "title",
-    "task",
-    "issue",
-    "idea-file",
-    "profile",
-    "type",
-    "reason",
-  ]);
+  const { json, flags, rest, on } = parse(
+    more,
+    [
+      "project",
+      "title",
+      "task",
+      "issue",
+      "idea-file",
+      "profile",
+      "type",
+      "reason",
+      "parent",
+      "depends-on",
+      "order",
+      "file",
+    ],
+    ["large", "release", "hold"],
+  );
   const home = forgeHome();
   const target = () => {
     const ref = rest[0];
@@ -156,7 +193,9 @@ export async function intent(args: string[]) {
         const { project, ref } = target();
         const i = getIntent(home, project, ref);
         const history = intentHistory(home, project, ref);
-        if (json) return print(JSON.stringify(ok({ intent: i, history })));
+        const interview = readRounds(home, project, ref);
+        const children = childrenOf(home, project, ref);
+        if (json) return print(JSON.stringify(ok({ intent: i, interview, children, history })));
         print(`${i.id} · ${i.title}  (${project})`);
         if (i.invalid || i.status === "canceled") print(`  ${stageLine(i)}`);
         if (!i.invalid)
@@ -164,6 +203,12 @@ export async function intent(args: string[]) {
             print(
               `  ${t(`stage.${s.id}`).padEnd(14)} ${s.available ? t(`state.${s.state}`) : t("intent.notAvailable")}`,
             );
+        if (i.parent) print(`  ${t("intent.parent", { id: i.parent.id, title: i.parent.title })}`);
+        for (const d of i.dependsOn)
+          print(
+            `  ${t("intent.dependsOn", { id: d.id, title: d.title })}${d.status === "active" ? "" : ` (${d.status})`}`,
+          );
+        for (const c of children) print(`  ${t("intent.phase", { n: c.phase })}${line(c)}`);
       });
     case "cancel":
       return run(json, () => {
@@ -184,28 +229,86 @@ export async function intent(args: string[]) {
         print(`\n${step.instructions}`);
         if (step.read) print(`\n${JSON.stringify(step.read, null, 2)}`);
         if (step.deliver) print(`\n${step.deliver.cli}`);
+        if (step.or) print(step.or.cli);
       });
     case "propose":
       return run(json, () => {
         const { project, ref } = target();
-        show(proposeProfile(home, project, ref, flags, CLI));
+        show(proposeProfile(home, project, ref, { ...flags, large: on.has("large") }, CLI));
+      });
+    case "split":
+      return run(json, () => {
+        const { project, ref } = target();
+        const data = dataFrom(json, flags.file);
+        show(proposeSplit(home, project, ref, isObject(data) ? data : {}, CLI));
+      });
+    case "relate":
+      return run(json, () => {
+        const { project, ref } = target();
+        const { order, parent } = flags;
+        const input = {
+          depends_on: listOf(flags["depends-on"]),
+          order: order === undefined ? undefined : order === "none" ? null : Number(order),
+          parent: parent === "none" ? null : parent,
+          release: on.has("release") ? true : on.has("hold") ? false : undefined,
+        };
+        show(setRelations(home, project, ref, input, CLI));
       });
     default:
       stop(json, EXIT.usage, "UNKNOWN_COMMAND", t("err.unknownCommand", { cmd: `intent ${sub ?? ""}`.trim() }));
   }
 }
 
-/* `forge approve <intent> triage --profile p --type t [--title "…"]`: the dev's decision, in full (never "as proposed") */
+/* `forge approve <intent> triage --profile p --type t [--title "…"]`, or `triage --split`: the dev's decision, in full
+   (never "as proposed"). `forge approve <intent> split --version n [--file f]`, or `split --one`: with no file, the
+   list as it is in that version. */
 export function approve(args: string[]) {
-  const { json, flags, rest } = parse(args, ["project", "profile", "type", "title"]);
+  const { json, flags, rest, on } = parse(
+    args,
+    ["project", "profile", "type", "title", "version", "file"],
+    ["split", "one"],
+  );
   const [ref, what] = rest;
-  if (!ref || what !== "triage" || rest.length > 2) stop(json, EXIT.usage, "MISSING_INTENT", t("err.approveUsage"));
+  if (!ref || (what !== "triage" && what !== "split") || rest.length > 2)
+    stop(json, EXIT.usage, "MISSING_INTENT", t("err.approveUsage"));
   const home = forgeHome();
   run(json, () => {
     const at = flags.project ? { project: flags.project, ref } : findIntent(home, ref);
-    const { profile, type, title } = flags;
-    const i = decide(home, at.project, at.ref, { what, verdict: "approved", profile, type, title }, CLI);
-    print(json ? JSON.stringify(ok({ intent: i })) : line(i));
+    const { profile, type, title, file } = flags;
+    const input: AnyDecision =
+      what === "triage"
+        ? { what, verdict: on.has("split") ? "split" : "approved", profile, type, title }
+        : on.has("one")
+          ? { what, verdict: "one" }
+          : {
+              what,
+              version: Number(flags.version),
+              items: file ? fieldOf(dataFrom(json, file), "items") : getIntent(home, at.project, at.ref).split?.items,
+            };
+    const i = decideOn(home, at.project, at.ref, input, CLI);
+    if (json) return print(JSON.stringify(ok({ intent: i, children: childrenOf(home, at.project, i.ref) })));
+    print(line(i));
+    for (const c of childrenOf(home, at.project, i.ref)) print(line(c));
+  });
+}
+
+/* `forge interview ask|answer <intent> --file f` (`answer --recommended` takes every recommended answer) */
+export function interview(args: string[]) {
+  const [sub, ...more] = args;
+  const { json, flags, rest, on } = parse(more, ["project", "file"], ["recommended"]);
+  const ref = rest[0];
+  if ((sub !== "ask" && sub !== "answer") || !ref || rest.length > 1)
+    stop(json, EXIT.usage, "MISSING_INTENT", t("err.interviewUsage"));
+  const home = forgeHome();
+  run(json, () => {
+    const at = flags.project ? { project: flags.project, ref } : findIntent(home, ref);
+    const all = sub === "answer" && on.has("recommended");
+    const data = all && !flags.file ? {} : dataFrom(json, flags.file);
+    const i =
+      sub === "ask"
+        ? askQuestions(home, at.project, at.ref, fieldOf(data, "questions"), CLI)
+        : answerQuestions(home, at.project, at.ref, { answers: fieldOf(data, "answers"), all_recommended: all }, CLI);
+    print(json ? JSON.stringify(ok({ intent: i, interview: readRounds(home, at.project, i.ref) })) : line(i));
   });
 }
 
@@ -260,7 +363,16 @@ export async function issues(args: string[]) {
 
 /* `forge start --project p (--task id | --idea-file f)`: creates the intent (or finds the task's) and opens the agent */
 export async function start(args: string[]) {
-  const { json, flags, rest } = parse(args, ["project", "task", "issue", "idea-file", "title", "agent"]);
+  const { json, flags, rest } = parse(args, [
+    "project",
+    "task",
+    "issue",
+    "idea-file",
+    "title",
+    "agent",
+    "parent",
+    "depends-on",
+  ]);
   if (rest.length) stop(json, EXIT.usage, "UNKNOWN_ARGUMENT", t("err.unknownCommand", { cmd: `start ${rest[0]}` }));
   const home = forgeHome();
   let made: IntentView | null = null;

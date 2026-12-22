@@ -10,7 +10,7 @@ import { installedAgents, lastAgent, openAgent } from "../flow/agents.ts";
 import {
   type Actor,
   cancelIntent,
-  decide,
+  childrenOf,
   getIntent,
   intentHistory,
   listIntents,
@@ -20,6 +20,8 @@ import {
   startIntent,
 } from "../flow/intents.ts";
 import { issueToShow, listIssues } from "../flow/issues.ts";
+import { answerQuestions, readRounds } from "../flow/rounds.ts";
+import { decideOn, setRelations } from "../flow/split.ts";
 import {
   connection,
   detectLocal,
@@ -576,6 +578,8 @@ export function startUi(home: string, port: number) {
           projectCall(() => ({
             intent: getIntent(home, req.params.id, req.params.intent),
             history: intentHistory(home, req.params.id, req.params.intent),
+            rounds: readRounds(home, req.params.id, req.params.intent),
+            children: childrenOf(home, req.params.id, req.params.intent),
             issue: issueToShow(readIssue(home, req.params.id, req.params.intent)),
           })),
       },
@@ -583,7 +587,23 @@ export function startUi(home: string, port: number) {
         POST: async (req) => {
           const body = await req.json().catch(() => null);
           return projectCall(() =>
-            decide(home, req.params.id, req.params.intent, body && typeof body === "object" ? body : {}, UI),
+            decideOn(home, req.params.id, req.params.intent, body && typeof body === "object" ? body : {}, UI),
+          );
+        },
+      },
+      "/api/projects/:id/intents/:intent/answers": {
+        POST: async (req) => {
+          const body = await req.json().catch(() => null);
+          return projectCall(() =>
+            answerQuestions(home, req.params.id, req.params.intent, body && typeof body === "object" ? body : {}, UI),
+          );
+        },
+      },
+      "/api/projects/:id/intents/:intent/relations": {
+        PUT: async (req) => {
+          const body = await req.json().catch(() => null);
+          return projectCall(() =>
+            setRelations(home, req.params.id, req.params.intent, body && typeof body === "object" ? body : {}, UI),
           );
         },
       },

@@ -9,12 +9,13 @@ export type WorkType = (typeof TYPES)[number];
 export const STATES = ["pending", "running", "waiting", "changes", "blocked", "done", "skipped"] as const; // D200
 export type State = (typeof STATES)[number];
 
-export const STAGES = ["triage", "interview", "prd", "spec", "construction", "closing"] as const;
+/* `split` takes the place of every stage after the triage in an intent divided into others (D210) */
+export const STAGES = ["triage", "split", "interview", "prd", "spec", "construction", "closing"] as const;
 export type StageId = (typeof STAGES)[number];
 /* what this version can run; the rest shows as "not available yet" */
-export const AVAILABLE: readonly StageId[] = ["triage"];
+export const AVAILABLE: readonly StageId[] = ["triage", "split"];
 
-export type WaitingFor = "profile" | "answers" | "issue" | "prd";
+export type WaitingFor = "profile" | "answers" | "split" | "issue" | "prd";
 
 export type Origin =
   | { kind: "idea"; text: string }
@@ -46,15 +47,50 @@ export type Actor = { via: string };
 type Stamp = { at: string; via: string; machine: string };
 
 export type Decision = Stamp & {
-  what: "triage" | "issue" | "prd";
-  verdict: "approved" | "changes" | "refused";
+  what: "triage" | "split" | "issue" | "prd";
+  verdict: "approved" | "changes" | "refused" | "split" | "one";
   who: string;
   version?: number;
   comment?: string;
 };
 
 /* what the agent suggested in the triage, until and after the dev decides (C23) */
-export type Proposal = Stamp & { profile: Profile; type: WorkType; title: string; reason: string };
+export type Proposal = Stamp & {
+  profile: Profile;
+  type: WorkType;
+  title: string;
+  reason: string;
+  large?: boolean; // several deliveries in one: the agent suggests dividing it
+};
+
+/* one delivery of a split. `created` is the child's folder name, once it exists. */
+export type SplitItem = {
+  key: string;
+  title: string;
+  description: string;
+  profile: Profile;
+  type: WorkType;
+  reason: string;
+  depends_on: string[]; // keys of other items
+  created: string | null;
+};
+export type Split = Stamp & { version: number; overview: string; items: SplitItem[]; confirmed?: string };
+
+/* interview.yaml: questions in rounds, and what the dev answered */
+export type Question = {
+  id: string; // Q1, Q2… across the rounds
+  text: string;
+  options?: string[];
+  recommended: string;
+  why?: string;
+  state: "open" | "answered" | "out-of-scope";
+  answer?: string;
+  who?: string;
+  via?: string;
+  at?: string;
+  previous?: { answer: string; at: string; via: string }[];
+};
+export type Round = { at: string; via: string; stage: StageId; questions: Question[] };
 
 /* intent.yaml; its number and slug are the folder's name */
 export type IntentFile = {
@@ -66,6 +102,13 @@ export type IntentFile = {
   origin: Origin;
   stages: Partial<Record<StageId, StageRecord>>;
   proposal?: Proposal;
+  split?: Split;
+  /* other intents of the project, by folder name: a number alone can repeat between offline machines */
+  parent?: string;
+  key?: string; // the item of the parent's split it came from
+  order?: number; // only a suggestion
+  depends_on?: string[];
+  released?: Stamp & { who: string }; // goes on without waiting for what it depends on
   decisions: Decision[];
   created: Stamp & { who: string };
   last: Stamp;
@@ -78,6 +121,14 @@ export type StageView = {
   waitingFor: WaitingFor | null;
   reason: string | null;
   available: boolean;
+};
+
+export type Related = {
+  ref: string;
+  id: string;
+  title: string;
+  status: "active" | "canceled" | "missing";
+  done: boolean;
 };
 
 export type IntentView = {
@@ -94,6 +145,15 @@ export type IntentView = {
   stage: StageView; // the first one not finished
   needsYou: boolean; // waiting or blocked: the Home shows it
   proposal: Proposal | null;
+  split: Split | null;
+  parent: Related | null;
+  key: string | null; // the item of the parent's split it came from
+  order: number | null;
+  dependsOn: Related[];
+  phase: number; // from the dependencies; those of one phase can run in parallel
+  released: boolean;
+  held: boolean; // approved, and waiting for what it depends on (S49)
+  children: { total: number; done: number } | null; // only for a divided intent; canceled ones do not count
   decisions: Decision[];
   created: IntentFile["created"];
   last: Stamp;
@@ -104,3 +164,6 @@ export type IntentView = {
 export const STALLED_MS = 15 * 60_000;
 export const isStalled = (i: IntentView, now: number): boolean =>
   !i.invalid && i.status === "active" && i.stage.state === "running" && now - Date.parse(i.last.at) >= STALLED_MS;
+
+/* what an intent still waits for before its Spec, whatever stage it is in */
+export const unmet = (i: IntentView): Related[] => (i.released ? [] : i.dependsOn.filter((d) => !d.done));

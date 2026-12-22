@@ -12,6 +12,7 @@ import { readMachineName, readProjects } from "../projects/home.ts";
 import { isoNow, ProjectError, pulseFile, slugify } from "../projects/projects.ts";
 import { readSettings } from "../projects/settings.ts";
 import { readBoard } from "../projects/tasks.ts";
+import { cycleIn, phasesOf, relationNodes } from "./graph.ts";
 import { fetchIssue, type IssueSnapshot, parseIssueLink, sameIssue } from "./issues.ts";
 import { withLock } from "./lock.ts";
 import {
@@ -24,6 +25,8 @@ import {
   PROFILES,
   type Profile,
   type Proposal,
+  type Related,
+  type Split,
   STAGES,
   STATES,
   type StageId,
@@ -37,18 +40,18 @@ import {
 export * from "./types.ts";
 
 const DIR_RE = /^(\d{4,6})-([a-z0-9][a-z0-9-]{0,63})$/;
-const TITLE_MAX = 160;
+export const TITLE_MAX = 160;
 const IDEA_MAX = 20_000;
-const REASON_MAX = 600;
+export const REASON_MAX = 600;
 
 /* ---------- files ---------- */
 
-const checkProject = (home: string, project: string) => {
+export const checkProject = (home: string, project: string) => {
   if (isLoose(project))
     throw new ProjectError("invalid", "an intent needs a project; move the task to a project first");
   if (!existsSync(pulseFile(home, project))) throw new ProjectError("not-found", `no project "${project}"`);
 };
-const workDir = (home: string, project: string) => join(home, "projects", project, "work");
+export const workDir = (home: string, project: string) => join(home, "projects", project, "work");
 
 function folders(home: string, project: string): string[] {
   try {
@@ -60,7 +63,7 @@ function folders(home: string, project: string): string[] {
   }
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+export const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
 /* Reads what a person or another version may have touched: throws with the reason instead of guessing. */
 function parseIntent(text: string): IntentFile {
@@ -105,8 +108,24 @@ function parseIntent(text: string): IntentFile {
     TYPES.includes((p as Proposal).type)
       ? (p as Proposal)
       : undefined;
+  const sp = raw.split;
+  if (sp !== undefined) {
+    const good =
+      has(sp, "overview", "at", "via", "machine") &&
+      typeof (sp as Split).version === "number" &&
+      Array.isArray((sp as Split).items) &&
+      (sp as Split).items.every(
+        (x) => has(x, "key", "title", "description", "profile", "type") && Array.isArray(x.depends_on),
+      );
+    if (!good) throw new Error("intent.yaml has an invalid split");
+  }
   return {
     ...(raw as unknown as IntentFile),
+    parent: typeof raw.parent === "string" ? raw.parent : undefined,
+    order: typeof raw.order === "number" ? raw.order : undefined,
+    depends_on: Array.isArray(raw.depends_on)
+      ? raw.depends_on.filter((d): d is string => typeof d === "string")
+      : undefined,
     proposal,
     status: raw.status === "canceled" ? "canceled" : "active",
     profile: (raw.profile as Profile | undefined) ?? null,
@@ -120,7 +139,7 @@ function parseIntent(text: string): IntentFile {
 
 const fileOf = (home: string, project: string, folder: string) => join(workDir(home, project), folder, "intent.yaml");
 
-function writeIntent(home: string, project: string, folder: string, data: IntentFile) {
+export function writeIntent(home: string, project: string, folder: string, data: IntentFile) {
   const file = fileOf(home, project, folder);
   const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, `${Bun.YAML.stringify(data, null, 2)}\n`);
@@ -130,7 +149,9 @@ function writeIntent(home: string, project: string, folder: string, data: Intent
 /* ---------- views ---------- */
 
 function stageViews(it: IntentFile): StageView[] {
-  return STAGES.map((id) => {
+  /* a divided intent has nothing after the split; the others have no split */
+  const ids = STAGES.filter((id) => (it.stages.split ? id === "triage" || id === "split" : id !== "split"));
+  return ids.map((id) => {
     const s = it.stages[id];
     return {
       id,
@@ -139,10 +160,19 @@ function stageViews(it: IntentFile): StageView[] {
       waitingFor: s?.state === "waiting" ? (s.waiting_for ?? null) : null,
       reason: s?.reason ?? null,
       /* the other profiles stop after the triage for now (C24) */
-      available: AVAILABLE.includes(id) && (id === "triage" || !it.profile || it.profile === "feature"),
+      available:
+        AVAILABLE.includes(id) && (id === "triage" || id === "split" || !it.profile || it.profile === "feature"),
     };
   });
 }
+
+const named = (ref: string): Related => ({
+  ref,
+  id: DIR_RE.exec(ref)?.[1] ?? ref,
+  title: DIR_RE.exec(ref)?.[2] ?? ref,
+  status: "missing",
+  done: false,
+});
 
 function view(project: string, folder: string, it: IntentFile): IntentView {
   const [, id, slug] = DIR_RE.exec(folder)!;
@@ -162,6 +192,16 @@ function view(project: string, folder: string, it: IntentFile): IntentView {
     stage: current,
     needsYou: it.status === "active" && (current.state === "waiting" || current.state === "blocked"),
     proposal: it.proposal ?? null,
+    split: it.split ?? null,
+    /* the names only; withRelations fills in the rest from the project's other intents */
+    parent: it.parent ? named(it.parent) : null,
+    key: it.key ?? null,
+    order: it.order ?? null,
+    dependsOn: (it.depends_on ?? []).map(named),
+    phase: 1,
+    released: !!it.released,
+    held: false,
+    children: null,
     decisions: it.decisions,
     created: it.created,
     last: it.last,
@@ -171,7 +211,7 @@ function view(project: string, folder: string, it: IntentFile): IntentView {
 
 function invalidView(project: string, folder: string, reason: string): IntentView {
   const [, id, slug] = DIR_RE.exec(folder)!;
-  const stages = STAGES.map(
+  const stages = STAGES.filter((s) => s !== "split").map(
     (s): StageView => ({
       id: s,
       state: "pending",
@@ -195,6 +235,15 @@ function invalidView(project: string, folder: string, reason: string): IntentVie
     stage: stages[0]!,
     needsYou: false,
     proposal: null,
+    split: null,
+    parent: null,
+    key: null,
+    order: null,
+    dependsOn: [],
+    phase: 1,
+    released: false,
+    held: false,
+    children: null,
     decisions: [],
     created: { at: "", who: "", via: "", machine: "" },
     last: { at: "", via: "", machine: "" },
@@ -210,16 +259,55 @@ function load(home: string, project: string, folder: string): IntentView {
   }
 }
 
+/* Only the child knows its parent, and only the one that depends knows on what (S45): titles, progress and phases come
+   from reading the project's intents together. */
+function withRelations(all: IntentView[]): IntentView[] {
+  const by = new Map(all.map((i) => [i.ref, i]));
+  const under = new Map<string, IntentView[]>();
+  for (const i of all) if (i.parent) under.set(i.parent.ref, [...(under.get(i.parent.ref) ?? []), i]);
+  const counted = (ref: string) => (under.get(ref) ?? []).filter((c) => c.status === "active");
+  /* a parent is never the child of another, so this goes one level down at most */
+  const isDone = (i: IntentView): boolean => {
+    if (i.stage.id !== "split") return i.stages.some((s) => s.id === "closing" && s.state === "done");
+    const children = counted(i.ref);
+    return (
+      i.stage.state === "done" && children.length > 0 && children.every((c) => c.stage.id !== "split" && isDone(c))
+    );
+  };
+  const about = (r: Related): Related => {
+    const i = by.get(r.ref);
+    return i ? { ref: i.ref, id: i.id, title: i.title, status: i.status, done: isDone(i) } : r;
+  };
+  const phases = phasesOf(all.map((i) => ({ key: i.ref, depends_on: i.dependsOn.map((d) => d.ref) })));
+  return all.map((i) => {
+    const dependsOn = i.dependsOn.map(about);
+    const children = i.stage.id === "split" && i.stage.state === "done" ? counted(i.ref) : null;
+    const approved = i.stages.some((s) => s.id === "prd" && s.state === "done");
+    return {
+      ...i,
+      parent: i.parent && about(i.parent),
+      dependsOn,
+      phase: phases.get(i.ref) ?? 1,
+      held: approved && !i.released && dependsOn.some((d) => !d.done),
+      children: children && { total: children.length, done: children.filter(isDone).length },
+    };
+  });
+}
+
+const loadAll = (home: string, project: string) =>
+  withRelations(
+    folders(home, project)
+      .filter((f) => existsSync(fileOf(home, project, f)))
+      .map((f) => load(home, project, f)),
+  );
+
 /* those waiting for the dev first, then the latest activity */
 const order = (a: IntentView, b: IntentView) =>
   Number(b.needsYou) - Number(a.needsYou) || (Date.parse(b.last.at) || 0) - (Date.parse(a.last.at) || 0);
 
 export function listIntents(home: string, project: string): IntentView[] {
   checkProject(home, project);
-  return folders(home, project)
-    .filter((f) => existsSync(fileOf(home, project, f)))
-    .map((f) => load(home, project, f))
-    .sort(order);
+  return loadAll(home, project).sort(order);
 }
 
 export function listIntentsAcross(home: string, projects: string[]): IntentView[] {
@@ -227,7 +315,7 @@ export function listIntentsAcross(home: string, projects: string[]): IntentView[
 }
 
 /* "0012" or "0012-slug" → the folder; an ambiguous number (two offline machines, S7) lists the candidates */
-function folderOf(home: string, project: string, ref: unknown): string {
+export function folderOf(home: string, project: string, ref: unknown): string {
   checkProject(home, project);
   if (typeof ref !== "string" || !ref.trim()) throw new ProjectError("invalid", "the intent is required");
   const r = ref.trim().toLowerCase();
@@ -242,7 +330,16 @@ function folderOf(home: string, project: string, ref: unknown): string {
 }
 
 export function getIntent(home: string, project: string, ref: unknown): IntentView {
-  return load(home, project, folderOf(home, project, ref));
+  const folder = folderOf(home, project, ref);
+  return loadAll(home, project).find((i) => i.ref === folder)!;
+}
+
+/* the intents a divided one became, in the suggested order */
+export function childrenOf(home: string, project: string, ref: unknown): IntentView[] {
+  const folder = folderOf(home, project, ref);
+  return loadAll(home, project)
+    .filter((i) => i.parent?.ref === folder)
+    .sort((a, b) => a.phase - b.phase || (a.order ?? 1e9) - (b.order ?? 1e9) || a.ref.localeCompare(b.ref));
 }
 
 /* an intent named without its project (the CLI, an agent): the only one with that number or name */
@@ -298,16 +395,16 @@ export function intentHistory(home: string, project: string, ref: unknown): Scop
 
 /* ---------- writes ---------- */
 
-const stamp = (home: string, by: Actor) => ({ at: isoNow(), via: by.via, machine: readMachineName(home) });
+export const stamp = (home: string, by: Actor) => ({ at: isoNow(), via: by.via, machine: readMachineName(home) });
 
-function oneLine(v: unknown, what: string, max: number): string {
+export function oneLine(v: unknown, what: string, max: number): string {
   if (typeof v !== "string" || !v.trim()) throw new ProjectError("invalid", `${what} is required`);
   const clean = v.trim().replace(/\s+/g, " ");
   if (clean.length > max) throw new ProjectError("invalid", `${what} takes up to ${max} characters`);
   return clean;
 }
 
-function pick<T extends string>(v: unknown, of: readonly T[], what: string): T {
+export function pick<T extends string>(v: unknown, of: readonly T[], what: string): T {
   if (!of.includes(v as T)) throw new ProjectError("invalid", `${what} is one of: ${of.join(", ")}`);
   return v as T;
 }
@@ -338,9 +435,11 @@ export type CreateInput = {
   issue?: unknown;
   profile?: unknown;
   type?: unknown;
+  parent?: unknown; // a divided intent this one is a delivery of
+  depends_on?: unknown; // other intents, by number or name
 };
 
-const needFolder = (home: string, project: string) => {
+export const needFolder = (home: string, project: string) => {
   if (!readSettings(home, project).folder?.exists)
     throw new ProjectError(
       "invalid",
@@ -405,6 +504,10 @@ export function createIntent(
   }
 
   return withLock(home, `${project}.intents`, () => {
+    const parent =
+      input.parent === undefined || input.parent === null ? undefined : parentOf(home, project, input.parent);
+    const depends_on =
+      input.depends_on === undefined ? undefined : dependencies(home, project, null, input.depends_on, parent);
     if (origin.kind === "task") {
       const running = intentOfTask(home, project, origin.task);
       if (running?.status === "active") return { intent: running, existing: true };
@@ -413,9 +516,6 @@ export function createIntent(
       const running = intentOfIssue(home, project, origin.url);
       if (running) return { intent: running, existing: true };
     }
-    /* never reused: canceled intents stay in work/ (C3) */
-    const last = Math.max(0, ...folders(home, project).map((f) => Number(DIR_RE.exec(f)![1])));
-    const folder = `${String(last + 1).padStart(4, "0")}-${slugify(title)}`;
     const at = stamp(home, by);
     const done: StageRecord = { state: "done", at: at.at };
     const data: IntentFile = {
@@ -425,6 +525,10 @@ export function createIntent(
       profile,
       type,
       origin,
+      ...(parent
+        ? { parent, order: 1 + Math.max(0, ...childrenOf(home, project, parent).map((c) => c.order ?? 0)) }
+        : {}),
+      ...(depends_on?.length ? { depends_on } : {}),
       stages: {
         triage: profile ? done : { state: "pending", at: at.at },
         interview: { state: "pending", at: null },
@@ -434,25 +538,72 @@ export function createIntent(
       created: { ...at, who: readUserName(home) ?? "" },
       last: at,
     };
-    mkdirSync(join(workDir(home, project), folder), { recursive: true });
-    if (issue) writeFileSync(join(workDir(home, project), folder, "issue.md"), issue.text);
-    writeIntent(home, project, folder, data);
-    logActivity(home, project, {
-      kind: "intent.created",
-      ref: {
-        intent: folder,
-        title,
-        via: by.via,
-        ...(origin.kind === "task" ? { task: origin.task } : {}),
-      },
-    });
-    return { intent: view(project, folder, data), existing: false };
+    const folder = writeNew(home, project, data, by, issue?.text);
+    return { intent: getIntent(home, project, folder), existing: false };
   });
+}
+
+/* A new folder with the next number, under the caller's lock. Numbers are never reused: canceled intents stay in work/ (C3). */
+export function writeNew(home: string, project: string, data: IntentFile, by: Actor, issue?: string): string {
+  const last = Math.max(0, ...folders(home, project).map((f) => Number(DIR_RE.exec(f)![1])));
+  const folder = `${String(last + 1).padStart(4, "0")}-${slugify(data.title)}`;
+  mkdirSync(join(workDir(home, project), folder), { recursive: true });
+  if (issue) writeFileSync(join(workDir(home, project), folder, "issue.md"), issue);
+  writeIntent(home, project, folder, data);
+  logActivity(home, project, {
+    kind: "intent.created",
+    ref: {
+      intent: folder,
+      title: data.title,
+      via: by.via,
+      ...(data.origin.kind === "task" ? { task: data.origin.task } : {}),
+    },
+  });
+  return folder;
+}
+
+/* ---------- relations (S45-S50), checked under the caller's lock ---------- */
+
+/* a divided intent that can take one more delivery */
+export function parentOf(home: string, project: string, ref: unknown): string {
+  const p = getIntent(home, project, ref);
+  if (p.status === "canceled") throw new ProjectError("invalid", `intent ${p.id} is canceled`);
+  if (p.stage.id !== "split" || p.stage.state !== "done")
+    throw new ProjectError("invalid", `intent ${p.id} was not split; only a split intent takes other intents under it`);
+  return p.ref;
+}
+
+/* The full names of what `self` (null: one being created) may depend on. A dependency it already has stays valid even if
+   canceled meanwhile. */
+export function dependencies(
+  home: string,
+  project: string,
+  self: string | null,
+  refs: unknown,
+  parent?: string,
+): string[] {
+  if (!Array.isArray(refs)) throw new ProjectError("invalid", "depends_on is a list of intents");
+  const all = loadAll(home, project);
+  const had = all.find((i) => i.ref === self)?.dependsOn.map((d) => d.ref) ?? [];
+  const names = [...new Set(refs.map((r) => (had.includes(r as string) ? (r as string) : folderOf(home, project, r))))];
+  for (const n of names)
+    if (!had.includes(n) && all.find((i) => i.ref === n)?.status === "canceled")
+      throw new ProjectError("invalid", `intent ${named(n).id} is canceled; nothing can depend on it`);
+  /* first, so a circle is told starting from it */
+  const me = { ref: self ?? "", dependsOn: names.map((ref) => ({ ref })), parent: parent ? { ref: parent } : null };
+  const nodes = [me, ...all.filter((i) => i.ref !== self)];
+  const cycle = cycleIn(relationNodes(nodes));
+  if (cycle)
+    throw new ProjectError(
+      "invalid",
+      `that would go around in a circle: ${cycle.map((c) => (c ? named(c).id : "the new one")).join(" → ")}`,
+    );
+  return names;
 }
 
 /* every other write: re-reads under the lock, changes, records who touched it last. `fn` answers false when there is
    nothing to write. */
-function change(
+export function change(
   home: string,
   project: string,
   ref: unknown,
@@ -471,7 +622,7 @@ function change(
       it.last = stamp(home, by);
       writeIntent(home, project, folder, it);
     }
-    return { view: view(project, folder, it), folder };
+    return { view: getIntent(home, project, folder), folder };
   });
 }
 
@@ -508,14 +659,17 @@ export function reopenIntent(home: string, project: string, ref: unknown, by: Ac
 
 /* ---------- triage ---------- */
 
-const active = (it: IntentFile) => {
+export const active = (it: IntentFile) => {
   if (it.status === "canceled")
     throw new ProjectError("invalid", "this intent is canceled; the user can reopen it first");
 };
 const inTriage = (it: IntentFile) => {
   active(it);
   if (it.stages.triage?.state === "done")
-    throw new ProjectError("invalid", `the triage is already decided: ${it.profile} · ${it.type}`);
+    throw new ProjectError(
+      "invalid",
+      `the triage is already decided: ${it.stages.split ? "split into several intents" : `${it.profile} · ${it.type}`}`,
+    );
 };
 
 /* An agent is at work on the current stage: a stage not started becomes `running`, one running shows it is alive.
@@ -532,7 +686,13 @@ export function startStage(home: string, project: string, ref: unknown, by: Acto
   }).view;
 }
 
-export type ProposalInput = { profile?: unknown; type?: unknown; title?: unknown; reason?: unknown };
+export type ProposalInput = {
+  profile?: unknown;
+  type?: unknown;
+  title?: unknown;
+  reason?: unknown;
+  large?: unknown;
+};
 
 /* C23: the agent suggests, and the intent waits for the dev. A new suggestion replaces the one still open. */
 export function proposeProfile(
@@ -548,7 +708,15 @@ export function proposeProfile(
   const title = input.title === undefined ? null : oneLine(input.title, "the title", TITLE_MAX);
   const r = change(home, project, ref, by, (it) => {
     inTriage(it);
-    it.proposal = { profile, type, title: title ?? it.title, reason, ...stamp(home, by) };
+    if (input.large === true && it.parent) throw new ProjectError("invalid", ONE_LEVEL);
+    it.proposal = {
+      profile,
+      type,
+      title: title ?? it.title,
+      reason,
+      ...(input.large === true ? { large: true } : {}),
+      ...stamp(home, by),
+    };
     it.stages.triage = { state: "waiting", at: isoNow(), waiting_for: "profile" };
     return undefined;
   });
@@ -566,7 +734,8 @@ export type DecisionInput = { what?: unknown; verdict?: unknown; profile?: unkno
    "whatever is proposed now": a suggestion that changed meanwhile cannot be approved by accident. */
 export function decide(home: string, project: string, ref: unknown, input: DecisionInput, by: Actor): IntentView {
   pick(input.what, ["triage"] as const, "what");
-  if (input.verdict !== undefined) pick(input.verdict, ["approved"] as const, "the verdict on the triage");
+  if (input.verdict !== undefined) pick(input.verdict, ["approved", "split"] as const, "the verdict on the triage");
+  if (input.verdict === "split") return chooseSplit(home, project, ref, by);
   const profile = pick(input.profile, PROFILES, "profile");
   const type = pick(input.type, TYPES, "type");
   const title = input.title === undefined ? null : oneLine(input.title, "the title", TITLE_MAX);
@@ -585,5 +754,22 @@ export function decide(home: string, project: string, ref: unknown, input: Decis
     ref: { intent: r.folder, title: r.view.title, via: by.via },
     to: `${profile} · ${type}`,
   });
+  return r.view;
+}
+
+export const ONE_LEVEL =
+  "this intent is already a delivery of a split one, and there is only one level; suggest adding another delivery to its parent instead";
+
+/* The dev divides the intent instead of giving it a profile (C44): the split takes the place of the other stages. */
+function chooseSplit(home: string, project: string, ref: unknown, by: Actor): IntentView {
+  const r = change(home, project, ref, by, (it) => {
+    inTriage(it);
+    if (it.parent) throw new ProjectError("invalid", ONE_LEVEL);
+    const at = stamp(home, by);
+    it.stages = { triage: { state: "done", at: at.at }, split: { state: "pending", at: at.at } };
+    it.decisions.push({ what: "triage", verdict: "split", who: readUserName(home) ?? "", ...at });
+    return undefined;
+  });
+  logActivity(home, project, { kind: "intent.dividing", ref: { intent: r.folder, title: r.view.title, via: by.via } });
   return r.view;
 }

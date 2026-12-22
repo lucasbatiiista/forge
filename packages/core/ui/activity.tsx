@@ -14,13 +14,17 @@ import {
   Hourglass,
   ImageIcon,
   Lightbulb,
+  Link2,
   type LucideIcon,
+  MessageCircleQuestion,
   MessageSquare,
+  MessagesSquare,
   Pencil,
   Plus,
   RotateCcw,
   Settings2,
   Sparkles,
+  Split,
   Tag,
   Trash2,
   Zap,
@@ -427,16 +431,38 @@ export function describe(
     case "intent.reopened":
     case "intent.proposed":
     case "intent.profile":
+    case "intent.dividing":
+    case "intent.kept_one":
+    case "intent.asked":
+    case "intent.answered":
+    case "intent.split_proposed":
+    case "intent.split":
+    case "intent.related":
+    case "intent.released":
+    case "intent.held":
       return {
         icon: icon(
-          { "intent.created": Zap, "intent.canceled": Ban, "intent.proposed": Lightbulb, "intent.profile": Check }[
-            ev.kind as string
-          ] ?? RotateCcw,
+          {
+            "intent.created": Zap,
+            "intent.canceled": Ban,
+            "intent.proposed": Lightbulb,
+            "intent.profile": Check,
+            "intent.dividing": Split,
+            "intent.asked": MessageCircleQuestion,
+            "intent.answered": MessagesSquare,
+            "intent.split_proposed": Lightbulb,
+            "intent.split": Split,
+            "intent.related": Link2,
+            "intent.released": Link2,
+            "intent.held": Link2,
+          }[ev.kind as string] ?? RotateCcw,
         ),
         text: (
           <>
-            {t(`act.${ev.kind.replace(".", "_")}`)}{" "}
-            {ev.to && (
+            {t(`act.${ev.kind.replace(".", "_")}${ev.kind === "intent.related" && !ev.to ? "None" : ""}`, {
+              n: ev.to ?? "",
+            })}{" "}
+            {ev.to && (ev.kind === "intent.proposed" || ev.kind === "intent.profile") && (
               <>
                 <b className="font-medium">{profileLabel(ev.to)}</b> ·{" "}
               </>

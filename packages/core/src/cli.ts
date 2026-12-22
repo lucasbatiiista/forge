@@ -181,6 +181,9 @@ switch (cmd) {
   case "intent":
     await (await import("./flow/cli.ts")).intent(rest);
     break;
+  case "interview":
+    (await import("./flow/cli.ts")).interview(rest);
+    break;
   case "approve":
     (await import("./flow/cli.ts")).approve(rest);
     break;

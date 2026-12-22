@@ -1,0 +1,730 @@
+/* The tools of the `forge` MCP server (D194). Each one calls the core functions directly, the same ones the API and the
+   CLI use, so writes are validated and logged in the activity log like a change made in the UI, and the UI shows them
+   live. Tools see every area and the loose scopes ("No project"), never only the UI's current area.
+
+   Every feature is reachable through MCP: a new feature adds its tools here. Deleting is left out for now (a chat has
+   no Undo). */
+
+import { readUserName } from "../profile/profile.ts";
+import { readActivity, readActivityAcross } from "../projects/activity.ts";
+import { ALL_AREAS, isLoose, looseId, looseIds, projectArea, readAreas, setProjectArea } from "../projects/areas.ts";
+import { addComment, listComments } from "../projects/comments.ts";
+import { isoLocal } from "../projects/compute.ts";
+import { readMachineName, readProjects } from "../projects/home.ts";
+import { computeByArea } from "../projects/index.ts";
+import { createNote, listNotes, readNote, saveNote, searchNotes } from "../projects/notes.ts";
+import { createProject, ProjectError, updateProject } from "../projects/projects.ts";
+import { checkDescription, readSettings, writeSettings } from "../projects/settings.ts";
+import {
+  type Board,
+  type Category,
+  checklistOf,
+  createTask,
+  readBoard,
+  type Task,
+  updateTask,
+} from "../projects/tasks.ts";
+
+type Args = Record<string, unknown>;
+type Schema = { type: "object"; properties: Record<string, unknown>; required?: string[] };
+export type Tool = {
+  name: string;
+  title: string;
+  description: string;
+  inputSchema: Schema;
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: false };
+  run: (home: string, args: Args) => unknown;
+};
+
+/* ---------- arguments ---------- */
+
+const STATUSES = ["active", "waiting", "planned", "paused", "archived"] as const;
+const CATEGORY_NAMES: Record<Category, string> = { todo: "To do", doing: "In progress", done: "Done" };
+
+const s = (description: string, extra: Record<string, unknown> = {}) => ({ type: "string", description, ...extra });
+const projectArg = s(
+  'Project id or name. For tasks and notes without a project, use the area\'s loose scope id from list_areas ("_general" for the first area).',
+);
+
+function text(args: Args, key: string, required = false): string | undefined {
+  const v = args[key];
+  if (v === undefined || v === null || v === "") {
+    if (required) throw new ProjectError("invalid", `${key} is required`);
+    return undefined;
+  }
+  if (typeof v !== "string") throw new ProjectError("invalid", `${key} must be text`);
+  return v;
+}
+
+/* a value that may be cleared: absent = keep, null or "" = clear */
+function clearable(args: Args, key: string): string | null | undefined {
+  if (!(key in args)) return undefined;
+  const v = args[key];
+  if (v === null || v === "") return null;
+  if (typeof v !== "string") throw new ProjectError("invalid", `${key} must be text or null`);
+  return v;
+}
+
+function int(args: Args, key: string, def: number, max: number): number {
+  const v = args[key];
+  if (v === undefined || v === null) return def;
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 1)
+    throw new ProjectError("invalid", `${key} must be a positive integer`);
+  return Math.min(v, max);
+}
+
+/* ---------- scopes and views ---------- */
+
+const pulseOf = (r: ReturnType<typeof readProjects>[number]) => (r.result.ok ? r.result.pulse : r.result.partial);
+
+/* a project id, a project name (ignoring case) or a loose scope id */
+function scopeOf(home: string, ref: unknown): string {
+  if (typeof ref !== "string" || !ref.trim()) throw new ProjectError("invalid", "project is required");
+  const r = ref.trim();
+  const loose = looseIds(home);
+  if (isLoose(r)) {
+    if (loose.includes(r)) return r;
+    throw new ProjectError("not-found", `no loose scope "${r}"; known: ${loose.join(", ")}`);
+  }
+  const raw = readProjects(home);
+  if (raw.some((p) => p.id === r)) return r;
+  const byName = raw.filter((p) => (pulseOf(p).name ?? "").toLowerCase() === r.toLowerCase());
+  if (byName.length === 1) return byName[0]!.id;
+  throw new ProjectError("not-found", `no project "${r}"; known: ${raw.map((p) => p.id).join(", ")}`);
+}
+
+function views(home: string) {
+  const areas = readAreas(home);
+  return computeByArea(home, readProjects(home), new Date(), true, areas, ALL_AREAS).projects;
+}
+
+/* every scope whose tasks and notes count: the loose scopes and the projects not archived */
+function liveScopes(home: string): string[] {
+  const projects = readProjects(home)
+    .filter((r) => pulseOf(r).status !== "archived")
+    .map((r) => r.id);
+  return [...looseIds(home), ...projects];
+}
+
+function scopeName(home: string, id: string): string {
+  if (isLoose(id)) {
+    const area = readAreas(home).find((a) => looseId(a.id) === id);
+    return `No project${area?.name ? ` · ${area.name}` : ""}`;
+  }
+  const r = readProjects(home).find((p) => p.id === id);
+  return (r && pulseOf(r).name) || id;
+}
+
+const columnName = (b: Board, id: string) => {
+  const c = b.columns.find((x) => x.id === id);
+  if (!c) return id ? id : "No status";
+  return c.name ?? CATEGORY_NAMES[c.category] ?? c.id;
+};
+const categoryOf = (b: Board, id: string): Category | null => b.columns.find((x) => x.id === id)?.category ?? null;
+
+/* a status given as a column id, a column name, a category (todo/doing/done) or "" for no status */
+function columnOf(b: Board, status: string): string {
+  const v = status.trim().toLowerCase();
+  if (!v || v === "none" || v === "no status") return "";
+  const hit =
+    b.columns.find((c) => c.id === v) ??
+    b.columns.find((c) => (c.name ?? CATEGORY_NAMES[c.category]).toLowerCase() === v) ??
+    b.columns.find((c) => c.category === v || CATEGORY_NAMES[c.category].toLowerCase() === v);
+  if (!hit) {
+    const known = b.columns.map((c) => `${c.id} (${c.name ?? CATEGORY_NAMES[c.category]})`).join(", ");
+    throw new ProjectError("invalid", `no status "${status}"; this board has: ${known}, or "" for no status`);
+  }
+  return hit.id;
+}
+
+function taskView(b: Board, t: Task, withBody = false) {
+  const check = checklistOf(t.body);
+  return {
+    id: t.id,
+    title: t.title,
+    status: columnName(b, t.column),
+    status_id: t.column,
+    category: categoryOf(b, t.column),
+    priority: t.priority,
+    due: t.due,
+    labels: t.labels,
+    checklist: check?.total ? check : undefined,
+    comments: t.comments ?? 0,
+    created: t.created,
+    updated: t.updated,
+    ...(withBody ? { description: t.body } : {}),
+  };
+}
+
+const ordered = (b: Board) => {
+  const rank = new Map(b.columns.map((c, i) => [c.id, i]));
+  return [...b.tasks].sort((x, y) => (rank.get(x.column) ?? -1) - (rank.get(y.column) ?? -1) || x.order - y.order);
+};
+
+function findTask(b: Board, tid: unknown): Task {
+  const t = b.tasks.find((x) => x.id === tid);
+  if (!t) throw new ProjectError("not-found", `no task "${String(tid)}" here`);
+  return t;
+}
+
+const noteName = (p: string) => (/\.md$/i.test(p) ? p : `${p}.md`);
+
+/* ---------- tools ---------- */
+
+const read = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
+const overwrite = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false } as const;
+
+export const TOOLS: Tool[] = [
+  {
+    name: "overview",
+    title: "Forge overview",
+    description:
+      "Start here. The user's Forge at a glance: who and which machine, every project that is not archived with its status, headline and signals (cooling, deadline passed or near), and the tasks in progress, late and due in the next 7 days across all projects.",
+    inputSchema: { type: "object", properties: {} },
+    annotations: read,
+    run(home) {
+      const today = isoLocal(new Date());
+      const soon = isoLocal(new Date(Date.now() + 7 * 86_400_000));
+      const inProgress: unknown[] = [];
+      const late: unknown[] = [];
+      const dueSoon: unknown[] = [];
+      for (const id of liveScopes(home)) {
+        let b: Board;
+        try {
+          b = readBoard(home, id);
+        } catch {
+          continue;
+        }
+        for (const t of ordered(b)) {
+          const cat = categoryOf(b, t.column);
+          if (cat === "done") continue;
+          const row = { project: id, project_name: scopeName(home, id), ...taskView(b, t) };
+          if (cat === "doing") inProgress.push(row);
+          if (t.due && t.due < today) late.push(row);
+          else if (t.due && t.due <= soon) dueSoon.push(row);
+        }
+      }
+      return {
+        user: readUserName(home),
+        machine: readMachineName(home),
+        today,
+        projects: views(home)
+          .filter((p) => p.status !== "archived")
+          .map((p) => ({ id: p.id, name: p.name, status: p.status, headline: p.headline, signals: p.signals })),
+        tasks: { in_progress: inProgress, late, due_soon: dueSoon },
+      };
+    },
+  },
+  {
+    name: "list_projects",
+    title: "List projects",
+    description:
+      "Projects with status (active, waiting, planned, paused, archived), area, description, headline, deadline, who or what it is waiting on, signals and task counts. Archived projects are left out unless status asks for them.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        status: s("Only projects with this status", { enum: [...STATUSES] }),
+        area: s("Only projects in this area (id or name, see list_areas)"),
+      },
+    },
+    annotations: read,
+    run(home, args) {
+      const status = text(args, "status");
+      const area = text(args, "area")?.toLowerCase();
+      const areas = readAreas(home);
+      const areaId = area ? areas.find((a) => a.id === area || a.name.toLowerCase() === area)?.id : undefined;
+      if (area && !areaId) throw new ProjectError("not-found", `no area "${area}"`);
+      return views(home)
+        .filter((p) => (status ? p.status === status : p.status !== "archived"))
+        .filter((p) => !areaId || projectArea(home, p.id, areas) === areaId)
+        .map((p) => {
+          let tasksOpen = 0;
+          let tasksDone = 0;
+          try {
+            const b = readBoard(home, p.id);
+            for (const t of b.tasks) categoryOf(b, t.column) === "done" ? tasksDone++ : tasksOpen++;
+          } catch {
+            /* no readable board */
+          }
+          let description = "";
+          try {
+            description = readSettings(home, p.id).description;
+          } catch {
+            /* no project.yaml */
+          }
+          return {
+            id: p.id,
+            name: p.name,
+            status: p.status,
+            area: projectArea(home, p.id, areas),
+            description,
+            headline: p.headline,
+            deadline: p.deadline,
+            waiting_on: p.waitingOn,
+            signals: p.signals,
+            tasks: { open: tasksOpen, done: tasksDone },
+            last_update: p.lastSession?.at ?? null,
+          };
+        });
+    },
+  },
+  {
+    name: "get_project",
+    title: "Get a project",
+    description:
+      "One project in full: status, description, the AI summary (headline and text), deadline, waiting on, area, signals, repositories (and whether each is cloned on this machine), the project folder, task counts per status and the latest activity.",
+    inputSchema: { type: "object", properties: { project: projectArg }, required: ["project"] },
+    annotations: read,
+    run(home, args) {
+      const id = scopeOf(home, args.project);
+      if (isLoose(id))
+        throw new ProjectError("invalid", "a loose scope is not a project; use list_tasks or list_notes");
+      const p = views(home).find((x) => x.id === id);
+      if (!p) throw new ProjectError("not-found", `project "${id}" could not be read`);
+      const settings = readSettings(home, id);
+      const counts: Record<string, number> = {};
+      try {
+        const b = readBoard(home, id);
+        for (const t of b.tasks) {
+          const k = columnName(b, t.column);
+          counts[k] = (counts[k] ?? 0) + 1;
+        }
+      } catch {
+        /* no readable board */
+      }
+      return {
+        id: p.id,
+        name: p.name,
+        status: p.status,
+        area: projectArea(home, id),
+        description: settings.description,
+        headline: p.headline,
+        summary: p.summary,
+        deadline: p.deadline,
+        waiting_on: p.waitingOn,
+        signals: p.signals,
+        last_update: p.lastSession?.at ?? null,
+        folder: settings.folder,
+        repos: settings.repos.map((r) => ({ name: r.name, remote: r.remote, path: r.path, cloned_here: r.found })),
+        tasks_by_status: counts,
+        recent_activity: readActivity(home, id, 10),
+      };
+    },
+  },
+  {
+    name: "list_areas",
+    title: "List areas",
+    description:
+      "Areas group projects (Personal, Work…). Each has its project count and its loose scope id, where tasks and notes without a project live.",
+    inputSchema: { type: "object", properties: {} },
+    annotations: read,
+    run(home) {
+      const areas = readAreas(home);
+      const raw = readProjects(home);
+      return areas.map((a) => ({
+        id: a.id,
+        name: a.name || "Personal",
+        loose_scope: looseId(a.id),
+        projects: raw.filter((r) => projectArea(home, r.id, areas) === a.id).length,
+        focus: a.focus,
+      }));
+    },
+  },
+  {
+    name: "list_tasks",
+    title: "List tasks",
+    description:
+      "Tasks of one project, or of every project that is not archived plus the tasks without a project. Each with status, category (todo, doing, done), priority, due date, labels, checklist progress and comment count. Done tasks are left out unless asked for.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { ...projectArg, description: `${projectArg.description} Leave out for every project.` },
+        category: s("Only this category; 'none' = tasks without a status", { enum: ["todo", "doing", "done", "none"] }),
+        status: s("Only this status (column id or name); needs project"),
+        label: s("Only tasks with this label"),
+        query: s("Only tasks whose title or description contains this text"),
+        include_done: { type: "boolean", description: "Include done tasks (default false)" },
+        limit: { type: "integer", description: "At most this many tasks (default 100, max 500)" },
+      },
+    },
+    annotations: read,
+    run(home, args) {
+      const scopes = args.project !== undefined ? [scopeOf(home, args.project)] : liveScopes(home);
+      const category = text(args, "category");
+      const status = text(args, "status");
+      if (status && scopes.length > 1) throw new ProjectError("invalid", "status needs a project");
+      const label = text(args, "label")?.toLowerCase();
+      const query = text(args, "query")?.toLowerCase();
+      const includeDone = args.include_done === true || category === "done";
+      const limit = int(args, "limit", 100, 500);
+      const out: unknown[] = [];
+      let total = 0;
+      for (const id of scopes) {
+        let b: Board;
+        try {
+          b = readBoard(home, id);
+        } catch {
+          continue;
+        }
+        const column = status ? columnOf(b, status) : undefined;
+        for (const t of ordered(b)) {
+          const cat = categoryOf(b, t.column);
+          if (!includeDone && cat === "done") continue;
+          if (category && (category === "none" ? cat !== null : cat !== category)) continue;
+          if (column !== undefined && t.column !== column) continue;
+          if (label && !t.labels.some((l) => l.toLowerCase() === label)) continue;
+          if (query && !`${t.title}\n${t.body}`.toLowerCase().includes(query)) continue;
+          total++;
+          if (out.length < limit) out.push({ project: id, project_name: scopeName(home, id), ...taskView(b, t) });
+        }
+      }
+      return { tasks: out, total, truncated: total > out.length };
+    },
+  },
+  {
+    name: "get_task",
+    title: "Get a task",
+    description:
+      "One task in full: status, priority, due date, labels, the description (markdown, with its checklist) and every comment, newest first. Also lists the board's statuses.",
+    inputSchema: {
+      type: "object",
+      properties: { project: projectArg, task: s("Task id (from list_tasks)") },
+      required: ["project", "task"],
+    },
+    annotations: read,
+    run(home, args) {
+      const id = scopeOf(home, args.project);
+      const b = readBoard(home, id);
+      const t = findTask(b, args.task);
+      return {
+        project: id,
+        project_name: scopeName(home, id),
+        ...taskView(b, t, true),
+        comments: listComments(home, id, t.id).map((c) => ({
+          id: c.id,
+          author: c.author,
+          machine: c.machine,
+          created: c.created,
+          edited: c.edited,
+          text: c.body,
+        })),
+        statuses: b.columns.map((c) => ({ id: c.id, name: columnName(b, c.id), category: c.category })),
+      };
+    },
+  },
+  {
+    name: "get_activity",
+    title: "Get activity",
+    description:
+      "The activity log, newest first: tasks created, edited, moved, deleted; comments; notes created, edited, moved; status, summary, deadline and settings changes. Each event has its time, machine, kind and what it refers to. One project, or every scope.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { ...projectArg, description: `${projectArg.description} Leave out for every scope.` },
+        limit: { type: "integer", description: "At most this many events (default 30, max 200)" },
+        before: s("Only events before this ISO time (to page back)"),
+      },
+    },
+    annotations: read,
+    run(home, args) {
+      const limit = int(args, "limit", 30, 200);
+      const before = text(args, "before");
+      if (args.project !== undefined) return readActivity(home, scopeOf(home, args.project), limit, before);
+      return readActivityAcross(home, [...looseIds(home), ...readProjects(home).map((r) => r.id)], limit, before);
+    },
+  },
+  {
+    name: "list_notes",
+    title: "List notes",
+    description: "The notes and folders of a project (or a loose scope), with their paths and when each changed.",
+    inputSchema: { type: "object", properties: { project: projectArg }, required: ["project"] },
+    annotations: read,
+    run(home, args) {
+      const id = scopeOf(home, args.project);
+      return listNotes(home, id).entries.map((e) => ({
+        path: e.path,
+        kind: e.kind,
+        modified: new Date(e.mtime).toISOString(),
+      }));
+    },
+  },
+  {
+    name: "read_note",
+    title: "Read a note",
+    description: "The markdown text of one note.",
+    inputSchema: {
+      type: "object",
+      properties: { project: projectArg, path: s('Note path from list_notes, e.g. "ideas/roadmap.md"') },
+      required: ["project", "path"],
+    },
+    annotations: read,
+    run(home, args) {
+      const id = scopeOf(home, args.project);
+      const n = readNote(home, id, text(args, "path", true));
+      return { project: id, path: n.path, modified: new Date(n.mtime).toISOString(), version: n.mtime, text: n.body };
+    },
+  },
+  {
+    name: "search_notes",
+    title: "Search notes",
+    description:
+      "Search note titles and text (accents and case ignored) in one project or in every scope; each hit has the matching line.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: s("Text to look for"),
+        project: { ...projectArg, description: `${projectArg.description} Leave out for every scope.` },
+      },
+      required: ["query"],
+    },
+    annotations: read,
+    run(home, args) {
+      const q = text(args, "query", true);
+      const scopes = args.project !== undefined ? [scopeOf(home, args.project)] : liveScopes(home);
+      return scopes.flatMap((id) => {
+        try {
+          return searchNotes(home, id, q).hits.map((h) => ({ project: id, ...h }));
+        } catch {
+          return [];
+        }
+      });
+    },
+  },
+  {
+    name: "create_task",
+    title: "Create a task",
+    description:
+      'Create a task in a project (or a loose scope). Without status it lands in the first To do status; status takes a status id or name, a category (todo, doing, done) or "" for no status.',
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: projectArg,
+        title: s("Title, up to 200 characters"),
+        description: s("Description in markdown; `- [ ]` lines become a checklist"),
+        status: s('Status id or name, a category, or "" for no status'),
+        priority: s("Priority", { enum: ["high", "medium", "low"] }),
+        due: s("Due date, YYYY-MM-DD"),
+        labels: { type: "array", items: { type: "string" }, description: "Up to 8 labels, 1–24 characters each" },
+      },
+      required: ["project", "title"],
+    },
+    annotations: write,
+    run(home, args) {
+      const id = scopeOf(home, args.project);
+      const status = text(args, "status");
+      const column = args.status === "" ? "" : status !== undefined ? columnOf(readBoard(home, id), status) : undefined;
+      const t = createTask(home, id, {
+        title: text(args, "title", true),
+        body: text(args, "description"),
+        column,
+        priority: text(args, "priority"),
+        due: text(args, "due"),
+        labels: args.labels,
+      });
+      return { project: id, ...taskView(readBoard(home, id), t, true) };
+    },
+  },
+  {
+    name: "update_task",
+    title: "Update a task",
+    description:
+      "Change a task: title, description (replaces it whole), status (move it; a done category marks it done), priority, due date or labels (replace the list). Fields left out stay; an empty string clears priority or due.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: projectArg,
+        task: s("Task id"),
+        title: s("New title"),
+        description: s("New description in markdown (replaces the old one)"),
+        status: s('Status id or name, a category, or "" for no status'),
+        priority: s('Priority, or "" to clear', { enum: ["high", "medium", "low", ""] }),
+        due: s('Due date YYYY-MM-DD, or "" to clear'),
+        labels: { type: "array", items: { type: "string" }, description: "The whole new label list" },
+      },
+      required: ["project", "task"],
+    },
+    annotations: write,
+    run(home, args) {
+      const id = scopeOf(home, args.project);
+      const b = readBoard(home, id);
+      const t = findTask(b, args.task);
+      const input: Record<string, unknown> = {};
+      if (args.title !== undefined) input.title = text(args, "title", true);
+      if (args.description !== undefined) input.body = typeof args.description === "string" ? args.description : "";
+      if (args.status !== undefined)
+        input.column = args.status === "" || args.status === null ? "" : columnOf(b, String(args.status));
+      const priority = clearable(args, "priority");
+      if (priority !== undefined) input.priority = priority;
+      const due = clearable(args, "due");
+      if (due !== undefined) input.due = due;
+      if (args.labels !== undefined) input.labels = args.labels;
+      if (!Object.keys(input).length) throw new ProjectError("invalid", "nothing to change");
+      const updated = updateTask(home, id, t.id, input);
+      return { project: id, ...taskView(readBoard(home, id), updated, true) };
+    },
+  },
+  {
+    name: "add_comment",
+    title: "Comment on a task",
+    description: "Add a comment (markdown) to a task, signed with the user's name and this machine.",
+    inputSchema: {
+      type: "object",
+      properties: { project: projectArg, task: s("Task id"), text: s("Comment in markdown") },
+      required: ["project", "task", "text"],
+    },
+    annotations: write,
+    run(home, args) {
+      const id = scopeOf(home, args.project);
+      const t = findTask(readBoard(home, id), args.task);
+      const c = addComment(home, id, t.id, { body: text(args, "text", true) });
+      return { project: id, task: t.id, id: c.id, author: c.author, machine: c.machine, created: c.created };
+    },
+  },
+  {
+    name: "create_note",
+    title: "Create a note",
+    description:
+      'Create a note (markdown). The path names it and may include folders ("ideas/roadmap.md"; ".md" is added when missing); the file name is its title. Refused if the note already exists: use save_note to change one.',
+    inputSchema: {
+      type: "object",
+      properties: { project: projectArg, path: s("Note path"), text: s("The note in markdown") },
+      required: ["project", "path"],
+    },
+    annotations: write,
+    run(home, args) {
+      const id = scopeOf(home, args.project);
+      const n = createNote(home, id, { path: noteName(text(args, "path", true)!), body: text(args, "text") ?? "" });
+      return { project: id, path: n.path, modified: new Date(n.mtime).toISOString() };
+    },
+  },
+  {
+    name: "save_note",
+    title: "Save a note",
+    description:
+      "Replace the whole text of a note that exists: read it with read_note, then send the changed text with the version read_note returned. If the note changed since (the user may be editing it), nothing is saved: read it again and merge.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: projectArg,
+        path: s("Note path from list_notes"),
+        text: s("The note's new full text"),
+        version: { type: "number", description: "The version read_note returned" },
+      },
+      required: ["project", "path", "text", "version"],
+    },
+    annotations: overwrite,
+    run(home, args) {
+      const id = scopeOf(home, args.project);
+      const path = noteName(text(args, "path", true)!);
+      readNote(home, id, path); // must exist: save_note never creates
+      if (typeof args.version !== "number")
+        throw new ProjectError("invalid", "version is required: read the note first");
+      let n: { path: string; mtime: number };
+      try {
+        /* the same check as the page's autosave: a note changed since it was read is never overwritten */
+        n = saveNote(home, id, { path, body: typeof args.text === "string" ? args.text : "", base: args.version });
+      } catch (e) {
+        if (e instanceof ProjectError && e.code === "stale")
+          throw new ProjectError("stale", "the note changed since you read it; read it again, merge, and save");
+        throw e;
+      }
+      return { project: id, path: n.path, modified: new Date(n.mtime).toISOString() };
+    },
+  },
+  {
+    name: "create_project",
+    title: "Create a project",
+    description:
+      "Create a project with a name and a one-sentence description (up to 160 characters). Status active (default) or planned; optional deadline (YYYY-MM-DD), area and id (lowercase letters, numbers, hyphens; derived from the name when left out).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: s("Project name"),
+        description: s("One sentence, up to 160 characters"),
+        status: s("Starting status", { enum: ["active", "planned"] }),
+        deadline: s("Deadline, YYYY-MM-DD"),
+        area: s("Area id (see list_areas)"),
+        id: s("Project id"),
+      },
+      required: ["name", "description"],
+    },
+    annotations: write,
+    run(home, args) {
+      const description = checkDescription(text(args, "description", true));
+      if (description.length > 160) throw new ProjectError("invalid", "the description takes up to 160 characters");
+      const area = text(args, "area");
+      if (area !== undefined && !readAreas(home).some((a) => a.id === area))
+        throw new ProjectError("invalid", `no area "${area}"`);
+      const status = text(args, "status") ?? "active";
+      if (status !== "active" && status !== "planned") throw new ProjectError("invalid", "status is active or planned");
+      const input: Record<string, unknown> = { name: text(args, "name", true), status };
+      const deadline = text(args, "deadline");
+      if (deadline) input.deadline = deadline;
+      const pid = text(args, "id");
+      if (pid) input.id = pid;
+      const id = createProject(home, input);
+      writeSettings(home, id, { description });
+      if (area !== undefined) setProjectArea(home, id, area);
+      return { id, name: input.name, status };
+    },
+  },
+  {
+    name: "update_project",
+    title: "Update a project",
+    description:
+      "Change a project's status (active, waiting, planned, paused, archived; waiting needs waiting_on), who or what it waits on, its deadline (an empty string clears it) or its name. Fields left out stay.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: projectArg,
+        status: s("New status", { enum: [...STATUSES] }),
+        waiting_on: s('Who or what the project waits on, or "" to clear'),
+        deadline: s('Deadline YYYY-MM-DD, or "" to clear'),
+        name: s("New name"),
+      },
+      required: ["project"],
+    },
+    annotations: write,
+    run(home, args) {
+      const id = scopeOf(home, args.project);
+      if (isLoose(id)) throw new ProjectError("invalid", "a loose scope is not a project");
+      const patch: Record<string, unknown> = {};
+      if (args.status !== undefined) patch.status = args.status;
+      if (args.waiting_on !== undefined) patch.waitingOn = clearable(args, "waiting_on");
+      if (args.deadline !== undefined) patch.deadline = clearable(args, "deadline");
+      if (args.name !== undefined) patch.name = text(args, "name", true);
+      if (!Object.keys(patch).length) throw new ProjectError("invalid", "nothing to change");
+      if (patch.status === "waiting" && !patch.waitingOn) {
+        const cur = views(home).find((p) => p.id === id);
+        if (!cur?.waitingOn)
+          throw new ProjectError("invalid", "waiting needs waiting_on: who or what is it waiting on?");
+      }
+      updateProject(home, id, patch);
+      const p = views(home).find((x) => x.id === id)!;
+      return { id, name: p.name, status: p.status, waiting_on: p.waitingOn, deadline: p.deadline };
+    },
+  },
+  {
+    name: "set_project_summary",
+    title: "Set a project's summary",
+    description:
+      "Write the project's summary, as the Generate with AI button does: a headline (one line, up to 160 characters, where the project stands) and a short markdown text (a paragraph and a 2–4 item list). Base it on the project, its tasks and activity (get_project, list_tasks, get_activity). Replaces the current summary.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: projectArg,
+        headline: s("One line, up to 160 characters"),
+        summary: s("Markdown: a short paragraph and a 2–4 item list"),
+      },
+      required: ["project", "headline", "summary"],
+    },
+    annotations: overwrite,
+    run(home, args) {
+      const id = scopeOf(home, args.project);
+      if (isLoose(id)) throw new ProjectError("invalid", "a loose scope is not a project");
+      updateProject(home, id, { headline: text(args, "headline", true), summary: text(args, "summary", true) });
+      return { id, headline: args.headline };
+    },
+  },
+];

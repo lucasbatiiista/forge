@@ -6,6 +6,7 @@
 #
 # FORGE_VERSION=0.1.0     a given release instead of the latest
 # FORGE_INSTALL_DIR=dir   where to install (default ~/.local/bin)
+# FORGE_NO_MCP=1          do not register the forge MCP server with the agents found (D194)
 # A private repository is reached through the GitHub CLI sign-in (`gh auth login`).
 set -eu
 
@@ -74,4 +75,9 @@ case ":$PATH:" in
   *":$DIR:"*) ;;
   *) say "Add $DIR to your PATH, e.g. in ~/.bashrc or ~/.zshrc:  export PATH=\"$DIR:\$PATH\"" ;;
 esac
+# register the forge MCP server with the agents found here (Claude Code, Codex, OpenCode…); FORGE_NO_MCP=1 skips it
+if [ "${FORGE_NO_MCP:-}" != "1" ]; then
+  say "Registering the forge MCP server with your agents…"
+  "$DIR/forge" mcp install || say "Could not register the MCP server; run \`forge mcp install\` later."
+fi
 say "Start it with:  forge ui     ·  update later with:  forge update"

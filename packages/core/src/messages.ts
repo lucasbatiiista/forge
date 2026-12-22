@@ -12,6 +12,9 @@ Usage:
                         the browser; reuses the UI already running on the port
   forge update [--check] [--json]
                         installs the latest release (--check only tells)
+  forge mcp             the MCP server over stdio, started by an agent
+  forge mcp install|uninstall|status [--json]
+                        registers the MCP server with the agents found here
   forge --help          this help
   forge --version       version
 
@@ -43,9 +46,19 @@ FORGE_HOME overrides ~/.forge.`,
   "signal.dueToday": "due today",
   "signal.invalid": "invalid pulse: {reason}",
   "ui.listening": "Forge UI on {url}  (Ctrl+C to stop)",
+  "mcp.none": "no supported agent found (Claude Code, Codex, Gemini CLI, OpenCode, Antigravity CLI)",
+  "mcp.registered": "✔ {name}: forge MCP registered",
+  "mcp.removed": "✔ {name}: forge MCP removed",
+  "mcp.notRegistered": "· {name}: not registered",
+  "mcp.unknown": "? {name}: could not read its config",
+  "mcp.failed": "✖ {name}: {message}",
+  "mcp.manual": "    by hand: {manual}",
+  "mcp.notFound": "· {name}: not installed",
   "update.latest": "forge {current} is the latest version",
   "update.available": "forge {latest} is available (this is {current}): run `forge update`",
   "update.installing": "updating forge {current} → {latest}…",
+  "update.mcp": "registering the forge MCP server with your agents…",
+  "update.mcpFailed": "could not register the MCP server; run `forge mcp install`",
   "update.done": "forge {latest} installed; restart a running `forge ui` to use it",
   "ui.reused": "Forge UI already running on {url} (core {version}); opening it",
 });

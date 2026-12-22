@@ -1,0 +1,94 @@
+/* `forge mcp`: the MCP server over stdio (D194). Newline-delimited JSON-RPC 2.0 on stdin/stdout; stdout carries
+   protocol messages only, anything else goes to stderr. A tools-only server: initialize, ping, tools/list, tools/call.
+   A tool's failure is a result with isError (the agent reads the reason); a broken request is a JSON-RPC error. */
+
+import { createInterface } from "node:readline";
+import pkg from "../../package.json" with { type: "json" };
+import { ProjectError } from "../projects/projects.ts";
+import { TOOLS } from "./tools.ts";
+
+/* newest first; a client asking for one of these gets it, any other gets the newest */
+export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+
+const INSTRUCTIONS = `Forge holds the user's projects (software or not), their tasks, comments, notes and activity, in ~/.forge.
+Start with overview or list_projects to learn the project ids; tools accept a project id or its name.
+Tasks and notes without a project live in loose scopes ("_general" for the first area; list_areas has the others).
+Writes are saved at once, logged in the project's activity and shown live in the Forge UI. Deleting is not available here.`;
+
+type Message = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
+type Reply = {
+  jsonrpc: "2.0";
+  id: string | number | null;
+  result?: unknown;
+  error?: { code: number; message: string };
+};
+
+const reply = (id: Message["id"], result: unknown): Reply => ({ jsonrpc: "2.0", id: id ?? null, result });
+const error = (id: Message["id"], code: number, message: string): Reply => ({
+  jsonrpc: "2.0",
+  id: id ?? null,
+  error: { code, message },
+});
+
+/* one incoming message → its reply (null for a notification) */
+export async function handle(home: string, m: Message): Promise<Reply | null> {
+  const isRequest = m.id !== undefined && m.id !== null;
+  if (m.jsonrpc !== "2.0" || typeof m.method !== "string")
+    return isRequest ? error(m.id, -32600, "invalid request") : null;
+  if (!isRequest) return null; // notifications/initialized, notifications/cancelled…
+  switch (m.method) {
+    case "initialize": {
+      const asked = m.params?.protocolVersion;
+      const version = typeof asked === "string" && PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0];
+      return reply(m.id, {
+        protocolVersion: version,
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: { name: "forge", title: "Forge", version: pkg.version },
+        instructions: INSTRUCTIONS,
+      });
+    }
+    case "ping":
+      return reply(m.id, {});
+    case "tools/list":
+      return reply(m.id, {
+        tools: TOOLS.map(({ run: _run, ...t }) => t),
+      });
+    case "tools/call": {
+      const name = m.params?.name;
+      const tool = TOOLS.find((t) => t.name === name);
+      if (!tool) return error(m.id, -32602, `unknown tool: ${String(name)}`);
+      const args = m.params?.arguments;
+      try {
+        const data = await tool.run(home, args && typeof args === "object" ? (args as Record<string, unknown>) : {});
+        return reply(m.id, { content: [{ type: "text", text: JSON.stringify(data ?? null) }] });
+      } catch (e) {
+        const message =
+          e instanceof ProjectError ? `${e.code}: ${e.message}` : e instanceof Error ? e.message : String(e);
+        return reply(m.id, { content: [{ type: "text", text: message }], isError: true });
+      }
+    }
+    default:
+      return error(m.id, -32601, `method not found: ${m.method}`);
+  }
+}
+
+export async function serveMcp(home: string): Promise<void> {
+  const send = (r: Reply | null) => {
+    if (r) process.stdout.write(`${JSON.stringify(r)}\n`);
+  };
+  const lines = createInterface({ input: process.stdin, crlfDelay: Number.POSITIVE_INFINITY });
+  for await (const line of lines) {
+    if (!line.trim()) continue;
+    let msg: unknown;
+    try {
+      msg = JSON.parse(line);
+    } catch {
+      send(error(null, -32700, "parse error"));
+      continue;
+    }
+    if (Array.isArray(msg)) {
+      const replies = (await Promise.all(msg.map((x) => handle(home, x as Message)))).filter(Boolean);
+      if (replies.length) process.stdout.write(`${JSON.stringify(replies)}\n`);
+    } else send(await handle(home, msg as Message));
+  }
+}

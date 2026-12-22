@@ -1,0 +1,219 @@
+/* The MCP server end to end (D194): `forge mcp` spawned on a copy of the fixtures, spoken to over stdio. */
+
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Subprocess } from "bun";
+
+const CLI = join(import.meta.dir, "..", "src", "cli.ts");
+let home: string;
+let proc: Subprocess<"pipe", "pipe", "pipe">;
+let buffer = "";
+const lines: string[] = [];
+let nextId = 1;
+
+async function readLine(): Promise<string> {
+  const deadline = Date.now() + 10_000;
+  while (!lines.length) {
+    if (Date.now() > deadline) throw new Error("no reply from forge mcp");
+    await Bun.sleep(5);
+  }
+  return lines.shift()!;
+}
+
+async function rpc(method: string, params?: unknown) {
+  const id = nextId++;
+  proc.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+  proc.stdin.flush();
+  const reply = JSON.parse(await readLine());
+  expect(reply.id).toBe(id);
+  return reply;
+}
+
+async function call(name: string, args: Record<string, unknown> = {}) {
+  const r = await rpc("tools/call", { name, arguments: args });
+  const text = r.result.content[0].text as string;
+  return { error: r.result.isError === true, text, data: r.result.isError ? null : JSON.parse(text) };
+}
+
+beforeAll(async () => {
+  home = mkdtempSync(join(tmpdir(), "forge-mcp-"));
+  cpSync(join(import.meta.dir, "fixtures", "home"), home, { recursive: true });
+  proc = Bun.spawn(["bun", CLI, "mcp"], {
+    env: { ...process.env, FORGE_HOME: home, TZ: "America/Sao_Paulo" },
+    stdin: "pipe",
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  (async () => {
+    const decoder = new TextDecoder();
+    for await (const chunk of proc.stdout) {
+      buffer += decoder.decode(chunk);
+      let i = buffer.indexOf("\n");
+      while (i >= 0) {
+        lines.push(buffer.slice(0, i));
+        buffer = buffer.slice(i + 1);
+        i = buffer.indexOf("\n");
+      }
+    }
+  })();
+});
+
+afterAll(() => {
+  proc.kill();
+  rmSync(home, { recursive: true, force: true });
+});
+
+describe("protocol", () => {
+  test("initialize echoes a supported version and names the server", async () => {
+    const r = await rpc("initialize", {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "test", version: "0" },
+    });
+    expect(r.result.protocolVersion).toBe("2025-06-18");
+    expect(r.result.serverInfo.name).toBe("forge");
+    expect(r.result.capabilities.tools).toBeDefined();
+    /* a notification gets no reply: the next reply belongs to the next request */
+    proc.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
+    expect((await rpc("ping")).result).toEqual({});
+  });
+  test("an unknown version gets the newest", async () => {
+    const r = await rpc("initialize", { protocolVersion: "1999-01-01", capabilities: {} });
+    expect(r.result.protocolVersion).toBe("2025-11-25");
+  });
+  test("tools/list lists read and write tools with schemas", async () => {
+    const r = await rpc("tools/list");
+    const names = r.result.tools.map((t: { name: string }) => t.name);
+    for (const n of [
+      "overview",
+      "list_projects",
+      "get_task",
+      "get_activity",
+      "search_notes",
+      "create_task",
+      "add_comment",
+    ])
+      expect(names).toContain(n);
+    for (const t of r.result.tools) {
+      expect(t.inputSchema.type).toBe("object");
+      expect(t.run).toBeUndefined();
+    }
+  });
+  test("unknown method and unknown tool are JSON-RPC errors", async () => {
+    expect((await rpc("resources/list")).error.code).toBe(-32601);
+    expect((await rpc("tools/call", { name: "nope" })).error.code).toBe(-32602);
+  });
+});
+
+describe("reading", () => {
+  test("overview and list_projects see every area, archived only when asked", async () => {
+    const o = await call("overview");
+    expect(o.data.machine).toBe("work laptop");
+    expect(o.data.projects.some((p: { id: string }) => p.id === "finannze")).toBe(true);
+    const all = await call("list_projects");
+    expect(all.data.some((p: { id: string }) => p.id === "old-thing")).toBe(false);
+    const archived = await call("list_projects", { status: "archived" });
+    expect(archived.data.map((p: { id: string }) => p.id)).toContain("old-thing");
+  });
+  test("a project by name, ignoring case", async () => {
+    const p = await call("get_project", { project: "FINANNZE" });
+    expect(p.error).toBe(false);
+    expect(p.data.id).toBe("finannze");
+  });
+  test("an unknown project names the known ones", async () => {
+    const p = await call("get_project", { project: "nope" });
+    expect(p.error).toBe(true);
+    expect(p.text).toContain("not-found");
+    expect(p.text).toContain("finannze");
+  });
+});
+
+describe("writing", () => {
+  test("create a task, comment, update it, and the activity logs it", async () => {
+    const c = await call("create_task", {
+      project: "finannze",
+      title: "Check the MCP",
+      description: "- [ ] one\n- [x] two",
+      priority: "high",
+      labels: ["mcp"],
+    });
+    expect(c.error).toBe(false);
+    expect(c.data.category).toBe("todo");
+    expect(c.data.checklist).toEqual({ done: 1, total: 2 });
+    const id = c.data.id;
+    expect((await call("add_comment", { project: "finannze", task: id, text: "from an agent" })).error).toBe(false);
+    const u = await call("update_task", { project: "finannze", task: id, status: "doing", priority: "" });
+    expect(u.data.category).toBe("doing");
+    expect(u.data.priority).toBeNull();
+    const t = await call("get_task", { project: "finannze", task: id });
+    expect(t.data.comments[0].text).toBe("from an agent");
+    const inProgress = await call("list_tasks", { category: "doing" });
+    expect(inProgress.data.tasks.some((x: { id: string }) => x.id === id)).toBe(true);
+    const kinds = (await call("get_activity", { project: "finannze", limit: 10 })).data.map(
+      (e: { kind: string }) => e.kind,
+    );
+    expect(kinds).toContain("task.created");
+    expect(kinds).toContain("comment.added");
+  });
+  test("a task without a project goes to the loose scope", async () => {
+    const c = await call("create_task", { project: "_general", title: "Loose one", status: "" });
+    expect(c.error).toBe(false);
+    expect(c.data.category).toBeNull();
+    expect(readdirSync(join(home, "tasks")).some((f) => f.startsWith(c.data.id))).toBe(true);
+  });
+  test("an unknown status lists the board's statuses", async () => {
+    const c = await call("create_task", { project: "finannze", title: "x", status: "someday" });
+    expect(c.error).toBe(true);
+    expect(c.text).toContain("todo");
+  });
+  test("notes: create, read, save, search", async () => {
+    const c = await call("create_note", {
+      project: "finannze",
+      path: "ideas/mcp",
+      text: "# Hello\nagents can read this",
+    });
+    expect(c.data.path).toBe("ideas/mcp.md");
+    expect((await call("create_note", { project: "finannze", path: "ideas/mcp.md" })).error).toBe(true);
+    const note = { project: "finannze", path: "ideas/mcp.md" };
+    const first = (await call("read_note", note)).data;
+    expect((await call("save_note", { ...note, text: "no version" })).error).toBe(true);
+    await call("save_note", { ...note, text: "changed by an agent", version: first.version });
+    expect((await call("read_note", note)).data.text).toBe("changed by an agent");
+    /* the user types in the page meanwhile: a save with an old version is refused and nothing is lost */
+    const before = (await call("read_note", note)).data;
+    await Bun.sleep(20);
+    writeFileSync(join(home, "projects", "finannze", "notes", "ideas", "mcp.md"), "typed by the user");
+    const stale = await call("save_note", { ...note, text: "agent again", version: before.version });
+    expect(stale.error).toBe(true);
+    expect(stale.text).toContain("stale");
+    expect((await call("read_note", note)).data.text).toBe("typed by the user");
+    const fresh = (await call("read_note", note)).data.version;
+    expect((await call("save_note", { ...note, text: "merged by an agent", version: fresh })).error).toBe(false);
+    expect((await call("save_note", { project: "finannze", path: "missing.md", text: "x", version: 1 })).error).toBe(
+      true,
+    );
+    const hits = (await call("search_notes", { query: "AGENT" })).data;
+    expect(hits.some((h: { path: string }) => h.path === "ideas/mcp.md")).toBe(true);
+  });
+  test("projects: create, wait needs whom, summary", async () => {
+    const c = await call("create_project", {
+      name: "MCP Lab",
+      description: "Trying the MCP server.",
+      status: "planned",
+    });
+    expect(c.data.id).toBe("mcp-lab");
+    expect((await call("update_project", { project: "mcp-lab", status: "waiting" })).error).toBe(true);
+    const w = await call("update_project", { project: "mcp-lab", status: "waiting", waiting_on: "the client" });
+    expect(w.data.waiting_on).toBe("the client");
+    await call("set_project_summary", { project: "mcp-lab", headline: "Just started", summary: "Set up.\n\n- one" });
+    const p = await call("get_project", { project: "mcp-lab" });
+    expect(p.data.headline).toBe("Just started");
+    expect(readFileSync(join(home, "projects", "mcp-lab", "pulse.md"), "utf8")).toContain("## Summary");
+  });
+});
+
+test("stdout carried only protocol messages", () => {
+  expect(buffer).toBe("");
+});

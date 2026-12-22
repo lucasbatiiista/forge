@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
-/* forge (core). Phase 0 · Home slice 1: forge, forge home [--json], forge ui [--port n], forge update [--check]. */
+/* forge (core). Phase 0 · Home slice 1: forge, forge home [--json], forge ui [--port n], forge update [--check],
+   forge mcp [install|uninstall|status] (D194). */
 import { EXIT, fail, ok, t } from "@forge/shared";
 import "./messages.ts";
 import { resolve } from "node:path";
@@ -111,8 +112,63 @@ async function update(args: string[]) {
       envError(json, `UPDATE_${e.code.toUpperCase().replace("-", "_")}`, e.message, t("err.updateHint"));
     throw e;
   }
-  if (json) return print(JSON.stringify(ok({ ...data, updated: true })));
+  /* the new binary registers its MCP server with the agents found (D194), as the install scripts do; this process is
+     still the old binary, so the file now at execPath runs it. FORGE_NO_MCP=1 skips it; a failure only prints. */
+  let mcp: unknown = null;
+  if (process.env.FORGE_NO_MCP !== "1") {
+    if (!json) print(t("update.mcp"));
+    const p = Bun.spawnSync([process.execPath, "mcp", "install", ...(json ? ["--json"] : [])], {
+      stdin: "ignore",
+      stdout: json ? "pipe" : "inherit",
+      stderr: json ? "pipe" : "inherit",
+      timeout: 120_000,
+    });
+    if (json) {
+      try {
+        mcp = JSON.parse(p.stdout?.toString() ?? "").data?.agents ?? null;
+      } catch {
+        mcp = null;
+      }
+    } else if (p.exitCode !== 0) print(t("update.mcpFailed"));
+  }
+  if (json) return print(JSON.stringify(ok({ ...data, updated: true, mcp })));
   print(t("update.done", { latest: rel.version }));
+}
+
+async function mcp(args: string[]) {
+  const [sub, ...flags] = args;
+  if (sub === undefined) {
+    /* stdout is the protocol from here on: nothing else may print to it */
+    const { serveMcp } = await import("./mcp/server.ts");
+    return serveMcp(forgeHome());
+  }
+  const json = flags.includes("--json");
+  for (const a of flags) if (a !== "--json") usage(json, "UNKNOWN_FLAG", t("err.unknownFlag", { flag: a }));
+  const m = await import("./mcp/install.ts");
+  const results =
+    sub === "install"
+      ? m.mcpInstall()
+      : sub === "uninstall"
+        ? m.mcpUninstall()
+        : sub === "status"
+          ? m.mcpStatus()
+          : usage(json, "UNKNOWN_COMMAND", t("err.unknownCommand", { cmd: `mcp ${sub}` }));
+  if (json) return print(JSON.stringify(ok({ agents: results })));
+  const found = results.filter((r) => r.found);
+  if (!found.length) return print(t("mcp.none"));
+  for (const r of results) {
+    if (!r.found) {
+      if (sub === "status") print(t("mcp.notFound", { name: r.name }));
+      continue;
+    }
+    if (!r.ok) {
+      print(t("mcp.failed", { name: r.name, message: r.message ?? "" }));
+      if (r.manual) print(t("mcp.manual", { manual: r.manual }));
+    } else if (r.registered === null) print(t("mcp.unknown", { name: r.name }));
+    else if (r.registered)
+      print(t(sub === "uninstall" ? "mcp.failed" : "mcp.registered", { name: r.name, message: "" }));
+    else print(t(sub === "uninstall" ? "mcp.removed" : "mcp.notRegistered", { name: r.name }));
+  }
 }
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -131,6 +187,9 @@ switch (cmd) {
     break;
   case "update":
     await update(rest);
+    break;
+  case "mcp":
+    await mcp(rest);
     break;
   case "--help":
   case "-h":

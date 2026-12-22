@@ -1,6 +1,6 @@
 # Forge installer for Windows (D193). Downloads the latest release (or $env:FORGE_VERSION) of the Windows binary,
 # checks it against SHA256SUMS, installs it as %LOCALAPPDATA%\Programs\forge\forge.exe and adds that folder to the
-# user's PATH.
+# user's PATH, then registers the forge MCP server with the agents found ($env:FORGE_NO_MCP=1 skips it, D194).
 #
 #   irm https://raw.githubusercontent.com/lucasbatiiista/forge/main/install.ps1 | iex
 #
@@ -52,6 +52,12 @@ try {
     Write-Host "Added $dir to your PATH (open a new terminal to use it)."
   }
   Write-Host "Installed forge $(& $target --version) in $target"
+  # register the forge MCP server with the agents found here (Claude Code, Codex, OpenCode...); FORGE_NO_MCP=1 skips it
+  if ($env:FORGE_NO_MCP -ne '1') {
+    Write-Host 'Registering the forge MCP server with your agents...'
+    & $target mcp install
+    if ($LASTEXITCODE -ne 0) { Write-Host 'Could not register the MCP server; run `forge mcp install` later.' }
+  }
   Write-Host 'Start it with:  forge ui     -  update later with:  forge update'
 } finally {
   Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue

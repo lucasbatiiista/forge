@@ -1,5 +1,5 @@
 "use client";
-/* A large idea divided into several intents (D210): the agent's questions, the list to adjust and confirm, the
+/* A large idea divided into several intents (D210): the list to adjust and confirm, the
    deliveries of a divided intent, and how intents relate. */
 import { t } from "@forge/shared";
 import {
@@ -26,8 +26,6 @@ import {
   type IntentView,
   PROFILES,
   type Profile,
-  type Question,
-  type Round,
   type SplitItem,
   TYPES,
   unmet,
@@ -51,13 +49,13 @@ import {
 import { RichEditor } from "./rich-editor";
 import { api } from "./tasks";
 
-type Changed = () => Promise<void>;
-const base = (i: IntentView) => `/api/projects/${i.project}/intents/${i.ref}`;
-const field =
+export type Changed = () => Promise<void>;
+export const base = (i: IntentView) => `/api/projects/${i.project}/intents/${i.ref}`;
+export const field =
   "bg-background focus-visible:ring-ring/40 focus-visible:border-ring w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-3";
 
 /* one write at a time, with its error said */
-function useWrite(onChanged: Changed) {
+export function useWrite(onChanged: Changed) {
   const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<unknown>, done?: string) => {
     if (busy) return;
@@ -89,159 +87,6 @@ export function KeepAsOne({ intent, onChanged }: { intent: IntentView; onChanged
     >
       {t("sp.keepOne")}
     </Button>
-  );
-}
-
-/* ---------- the agent's questions ---------- */
-
-type Given = { answer?: string; own?: boolean; out?: boolean };
-
-export function Questions({ intent, rounds, onChanged }: { intent: IntentView; rounds: Round[]; onChanged: Changed }) {
-  const open = rounds.flatMap((r) => r.questions).filter((q) => q.state === "open");
-  const [given, setGiven] = useState<Record<string, Given>>({});
-  const { busy, run } = useWrite(onChanged);
-  const ready = open.filter((q) => given[q.id]?.out || given[q.id]?.answer?.trim());
-  const send = (body: unknown) => run(() => api(`${base(intent)}/answers`, "POST", body), t("sp.answeredToast"));
-  return (
-    <Card tone="warning">
-      <div>
-        <h2 className="text-base font-semibold">{t("sp.questions")}</h2>
-        <p className="text-muted-foreground mt-1 text-sm">
-          {t("sp.questionsHint", { agent: viaName(rounds.at(-1)?.via ?? "") })}
-        </p>
-      </div>
-      <ol className="space-y-6">
-        {open.map((q) => (
-          <QuestionField
-            key={q.id}
-            q={q}
-            value={given[q.id] ?? {}}
-            onChange={(v) => setGiven((all) => ({ ...all, [q.id]: v }))}
-          />
-        ))}
-      </ol>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          disabled={busy || !ready.length}
-          onClick={() =>
-            send({
-              answers: ready.map((q) =>
-                given[q.id]!.out ? { id: q.id, out_of_scope: true } : { id: q.id, answer: given[q.id]!.answer },
-              ),
-            })
-          }
-        >
-          {busy ? <Loader2 className="animate-spin" /> : <Check />}
-          {ready.length && ready.length < open.length
-            ? t("sp.sendSome", { n: ready.length, total: open.length })
-            : t("sp.send")}
-        </Button>
-        {!ready.length && (
-          <Button variant="outline" disabled={busy} onClick={() => send({ all_recommended: true })}>
-            {t("sp.allRecommended")}
-          </Button>
-        )}
-      </div>
-      <InChat intent={intent} />
-    </Card>
-  );
-}
-
-function Choice({
-  name,
-  on,
-  onPick,
-  children,
-}: {
-  name: string;
-  on: boolean;
-  onPick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <label
-      className={cn(
-        "has-[:focus-visible]:ring-ring/40 flex cursor-pointer items-start gap-3 px-3 py-1.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset",
-        on ? "bg-primary/10" : "hover:bg-muted/60",
-      )}
-    >
-      <input
-        type="radio"
-        name={name}
-        checked={on}
-        onChange={onPick}
-        className="accent-primary mt-0.5 size-4 shrink-0 cursor-pointer outline-none"
-      />
-      {children}
-    </label>
-  );
-}
-
-function QuestionField({ q, value, onChange }: { q: Question; value: Given; onChange: (v: Given) => void }) {
-  const options = [q.recommended, ...(q.options ?? []).filter((o) => o !== q.recommended)];
-  const name = `question-${q.id}`;
-  return (
-    <li>
-      <fieldset>
-        <legend className="mb-2 text-sm font-medium">{q.text}</legend>
-        <div className="bg-background divide-y overflow-hidden rounded-xl border">
-          {options.map((o) => {
-            const on = !value.own && !value.out && value.answer === o;
-            return (
-              <Choice key={o} name={name} on={on} onPick={() => onChange({ answer: o })}>
-                <span className="min-w-0 flex-1">
-                  {o}
-                  {o === q.recommended && (
-                    <span className="text-muted-foreground block text-xs">
-                      {t("sp.recommended")}
-                      {q.why ? ` · ${q.why}` : ""}
-                    </span>
-                  )}
-                </span>
-              </Choice>
-            );
-          })}
-          <Choice name={name} on={!!value.own} onPick={() => onChange({ own: true, answer: "" })}>
-            <span className="min-w-0 flex-1">
-              {t("sp.other")}
-              {value.own && (
-                <textarea
-                  autoFocus
-                  rows={2}
-                  value={value.answer ?? ""}
-                  aria-label={q.text}
-                  onChange={(e) => onChange({ own: true, answer: e.target.value })}
-                  className={cn(field, "mt-2 py-2")}
-                />
-              )}
-            </span>
-          </Choice>
-          <Choice name={name} on={!!value.out} onPick={() => onChange({ out: true })}>
-            {t("sp.notNow")}
-          </Choice>
-        </div>
-      </fieldset>
-    </li>
-  );
-}
-
-/* what was asked and answered, once there is something */
-export function Answers({ rounds }: { rounds: Round[] }) {
-  const settled = rounds.flatMap((r) => r.questions).filter((q) => q.state !== "open");
-  if (!settled.length) return null;
-  return (
-    <Block title={t("sp.answers")}>
-      <dl className={cn(PANEL, "divide-y text-sm")}>
-        {settled.map((q) => (
-          <div key={q.id} className="px-5 py-3.5">
-            <dt className="text-muted-foreground">{q.text}</dt>
-            <dd className="mt-0.5 font-medium whitespace-pre-wrap">
-              {q.state === "answered" ? q.answer : t("sp.notNow")}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </Block>
   );
 }
 

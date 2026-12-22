@@ -26,7 +26,7 @@ import {
 } from "../flow/intents.ts";
 import { listIssues } from "../flow/issues.ts";
 import { nextStep } from "../flow/next.ts";
-import { answerQuestions, askQuestions, readRounds } from "../flow/rounds.ts";
+import { answerQuestions, askQuestions, closeInterview, readInterview, recordFacts } from "../flow/rounds.ts";
 import { decideOn, proposeSplit, setRelations } from "../flow/split.ts";
 import { readUserName } from "../profile/profile.ts";
 import { readActivity, readActivityAcross } from "../projects/activity.ts";
@@ -839,7 +839,7 @@ export const TOOLS: Tool[] = [
     name: "get_intent",
     title: "Get an intent",
     description:
-      "One intent in full: its origin, every stage with its state, the decisions taken (who, when, through what) and its history, newest first.",
+      "One intent in full: its origin, every stage with its state, the decisions taken (who, when, through what), the questions answered, the facts found and its history, newest first.",
     inputSchema: {
       type: "object",
       properties: { intent: intentArg, project: intentProjectArg },
@@ -849,13 +849,15 @@ export const TOOLS: Tool[] = [
     run(home, args) {
       const { project, ref } = intentOf(home, args);
       const i = getIntent(home, project, ref);
+      const { rounds, facts } = readInterview(home, project, ref);
       return {
         ...intentView(home, i),
         created: i.created,
         stages: i.stages,
         proposal: i.proposal,
         decisions: i.decisions,
-        interview: readRounds(home, project, ref),
+        interview: rounds,
+        facts,
         ...(i.split ? { split: i.split } : {}),
         ...(i.children
           ? {
@@ -1055,14 +1057,15 @@ export const TOOLS: Tool[] = [
         project: intentProjectArg,
         answers: {
           type: "array",
-          description: "One per question answered: id with answer, recommended or out_of_scope",
+          description: "One per question answered: id with answer, recommended, out_of_scope or unspecified",
           items: {
             type: "object",
             properties: {
               id: s("Question id, e.g. Q2"),
               answer: s("What the user answered"),
               recommended: { type: "boolean", description: "The user accepted the recommended answer" },
-              out_of_scope: { type: "boolean", description: "The user said it does not matter for now" },
+              out_of_scope: { type: "boolean", description: "The user leaves it out of this intent" },
+              unspecified: { type: "boolean", description: "The user does not know yet: it is decided later" },
             },
             required: ["id"],
           },
@@ -1079,6 +1082,56 @@ export const TOOLS: Tool[] = [
       const { project, ref } = intentOf(home, args);
       const { answers, all_recommended } = args;
       return intentView(home, answerQuestions(home, project, ref, { answers, all_recommended }, by));
+    },
+  },
+  {
+    name: "record_fact",
+    title: "Record facts found",
+    description:
+      "In an intent's interview: record what you found out by yourself and matters for it, each with where you saw it, so the user is not asked about it. Never a decision or an assumption: those are questions. Can be called while questions wait for the user.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        intent: intentArg,
+        project: intentProjectArg,
+        facts: {
+          type: "array",
+          description: "From 1 to 20, in the user's language",
+          items: {
+            type: "object",
+            properties: {
+              text: s("The fact, in one plain sentence"),
+              source: s(
+                'Where you saw it: a file from the project\'s folder with the line ("src/a.ts:42"), a note ("notes/Plans/x.md"), a link, or "origin" for what the intent started from',
+              ),
+            },
+            required: ["text", "source"],
+          },
+        },
+      },
+      required: ["intent", "facts"],
+    },
+    annotations: { ...write, idempotentHint: true },
+    run(home, args, by) {
+      const { project, ref } = intentOf(home, args);
+      const i = recordFacts(home, project, ref, args.facts, by);
+      return { ...intentView(home, i), facts: readInterview(home, project, ref).facts };
+    },
+  },
+  {
+    name: "close_interview",
+    title: "Close the interview",
+    description:
+      "In an intent's interview: end it when nothing else is needed for the requirements. Refused while a question is open. Its answers no longer change.",
+    inputSchema: {
+      type: "object",
+      properties: { intent: intentArg, project: intentProjectArg },
+      required: ["intent"],
+    },
+    annotations: write,
+    run(home, args, by) {
+      const { project, ref } = intentOf(home, args);
+      return intentView(home, closeInterview(home, project, ref, by));
     },
   },
   {

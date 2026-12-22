@@ -17,7 +17,7 @@ import {
   subscribe,
 } from "../src/flow/live.ts";
 import { nextStep } from "../src/flow/next.ts";
-import { answerQuestions, askQuestions } from "../src/flow/rounds.ts";
+import { answerQuestions, askQuestions, closeInterview } from "../src/flow/rounds.ts";
 import { decideOn } from "../src/flow/split.ts";
 import type { LiveItem } from "../src/flow/types.ts";
 import { writeSettings } from "../src/projects/settings.ts";
@@ -295,10 +295,24 @@ describe("going on by itself", () => {
     andGoOn(home, P, ref, () => answerQuestions(home, P, ref, { all_recommended: true }, ui));
     await rest(ref);
     expect(seen()).toHaveLength(4);
-    /* the last stage this version runs is over: nothing to go on with */
+    /* back to one intent, the triage waits for the user again; confirmed, the interview starts by itself */
     andGoOn(home, P, ref, () => decideOn(home, P, ref, { what: "split", verdict: "one" }, ui));
+    expect(liveView(home, P, ref).state).toBe("idle");
     andGoOn(home, P, ref, () => decideOn(home, P, ref, { what: "triage", profile: "feature", type: "feat" }, ui));
-    expect(seen()).toHaveLength(4);
+    expect(liveView(home, P, ref).state).toBe("running");
+    startStage(home, P, ref, agent);
+    askQuestions(home, P, ref, [{ text: "C?", recommended: "c" }], agent);
+    await rest(ref);
+    expect(seen()).toHaveLength(5);
+    expect(after(seen()[4]!.args, "--allowedTools")).toContain("mcp__forge__record_fact");
+    expect(after(seen()[4]!.args, "--allowedTools")).toContain("mcp__forge__close_interview");
+    /* what the agent does in the turn the answer starts: it closes, and nothing more runs in this version */
+    andGoOn(home, P, ref, () => answerQuestions(home, P, ref, { all_recommended: true }, ui));
+    startStage(home, P, ref, agent);
+    closeInterview(home, P, ref, agent);
+    await rest(ref);
+    expect(seen()).toHaveLength(6);
+    expect(getIntent(home, P, ref).stage).toMatchObject({ id: "prd", state: "pending", available: false });
   });
   test("a decision while it still talks waits for the end of the turn", async () => {
     const ref = create();

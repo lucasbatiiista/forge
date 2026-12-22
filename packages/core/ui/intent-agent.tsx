@@ -132,7 +132,17 @@ export function LiveAgent({ intent, children }: { intent: IntentView; children: 
 
 /* what the agent did, in the user's words */
 function actionText(x: LiveItem): string {
-  const known = ["read", "search", "next_step", "propose_profile", "ask_questions", "propose_split", "record_decision"];
+  const known = [
+    "read",
+    "search",
+    "next_step",
+    "propose_profile",
+    "ask_questions",
+    "record_fact",
+    "close_interview",
+    "propose_split",
+    "record_decision",
+  ];
   if (known.includes(x.tool ?? "")) return t(`ag.tool.${x.tool}`, { what: x.text });
   return t("ag.tool.other", { what: (x.tool ?? "").replaceAll("_", " ") });
 }

@@ -39,6 +39,8 @@ const FORGE_TOOLS = [
   "next_step",
   "propose_profile",
   "ask_questions",
+  "record_fact",
+  "close_interview",
   "propose_split",
 ];
 /* only in a turn the user started by writing: an agent going on by itself cannot answer or approve in their place */

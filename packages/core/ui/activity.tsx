@@ -22,6 +22,7 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Search,
   Settings2,
   Sparkles,
   Split,
@@ -436,6 +437,8 @@ export function describe(
     case "intent.kept_one":
     case "intent.asked":
     case "intent.answered":
+    case "intent.facts":
+    case "intent.interviewed":
     case "intent.split_proposed":
     case "intent.split":
     case "intent.related":
@@ -453,6 +456,8 @@ export function describe(
             "intent.dividing": Split,
             "intent.asked": MessageCircleQuestion,
             "intent.answered": MessagesSquare,
+            "intent.facts": Search,
+            "intent.interviewed": Check,
             "intent.split_proposed": Lightbulb,
             "intent.split": Split,
             "intent.related": Link2,
@@ -491,6 +496,8 @@ const OWN = new Set([
   "kept_one",
   "asked",
   "answered",
+  "facts",
+  "interviewed",
   "split_proposed",
   "split",
   "related",

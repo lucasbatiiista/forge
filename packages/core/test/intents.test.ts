@@ -95,7 +95,7 @@ describe("core", () => {
 
   test("a profile confirmed in the conversation closes the triage", () => {
     const { intent } = createIntent(home, "finannze", { title: "x", profile: "feature", type: "feat" }, by);
-    expect(intent.stage).toMatchObject({ id: "interview", state: "pending", available: false });
+    expect(intent.stage).toMatchObject({ id: "interview", state: "pending", available: true });
     expect(intent.decisions[0]).toMatchObject({ what: "triage", verdict: "approved", via: "test" });
     /* the other profiles are recorded and stop there (C24) */
     const bug = createIntent(home, "finannze", { title: "y", profile: "bugfix", type: "fix" }, by).intent;
@@ -189,16 +189,16 @@ describe("core", () => {
       profile: "feature",
       type: "feat",
       needsYou: false,
-      stage: { id: "interview", state: "pending", available: false },
+      stage: { id: "interview", state: "pending", available: true },
       decisions: [{ what: "triage", verdict: "approved", via: "ui" }],
     });
     expect(code(() => proposeProfile(home, "finannze", i.ref, suggestion, agent))).toBe("invalid");
     expect(code(() => decide(home, "finannze", i.ref, { what: "triage", profile: "feature", type: "feat" }, by))).toBe(
       "invalid",
     );
-    /* the interview does not run in this version: it is said, and not marked as running */
+    /* and it goes straight to the interview */
     const after = nextStep(home, "finannze", i.ref, agent);
-    expect(after).toMatchObject({ action: "stop", intent: { stage: { id: "interview", state: "pending" } } });
+    expect(after).toMatchObject({ action: "work", intent: { stage: { id: "interview", state: "running" } } });
     /* three entries, whatever the time between them; sorted, because a machine's clock can step back */
     expect(
       intentHistory(home, "finannze", i.ref)

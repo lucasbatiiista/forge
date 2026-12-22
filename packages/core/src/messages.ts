@@ -48,6 +48,8 @@ Usage:
   forge intent propose <intent> --profile p --type t --title "…" --reason "…"
                        [--large]
   forge interview ask <intent> --file f
+  forge interview fact <intent> --file f
+  forge interview close <intent>
   forge intent split <intent> --file f
                         for an agent: what to do now, and what it delivers
   forge --help          this help
@@ -66,7 +68,8 @@ FORGE_HOME overrides ~/.forge.`,
   "err.file": "cannot read {file}",
   "err.approveUsage":
     "use: forge approve <intent> triage --profile <profile> --type <type> (or --split), or forge approve <intent> split --version <n> (or --one)",
-  "err.interviewUsage": "use: forge interview answer <intent> --file <file> (or --recommended)",
+  "err.interviewUsage":
+    "use: forge interview ask|answer|fact <intent> --file <file> (answer also takes --recommended), or forge interview close <intent>",
   "err.continueUsage": "say which intent: forge continue <intent>",
   "agent.unknown": "could not read {name}'s config; if it does not find the forge MCP server, run `forge mcp install`",
   "intent.deliveries": "Split · {done} of {total} done",

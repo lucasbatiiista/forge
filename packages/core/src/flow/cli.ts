@@ -24,7 +24,7 @@ import {
 } from "./intents.ts";
 import { listIssues } from "./issues.ts";
 import { nextStep } from "./next.ts";
-import { answerQuestions, askQuestions, readRounds } from "./rounds.ts";
+import { answerQuestions, askQuestions, closeInterview, readInterview, recordFacts } from "./rounds.ts";
 import { type AnyDecision, decideOn, proposeSplit, setRelations } from "./split.ts";
 
 const CLI: Actor = { via: "cli" };
@@ -193,9 +193,9 @@ export async function intent(args: string[]) {
         const { project, ref } = target();
         const i = getIntent(home, project, ref);
         const history = intentHistory(home, project, ref);
-        const interview = readRounds(home, project, ref);
+        const { rounds: interview, facts } = readInterview(home, project, ref);
         const children = childrenOf(home, project, ref);
-        if (json) return print(JSON.stringify(ok({ intent: i, interview, children, history })));
+        if (json) return print(JSON.stringify(ok({ intent: i, interview, facts, children, history })));
         print(`${i.id} · ${i.title}  (${project})`);
         if (i.invalid || i.status === "canceled") print(`  ${stageLine(i)}`);
         if (!i.invalid)
@@ -292,23 +292,35 @@ export function approve(args: string[]) {
   });
 }
 
-/* `forge interview ask|answer <intent> --file f` (`answer --recommended` takes every recommended answer) */
+/* `forge interview ask|answer|fact <intent> --file f` (`answer --recommended` takes every recommended answer) and
+   `forge interview close <intent>` */
 export function interview(args: string[]) {
   const [sub, ...more] = args;
   const { json, flags, rest, on } = parse(more, ["project", "file"], ["recommended"]);
   const ref = rest[0];
-  if ((sub !== "ask" && sub !== "answer") || !ref || rest.length > 1)
+  if (!["ask", "answer", "fact", "close"].includes(sub ?? "") || !ref || rest.length > 1)
     stop(json, EXIT.usage, "MISSING_INTENT", t("err.interviewUsage"));
   const home = forgeHome();
   run(json, () => {
     const at = flags.project ? { project: flags.project, ref } : findIntent(home, ref);
     const all = sub === "answer" && on.has("recommended");
-    const data = all && !flags.file ? {} : dataFrom(json, flags.file);
+    const data = sub === "close" || (all && !flags.file) ? {} : dataFrom(json, flags.file);
     const i =
       sub === "ask"
         ? askQuestions(home, at.project, at.ref, fieldOf(data, "questions"), CLI)
-        : answerQuestions(home, at.project, at.ref, { answers: fieldOf(data, "answers"), all_recommended: all }, CLI);
-    print(json ? JSON.stringify(ok({ intent: i, interview: readRounds(home, at.project, i.ref) })) : line(i));
+        : sub === "fact"
+          ? recordFacts(home, at.project, at.ref, fieldOf(data, "facts"), CLI)
+          : sub === "close"
+            ? closeInterview(home, at.project, at.ref, CLI)
+            : answerQuestions(
+                home,
+                at.project,
+                at.ref,
+                { answers: fieldOf(data, "answers"), all_recommended: all },
+                CLI,
+              );
+    const { rounds, facts } = readInterview(home, at.project, i.ref);
+    print(json ? JSON.stringify(ok({ intent: i, interview: rounds, facts })) : line(i));
   });
 }
 

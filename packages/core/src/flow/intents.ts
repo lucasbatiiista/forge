@@ -166,6 +166,11 @@ function stageViews(it: IntentFile): StageView[] {
   });
 }
 
+const currentOf = (stages: StageView[]) =>
+  stages.find((s) => s.state !== "done" && s.state !== "skipped") ?? stages.at(-1)!;
+/* the stage an intent is at, for who writes on it */
+export const stageOf = (it: IntentFile): StageView => currentOf(stageViews(it));
+
 const named = (ref: string): Related => ({
   ref,
   id: DIR_RE.exec(ref)?.[1] ?? ref,
@@ -177,7 +182,7 @@ const named = (ref: string): Related => ({
 function view(project: string, folder: string, it: IntentFile): IntentView {
   const [, id, slug] = DIR_RE.exec(folder)!;
   const stages = stageViews(it);
-  const current = stages.find((s) => s.state !== "done" && s.state !== "skipped") ?? stages.at(-1)!;
+  const current = currentOf(stages);
   return {
     id: id!,
     ref: folder,

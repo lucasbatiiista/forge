@@ -32,7 +32,7 @@ import {
   stopLive,
   subscribe,
 } from "../flow/live.ts";
-import { answerQuestions, readRounds } from "../flow/rounds.ts";
+import { answerQuestions, readInterview } from "../flow/rounds.ts";
 import { decideOn, setRelations } from "../flow/split.ts";
 import {
   endTerminalOf,
@@ -653,7 +653,7 @@ export function startUi(home: string, port: number) {
           projectCall(() => ({
             intent: getIntent(home, req.params.id, req.params.intent),
             history: intentHistory(home, req.params.id, req.params.intent),
-            rounds: readRounds(home, req.params.id, req.params.intent),
+            ...readInterview(home, req.params.id, req.params.intent),
             children: childrenOf(home, req.params.id, req.params.intent),
             issue: issueToShow(readIssue(home, req.params.id, req.params.intent)),
           })),

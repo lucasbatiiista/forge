@@ -270,6 +270,36 @@ describe("intents", () => {
       stage: "interview",
       last_activity: { via: "some-agent" },
     });
+    expect((await call("next_step", at)).data).toMatchObject({
+      action: "work",
+      deliver: { tool: "ask_questions" },
+      or: { tool: "close_interview" },
+      also: { tool: "record_fact" },
+    });
+    /* and the interview, on the same intent */
+    expect(
+      (await call("record_fact", { ...at, facts: [{ text: "By hand today", source: "origin" }] })).data,
+    ).toMatchObject({ state: "running", facts: [{ id: "F1", source: "origin", via: "some-agent" }] });
+    const guess = await call("record_fact", { ...at, facts: [{ text: "x", source: "probably" }] });
+    expect(guess.text).toContain("is not a file of the project");
+    await call("ask_questions", {
+      ...at,
+      questions: [
+        { text: "Who?", recommended: "Me" },
+        { text: "Print?", recommended: "No" },
+      ],
+    });
+    expect((await call("close_interview", at)).text).toContain("open questions (Q1, Q2)");
+    const answers = [
+      { id: "Q1", recommended: true },
+      { id: "Q2", unspecified: true },
+    ];
+    expect((await call("answer_questions", { ...at, answers })).data.state).toBe("running");
+    expect((await call("close_interview", at)).data).toMatchObject({ stage: "prd", stage_available: false });
     expect((await call("next_step", at)).data.action).toBe("stop");
+    expect((await call("get_intent", at)).data).toMatchObject({
+      facts: [{ text: "By hand today" }],
+      interview: [{ questions: [{ answer: "Me" }, { state: "unspecified" }] }],
+    });
   });
 });

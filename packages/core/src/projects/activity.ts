@@ -48,6 +48,8 @@ export type ActivityKind =
   | "intent.kept_one" // and changed their mind
   | "intent.asked"
   | "intent.answered"
+  | "intent.facts" // what the agent found by itself
+  | "intent.interviewed" // the interview is over
   | "intent.split_proposed"
   | "intent.split"
   | "intent.related"

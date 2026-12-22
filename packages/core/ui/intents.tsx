@@ -40,6 +40,7 @@ import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { issueLink } from "../src/flow/issue-link.ts";
 import {
+  type Fact,
   type IntentView,
   type IssueRepo,
   isStalled,
@@ -53,7 +54,8 @@ import {
 import { type ActivityEvent, describe } from "./activity";
 import { navTo, RootCrumbs, Sep } from "./crumbs";
 import { AgentPanel, InTerminal, type Live, LiveAgent, Paused, useLiveAgent, Working } from "./intent-agent";
-import { Answers, Deliveries, Family, KeepAsOne, Progress, Questions, Relations, SplitEditor } from "./intent-split";
+import { Answers, Facts, Questions } from "./intent-interview";
+import { Deliveries, Family, KeepAsOne, Progress, Relations, SplitEditor } from "./intent-split";
 import { FolderForm } from "./project-settings";
 import { type Project, ProjectImage, useProjects } from "./projects";
 import { RichEditor } from "./rich-editor";
@@ -454,6 +456,7 @@ export function IntentPage({
     history: ActivityEvent[];
     issue: string | null;
     rounds: Round[];
+    facts: Fact[];
     children: IntentView[];
   }>(`/api/projects/${projectId}/intents/${intentRef}`, tick);
   const intent = data?.intent;
@@ -513,7 +516,8 @@ export function IntentPage({
                 <NextAction key={intent.ref} intent={intent} rounds={data.rounds} locale={locale} onChanged={load} />
                 {intent.children && <Deliveries intent={intent} all={data.children} locale={locale} />}
                 <OriginCard intent={intent} issue={data.issue} locale={locale} />
-                <Answers rounds={data.rounds} />
+                <Answers intent={intent} rounds={data.rounds} onChanged={load} />
+                <Facts facts={data.facts} />
               </>
             )}
             <Block title={t("in.history")}>
@@ -1053,9 +1057,11 @@ function NextAction({
       <p className="text-muted-foreground text-sm">
         {stalled
           ? t("in.stalledHint", { when: ago(intent.last.at, locale) })
-          : stage.id === "split"
-            ? t(rounds.length ? "sp.readyAnswered" : "sp.ready")
-            : t(`in.about.${stage.id}`)}
+          : rounds.some((r) => r.stage === stage.id)
+            ? t("sp.readyAnswered")
+            : stage.id === "split"
+              ? t("sp.ready")
+              : t(`in.about.${stage.id}`)}
       </p>
       <OpenAgent intent={intent} label={t(stalled ? "in.continue" : "in.openAgent")} />
       {stage.id === "split" && (
@@ -1271,9 +1277,7 @@ function Triage({ intent, onChanged }: { intent: IntentView; onChanged: () => Pr
             </Button>
           )}
         </div>
-        {!next?.available && (
-          <p className="text-muted-foreground text-xs">{t(next ? "in.interviewLater" : "in.onlyFeature")}</p>
-        )}
+        {!next && <p className="text-muted-foreground text-xs">{t("in.onlyFeature")}</p>}
         <InChat intent={intent} />
       </div>
     </Card>

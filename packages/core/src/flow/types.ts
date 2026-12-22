@@ -13,7 +13,7 @@ export type State = (typeof STATES)[number];
 export const STAGES = ["triage", "split", "interview", "prd", "spec", "construction", "closing"] as const;
 export type StageId = (typeof STAGES)[number];
 /* what this version can run; the rest shows as "not available yet" */
-export const AVAILABLE: readonly StageId[] = ["triage", "split"];
+export const AVAILABLE: readonly StageId[] = ["triage", "split", "interview"];
 
 export type WaitingFor = "profile" | "answers" | "split" | "issue" | "prd";
 
@@ -76,14 +76,15 @@ export type SplitItem = {
 };
 export type Split = Stamp & { version: number; overview: string; items: SplitItem[]; confirmed?: string };
 
-/* interview.yaml: questions in rounds, and what the dev answered */
+/* interview.yaml: questions in rounds, what the dev answered, and the facts the agent found.
+   out-of-scope: the dev left it out · unspecified: they do not know yet, and it is decided later */
 export type Question = {
   id: string; // Q1, Q2… across the rounds
   text: string;
   options?: string[];
   recommended: string;
   why?: string;
-  state: "open" | "answered" | "out-of-scope";
+  state: "open" | "answered" | "out-of-scope" | "unspecified";
   answer?: string;
   who?: string;
   via?: string;
@@ -91,6 +92,9 @@ export type Question = {
   previous?: { answer: string; at: string; via: string }[];
 };
 export type Round = { at: string; via: string; stage: StageId; questions: Question[] };
+/* what the agent found out by itself, apart from what the dev decided. `source`: "origin", a link, or a file of the
+   project, from its folder, with the line when there is one ("src/a.ts:42") */
+export type Fact = { id: string; text: string; source: string; at: string; via: string };
 
 /* intent.yaml; its number and slug are the folder's name */
 export type IntentFile = {

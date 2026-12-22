@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import type { IntentView } from "../src/flow/types.ts";
 import { navTo } from "./crumbs";
 import { intentPath, NewIntent, StateBadge, useLive } from "./intents";
+import { taskName } from "./tasks";
 
 /* Starting an intent from a task, wherever tasks are: the board, the lists and the task itself. The dialog is the one
    of "New intent", with the task already chosen. */
@@ -55,7 +56,7 @@ export function TaskIntents({
 }
 
 /* a task's active intent, and what its action does: open it, or start one */
-export function useTaskIntent(task: { id: string; title: string }, project?: string) {
+export function useTaskIntent(task: { id: string; title: string; body: string }, project?: string) {
   const known = useContext(Tasks);
   const id = project ?? known?.project;
   if (!known || !id) return null;
@@ -64,7 +65,7 @@ export function useTaskIntent(task: { id: string; title: string }, project?: str
     intent,
     label: intent ? t("in.openIntent", { id: intent.id }) : t("in.startIntent"),
     run: () =>
-      intent ? navTo(intentPath(id, intent.ref)) : known.start({ project: id, id: task.id, title: task.title }),
+      intent ? navTo(intentPath(id, intent.ref)) : known.start({ project: id, id: task.id, title: taskName(task) }),
   };
 }
 
@@ -75,7 +76,7 @@ export function TaskBolt({
   done,
   className,
 }: {
-  task: { id: string; title: string };
+  task: { id: string; title: string; body: string };
   project?: string;
   done?: boolean;
   className?: string;
@@ -110,7 +111,7 @@ export function TaskBolt({
   );
 }
 
-function Action({ task, done }: { task: { id: string; title: string }; done: boolean }) {
+function Action({ task, done }: { task: { id: string; title: string; body: string }; done: boolean }) {
   const x = useTaskIntent(task);
   if (!x) return null;
   if (x.intent)
@@ -141,7 +142,7 @@ export const TaskIntentAction = ({
   project: string;
   tick: unknown;
   locale: string;
-  task: { id: string; title: string };
+  task: { id: string; title: string; body: string };
   done: boolean;
 }) => (
   <TaskIntents project={project} tick={tick} locale={locale}>

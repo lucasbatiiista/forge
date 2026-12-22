@@ -12,7 +12,7 @@ import type { useHomeData } from "./home-widgets";
 import { ago, intentPath } from "./intents";
 import { openNote } from "./notes";
 import { isGeneral, ProjectImage } from "./projects";
-import { openTask } from "./tasks";
+import { openTask, taskName } from "./tasks";
 
 type Home = ReturnType<typeof useHomeData>;
 type Item = Resume<IntentView>;
@@ -27,7 +27,7 @@ function about(item: Item): { key: string; title: string; where: string; action:
     const { task, step, project } = item;
     return {
       key: `${project}/task/${task.id}`,
-      title: task.title,
+      title: taskName(task),
       where: step?.next
         ? t("wl.nextStep", { step: step.next })
         : t(item.category === "none" ? "tk.noStatus" : `tk.cat.${item.category}`),
@@ -185,7 +185,7 @@ export function ContinueWidget({ home, locale }: { home: Home; locale: string })
                   <Row
                     key={task.id}
                     kind="task"
-                    title={task.title}
+                    title={taskName(task)}
                     project={byId.get(id)!.name}
                     onOpen={() => openTask(id, task.id)}
                   />

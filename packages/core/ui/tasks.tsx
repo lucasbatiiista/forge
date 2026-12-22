@@ -51,6 +51,7 @@ import { Button } from "@/components/ui/button";
    (one .md per task, board.yaml for the columns), Forge's own format. Moving a card sends only that card. */
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { taskLabel } from "../src/projects/title.ts";
 import { Modal } from "./projects";
 import { Swap } from "./swap";
 import { CreateTask } from "./task-create";
@@ -241,7 +242,7 @@ export async function api(url: string, method = "GET", body?: unknown) {
 }
 function why(m: string): string {
   const map: Record<string, string> = {
-    "a task needs a title": "tk.err.title",
+    "a task needs a title or a description": "tk.err.title",
     "the removed column has tasks: say where they go": "tk.err.moveTo",
     "unknown column": "tk.err.column",
     "the due date is YYYY-MM-DD": "tk.err.due",
@@ -255,6 +256,10 @@ export function checklist(body: string): { done: number; total: number } | null 
   if (!items) return null;
   return { done: items.filter((i) => /\[(x|X)\]/.test(i)).length, total: items.length };
 }
+
+/* what a task is called wherever it shows: its title, or its description when it has none */
+export const taskName = (task: { title: string; body: string }, max?: number) =>
+  taskLabel(task, max) || t("tk.untitled");
 
 export function dueLabel(due: string, locale: string): { text: string; late: boolean } {
   const d = new Date(`${due}T12:00:00`);
@@ -392,7 +397,7 @@ export function TasksView({ projectId, tick, locale }: { projectId: string; tick
         (b) => ({ ...b, tasks: b.tasks.filter((x) => x.id !== task.id) }),
         () => api(url(`/${task.id}`), "DELETE"),
       );
-      toast(t("tk.deleted", { title: task.title }), {
+      toast(t("tk.deleted", { title: taskName(task) }), {
         action: {
           label: t("toast.undo"),
           onClick: () => {
@@ -826,11 +831,11 @@ function TaskCard({
       )}
       <div
         className={cn(
-          "pr-5 text-sm leading-snug",
+          "line-clamp-4 pr-5 text-sm leading-snug wrap-anywhere",
           done && "text-muted-foreground line-through decoration-muted-foreground/40",
         )}
       >
-        {task.title}
+        {taskName(task)}
       </div>
       {(!done || task.priority || due || list || task.body || !!task.comments) && (
         <div className="text-muted-foreground mt-1.5 min-h-6 flex flex-wrap items-center gap-1.5 text-[0.7rem] [&_svg]:size-3">
@@ -851,7 +856,7 @@ function TaskCard({
               {list.done}/{list.total}
             </span>
           )}
-          {task.body && !list && (
+          {task.title && task.body && !list && (
             <span className="inline-flex items-center" title={t("tk.hasDescription")}>
               <AlignLeft />
             </span>
@@ -1435,7 +1440,7 @@ function ListView({
                               g.done && "text-muted-foreground line-through decoration-muted-foreground/40",
                             )}
                           >
-                            {task.title}
+                            {taskName(task)}
                           </span>
                           <span className="text-muted-foreground flex shrink-0 items-center gap-2 text-xs [&_svg]:size-3.5">
                             {task.labels.slice(0, 3).map((l) => (
@@ -1499,7 +1504,7 @@ function ListView({
           {activeTask && (
             <div className="bg-card flex rotate-1 cursor-grabbing items-center gap-3 rounded-xl border px-4 py-2.5 text-sm shadow-lg">
               <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
-              <span className="truncate font-medium">{activeTask.title}</span>
+              <span className="truncate font-medium">{taskName(activeTask)}</span>
             </div>
           )}
         </DragOverlay>

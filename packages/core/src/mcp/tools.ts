@@ -49,6 +49,7 @@ import {
   type Task,
   updateTask,
 } from "../projects/tasks.ts";
+import { taskLabel } from "../projects/title.ts";
 import { applyUpdate, UpdateError, updateStatus } from "../update/update.ts";
 import { listFiles, readFile, searchFiles } from "./files.ts";
 
@@ -179,7 +180,8 @@ function taskView(b: Board, t: Task, withBody = false) {
     comments: t.comments ?? 0,
     created: t.created,
     updated: t.updated,
-    ...(withBody ? { description: t.body } : {}),
+    /* without a title, the start of the description is what tells it apart in a list */
+    ...(withBody ? { description: t.body } : t.title ? {} : { excerpt: taskLabel(t, 200) }),
   };
 }
 
@@ -585,14 +587,14 @@ export const TOOLS: Tool[] = [
       type: "object",
       properties: {
         project: projectArg,
-        title: s("Title, up to 200 characters"),
+        title: s("Title, up to 200 characters. Optional when there is a description: the lists then show that"),
         description: s("Description in markdown; `- [ ]` lines become a checklist"),
         status: s('Status id or name, a category, or "" for no status'),
         priority: s("Priority", { enum: ["high", "medium", "low"] }),
         due: s("Due date, YYYY-MM-DD"),
         labels: { type: "array", items: { type: "string" }, description: "Up to 8 labels, 1–24 characters each" },
       },
-      required: ["project", "title"],
+      required: ["project"],
     },
     annotations: write,
     run(home, args) {
@@ -600,7 +602,7 @@ export const TOOLS: Tool[] = [
       const status = text(args, "status");
       const column = args.status === "" ? "" : status !== undefined ? columnOf(readBoard(home, id), status) : undefined;
       const t = createTask(home, id, {
-        title: text(args, "title", true),
+        title: text(args, "title"),
         body: text(args, "description"),
         column,
         priority: text(args, "priority"),
@@ -620,7 +622,7 @@ export const TOOLS: Tool[] = [
       properties: {
         project: projectArg,
         task: s("Task id"),
-        title: s("New title"),
+        title: s("New title; an empty string leaves the task without one, if it has a description"),
         description: s("New description in markdown (replaces the old one)"),
         status: s('Status id or name, a category, or "" for no status'),
         priority: s('Priority, or "" to clear', { enum: ["high", "medium", "low", ""] }),
@@ -635,7 +637,7 @@ export const TOOLS: Tool[] = [
       const b = readBoard(home, id);
       const t = findTask(b, args.task);
       const input: Record<string, unknown> = {};
-      if (args.title !== undefined) input.title = text(args, "title", true);
+      if (args.title !== undefined) input.title = typeof args.title === "string" ? args.title : "";
       if (args.description !== undefined) input.body = typeof args.description === "string" ? args.description : "";
       if (args.status !== undefined)
         input.column = args.status === "" || args.status === null ? "" : columnOf(b, String(args.status));

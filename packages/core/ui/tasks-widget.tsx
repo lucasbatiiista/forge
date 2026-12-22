@@ -29,7 +29,7 @@ import { ScrollBody } from "./App";
 import type { useHomeData } from "./home-widgets";
 import { type Project, ProjectImage } from "./projects";
 import { Choice, Group } from "./task-filter";
-import { CATEGORY_DOT, checklist, colName, dueLabel, LabelChip, openTask, PRIORITY_CLS } from "./tasks";
+import { CATEGORY_DOT, checklist, colName, dueLabel, LabelChip, openTask, PRIORITY_CLS, taskName } from "./tasks";
 
 const LOOSE_DOT = "border border-dashed border-muted-foreground/60";
 const dotOf = (s: Show) => (s === "none" ? LOOSE_DOT : CATEGORY_DOT[s]);
@@ -523,7 +523,7 @@ function Row({
             done && "text-muted-foreground line-through",
           )}
         >
-          {task.title}
+          {taskName(task)}
         </span>
         <span className="text-muted-foreground flex min-w-0 shrink-0 items-center gap-2 text-xs [&_svg]:size-3.5">
           {has("labels") &&

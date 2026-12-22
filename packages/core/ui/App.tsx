@@ -86,7 +86,7 @@ import { NoteModal, openNote } from "./notes";
 import { Avatar, type Profile, SettingsPage, useProfile } from "./profile";
 import { isGeneral, ProjectImage, ProjectPage, ProjectsPage } from "./projects";
 import { TaskModal } from "./task-page";
-import { openTask } from "./tasks";
+import { openTask, taskName } from "./tasks";
 import { TerminalDock } from "./terminal";
 import { useUpdateNotice } from "./update";
 
@@ -1825,7 +1825,7 @@ export function App() {
                       <ProjectImage p={p} className="size-8 shrink-0 rounded-lg text-[0.7rem]" />
                       <span className="min-w-0 flex-1">
                         <span className="group-hover:text-primary block truncate text-sm font-medium transition-colors">
-                          {task.title}
+                          {taskName(task)}
                         </span>
                         <span className="text-muted-foreground block truncate text-xs">{p.name}</span>
                       </span>
@@ -1869,7 +1869,7 @@ export function App() {
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-2">
                           <span className="group-hover:text-primary min-w-0 flex-1 truncate text-sm font-medium transition-colors">
-                            {x.task ? x.task.title : x.p.name}
+                            {x.task ? taskName(x.task) : x.p.name}
                           </span>
                           <span
                             className={cn(

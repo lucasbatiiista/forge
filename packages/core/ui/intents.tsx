@@ -65,7 +65,18 @@ import { FolderForm } from "./project-settings";
 import { type Project, ProjectImage, useProjects } from "./projects";
 import { RichEditor } from "./rich-editor";
 import { applyFilter, NO_FILTER, NO_STATUS } from "./task-filter";
-import { api, type Board, CATEGORY_DOT, colName, dueLabel, isDone, openTask, type Task, taskPath } from "./tasks";
+import {
+  api,
+  type Board,
+  CATEGORY_DOT,
+  colName,
+  dueLabel,
+  isDone,
+  openTask,
+  type Task,
+  taskName,
+  taskPath,
+} from "./tasks";
 import { openTerminal } from "./terminal";
 
 export const intentPath = (project: string, ref: string) => `/projects/${project}/intents/${ref}`;
@@ -684,7 +695,7 @@ function OriginCard({ intent, issue, locale }: { intent: IntentView; issue: stri
                 }}
                 className="hover:text-primary font-medium underline-offset-2 hover:underline"
               >
-                {task.title}
+                {taskName(task)}
               </a>
             ) : (
               <span className="font-medium">{o.title}</span>
@@ -1492,7 +1503,7 @@ function TaskPicker({
                         onChange={() => onChange(x.id)}
                         className="accent-primary size-4 shrink-0 cursor-pointer outline-none"
                       />
-                      <span className="min-w-0 flex-1 truncate">{x.title}</span>
+                      <span className="min-w-0 flex-1 truncate">{taskName(x)}</span>
                       {has && <span className="text-info shrink-0 text-xs">{t("in.intentN", { id: has })}</span>}
                       {due && (
                         <span

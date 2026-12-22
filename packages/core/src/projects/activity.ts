@@ -6,6 +6,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statS
 import { join } from "node:path";
 import { isLoose, looseRoot } from "./areas.ts";
 import { readMachineName } from "./home.ts";
+import { taskLabel } from "./title.ts";
 
 export type ActivityKind =
   | "project.created"
@@ -225,9 +226,10 @@ export function activitySignature(scopeDir: string): string {
 /* a task's title from its file, for events that only know the id (comments) */
 export function taskTitleIn(file: string): string | undefined {
   try {
-    const fm = /^---\n([\s\S]*?)\n---/.exec(readFileSync(file, "utf8"))?.[1];
-    const title = fm ? (Bun.YAML.parse(fm) as { title?: unknown } | null)?.title : undefined;
-    return typeof title === "string" ? title : undefined;
+    const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(readFileSync(file, "utf8"));
+    if (!m) return undefined;
+    const title = (Bun.YAML.parse(m[1]!) as { title?: unknown } | null)?.title ?? "";
+    return typeof title === "string" ? taskLabel({ title, body: m[2]! }, 120) || undefined : undefined;
   } catch {
     return undefined;
   }

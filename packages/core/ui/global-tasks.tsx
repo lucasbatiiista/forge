@@ -63,6 +63,7 @@ import {
   orderUpdates,
   PRIORITY_CLS,
   type Task,
+  taskName,
 } from "./tasks";
 
 type GroupMode = "project" | "status" | "flat";
@@ -866,7 +867,7 @@ function StatusGroupsView({
         {active && (
           <div className="bg-card flex rotate-1 cursor-grabbing items-center gap-3 rounded-xl border px-4 py-2.5 text-sm shadow-lg">
             <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
-            <span className="truncate font-medium">{active.task.title}</span>
+            <span className="truncate font-medium">{taskName(active.task)}</span>
           </div>
         )}
       </DragOverlay>
@@ -955,7 +956,7 @@ function SortableTaskList({
         {active && (
           <div className="bg-card flex rotate-1 cursor-grabbing items-center gap-3 rounded-xl border px-4 py-2.5 text-sm shadow-lg">
             <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
-            <span className="truncate font-medium">{active.task.title}</span>
+            <span className="truncate font-medium">{taskName(active.task)}</span>
           </div>
         )}
       </DragOverlay>
@@ -1027,7 +1028,7 @@ function TaskRow({
             done && "text-muted-foreground line-through",
           )}
         >
-          {task.title}
+          {taskName(task)}
         </span>
         {task.labels.map((l) => (
           <LabelChip key={l} name={l} />

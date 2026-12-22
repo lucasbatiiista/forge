@@ -1,4 +1,6 @@
 /* The Tasks widget's choices and the list they make. Pure: the page and the server both use it. */
+import { taskLabel } from "../projects/title.ts";
+
 /* what it needs of a board (projects/tasks.ts), without its module: the page cannot load what reads files */
 type Column = { id: string; name: string | null; category: "todo" | "doing" | "done" };
 type Task = {
@@ -117,7 +119,7 @@ const SORT: Record<TaskWidget["sort"], (a: Task, b: Task) => number> = {
   due: (a, b) => (a.due ? day(a.due) : 1e9) - (b.due ? day(b.due) : 1e9),
   updated: (a, b) => newest(a.updated, b.updated),
   created: (a, b) => newest(a.created, b.created),
-  title: (a, b) => a.title.localeCompare(b.title),
+  title: (a, b) => taskLabel(a).localeCompare(taskLabel(b)),
 };
 
 /* `nameOf`: a status as it is read, so the same one of two projects makes one group. Done tasks are always the newest

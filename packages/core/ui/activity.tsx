@@ -153,8 +153,10 @@ export function describe(
 ): { icon: ReactNode; text: ReactNode; open?: () => void } {
   const r = ev.ref ?? {};
   const icon = (I: LucideIcon, cls?: string) => <I className={cls} />;
+  /* a description saves by itself while it is written: how many times says nothing */
+  const typed = ev.kind === "task.edited" && ev.fields?.length === 1 && ev.fields[0] === "body";
   const times =
-    ev.n && ev.n > 1 ? <span className="text-muted-foreground"> · {t("act.times", { n: ev.n })}</span> : null;
+    ev.n && ev.n > 1 && !typed ? <span className="text-muted-foreground"> · {t("act.times", { n: ev.n })}</span> : null;
   const col = (id?: string | null) => {
     if (!id) return t("act.noStatus");
     const c = ctx.columns?.find((k) => k.id === id);

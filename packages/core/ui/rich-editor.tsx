@@ -64,18 +64,20 @@ export function RichEditor({
   onSubmit,
   onImage,
   imagesAsLinks,
+  onEdit,
 }: {
   value: string;
   onChange?: (md: string) => void;
   placeholder?: string;
   className?: string;
-  autoFocus?: boolean;
+  autoFocus?: boolean | number; // a number: the place in the text
   readOnly?: boolean;
   compact?: boolean;
   page?: boolean;
   header?: ReactNode;
   onSubmit?: () => void;
   onImage?: ImageUpload;
+  onEdit?: (at: number | true) => void; // readOnly: a click on the text, and where in it
   imagesAsLinks?: boolean; // text from other people: nothing it names is loaded
 }) {
   const upload = useRef(onImage);
@@ -87,7 +89,7 @@ export function RichEditor({
   const self = useRef<Editor | null>(null);
   const editor = useEditor({
     immediatelyRender: false,
-    autofocus: autoFocus ? "end" : false,
+    autofocus: typeof autoFocus === "number" ? autoFocus : autoFocus ? "end" : false,
     editable: !readOnly,
     extensions: [
       StarterKit.configure({
@@ -167,7 +169,21 @@ export function RichEditor({
   useEffect(() => {
     if (editor && editor.isEditable === !!readOnly) editor.setEditable(!readOnly, false);
   }, [editor, readOnly]);
-  if (readOnly) return <EditorContent editor={editor} className={className} />;
+  if (readOnly)
+    return (
+      <EditorContent
+        editor={editor}
+        className={className}
+        onClick={
+          onEdit &&
+          ((e) => {
+            /* a link opens, a checkbox ticks, and a selection made to copy stays */
+            if ((e.target as Element).closest("a, input, label") || !document.getSelection()?.isCollapsed) return;
+            onEdit(editor?.view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos ?? true);
+          })
+        }
+      />
+    );
   if (page)
     return (
       <div className={cn("flex min-h-0 flex-col", className)}>
@@ -218,12 +234,14 @@ function Btn({
   label,
   children,
   disabled,
+  tab,
 }: {
   on: () => void;
   active?: boolean;
   label: string;
   children: ReactNode;
   disabled?: boolean;
+  tab?: boolean; // reached with Tab; a tool of the bar is not, so that Tab goes from the field before to the text
 }) {
   return (
     <button
@@ -232,6 +250,7 @@ function Btn({
       aria-label={label}
       aria-pressed={active}
       disabled={disabled}
+      tabIndex={tab ? undefined : -1}
       onMouseDown={(e) => e.preventDefault()}
       onClick={on}
       className={cn(
@@ -268,6 +287,18 @@ function CompactToolbar({ editor, onImage }: { editor: Editor; onImage?: ImageUp
 
 function Toolbar({ editor, onImage }: { editor: Editor; onImage?: ImageUpload }) {
   const pick = useRef<HTMLInputElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  /* out of the Tab order, the tools are one shortcut away from the text: Alt+F10, then the arrows */
+  useEffect(() => {
+    const el = editor.view.dom;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "F10" || !e.altKey) return;
+      e.preventDefault();
+      bar.current?.querySelector("button")?.focus();
+    };
+    el.addEventListener("keydown", key);
+    return () => el.removeEventListener("keydown", key);
+  }, [editor]);
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -288,7 +319,24 @@ function Toolbar({ editor, onImage }: { editor: Editor; onImage?: ImageUpload })
   });
   const c = () => editor.chain().focus();
   return (
-    <div className="bg-muted/30 flex flex-wrap items-center gap-0.5 border-b px-1.5 py-1">
+    <div
+      ref={bar}
+      role="toolbar"
+      aria-label={t("ed.toolbar")}
+      onKeyDown={(e) => {
+        if ((e.target as Element).tagName !== "BUTTON") return;
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          editor.commands.focus();
+        }
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        e.preventDefault();
+        const all = [...e.currentTarget.querySelectorAll<HTMLElement>("button:enabled")];
+        const to = all.indexOf(e.target as HTMLElement) + (e.key === "ArrowRight" ? 1 : -1);
+        all.at(to % all.length)?.focus();
+      }}
+      className="bg-muted/30 flex flex-wrap items-center gap-0.5 border-b px-1.5 py-1"
+    >
       <Btn label={t("ed.h2")} active={s.h2} on={() => c().toggleHeading({ level: 2 }).run()}>
         <Heading2 />
       </Btn>
@@ -397,6 +445,7 @@ function LinkButton({ editor, active }: { editor: Editor; active: boolean }) {
           />
           {active && (
             <Btn
+              tab
               label={t("ed.unlink")}
               on={() => {
                 editor.chain().focus().extendMarkRange("link").unsetLink().run();

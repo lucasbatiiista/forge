@@ -21,12 +21,13 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 /* A task's own page (/projects/<id>/tasks/<task>), the Jira issue view: read first, edit in place. Title, description
-   (formatted; ticking a checklist item saves at once; "Edit" opens the editor), comments, and a details side card
+   (formatted; a click writes in it and it saves by itself; ticking a checklist item saves at once), comments, and a details side card
    whose fields save as soon as they change. */
 import { DatePicker, formatDate } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { navTo, RootCrumbs } from "./crumbs";
+import { SaveBadge, type SaveState } from "./notes";
 import { Avatar, useProfile } from "./profile";
 import { RichEditor } from "./rich-editor";
 import { TaskIntentAction } from "./task-intent";
@@ -43,6 +44,7 @@ import {
   openTask,
   PRIORITY_CLS,
   type Task,
+  taskName,
   taskPath,
   useBoard,
 } from "./tasks";
@@ -83,6 +85,21 @@ function useTask(projectId: string, taskId: string, tick: unknown) {
         if (okToast) toast.success(okToast);
       },
     );
+  /* the description says when it could not be saved, so that what was written stays on screen */
+  const saveBody = async (body: string, base?: string) => {
+    let failed: unknown;
+    await change(
+      (b) => ({ ...b, tasks: b.tasks.map((x) => (x.id === taskId ? { ...x, body } : x)) }),
+      async () => {
+        try {
+          await api(url, "PATCH", { body, base_body: base });
+        } catch (e) {
+          failed = e;
+        }
+      },
+    );
+    if (failed) throw failed;
+  };
   const remove = async (after: () => void) => {
     if (!task) return;
     try {
@@ -91,7 +108,7 @@ function useTask(projectId: string, taskId: string, tick: unknown) {
       return void toast.error((e as Error).message);
     }
     after();
-    toast(t("tk.deleted", { title: task.title }), {
+    toast(t("tk.deleted", { title: taskName(task, 80) }), {
       action: {
         label: t("toast.undo"),
         onClick: () => {
@@ -103,7 +120,7 @@ function useTask(projectId: string, taskId: string, tick: unknown) {
       },
     });
   };
-  return { board, task, load, patch, remove };
+  return { board, task, load, patch, saveBody, remove };
 }
 
 const copyLink = (projectId: string, tid: string) => {
@@ -131,13 +148,13 @@ export function TaskPage({
 }) {
   const x = useTask(projectId, taskId, tick);
   useEffect(() => {
-    if (x.task) document.title = `${x.task.title} · ${projectName} · Forge`;
-  }, [x.task?.title, projectName]);
+    if (x.task) document.title = `${taskName(x.task, 80)} · ${projectName} · Forge`;
+  }, [x.task?.title, x.task?.body, projectName]);
   if (!x.board) return null;
   if (!x.task) return <Gone onBack={onTasks} />;
   return (
     <div className="space-y-6" data-task-page={taskId}>
-      <Crumbs projectName={projectName} title={x.task.title} onProject={onProject} onTasks={onTasks} />
+      <Crumbs projectName={projectName} title={taskName(x.task)} onProject={onProject} onTasks={onTasks} />
       <TaskContent
         projectId={projectId}
         task={x.task}
@@ -145,6 +162,7 @@ export function TaskPage({
         tick={tick}
         locale={locale}
         patch={x.patch}
+        saveBody={x.saveBody}
         load={x.load}
         tools={<PageTools projectId={projectId} taskId={taskId} onDelete={() => x.remove(onTasks)} />}
       />
@@ -324,7 +342,7 @@ export function TaskModal({
           ref={card}
           role="dialog"
           aria-modal="true"
-          aria-label={x.task?.title ?? t("tk.task")}
+          aria-label={x.task ? taskName(x.task) : t("tk.task")}
           initial={{ opacity: 0 }}
           exit={phase === "expanding" ? undefined : { opacity: 0, y: 8, scale: 0.98, transition: { duration: 0.15 } }}
           className={cn(
@@ -412,7 +430,7 @@ export function TaskModal({
                   className="overflow-hidden"
                 >
                   <div className="pb-6">
-                    <Crumbs projectName={projectName} title={x.task.title} />
+                    <Crumbs projectName={projectName} title={taskName(x.task)} />
                   </div>
                 </motion.div>
               )}
@@ -429,6 +447,7 @@ export function TaskModal({
                 tick={tick}
                 locale={locale}
                 patch={x.patch}
+                saveBody={x.saveBody}
                 load={x.load}
                 modal={phase !== "expanding"}
                 tools={
@@ -469,6 +488,7 @@ function TaskContent({
   tick,
   locale,
   patch,
+  saveBody,
   load,
   tools,
   modal,
@@ -479,11 +499,13 @@ function TaskContent({
   tick: unknown;
   locale: string;
   patch: (p: Partial<Task>, okToast?: string) => Promise<void>;
+  saveBody: (body: string, base?: string) => Promise<void>;
   load: () => Promise<void>;
   tools?: ReactNode;
   modal?: boolean;
 }) {
   const column = board.columns.find((c) => c.id === task.column);
+  const [toText, setToText] = useState(0); // each Tab out of the title
   return (
     <div
       className={cn(
@@ -500,7 +522,13 @@ function TaskContent({
               ))}
             </div>
           )}
-          <TitleField value={task.title} done={!!column && isDone(column)} onSave={(title) => patch({ title })} />
+          <TitleField
+            value={task.title}
+            needed={!task.body.trim()}
+            done={!!column && isDone(column)}
+            onSave={(title) => patch({ title })}
+            onTab={() => setToText((n) => n + 1)}
+          />
           <div className="flex flex-wrap items-center gap-2">
             <StatusPicker
               columns={board.columns}
@@ -525,10 +553,7 @@ function TaskContent({
             </span>
           </div>
         </div>
-        <Description
-          task={task}
-          onSave={(body, quiet) => patch({ body }, quiet ? undefined : t("tp.descriptionSaved"))}
-        />
+        <Description key={task.id} task={task} write={toText} onTick={(body) => patch({ body })} onSave={saveBody} />
         <Comments
           projectId={projectId}
           task={task}
@@ -562,7 +587,19 @@ const LabelChipLg = ({ name }: { name: string }) => {
   );
 };
 
-function TitleField({ value, done, onSave }: { value: string; done: boolean; onSave: (v: string) => void }) {
+function TitleField({
+  value,
+  needed,
+  done,
+  onSave,
+  onTab,
+}: {
+  value: string;
+  needed: boolean; // without a description, the title is all there is
+  done: boolean;
+  onSave: (v: string) => void;
+  onTab: () => void;
+}) {
   const [v, setV] = useState(value);
   const [editing, setEditing] = useState(false);
   useEffect(() => {
@@ -571,7 +608,7 @@ function TitleField({ value, done, onSave }: { value: string; done: boolean; onS
   const commit = () => {
     setEditing(false);
     const next = v.trim().replace(/\s+/g, " ");
-    if (!next) {
+    if (!next && needed) {
       setV(value);
       return void toast.error(t("tk.err.title"));
     }
@@ -584,6 +621,7 @@ function TitleField({ value, done, onSave }: { value: string; done: boolean; onS
         rows={1}
         value={v}
         maxLength={200}
+        placeholder={t("tp.addTitle")}
         onChange={(e) => setV(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {
@@ -591,12 +629,17 @@ function TitleField({ value, done, onSave }: { value: string; done: boolean; onS
             e.preventDefault();
             commit();
           }
+          /* on to the description, past the buttons between them; leaving the field saves the title */
+          if (e.key === "Tab" && !e.shiftKey) {
+            e.preventDefault();
+            onTab();
+          }
           if (e.key === "Escape") {
             setV(value);
             setEditing(false);
           }
         }}
-        className="focus:ring-ring/40 -mx-2 w-[calc(100%+1rem)] resize-none rounded-lg bg-transparent px-2 py-0.5 text-2xl leading-snug font-bold tracking-tight outline-none [field-sizing:content] focus:ring-2"
+        className="placeholder:text-muted-foreground/60 focus:ring-ring/40 -mx-2 w-[calc(100%+1rem)] resize-none rounded-lg bg-transparent px-2 py-0.5 text-2xl leading-snug font-bold tracking-tight outline-none [field-sizing:content] focus:ring-2"
       />
     );
   }
@@ -607,9 +650,10 @@ function TitleField({ value, done, onSave }: { value: string; done: boolean; onS
       className={cn(
         "hover:bg-muted/60 -mx-2 cursor-text rounded-lg px-2 py-0.5 text-2xl leading-snug font-bold tracking-tight transition-colors",
         done && "text-muted-foreground",
+        !value && "text-muted-foreground/60",
       )}
     >
-      {value}
+      {value || t("tp.addTitle")}
     </h1>
   );
 }
@@ -743,36 +787,148 @@ function Section({
   );
 }
 
-function Description({ task, onSave }: { task: Task; onSave: (body: string, quiet?: boolean) => Promise<void> }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(task.body);
+/* The description, as in Jira: a click on the text writes right there, and what is written saves by itself. */
+function Description({
+  task,
+  onTick,
+  onSave,
+  write,
+}: {
+  task: Task;
+  onTick: (body: string) => void;
+  onSave: (body: string, base?: string) => Promise<void>; // base: the text it was written on
+  write: number; // changes to put the cursor in the text, open for editing
+}) {
+  /* the text the editor opened with, and where the cursor goes */
+  const [editing, setEditing] = useState<{ text: string; at: number | true; n: number } | null>(null);
+  const [state, setState] = useState<SaveState>("saved");
   const list = checklist(task.body);
-  const save = async () => {
-    await onSave(draft.replace(/\s+$/, ""));
-    setEditing(false);
+  const box = useRef<HTMLDivElement>(null);
+  const stored = useRef(task.body); // the text as it is in the file
+  const draft = useRef<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const saving = useRef(false);
+  const live = useRef({ task, onSave });
+  live.current = { task, onSave };
+  /* emptied, in a task without a title: there would be nothing left of it */
+  const nothing = (text: string) => !text.trim() && !live.current.task.title;
+
+  const edit = (at: number | true, text = task.body) => {
+    stored.current = text;
+    draft.current = null;
+    setState("saved");
+    setEditing((e) => ({ text, at, n: (e?.n ?? 0) + 1 }));
   };
+  const save = async (force = false) => {
+    clearTimeout(timer.current);
+    const text = draft.current;
+    if (text === null || saving.current || nothing(text)) return;
+    draft.current = null;
+    saving.current = true;
+    setState("saving");
+    let failed = false;
+    try {
+      await live.current.onSave(text, force ? undefined : stored.current);
+      stored.current = text;
+      setState(draft.current === null ? "saved" : "dirty");
+    } catch (e) {
+      failed = true;
+      draft.current = draft.current ?? text;
+      setState("error");
+      /* still open, or open again: what was written is not lost */
+      const mine = draft.current;
+      setEditing((x) => x ?? { text: mine, at: true, n: 0 });
+      if ((e as { code?: string }).code === "stale")
+        toast.warning(t("tp.stale"), {
+          duration: 15000,
+          action: { label: t("nt.keepMine"), onClick: () => save(true) },
+          cancel: { label: t("nt.loadTheirs"), onClick: () => edit(true, live.current.task.body) },
+        });
+      else toast.error((e as Error).message);
+    } finally {
+      saving.current = false;
+      if (!failed && draft.current !== null) timer.current = setTimeout(save, 900);
+    }
+  };
+  const change = (text: string) => {
+    clearTimeout(timer.current);
+    /* the editor adds an empty paragraph after a list at the end: not an edit */
+    if (text.trimEnd() === stored.current.trimEnd() && !saving.current) {
+      draft.current = null;
+      setState("saved");
+      return;
+    }
+    draft.current = text.trimEnd();
+    setState("dirty");
+    timer.current = setTimeout(save, 900);
+  };
+  const close = () => {
+    if (draft.current !== null && nothing(draft.current)) {
+      draft.current = null;
+      clearTimeout(timer.current);
+      toast.error(t("tk.err.title"));
+    }
+    save();
+    setEditing(null);
+  };
+
+  useEffect(() => {
+    if (!write) return;
+    if (box.current) box.current.querySelector<HTMLElement>(".ProseMirror")?.focus();
+    else edit(true);
+  }, [write]);
+  /* a click elsewhere, or Tab to elsewhere, goes back to reading. On the click and not on the press: the page moves
+     when the toolbar goes, and what was pressed must still be under the pointer when it is released. */
+  const open = !!editing;
+  const leave = useRef(close);
+  leave.current = close;
+  useEffect(() => {
+    if (!open) return;
+    let from: Element | null = null; // where the press began: a selection can end outside the text
+    const outside = (x: EventTarget | null) =>
+      x instanceof Element && !box.current?.contains(x) && !x.closest("[data-sonner-toaster]");
+    const down = (e: PointerEvent) => {
+      from = e.target as Element;
+      if (outside(from)) save();
+    };
+    const click = (e: MouseEvent) => {
+      const began = from;
+      from = null;
+      /* what a click on a tool removed (the link's field) is no longer in the box, nor in the page */
+      if (outside(e.target) && (!began || outside(began)) && (e.target as Element).isConnected) leave.current();
+    };
+    const focus = (e: FocusEvent) => {
+      if (!from && outside(e.target)) leave.current();
+    };
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("click", click, true);
+    document.addEventListener("focusin", focus);
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("click", click, true);
+      document.removeEventListener("focusin", focus);
+    };
+  }, [open]);
+  /* leaving the task saves what is pending; closing the tab asks first */
+  useEffect(() => {
+    const before = (e: BeforeUnloadEvent) => {
+      if (draft.current === null) return;
+      save();
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", before);
+    return () => {
+      window.removeEventListener("beforeunload", before);
+      clearTimeout(timer.current);
+      const text = draft.current;
+      draft.current = null;
+      if (text !== null && !nothing(text))
+        live.current.onSave(text, stored.current).catch((e) => toast.error((e as Error).message));
+    };
+  }, []);
+
   return (
-    <Section
-      title={t("tk.description")}
-      icon={<Pencil />}
-      action={
-        !editing &&
-        task.body && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="-my-1"
-            onClick={() => {
-              setDraft(task.body);
-              setEditing(true);
-            }}
-          >
-            <Pencil />
-            {t("tp.edit")}
-          </Button>
-        )
-      }
-    >
+    <Section title={t("tk.description")} icon={<Pencil />} action={editing && <SaveBadge state={state} />}>
       {list && !editing && (
         <div className="flex items-center gap-3">
           <div className="bg-muted h-1.5 flex-1 overflow-hidden rounded-full">
@@ -790,43 +946,35 @@ function Description({ task, onSave }: { task: Task; onSave: (body: string, quie
         </div>
       )}
       {editing ? (
-        <div className="space-y-2">
+        <div
+          ref={box}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && (e.target as Element).closest(".ProseMirror")) close();
+          }}
+        >
           <RichEditor
-            key="edit"
-            autoFocus
-            value={draft}
-            onChange={setDraft}
+            key={`edit${editing.n}`}
+            autoFocus={editing.at}
+            value={editing.text}
+            onChange={change}
             placeholder={t("tk.descriptionPlaceholder")}
-            onSubmit={save}
+            onSubmit={close}
           />
-          <div className="flex items-center gap-2">
-            <Button size="sm" onClick={save} disabled={draft.replace(/\s+$/, "") === task.body}>
-              {t("set.save")}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-              {t("set.discard")}
-            </Button>
-            <span className="text-muted-foreground ml-auto text-xs">{t("tp.ctrlEnter")}</span>
-          </div>
         </div>
       ) : task.body ? (
-        <div
-          onDoubleClick={() => {
-            setDraft(task.body);
-            setEditing(true);
-          }}
-          className="bg-card rounded-xl border px-4 py-3.5 shadow-xs"
-        >
-          {/* ticking a checklist item saves at once, without a toast */}
-          <RichEditor key="read" readOnly value={task.body} onChange={(body) => onSave(body, true)} />
-        </div>
+        /* ticking a checklist item saves at once, without opening the text */
+        <RichEditor
+          key="read"
+          readOnly
+          value={task.body}
+          onChange={onTick}
+          onEdit={(at) => edit(at)}
+          className="bg-card hover:border-foreground/20 cursor-text rounded-xl border px-4 py-3.5 shadow-xs transition-colors"
+        />
       ) : (
         <button
           type="button"
-          onClick={() => {
-            setDraft("");
-            setEditing(true);
-          }}
+          onClick={() => edit(true)}
           className="text-muted-foreground hover:border-primary/40 hover:text-foreground flex w-full items-center gap-2 rounded-xl border border-dashed px-4 py-4 text-left text-sm transition-colors [&>svg]:size-4"
         >
           <Plus />

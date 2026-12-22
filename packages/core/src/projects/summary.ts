@@ -16,6 +16,7 @@ import { pulseFile } from "./projects.ts";
 import { parsePulse } from "./pulse.ts";
 import { expand, readSettings } from "./settings.ts";
 import { checklistOf, readBoard } from "./tasks.ts";
+import { taskLabel } from "./title.ts";
 
 const LANGS: Record<string, string> = { pt: "Brazilian Portuguese", en: "English" };
 const DAY = 86_400_000;
@@ -60,7 +61,7 @@ export async function draftSummary(
     const list = checklistOf(t.body);
     return {
       id: t.id,
-      title: t.title,
+      title: taskLabel(t),
       status: status(t.column),
       priority: t.priority ?? undefined,
       due: t.due ?? undefined,
@@ -155,7 +156,7 @@ export async function draftSummary(
           .slice(0, 20)
           .map((c) => `- ${c.created.slice(0, 10)} ${c.author || "someone"}: ${c.body.slice(0, 1000)}`);
         return [
-          `${t.title} · ${status(t.column)}${t.due ? ` · due ${t.due}` : ""}`,
+          `${taskLabel(t)} · ${status(t.column)}${t.due ? ` · due ${t.due}` : ""}`,
           t.body || "(no description)",
           comments.length ? `Comments:\n${comments.join("\n")}` : "No comments.",
         ].join("\n\n");

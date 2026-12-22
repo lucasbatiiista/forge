@@ -14,6 +14,7 @@ import { logActivity } from "./activity.ts";
 import { isLoose, looseRoot } from "./areas.ts";
 import { commentCount, commentsSignature } from "./comments.ts";
 import { isoNow, ProjectError, pulseFile } from "./projects.ts";
+import { taskLabel } from "./title.ts";
 
 export const PRIORITIES = ["low", "medium", "high"] as const;
 export type Priority = (typeof PRIORITIES)[number];
@@ -119,12 +120,13 @@ function parseTask(tid: string, text: string): Task | null {
   } catch {
     return null;
   }
-  if (typeof fm.title !== "string") return null;
+  const title = fm.title ?? "";
+  if (typeof title !== "string") return null;
   const date = (v: unknown) =>
     v instanceof Date ? v.toISOString().slice(0, 10) : typeof v === "string" && DATE_RE.test(v) ? v : null;
   return {
     id: tid,
-    title: fm.title,
+    title,
     column: typeof fm.column === "string" ? fm.column : "",
     order: typeof fm.order === "number" && Number.isFinite(fm.order) ? fm.order : 0,
     priority: PRIORITIES.includes(fm.priority as Priority) ? (fm.priority as Priority) : null,
@@ -187,13 +189,15 @@ export type TaskInput = {
   labels?: unknown;
   body?: unknown;
   created?: unknown;
+  base_body?: unknown; // the description the change was written on: refused when it is another one by now
 };
+
+const REF_MAX = 120; // what the activity keeps of a task without a title
 
 function clean(input: TaskInput, columns: Column[]): Partial<Task> {
   const out: Partial<Task> = {};
   if (input.title !== undefined) {
-    if (typeof input.title !== "string" || !input.title.trim())
-      throw new ProjectError("invalid", "a task needs a title");
+    if (typeof input.title !== "string") throw new ProjectError("invalid", "the title is a text");
     if (input.title.length > TITLE_MAX)
       throw new ProjectError("invalid", `the title takes up to ${TITLE_MAX} characters`);
     out.title = input.title.trim().replace(/\s+/g, " ");
@@ -246,12 +250,16 @@ function clean(input: TaskInput, columns: Column[]): Partial<Task> {
   return out;
 }
 
+/* a title is optional; with neither a title nor a description there would be nothing to show */
+const checkText = (t: { title: string; body: string }) => {
+  if (!t.title && !t.body.trim()) throw new ProjectError("invalid", "a task needs a title or a description");
+};
+
 /* Create a task (at the end of its column unless an order is given). An id is accepted only to restore a task just
    deleted (Undo). */
 export function createTask(home: string, id: string, input: TaskInput): Task {
   const dir = tasksDir(home, id);
   const { columns, tasks } = readBoard(home, id);
-  if (input.title === undefined) throw new ProjectError("invalid", "a task needs a title");
   const fields = clean(input, columns);
   const tid = typeof input.id === "string" && TASK_RE.test(input.id) ? input.id : newTaskId();
   const file = taskFile(dir, tid);
@@ -261,7 +269,7 @@ export function createTask(home: string, id: string, input: TaskInput): Task {
   const now = isoNow();
   const task: Task = {
     id: tid,
-    title: fields.title!,
+    title: fields.title ?? "",
     column,
     order: fields.order ?? (last ? Math.floor(last.order) + 1 : 1),
     priority: fields.priority ?? null,
@@ -271,12 +279,13 @@ export function createTask(home: string, id: string, input: TaskInput): Task {
     created: typeof input.created === "string" && input.created ? input.created : now,
     updated: now,
   };
+  checkText(task);
   mkdirSync(dir, { recursive: true });
   writeFileSync(file, renderTask(task));
   /* an id comes only with Undo of a delete */
   logActivity(home, id, {
     kind: input.id === tid ? "task.restored" : "task.created",
-    ref: { task: tid, title: task.title },
+    ref: { task: tid, title: taskLabel(task, REF_MAX) },
   });
   return task;
 }
@@ -287,9 +296,12 @@ export function updateTask(home: string, id: string, tid: string, input: TaskInp
   if (!existsSync(file)) throw new ProjectError("not-found", `no task "${tid}"`);
   const current = parseTask(tid, readFileSync(file, "utf8"));
   if (!current) throw new ProjectError("invalid", "the task file is not valid; fix it by hand first");
+  if (typeof input.base_body === "string" && input.base_body.trimEnd() !== current.body.trimEnd())
+    throw new ProjectError("stale", "the description changed elsewhere");
   const next: Task = { ...current, ...clean(input, readColumns(dir)), updated: isoNow() };
+  checkText(next);
   writeFileSync(file, renderTask(next));
-  const ref = { task: tid, title: next.title };
+  const ref = { task: tid, title: taskLabel(next, REF_MAX) };
   if (next.column !== current.column)
     logActivity(home, id, { kind: "task.status", ref, from: current.column, to: next.column });
   /* the order alone (a drag inside a column) is not activity */
@@ -306,7 +318,10 @@ export function deleteTask(home: string, id: string, tid: string): Task {
   if (!existsSync(file)) throw new ProjectError("not-found", `no task "${tid}"`);
   const task = parseTask(tid, readFileSync(file, "utf8"));
   rmSync(file);
-  logActivity(home, id, { kind: "task.deleted", ref: { task: tid, title: task?.title } });
+  logActivity(home, id, {
+    kind: "task.deleted",
+    ref: { task: tid, title: task ? taskLabel(task, REF_MAX) : undefined },
+  });
   return task ?? ({ id: tid } as Task);
 }
 

@@ -39,7 +39,7 @@ import {
   useProjects,
 } from "./projects";
 import { RichEditor } from "./rich-editor";
-import { type Board, checklist, dueLabel, openTask, PRIORITY_CLS, type Task } from "./tasks";
+import { type Board, checklist, dueLabel, openTask, PRIORITY_CLS, type Task, taskName } from "./tasks";
 
 type HomeNotes = {
   notes: { project: string; path: string; mtime: number; snippet: string }[];
@@ -288,7 +288,7 @@ export function useHomeData(tick: unknown, lang?: string) {
             icon: <Plus />,
             text: (
               <>
-                {t("hw.ev.created")} &ldquo;<b className="font-medium">{task.title}</b>&rdquo;
+                {t("hw.ev.created")} &ldquo;<b className="font-medium">{taskName(task)}</b>&rdquo;
               </>
             ),
             path: "",
@@ -308,7 +308,8 @@ export function useHomeData(tick: unknown, lang?: string) {
             icon: done ? <CheckCircle2 className="text-success" /> : <RefreshCw />,
             text: (
               <>
-                {done ? t("hw.ev.done") : t("hw.ev.updated")} &ldquo;<b className="font-medium">{task.title}</b>&rdquo;
+                {done ? t("hw.ev.done") : t("hw.ev.updated")} &ldquo;<b className="font-medium">{taskName(task)}</b>
+                &rdquo;
               </>
             ),
             path: "",
@@ -328,7 +329,7 @@ export function useHomeData(tick: unknown, lang?: string) {
         icon: <MessageSquare />,
         text: (
           <>
-            {t("hw.ev.comment", { who: c.author })} &ldquo;<b className="font-medium">{task.title}</b>&rdquo;
+            {t("hw.ev.comment", { who: c.author })} &ldquo;<b className="font-medium">{taskName(task)}</b>&rdquo;
           </>
         ),
         path: "",
@@ -404,7 +405,7 @@ function TaskLine({ p, task, locale, extra }: { p: Project; task: Task; locale: 
     <button type="button" onClick={() => openTask(p.id, task.id)} className={cn(rowCls, "py-2")}>
       <ProjectImage p={p} className="size-6 shrink-0 rounded-md text-[0.6rem]" />
       <span className="min-w-0 flex-1">
-        <span className="group-hover:text-primary block truncate text-sm transition-colors">{task.title}</span>
+        <span className="group-hover:text-primary block truncate text-sm transition-colors">{taskName(task)}</span>
         <span className="text-muted-foreground block truncate text-xs">{p.name}</span>
       </span>
       <span className="text-muted-foreground flex shrink-0 items-center gap-2 text-xs [&_svg]:size-3.5">

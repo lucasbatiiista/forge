@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { RichEditor } from "./rich-editor";
 import { Details } from "./task-page";
-import { api, type Board, openTask, type Task } from "./tasks";
+import { api, type Board, openTask, type Task, taskName } from "./tasks";
 
 type Draft = {
   title: string;
@@ -44,7 +44,6 @@ export function CreateTaskModal({
   });
   const [restored] = useState(() => !!drafts.get(projectId)?.title || !!drafts.get(projectId)?.body);
   const [busy, setBusy] = useState(false);
-  const title = useRef<HTMLTextAreaElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const set = (p: Partial<Draft>) =>
     setD((x) => {
@@ -55,8 +54,8 @@ export function CreateTaskModal({
 
   const create = async () => {
     const name = d.title.trim().replace(/\s+/g, " ");
-    if (!name) {
-      title.current?.focus();
+    if (!name && !d.body.trim()) {
+      body.current?.querySelector<HTMLElement>(".ProseMirror")?.focus();
       return void toast.error(t("tk.err.title"));
     }
     setBusy(true);
@@ -73,7 +72,7 @@ export function CreateTaskModal({
       })) as Task;
       drafts.delete(projectId);
       await onCreated();
-      toast.success(t("tc.created", { title: name }), {
+      toast.success(t("tc.created", { title: taskName(task, 80) }), {
         action: { label: t("tc.open"), onClick: () => openTask(projectId, task.id) },
       });
       onClose();
@@ -98,9 +97,6 @@ export function CreateTaskModal({
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
   });
-  useEffect(() => {
-    requestAnimationFrame(() => title.current?.focus());
-  }, []);
 
   const allLabels = [...new Set(board.tasks.flatMap((x) => x.labels))].sort((a, z) => a.localeCompare(z));
   return (
@@ -132,7 +128,6 @@ export function CreateTaskModal({
         <div className="grid min-h-0 flex-1 gap-6 overflow-y-auto p-6 md:grid-cols-[minmax(0,1fr)_18rem]">
           <div className="min-w-0 space-y-4">
             <textarea
-              ref={title}
               rows={1}
               value={d.title}
               maxLength={200}
@@ -148,6 +143,7 @@ export function CreateTaskModal({
             />
             <div ref={body}>
               <RichEditor
+                autoFocus
                 value={d.body}
                 onChange={(md) => set({ body: md })}
                 placeholder={t("tk.descriptionPlaceholder")}
@@ -170,7 +166,7 @@ export function CreateTaskModal({
           <Button variant="ghost" onClick={onClose}>
             {t("tc.cancel")}
           </Button>
-          <Button onClick={create} disabled={busy || !d.title.trim()}>
+          <Button onClick={create} disabled={busy || !(d.title.trim() || d.body.trim())}>
             {t("tc.create")}
           </Button>
         </footer>

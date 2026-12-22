@@ -560,8 +560,10 @@ export function createIntent(
     if (input.idea) throw new ProjectError("invalid", ONE_ORIGIN);
     const task = readBoard(home, project).tasks.find((x) => x.id === input.task);
     if (!task) throw new ProjectError("not-found", `no task "${String(input.task)}" in ${project}`);
-    title = input.title ? oneLine(input.title, "the title", TITLE_MAX) : task.title.slice(0, TITLE_MAX);
-    origin = { kind: "task", task: task.id, title: task.title };
+    title = input.title
+      ? oneLine(input.title, "the title", TITLE_MAX)
+      : (task.title || titleFrom(task.body)).slice(0, TITLE_MAX);
+    origin = { kind: "task", task: task.id, title: task.title || title };
   } else {
     const idea = input.idea ?? "";
     if (typeof idea !== "string" || idea.length > IDEA_MAX)

@@ -165,6 +165,17 @@ describe("writing", () => {
     expect(readdirSync(join(home, "tasks")).some((f) => f.startsWith(c.data.id))).toBe(true);
   });
   test("an unknown status lists the board's statuses", async () => {
+    const untitled = await call("create_task", {
+      project: "finannze",
+      description: "- [ ] **Call** the bank. Then pay",
+    });
+    expect(untitled.data.title).toBe("");
+    const { tasks } = (await call("list_tasks", { project: "finannze" })).data;
+    const row = tasks.find((x: { id: string }) => x.id === untitled.data.id);
+    expect([row.title, row.excerpt]).toEqual(["", "Call the bank. Then pay"]);
+    const emptied = await call("update_task", { project: "finannze", task: untitled.data.id, description: "" });
+    expect(emptied.text).toContain("a title or a description");
+    expect((await call("create_task", { project: "finannze" })).text).toContain("a title or a description");
     const c = await call("create_task", { project: "finannze", title: "x", status: "someday" });
     expect(c.error).toBe(true);
     expect(c.text).toContain("todo");

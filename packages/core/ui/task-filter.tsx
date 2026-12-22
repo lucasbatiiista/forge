@@ -195,7 +195,7 @@ export function FilterButton({
   );
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
+export function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="space-y-1.5">
       <div className="text-muted-foreground text-[0.68rem] font-semibold tracking-wide uppercase">{title}</div>
@@ -204,7 +204,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Choice({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+export function Choice({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"

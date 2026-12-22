@@ -395,6 +395,7 @@ export function useHomeData(tick: unknown, lang?: string) {
     return {
       projects,
       live,
+      taskScopes,
       boards,
       cat,
       doing,

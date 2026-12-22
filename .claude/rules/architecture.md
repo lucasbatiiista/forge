@@ -20,7 +20,7 @@ Everything lives in `~/.forge` (or `$FORGE_HOME`), in open formats (markdown wit
 
 | Path | Content |
 |---|---|
-| `config.toml` | Synced preferences: `[user] name`; `[ui.home] lg` (Home layout); `[ui.projects] order`; `[areas] list`; `[sync] auto`, `interval_minutes`; `[updates] check`, `interval_minutes`; `[limits]` (fallback for areas without their own focus) |
+| `config.toml` | Synced preferences: `[user] name`; `[ui.home] lg` (Home layout); `[ui.tasks_widget]` (what the Home's Tasks widget shows); `[ui.projects] order`; `[areas] list`; `[sync] auto`, `interval_minutes`; `[updates] check`, `interval_minutes`; `[limits]` (fallback for areas without their own focus) |
 | `avatar.webp` | The user's photo |
 | `projects/<id>/pulse.md` | The project's pulse: frontmatter (`name`, `status`, `headline`, `deadline`, `waiting_on`, `updated`, `machine`, unknown keys kept) and `## Summary` (markdown) |
 | `projects/<id>/project.yaml` | `description` (required), `repos: [{ name, remote }]`, `area` |
@@ -82,6 +82,7 @@ All under `/api`, JSON in the envelope. Project routes accept the loose scope id
 | `GET /api/events` | SSE: Home data when anything changes; `event: config` when `config.toml`, the photo, `local/machine.toml` or `local/sync.json` change; `event: sync` while a sync runs |
 | `GET\|POST /api/profile`, `GET\|PUT\|DELETE /api/avatar` | Name and limits; the photo (WebP under 512 KB; the page crops to a 256 px square) |
 | `GET\|PUT /api/layout`, `GET\|PUT /api/project-order` | Home layout; project order |
+| `GET\|PUT /api/tasks-widget` | What the Home's Tasks widget shows |
 | `GET\|PUT /api/machine` | Machine name (0–40 characters) |
 | `GET\|POST /api/projects`, `PATCH /api/projects/:id`, `POST /api/projects/:id/rename` | List (archived included), create (`{ id?, name, status, deadline, description, area? }`), patch the pulse (`{ patch, mtime }`), rename the id |
 | `GET\|PUT /api/projects/:id/settings`, `POST …/detect` | Description, repos, sync, folder |

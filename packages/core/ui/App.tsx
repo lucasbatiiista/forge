@@ -23,6 +23,7 @@ import {
   Library,
   Lightbulb,
   ListChecks,
+  ListTodo,
   MessageSquare,
   Moon as MoonIcon,
   NotebookPen,
@@ -40,12 +41,20 @@ import {
   Zap,
 } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion, type Transition, type Variants } from "motion/react";
-import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { type Layout, type LayoutItem, Responsive, type ResponsiveLayouts, useContainerWidth } from "react-grid-layout";
+import {
+  type Compactor,
+  type Layout,
+  type LayoutItem,
+  Responsive,
+  type ResponsiveLayouts,
+  useContainerWidth,
+} from "react-grid-layout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { added, flowed } from "../src/profile/grid.ts";
 import type { HomeData, ProjectView, Signal } from "../src/projects/types.ts";
 import {
   ActivityWidget,
@@ -63,6 +72,7 @@ import {
 import { Markdown, plain } from "./md";
 import { railFade, swapIn, swapMotion, swapOut } from "./swap";
 import { SyncButton } from "./sync";
+import { TasksWidget, TasksWidgetOptions, useTaskWidget } from "./tasks-widget";
 import "./messages.ts";
 import { Toaster } from "sonner";
 import { AreaSwitcher } from "./areas";
@@ -286,6 +296,7 @@ type WidgetId =
   | "stat-waiting"
   | "active"
   | "projects"
+  | "tasks"
   | "doing"
   | "due"
   | "quicknote"
@@ -303,6 +314,7 @@ const ALL_WIDGETS: WidgetId[] = [
   "stat-notes",
   "active",
   "projects",
+  "tasks",
   "doing",
   "due",
   "quicknote",
@@ -316,18 +328,19 @@ const ALL_WIDGETS: WidgetId[] = [
   "knowledge",
 ];
 /* The default Home: top row of 4 stat+list cards (Active projects, Tasks in progress, Tasks due soon, Notes);
-   row 2: Quick note (left), Where you left off, Projects (all statuses); row 3: Needs attention, Recent activity.
+   row 2: Tasks, Quick note; row 3: Where you left off, Projects (all statuses), Recent activity; row 4: Project alerts.
    The fuller task/deadline/notes panels and Waiting/Planned/Paused stay addable via Add widget without duplicating the default Home. */
 const DEFAULT_WIDGETS: WidgetId[] = [
   "stat-active",
   "stat-doing",
   "stat-due",
   "stat-notes",
+  "tasks",
   "quicknote",
   "active",
   "projects",
-  "attention",
   "activity",
+  "attention",
 ];
 /* Grid: 12 columns on wide screens. Each widget has a position and a size in columns × rows; drag by the grip,
    resize from the right edge, the bottom edge or the corner. */
@@ -344,11 +357,12 @@ const WIDGET_DEFAULT: Record<WidgetId, Omit<LayoutItem, "i">> = {
   "stat-due": { x: 6, y: 0, w: 3, h: 5 },
   "stat-notes": { x: 9, y: 0, w: 3, h: 5 },
   "stat-waiting": { x: 9, y: 0, w: 3, h: 3 },
-  quicknote: { x: 0, y: 5, w: 4, h: 8 },
-  active: { x: 4, y: 5, w: 4, h: 8 },
-  projects: { x: 8, y: 5, w: 4, h: 8 },
-  attention: { x: 0, y: 13, w: 6, h: 6 },
-  activity: { x: 6, y: 13, w: 6, h: 6 },
+  quicknote: { x: 6, y: 5, w: 6, h: 6 },
+  active: { x: 0, y: 11, w: 4, h: 8 },
+  projects: { x: 4, y: 11, w: 4, h: 8 },
+  attention: { x: 0, y: 19, w: 12, h: 6 },
+  activity: { x: 8, y: 11, w: 4, h: 8 },
+  tasks: { x: 0, y: 5, w: 6, h: 6 },
   doing: { x: 0, y: 19, w: 4, h: 6 },
   due: { x: 4, y: 19, w: 4, h: 6 },
   notes: { x: 8, y: 19, w: 4, h: 6 },
@@ -367,6 +381,7 @@ const WIDGET_MIN: Record<WidgetId, { minW: number; minH: number }> = {
   projects: { minW: 3, minH: 4 },
   quicknote: { minW: 3, minH: 6 },
   notes: { minW: 3, minH: 4 },
+  tasks: { minW: 3, minH: 5 },
   doing: { minW: 3, minH: 4 },
   attention: { minW: 3, minH: 3 },
   activity: { minW: 3, minH: 4 },
@@ -383,6 +398,17 @@ type Bp = keyof typeof COLS;
 const bpFor = (width: number): Bp => (width >= BREAKPOINTS.lg ? "lg" : "sm");
 
 /* The stacked view: one column, in reading order (top to bottom, left to right). */
+/* The grid's own order (src/profile/grid.ts), also while dragging: the library marks the dragged widget as `moved`, and
+   `allowOverlap` keeps it from pushing the others down before they are placed. */
+const FLOW: Compactor = {
+  type: null,
+  allowOverlap: true,
+  compact: (layout, cols) => {
+    const next = new Map(flowed(layout, cols, layout.find((it) => it.moved)?.i).map((it) => [it.i, it]));
+    return layout.map((it) => ({ ...next.get(it.i)!, moved: false }));
+  },
+};
+
 const stackLayout = (wide: Layout): Layout => {
   let y = 0;
   return [...wide]
@@ -442,7 +468,8 @@ function useGrid() {
         .catch(() => {});
     }, 400);
   };
-  const current = layouts ?? { lg: [] };
+  /* a layout saved with empty spaces shows without them */
+  const current: ResponsiveLayouts = useMemo(() => ({ lg: flowed(layouts?.lg ?? [], COLS.lg) }), [layouts]);
   const visible = (current.lg ?? []).map((l) => l.i as WidgetId).filter((i) => ALL_WIDGETS.includes(i));
   const map = (fn: (l: Layout) => Layout) =>
     Object.fromEntries(Object.entries(current).map(([bp, l]) => [bp, fn(l ?? [])])) as ResponsiveLayouts;
@@ -465,8 +492,17 @@ function useGrid() {
     hidden: ALL_WIDGETS.filter((w) => !visible.includes(w)),
     /* only the grid is edited; the stacked view is never saved */
     edited: (layout: Layout) => commit({ lg: layout }),
-    add: (id: WidgetId) => commit(map((l) => [...l, { i: id, ...WIDGET_DEFAULT[id], x: 0, y: 9999 }])),
-    remove: (id: WidgetId) => commit(map((l) => l.filter((it) => it.i !== id))),
+    /* a new one goes after the others, or into a space above that it fits */
+    add: (id: WidgetId) => commit(map((l) => added(l, { i: id, ...WIDGET_DEFAULT[id] }, COLS.lg))),
+    remove: (id: WidgetId) =>
+      commit(
+        map((l) =>
+          flowed(
+            l.filter((it) => it.i !== id),
+            COLS.lg,
+          ),
+        ),
+      ),
     reset: () => commit(defaultLayouts()),
   };
 }
@@ -523,7 +559,7 @@ function useScrollFade() {
 
 /* Panel body that scrolls inside its widget; fades at the bottom only while there is more below. */
 /* fill: the content takes the whole height (a composer), instead of its own */
-function ScrollBody({ children, fill }: { children: ReactNode; fill?: boolean }) {
+export function ScrollBody({ children, fill }: { children: ReactNode; fill?: boolean }) {
   const { ref, more } = useScrollFade();
   return (
     <div ref={ref} className={cn("-mt-1.5 min-h-0 flex-1 overflow-auto px-5 pb-5", more && "widget-scroll")}>
@@ -581,6 +617,7 @@ function Panel({
   children,
   className,
   fill,
+  split,
 }: {
   title: string;
   icon?: ReactNode;
@@ -589,6 +626,7 @@ function Panel({
   children: ReactNode;
   className?: string;
   fill?: boolean;
+  split?: boolean; // the content has a part that stays put, and its own ScrollBody
 }) {
   return (
     <motion.section
@@ -615,7 +653,7 @@ function Panel({
         </h2>
         {action}
       </header>
-      <ScrollBody fill={fill}>{children}</ScrollBody>
+      {split ? children : <ScrollBody fill={fill}>{children}</ScrollBody>}
     </motion.section>
   );
 }
@@ -1401,6 +1439,7 @@ const WIDGET_META: Record<WidgetId, { label: string; icon: ReactNode }> = {
   projects: { label: "sec.projects", icon: <FolderOpen /> },
   quicknote: { label: "sec.quickNote", icon: <NotebookPen /> },
   notes: { label: "sec.notes", icon: <FileText /> },
+  tasks: { label: "sec.tasks", icon: <ListTodo /> },
   doing: { label: "sec.doing", icon: <ListChecks /> },
   due: { label: "sec.due", icon: <CalendarClock /> },
   attention: { label: "sec.attention", icon: <AlertTriangle /> },
@@ -1537,6 +1576,7 @@ function HomeGrid({
           breakpoints={BREAKPOINTS}
           cols={COLS}
           rowHeight={ROW_HEIGHT}
+          compactor={FLOW}
           margin={[GAP, GAP]}
           containerPadding={[4, 12]}
           dragConfig={{ enabled: editing, handle: ".widget-drag", threshold: 3 }}
@@ -1571,6 +1611,7 @@ export function App() {
   const sidebar = useCollapsed();
   const profile = useProfile();
   const widgets = useGrid();
+  const taskWidget = useTaskWidget();
   const {
     view,
     id: projectId,
@@ -1919,6 +1960,17 @@ export function App() {
             count={home.d ? Object.values(home.d.noteCounts).reduce((a, b) => a + b, 0) : undefined}
           >
             <NotesWidget home={home} locale={locale} />
+          </Panel>
+        );
+      case "tasks":
+        return (
+          <Panel
+            title={t("sec.tasks")}
+            icon={<ListTodo />}
+            split
+            action={<TasksWidgetOptions home={home} settings={taskWidget} />}
+          >
+            <TasksWidget home={home} settings={taskWidget} locale={locale} />
           </Panel>
         );
       case "doing":

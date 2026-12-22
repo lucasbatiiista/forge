@@ -72,6 +72,7 @@ import {
   writeProjectOrder,
   writeUserName,
 } from "../profile/profile.ts";
+import { readTaskWidget, writeTaskWidget } from "../profile/task-widget.ts";
 import { activitySince, logActivity, readActivity, readActivityAcross } from "../projects/activity.ts";
 import {
   AREA_COLORS,
@@ -339,6 +340,16 @@ export function startUi(home: string, port: number) {
           if (!layout) return Response.json(fail("invalid-layout", "The layout is not valid."), { status: 400 });
           writeHomeLayout(home, layout);
           return Response.json(ok({ layout }));
+        },
+      },
+      /* what the Home's Tasks widget shows, [ui.tasks_widget] in config.toml (synced) */
+      "/api/tasks-widget": {
+        GET: () => Response.json(ok(readTaskWidget(home))),
+        PUT: async (req) => {
+          const body = await req.json().catch(() => null);
+          if (!body || typeof body !== "object")
+            return Response.json(fail("invalid", "The choices are not valid."), { status: 400 });
+          return Response.json(ok(writeTaskWidget(home, body)));
         },
       },
       /* this machine's name, [machine] name in local/machine.toml (never synced); empty means the hostname */

@@ -50,6 +50,7 @@ paths:
 - `Responsive` + `useContainerWidth`, which must live in a component that mounts with the grid (`HomeGrid`). Drag handle `.widget-drag`; `dragConfig`/`resizeConfig.enabled` follow edit mode.
 - Its CSS is unlayered and beats any `@layer` rule, so grid styles in `globals.css` are unlayered and scoped to `.forge-grid`. Resize handles render even when resizing is off; CSS hides them outside `.is-editing`.
 - Each cell is a size container (`.widget-cell`): widgets use `@container` queries and `cqw`/`cqh`, not screen breakpoints.
+- Placement is `src/profile/grid.ts` (`flowed`, `added`), pure and tested, given to the library as its `compactor` (`FLOW` in `App.tsx`, with `allowOverlap` so that the library does not push widgets down by itself); the Tasks widget's filters, sorting and groups are `src/profile/task-groups.ts`, which imports nothing that reads files, since the page loads it.
 - The grid remounts its children: widgets set their own `initial`/`animate`, never inherited variants.
 
 ## Implementation notes

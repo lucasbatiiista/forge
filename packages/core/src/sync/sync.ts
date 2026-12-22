@@ -3,8 +3,10 @@
    Credentials are the user's own git setup (SSH keys or a credential helper); Forge never stores or asks for them,
    and git never prompts. */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { avatarFile, readUserName, writeTomlSection } from "../profile/profile.ts";
+import { looseIds, looseRoot } from "../projects/areas.ts";
+import { tooBigToSync } from "../projects/files.ts";
 import { homeSignature, readMachineName } from "../projects/home.ts";
 import type { SyncLevel } from "../projects/settings.ts";
 
@@ -203,8 +205,39 @@ export function renderIgnore(home: string): string {
   return `${lines.join("\n")}\n`;
 }
 
+/* a path as a .gitignore line: what it would read as a pattern, or drop, is escaped */
+const literal = (path: string) => path.replace(/[[\]*?\\]/g, "\\$&").replace(/ $/, "\\ ");
+
+/* Files too big for git, which are only on this machine: they go to git's own list for this copy (.git/info/exclude), never
+   to .gitignore, which is synced, and where each machine would undo the other's. Lines that are not Forge's stay. */
+const [BIG_START, BIG_END] = ["# forge: too big to sync", "# forge: end"];
+function excludeBig(home: string) {
+  const dir = join(home, "projects");
+  const roots = [
+    ...looseIds(home).map((id) => looseRoot(home, id)),
+    ...(existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : [])
+      .filter((d) => d.isDirectory())
+      .map((d) => join(dir, d.name)),
+  ];
+  const lines = roots.flatMap((root) => {
+    const at = relative(home, root).split(sep).filter(Boolean);
+    return tooBigToSync(root).map((path) => `/${[...at, literal(path)].join("/")}`);
+  });
+  const file = join(home, ".git", "info", "exclude");
+  const old = existsSync(file) ? readFileSync(file, "utf8") : "";
+  const start = old.indexOf(BIG_START);
+  const end = old.indexOf(BIG_END, start);
+  const rest = start < 0 || end < 0 ? old : old.slice(0, start) + old.slice(end + BIG_END.length).replace(/^\n/, "");
+  const block = lines.length ? `${[BIG_START, ...lines, BIG_END].join("\n")}\n` : "";
+  const next = `${rest}${rest && !rest.endsWith("\n") ? "\n" : ""}${block}`;
+  if (next === old) return;
+  mkdirSync(join(home, ".git", "info"), { recursive: true });
+  writeFileSync(file, next);
+}
+
 async function stageAll(home: string, machine: string, message: string): Promise<boolean> {
   writeFileSync(join(home, ".gitignore"), renderIgnore(home));
+  excludeBig(home);
   /* rebuild the index so a project whose level went down stops being tracked */
   await git(home, ["rm", "-r", "-q", "--cached", "--ignore-unmatch", "."]);
   await must(home, ["add", "-A"]);
@@ -301,7 +334,17 @@ export async function runSync(home: string, keep?: Keep): Promise<SyncStatus & {
       const before = (await git(home, ["rev-parse", "HEAD"])).out;
       /* after a conflict the dev picks a side; in a rebase "ours" is the remote and "theirs" this machine's commit */
       const side = keep === "mine" ? ["-X", "theirs"] : keep === "theirs" ? ["-X", "ours"] : [];
-      const pull = await git(home, ["pull", "-q", "--rebase", ...side, "origin", BRANCH]);
+      /* a comment that arrives in a folder renamed here stays in the old one, which is read too (names.ts) */
+      const pull = await git(home, [
+        "-c",
+        "merge.directoryRenames=false",
+        "pull",
+        "-q",
+        "--rebase",
+        ...side,
+        "origin",
+        BRANCH,
+      ]);
       if (pull.code !== 0) {
         const files = (await git(home, ["diff", "--name-only", "--diff-filter=U"])).out.split("\n").filter(Boolean);
         if (existsSync(join(home, ".git", "rebase-merge")) || existsSync(join(home, ".git", "rebase-apply")))

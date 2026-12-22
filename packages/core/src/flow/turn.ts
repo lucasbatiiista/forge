@@ -50,7 +50,7 @@ export function pageTool(tool: string, args: unknown): NewItem {
 
 export const EMBEDDED = `You run inside the Forge page of this intent, not in a terminal. Beside this conversation the page shows the intent, and it draws questions, suggestions and lists as forms the user fills in or confirms. So after you deliver something, do not repeat it here: end with one short sentence. Do not tell the user to open the Forge UI, a terminal or another agent. When next_step says to ask the user, the page is already asking: stop there, unless the user wrote to you. Record a decision or an answer only from what the user wrote in this conversation. You can read the project's files and cannot change them.`;
 
-/* a file or folder as the user knows it: from the project's folder */
+/* a file or folder as the user knows it: from the project's implementation folder */
 export function near(cwd: string, path: string): string {
   if (!path) return "";
   const r = relative(cwd, path) || ".";

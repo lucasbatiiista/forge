@@ -223,7 +223,7 @@ export function answerQuestions(
 }
 
 /* "origin", a link, or a file that exists in the project: a source nobody can open proves nothing. An absolute path is
-   kept from the project's folder (or as "<repo>/…"), since the file syncs to machines with other folders. */
+   kept from the project's implementation folder (or as "<repo>/…"), since the file syncs to machines with other folders. */
 function sourceOf(home: string, project: string, v: unknown, at: string): string {
   const s = oneLine(v, `${at}: the source`, SOURCE_MAX);
   if (s === "origin") return s;
@@ -248,7 +248,7 @@ function sourceOf(home: string, project: string, v: unknown, at: string): string
   }
   throw new ProjectError(
     "invalid",
-    `${at}: "${s}" is not a file of the project; a source is a file (from the project's folder, with ":line"), a note ("notes/…"), a link, or "origin" for what the intent started from`,
+    `${at}: "${s}" is not a file of the project; a source is a file (from the project's implementation folder, with ":line"), a note ("notes/…"), a link, or "origin" for what the intent started from`,
   );
 }
 

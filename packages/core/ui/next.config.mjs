@@ -9,7 +9,8 @@ export default {
   transpilePackages: ["@forge/shared"],
   devIndicators: false,
   compress: false, // SSE (/api/events) must reach the page unbuffered
-  experimental: { proxyTimeout: 300_000 }, // dev proxy: a local LLM draft can take minutes (default 30 s)
+  /* dev proxy: a local LLM draft can take minutes (default 30 s), and a project's file can be big (default 10 MB) */
+  experimental: { proxyTimeout: 300_000, proxyClientMaxBodySize: "501mb" },
   ...(process.env.NODE_ENV !== "production" && {
     rewrites: async () => [
       { source: "/api/:path*", destination: `${api}/api/:path*` },
@@ -21,6 +22,8 @@ export default {
       { source: "/projects/:id/intents", destination: "/projects" },
       { source: "/projects/:id/intents/:intent", destination: "/projects" },
       { source: "/projects/:id/notes", destination: "/projects" },
+      { source: "/projects/:id/files", destination: "/projects" },
+      { source: "/projects/:id/files/:path*", destination: "/projects" },
       { source: "/projects/:id/notes/:path*", destination: "/projects" },
     ],
   }),

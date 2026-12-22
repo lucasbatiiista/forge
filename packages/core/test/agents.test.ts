@@ -58,7 +58,7 @@ describe("forge continue", () => {
     expect(r).toMatchObject({ exit: 1, ran: null });
     expect(r.err).toContain("claude-code, opencode, antigravity");
   });
-  test("runs the agent in the project's folder with one message, and leaves with its code", () => {
+  test("runs the agent in the project's implementation folder with one message, and leaves with its code", () => {
     const r = cli("continue", "1", "--agent", "claude-code");
     expect(r.exit).toBe(3);
     expect(r.ran!.slice(0, 3)).toEqual([join(bin, "claude"), folder, home]);

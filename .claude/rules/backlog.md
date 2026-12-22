@@ -40,6 +40,7 @@ Known work not done yet. Add items here instead of doing them on the side; remov
 - Requirements in a repo: pushing the branch (with the merge modes); a repo whose remote changed leaves its intents pointing at the old key.
 - Requirements: `forge open <i> prd` (opens the file in the editor); a decision through the chat or the terminal says the version but not the text's hash (the page sends it), so a file changed by hand again, between reading and approving, could be approved unread.
 - Areas: migrate the global `[limits]` into each area and drop `limits` from `/api/profile`.
+- Files: "keep in the project" on a file of the implementation folder, and searching inside it; recent files on the Home; selecting several at once; emptying `local/trash/files` and what a stopped upload left in `local/uploads`; deleting through MCP.
 - Notes: `[[note]]` links and backlinks; clean up images no note links any more in `notes/.attachments/`.
 - Sync: the cross-machine claim.
 - The Anthropic path of the summary tools has not run against the real API yet.

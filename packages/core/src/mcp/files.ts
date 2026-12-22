@@ -20,10 +20,10 @@ const foldersOf = (home: string, project: string): string[] => {
 };
 const inside = (folder: string, path: string) => path === folder || path.startsWith(folder + sep);
 
-/* where to look: the project's folder, or a path in one of its folders; a link that leads out of them is out */
+/* where to look: the project's implementation folder, or a path in one of its folders; a link that leads out of them is out */
 function placeOf(home: string, project: string, path: string | undefined): { folder: string; at: string } {
   const folders = foldersOf(home, project);
-  if (!folders.length) throw new ProjectError("invalid", "this project has no folder on this machine");
+  if (!folders.length) throw new ProjectError("invalid", "this project has no implementation folder on this machine");
   for (const folder of folders) {
     let at: string;
     try {
@@ -33,7 +33,7 @@ function placeOf(home: string, project: string, path: string | undefined): { fol
     }
     if (inside(folder, at)) return { folder, at };
   }
-  throw new ProjectError("not-found", `no "${path}" in the project's folders`);
+  throw new ProjectError("not-found", `no "${path}" in the project's implementation folders`);
 }
 
 /* what git knows and does not ignore; without git, everything but the folders that hold generated files */

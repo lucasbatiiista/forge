@@ -16,10 +16,11 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { logActivity } from "./activity.ts";
 import { isLoose, looseRoot } from "./areas.ts";
-import { ProjectError, pulseFile } from "./projects.ts";
+import { slugOf } from "./names.ts";
+import { isoNow, ProjectError, pulseFile } from "./projects.ts";
 
 export type NoteEntry = { path: string; kind: "note" | "folder"; mtime: number };
 export type NoteFile = { path: string; body: string; mtime: number };
@@ -61,7 +62,7 @@ const ORDER_FILE = ".order.json";
 const dirOf = (p: string) => p.split("/").slice(0, -1).join("/");
 const baseOf = (p: string) => p.split("/").at(-1)!;
 
-function readOrder(root: string): NoteOrder {
+export function readOrder(root: string): NoteOrder {
   const file = join(root, ORDER_FILE);
   if (!existsSync(file)) return {};
   try {
@@ -80,7 +81,7 @@ function readOrder(root: string): NoteOrder {
   }
 }
 
-function writeOrder(root: string, map: NoteOrder): NoteOrder {
+export function writeOrder(root: string, map: NoteOrder): NoteOrder {
   const cleanMap: NoteOrder = {};
   for (const [k, v] of Object.entries(map)) {
     const names = [...new Set(v.filter((x) => typeof x === "string" && !!x && !x.includes("/")))];
@@ -533,13 +534,18 @@ export function saveNoteImage(
   id: string,
   type: string,
   bytes: Uint8Array,
+  note = "", // the note it is for, which names it
 ): { name: string; path: string } {
   const ext = IMAGE_TYPES[type.split(";")[0]!.trim().toLowerCase()];
   if (!ext) throw new ProjectError("invalid", "only PNG, JPEG, WebP or GIF images");
   if (!bytes.length || bytes.length > IMAGE_MAX) throw new ProjectError("invalid", "the image must be under 10 MB");
   const dir = join(notesDir(home, id), ATTACH_DIR);
   mkdirSync(dir, { recursive: true });
-  const name = `${new Date().toISOString().slice(0, 10)}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.${ext}`;
+  const [day, time] = isoNow().split("T");
+  const slug = slugOf(basename(note).replace(/\.md$/i, ""), 40) || "image";
+  const stem = `${slug}-${day}-${time!.slice(0, 5).replace(":", "")}`;
+  let name = `${stem}.${ext}`;
+  for (let n = 2; existsSync(join(dir, name)); n++) name = `${stem}-${n}.${ext}`;
   writeFileSync(join(dir, name), bytes);
   return { name, path: `${ATTACH_DIR}/${name}` };
 }
@@ -550,4 +556,30 @@ export function noteImageFile(home: string, id: string, name: unknown): { file: 
   if (!existsSync(file)) throw new ProjectError("not-found", "no such image");
   const ext = name.split(".").at(-1)!;
   return { file, type: Object.entries(IMAGE_TYPES).find(([, e]) => e === ext)![0] };
+}
+
+/* the images the notes keep, each with the note that shows it (null when none does any more) */
+export function noteImages(
+  home: string,
+  id: string,
+): { name: string; size: number; mtime: number; note: string | null }[] {
+  const root = notesDir(home, id);
+  const dir = join(root, ATTACH_DIR);
+  if (!existsSync(dir)) return [];
+  const shownIn = new Map<string, string>();
+  for (const e of listNotes(home, id).entries) {
+    if (e.kind !== "note") continue;
+    try {
+      for (const m of readFileSync(join(root, e.path), "utf8").matchAll(/\.attachments\/([a-z0-9-]+\.[a-z]+)/g))
+        if (!shownIn.has(m[1]!)) shownIn.set(m[1]!, e.path);
+    } catch {
+      /* removed meanwhile */
+    }
+  }
+  return readdirSync(dir)
+    .filter((n) => ASSET_RE.test(n))
+    .map((name) => {
+      const { size, mtimeMs } = statSync(join(dir, name));
+      return { name, size, mtime: mtimeMs, note: shownIn.get(name) ?? null };
+    });
 }

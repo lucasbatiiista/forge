@@ -91,6 +91,21 @@ Forge's workspace (projects, tasks, notes) is part of Forge itself, with no sepa
 - A new note is "Untitled" with the title selected. Without a note in the address, the last one opened in that project, else the newest.
 - **Note quick view** (`NoteModal`): from the Home or the Overview, a modal with full editing and the TaskModal's motion and top bar.
 
+## Files (`/projects/<id>/files/<path>` and `/files`)
+
+- **What it is for:** reference images, documents and models of a project, found fast. Works without a folder configured; the project's own folder (source code) is not shown here.
+- **Saving:** drop anywhere on the page (folders too), paste an image (named with the date), or "Add files". A taken name gets a number.
+- **List (default) or thumbnails**, remembered on the machine. In the list, folders open in place with the arrow; a click on the name enters the folder.
+- **Order:** "My order" (default; what was added later comes first, newest on top), newest first, or name. Dragging next to an item orders it (and goes to "My order"); onto a folder or the path, moves it. Alt+↑/↓ does it from the keyboard.
+- **Right click** (the same as "⋯"): open, rename (F2), download, move to, delete (Del, with Undo); on the empty part, add files and new folder.
+- **Viewer:** images, video, audio, PDF and text over the page, ←/→ for the next, Esc closes; other kinds are downloaded.
+- **Two parts**, chosen above the list, since they are two places on the disk: **Project folder** and **Implementation folder** (the choice shows only when there is one). Below it, where the open one is on this machine.
+- **The project's folder.** Every project has one, kept by Forge, and this is its explorer: a tree as it is on the disk, with an icon and a name for each known folder and its real name beside (`notes`, `tasks`, `work`, `activity`, `files`), then what else is there (`project.yaml`, `pulse.md`, the image). **Project files** (`files/`) is what the user keeps here, open from the start and the only part that changes here: new files and folders always land in it. The rest is only to look at: the menu and the viewer lead to the note, task or intent, where they are changed. A folder with nothing in it does not show. The search looks in all of it. The global page leaves out the projects with only their settings and activity.
+- **Names that say something:** what Forge names is in kebab-case, from what it is: a task's file from its title, renamed with it (`city-map.md`), its comments by when and who, a pasted image like its note. The ids that links use are inside the files. Notes and saved files keep the name the user gives.
+- **Implementation folder:** a different thing, and optional: where the intents are worked on, with the code and the clones, set per machine in the project's settings. Read a folder at a time (without `.git` and `node_modules`) left out of the search, and only to look at. Never call it "the project's folder".
+- Files over 10 MB say "Only on this machine" when the sync is on.
+- **Global Files (`/files`):** a part per project with anything in its folder, and "No project" (respecting the area, project filter and search), with everything above; items are dragged from one project to another. Dropping on a part saves there; elsewhere, or pasting, asks where. The search also looks in notes, tasks and intents, by name.
+
 ## Tasks and notes without a project
 
 - Tasks and notes do not require a project. Each area has a loose scope (shown with an Inbox icon as "No project"), stored in the same format and synced. They work everywhere: global Tasks and Notes, Quick note (default target), Home widgets, quick views (crumbs › Tasks|Notes › No project).

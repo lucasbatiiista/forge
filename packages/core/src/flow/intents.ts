@@ -535,7 +535,7 @@ export const needFolder = (home: string, project: string) => {
   if (!readSettings(home, project).folder?.exists)
     throw new ProjectError(
       "invalid",
-      "this project has no folder on this machine, where the agent works; set it in the project's settings",
+      "this project has no implementation folder on this machine, where the agent works; set it in the project's settings",
     );
 };
 

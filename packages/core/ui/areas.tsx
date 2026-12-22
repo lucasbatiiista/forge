@@ -39,7 +39,7 @@ export interface Area {
   icon: string;
   focus: Focus;
 }
-type Counts = Record<string, { projects: number; tasks: number; notes: number }>;
+type Counts = Record<string, { projects: number; tasks: number; notes: number; files: number }>;
 type State = { areas: Area[]; current: string; counts: Counts; colors: string[]; icons: string[] };
 
 export const ALL_AREAS = "all";
@@ -337,7 +337,7 @@ export function AreasSettings({ range }: { range: Range }) {
   const selected = adding ? null : (areas.find((a) => a.id === sel) ?? areas[0]!);
   const holds = (a: Area) => {
     const c = counts[a.id];
-    return !!c && c.projects + c.tasks + c.notes > 0;
+    return !!c && c.projects + c.tasks + c.notes + c.files > 0;
   };
   const dropOrder = async () => {
     setDrag(null);

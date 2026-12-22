@@ -402,7 +402,7 @@ export function interview(args: string[]) {
   });
 }
 
-/* runs the agent in this terminal, in the project's folder, and leaves with its exit code */
+/* runs the agent in this terminal, in the project's implementation folder, and leaves with its exit code */
 async function runAgent(home: string, project: string, ref: string, agent?: string): Promise<never> {
   let r: ReturnType<typeof agentRun>;
   try {

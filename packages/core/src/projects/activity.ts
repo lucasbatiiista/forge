@@ -35,7 +35,12 @@ export type ActivityKind =
   | "note.moved" // from → to (another folder, or another project with `project`)
   | "note.deleted"
   | "note.restored"
-  | "folder.created"
+  | "file.added" // merged within 10 min in the same folder: n files
+  | "file.renamed"
+  | "file.moved"
+  | "file.deleted"
+  | "file.restored"
+  | "folder.created" // of notes or of files
   | "folder.renamed"
   | "folder.moved"
   | "folder.deleted"
@@ -64,7 +69,7 @@ export type ActivityKind =
 export interface ActivityRef {
   task?: string; // task id
   title?: string; // task or intent title at the time
-  path?: string; // note or folder path at the time
+  path?: string; // note, file or folder path at the time
   intent?: string; // the intent's folder name, e.g. "0012-monthly-transactions"
   via?: string; // what made the change on an intent: "ui", "cli" or the agent's name
   project?: string; // the other project of a cross-project move
@@ -86,7 +91,7 @@ export interface ActivityEvent {
 export type ScopedEvent = ActivityEvent & { scope: string };
 
 const MERGE_MS = 10 * 60_000;
-const MERGES = new Set<ActivityKind>(["task.edited", "note.edited", "comment.edited"]);
+const MERGES = new Set<ActivityKind>(["task.edited", "note.edited", "comment.edited", "file.added"]);
 
 const scopeRoot = (home: string, id: string) => (isLoose(id) ? looseRoot(home, id) : join(home, "projects", id));
 export const activityDir = (home: string, id: string) => join(scopeRoot(home, id), "activity");
@@ -107,6 +112,8 @@ const localDay = (d: Date) => {
 
 const sameRef = (a?: ActivityRef, b?: ActivityRef) => (a?.task ?? a?.path) === (b?.task ?? b?.path);
 
+const folderOf = (r?: ActivityRef) => r?.path?.split("/").slice(0, -1).join("/");
+
 /* Writes one event. Never throws: a failed log must never undo or block the change it describes. */
 export function logActivity(home: string, id: string, ev: Omit<ActivityEvent, "at" | "machine">, now = new Date()) {
   try {
@@ -122,7 +129,7 @@ export function logActivity(home: string, id: string, ev: Omit<ActivityEvent, "a
       if (
         last &&
         last.kind === ev.kind &&
-        sameRef(last.ref, ev.ref) &&
+        (sameRef(last.ref, ev.ref) || (ev.kind === "file.added" && folderOf(last.ref) === folderOf(ev.ref))) &&
         now.getTime() - Date.parse(last.at) < MERGE_MS
       ) {
         const fields = [...new Set([...(last.fields ?? []), ...(ev.fields ?? [])])];

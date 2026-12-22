@@ -7,6 +7,7 @@ import { intentsSignature } from "../flow/signature.ts";
 import { writeTomlSection } from "../profile/profile.ts";
 import { activitySignature } from "./activity.ts";
 import { looseIds, looseRoot } from "./areas.ts";
+import { filesSignature } from "./files.ts";
 import { notesSignature } from "./notes.ts";
 import { type PulseResult, parsePulse } from "./pulse.ts";
 import { tasksSignature } from "./tasks.ts";
@@ -86,6 +87,8 @@ export function homeSignature(home: string): string {
       if (tasks) parts.push(`${id}/tasks:${tasks}`);
       const notes = notesSignature(join(dir, id));
       if (notes) parts.push(`${id}/notes:${notes}`);
+      const files = filesSignature(join(dir, id));
+      if (files) parts.push(`${id}/files:${files}`);
       const intents = intentsSignature(join(dir, id));
       if (intents) parts.push(`${id}/work:${intents}`);
       const activity = activitySignature(join(dir, id));
@@ -98,6 +101,8 @@ export function homeSignature(home: string): string {
     if (tasks) parts.push(`${id}/tasks:${tasks}`);
     const notes = notesSignature(root);
     if (notes) parts.push(`${id}/notes:${notes}`);
+    const files = filesSignature(root);
+    if (files) parts.push(`${id}/files:${files}`);
     const activity = activitySignature(root);
     if (activity) parts.push(`${id}/activity:${activity}`);
   }

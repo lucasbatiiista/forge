@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Clock,
   Factory,
+  Files,
   FileText,
   FolderKanban,
   FolderOpen,
@@ -78,6 +79,7 @@ import { Toaster } from "sonner";
 import { AreaSwitcher } from "./areas";
 import { ContinueWidget } from "./continue-widget";
 import { navTo } from "./crumbs";
+import { GlobalFilesPage } from "./global-files";
 import { GlobalNotesPage } from "./global-notes";
 import { GlobalTasksPage } from "./global-tasks";
 import { AreaIntentsPage } from "./intents";
@@ -200,23 +202,32 @@ function useLang() {
 
 /* The dev's name, from ~/.forge/config.toml through /api/profile. undefined = still loading. */
 /* Two screens in one client: the Home and Settings. Real URLs (/ and /settings) so reload and back work. */
-type View = "home" | "projects" | "project" | "tasks" | "notes" | "intents" | "settings";
+type View = "home" | "projects" | "project" | "tasks" | "notes" | "files" | "intents" | "settings";
 /* /projects/<id> is a project's own page; the id is the folder name */
-export type ProjectSection = "overview" | "tasks" | "notes" | "intents" | "settings";
+export type ProjectSection = "overview" | "tasks" | "notes" | "files" | "intents" | "settings";
 const routeFrom = (
   path: string,
-): { view: View; id?: string; section?: ProjectSection; task?: string; note?: string; intent?: string } => {
+): {
+  view: View;
+  id?: string;
+  section?: ProjectSection;
+  task?: string;
+  note?: string;
+  file?: string;
+  intent?: string;
+} => {
   const p = path.replace(/\/+$/, "");
-  /* a note: /projects/<id>/notes/<folder>/<name> (the file name without .md) */
-  const nm = /\/projects\/([a-z0-9][a-z0-9-]{0,63})\/notes(?:\/(.+))?$/.exec(p);
+  /* a note: /projects/<id>/notes/<folder>/<name> (the file name without .md); a file or a folder: …/files/<path> */
+  const nm = /\/projects\/([a-z0-9][a-z0-9-]{0,63})\/(notes|files)(?:\/(.+))?$/.exec(p);
   if (nm) {
-    let note: string | undefined;
+    let rest: string | undefined;
     try {
-      note = nm[2] ? nm[2].split("/").map(decodeURIComponent).join("/") : undefined;
+      rest = nm[3] ? nm[3].split("/").map(decodeURIComponent).join("/") : undefined;
     } catch {
-      note = undefined;
+      rest = undefined;
     }
-    return { view: "project", id: nm[1], section: "notes", note };
+    if (nm[2] === "files") return { view: "project", id: nm[1], section: "files", file: rest };
+    return { view: "project", id: nm[1], section: "notes", note: rest };
   }
   const tm = /\/projects\/([a-z0-9][a-z0-9-]{0,63})\/tasks\/(t[a-z0-9]{4,24})$/.exec(p); // a task's own page
   if (tm) return { view: "project", id: tm[1], section: "tasks", task: tm[2] };
@@ -233,9 +244,11 @@ const routeFrom = (
           ? "tasks"
           : p.endsWith("/notes")
             ? "notes"
-            : p.endsWith("/intents")
-              ? "intents"
-              : "home",
+            : p.endsWith("/files")
+              ? "files"
+              : p.endsWith("/intents")
+                ? "intents"
+                : "home",
   };
 };
 
@@ -248,6 +261,7 @@ const VIEW_TITLE: Record<View, string> = {
   project: "nav.projects",
   tasks: "nav.tasks",
   notes: "nav.notes",
+  files: "nav.files",
   intents: "nav.intents",
   settings: "nav.settings",
 };
@@ -284,6 +298,7 @@ function useView() {
     section: route.section ?? "overview",
     task: route.task,
     note: route.note,
+    file: route.file,
     intent: route.intent,
     go,
   };
@@ -989,6 +1004,13 @@ function Sidebar({
           active: view === "notes",
           onClick: () => go("notes"),
         },
+        {
+          id: "files",
+          icon: <Files />,
+          label: t("nav.files"),
+          active: view === "files",
+          onClick: () => go("files"),
+        },
       ],
     },
     {
@@ -1625,6 +1647,7 @@ export function App() {
     section: projectSection,
     task: taskId,
     note: notePath,
+    file: filePath,
     intent: intentRef,
     go,
   } = useView();
@@ -2114,6 +2137,7 @@ export function App() {
                       section={projectSection}
                       taskId={taskId}
                       notePath={notePath}
+                      filePath={filePath}
                       intentRef={intentRef}
                       onSection={(s) => go("project", projectId, s)}
                       tick={data}
@@ -2132,6 +2156,10 @@ export function App() {
                 ) : view === "notes" ? (
                   <motion.div key="notes" className="p-6 lg:p-8" {...swapMotion}>
                     <GlobalNotesPage tick={data} locale={locale} />
+                  </motion.div>
+                ) : view === "files" ? (
+                  <motion.div key="files" className="p-6 lg:p-8" {...swapMotion}>
+                    <GlobalFilesPage tick={data} locale={locale} />
                   </motion.div>
                 ) : view === "intents" ? (
                   <motion.div key="intents" className="p-6 lg:p-8" {...swapMotion}>

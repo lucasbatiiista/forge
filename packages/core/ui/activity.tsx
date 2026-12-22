@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle2,
   FilePlus,
+  FilePlus2,
   FileText,
   FolderInput,
   FolderPlus,
@@ -33,6 +34,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { navTo } from "./crumbs";
+import { fileUrl } from "./files";
 import { noteUrl, openNote } from "./notes";
 import { type Column, colName, isDone, openTask, taskPath } from "./tasks";
 
@@ -128,6 +130,25 @@ function NoteRef({ scope, path, live }: { scope: string; path: string; live: boo
       className={linkCls}
     >
       {noteName(path)}
+    </a>
+  );
+}
+
+function FileRef({ scope, path, live }: { scope: string; path: string; live: boolean }) {
+  const name = path.split("/").at(-1);
+  if (!live) return <b className="font-medium">{name}</b>;
+  return (
+    <a
+      href={fileUrl(scope, path)}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        navTo(fileUrl(scope, path));
+      }}
+      className={linkCls}
+    >
+      {name}
     </a>
   );
 }
@@ -247,6 +268,48 @@ export function describe(
         ),
         open: openT,
       };
+    case "file.added":
+    case "file.renamed":
+    case "file.moved":
+    case "file.deleted":
+    case "file.restored": {
+      const live = ev.kind !== "file.deleted";
+      const file = <FileRef scope={ev.scope} path={path} live={live && !ctx.plain} />;
+      const dir = path.split("/").slice(0, -1).join("/");
+      const many = ev.kind === "file.added" && (ev.n ?? 1) > 1;
+      if (ev.kind === "file.moved" && r.project)
+        return {
+          icon: icon(FolderInput),
+          text: (
+            <>
+              {t(r.way === "to" ? "act.fileSent" : "act.fileGot")}{" "}
+              <Q>
+                <FileRef scope={ev.scope} path={path} live={r.way !== "to" && !ctx.plain} />
+              </Q>{" "}
+              {t(r.way === "to" ? "act.toProject" : "act.fromProject")} {proj(r.project)}
+            </>
+          ),
+          open: r.way === "to" ? undefined : () => navTo(fileUrl(ev.scope, path)),
+        };
+      return {
+        icon: {
+          "file.added": icon(FilePlus2),
+          "file.renamed": icon(Pencil),
+          "file.moved": icon(FolderInput),
+          "file.deleted": icon(Trash2, "text-destructive"),
+          "file.restored": icon(RotateCcw),
+        }[ev.kind],
+        text: many ? (
+          t("act.filesAdded", { n: ev.n!, folder: dir || t("fl.tab") })
+        ) : (
+          <>
+            {t(`act.${ev.kind.replace(".", "_")}`)} <Q>{file}</Q>
+            {ev.kind === "file.moved" && <span className="text-muted-foreground"> → {dir || t("act.topLevel")}</span>}
+          </>
+        ),
+        open: live ? () => navTo(fileUrl(ev.scope, many ? dir : path)) : undefined,
+      };
+    }
     case "note.created":
       return {
         icon: icon(FilePlus),

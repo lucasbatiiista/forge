@@ -5,6 +5,7 @@
    Every feature is reachable through MCP: a new feature adds its tools here. Deleting is left out for now (a chat has
    no Undo). */
 
+import { isAbsolute, join } from "node:path";
 import {
   type Actor,
   cancelIntent,
@@ -36,11 +37,20 @@ import { ALL_AREAS, isLoose, looseId, looseIds, projectArea, readAreas, setProje
 import { addComment, listComments } from "../projects/comments.ts";
 import { isoLocal } from "../projects/compute.ts";
 import { DOCUMENTS_PATH, suggestedRepo } from "../projects/documents.ts";
+import { addFolder, copyIn, filesDir, orderFiles, listFiles as savedFiles, transferFile } from "../projects/files.ts";
 import { readMachineName, readProjects } from "../projects/home.ts";
 import { computeByArea } from "../projects/index.ts";
-import { createNote, listNotes, readNote, saveNote, searchNotes } from "../projects/notes.ts";
+import {
+  createNote,
+  listNotes,
+  noteImageFile,
+  noteImages,
+  readNote,
+  saveNote,
+  searchNotes,
+} from "../projects/notes.ts";
 import { createProject, ProjectError, updateProject } from "../projects/projects.ts";
-import { checkDescription, readSettings, type Settings, writeSettings } from "../projects/settings.ts";
+import { checkDescription, expand, readSettings, type Settings, writeSettings } from "../projects/settings.ts";
 import {
   type Board,
   type Category,
@@ -737,6 +747,123 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    name: "list_saved_files",
+    title: "List a project's saved files",
+    description:
+      "The files the user keeps with a project in Forge (reference images, documents, models), newest first, and the images inside its notes. Each has its full path on this machine: open it with your own tool. Not the project's source code.",
+    inputSchema: {
+      type: "object",
+      properties: { project: projectArg, query: s("Only files whose path contains this text") },
+      required: ["project"],
+    },
+    annotations: read,
+    run(home, args) {
+      const id = scopeOf(home, args.project);
+      const q = text(args, "query")?.toLowerCase();
+      const root = filesDir(home, id);
+      const { entries, order } = savedFiles(home, id);
+      const files = entries
+        .filter((e) => e.kind === "file" && (!q || e.path.toLowerCase().includes(q)))
+        .sort((a, b) => b.mtime - a.mtime);
+      return {
+        files: files.slice(0, 200).map((e) => ({
+          path: e.path,
+          file: join(root, e.path),
+          size: e.size,
+          modified: new Date(e.mtime).toISOString(),
+        })),
+        total: files.length,
+        order, // what the user arranged, per folder
+        folders: entries.filter((e) => e.kind === "folder").map((e) => e.path),
+        note_images: noteImages(home, id)
+          .filter((i) => !q || i.note?.toLowerCase().includes(q))
+          .map((i) => ({ file: noteImageFile(home, id, i.name).file, note: i.note })),
+      };
+    },
+  },
+  {
+    name: "save_file",
+    title: "Save a file with a project",
+    description:
+      "Copy a file of this machine into the files a project keeps in Forge; the original stays. A name already taken gets a number. Files over 10 MB are not synced to the user's other machines.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: projectArg,
+        source: s("Full path of the file on this machine"),
+        folder: s("One of the folders list_saved_files returned; without it, the top"),
+        name: s("Name to give it, with its extension; without it, the file's own"),
+      },
+      required: ["project", "source"],
+    },
+    annotations: write,
+    async run(home, args) {
+      const id = scopeOf(home, args.project);
+      const source = expand(text(args, "source", true)!);
+      if (!isAbsolute(source)) throw new ProjectError("invalid", "source is a full path");
+      const saved = await copyIn(home, id, { source, folder: text(args, "folder"), name: text(args, "name") });
+      return { project: id, ...saved, file: join(filesDir(home, id), saved.path) };
+    },
+  },
+  {
+    name: "create_file_folder",
+    title: "Create a folder for saved files",
+    description: "Create a folder among the files a project keeps in Forge. The folder it goes in must exist.",
+    inputSchema: {
+      type: "object",
+      properties: { project: projectArg, path: s('The folder, e.g. "references" or "references/city"') },
+      required: ["project", "path"],
+    },
+    annotations: write,
+    run(home, args) {
+      const id = scopeOf(home, args.project);
+      return { project: id, ...addFolder(home, id, { path: text(args, "path", true) }) };
+    },
+  },
+  {
+    name: "move_saved_file",
+    title: "Move or rename a saved file",
+    description:
+      "Rename or move one of the files or folders a project keeps in Forge. Refused when the new name is taken.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: projectArg,
+        from: s("Path from list_saved_files"),
+        to: s("The new path, with its folder (which must exist) and extension"),
+        to_project: s("Another project to move it to, or a loose scope; without it, the same project"),
+      },
+      required: ["project", "from", "to"],
+    },
+    annotations: write,
+    run(home, args) {
+      const id = scopeOf(home, args.project);
+      const toProject = text(args, "to_project") ? scopeOf(home, args.to_project) : id;
+      const input = { from: text(args, "from", true), to: text(args, "to", true) };
+      return { project: toProject, ...transferFile(home, { fromProject: id, toProject, ...input }) };
+    },
+  },
+  {
+    name: "order_saved_files",
+    title: "Order saved files",
+    description:
+      "Set the order in which the files and folders of one folder show in Forge. What is left out goes first, newest first; an empty list drops the order.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: projectArg,
+        folder: s("The folder; without it, the top"),
+        names: { type: "array", items: { type: "string" }, description: "Names in that folder, without its path" },
+      },
+      required: ["project", "names"],
+    },
+    annotations: overwrite,
+    run(home, args) {
+      const id = scopeOf(home, args.project);
+      return { project: id, ...orderFiles(home, id, { dir: text(args, "folder"), order: args.names }) };
+    },
+  },
+  {
     name: "create_project",
     title: "Create a project",
     description:
@@ -1366,7 +1493,8 @@ export const PAGE_TOOLS: Tool[] = [
   {
     name: "list_files",
     title: "List a project's files",
-    description: "The files of the project's folder that git does not ignore. Read one with your own tool.",
+    description:
+      "The files of the project's implementation folder that git does not ignore. Read one with your own tool.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1411,7 +1539,7 @@ export const PAGE_TOOLS: Tool[] = [
       type: "object",
       properties: {
         project: projectArg,
-        path: s("The file, from the project's folder or as an absolute path"),
+        path: s("The file, from the project's implementation folder or as an absolute path"),
         from: { type: "integer", description: "First line, from 1" },
         count: { type: "integer", description: "How many lines" },
       },

@@ -89,6 +89,20 @@ import {
   writeCurrentArea,
 } from "../projects/areas.ts";
 import { addComment, deleteComment, editComment, listComments } from "../projects/comments.ts";
+import { listCode, listPlaces, placeFile, placePaths } from "../projects/explorer.ts";
+import {
+  addFile,
+  addFolder,
+  deleteFile,
+  FILE_MAX,
+  fileAt,
+  listFiles,
+  moveFile,
+  orderFiles,
+  restoreFile,
+  serveFile,
+  transferFile,
+} from "../projects/files.ts";
 import { homeSignature, MACHINE_NAME_MAX, readMachineName, readProjects, writeMachineName } from "../projects/home.ts";
 import { computeByArea, loadHome } from "../projects/index.ts";
 import {
@@ -125,7 +139,15 @@ import {
   writeSettings,
 } from "../projects/settings.ts";
 import { draftSummary } from "../projects/summary.ts";
-import { createTask, deleteTask, readBoard, taskSummary, updateTask, writeColumns } from "../projects/tasks.ts";
+import {
+  createTask,
+  deleteTask,
+  nameOldTasks,
+  readBoard,
+  taskSummary,
+  updateTask,
+  writeColumns,
+} from "../projects/tasks.ts";
 import {
   enableSync,
   isSyncRunning,
@@ -266,6 +288,7 @@ const UI: Actor = { via: "ui" };
 
 export function startUi(home: string, port: number) {
   endLeftovers(home);
+  nameOldTasks(home, [...looseIds(home), ...readProjects(home).map((p) => p.id)]);
   const page = staticHandler();
   const stopAutoSync = startAutoSync(home);
   let restartPending = false;
@@ -287,6 +310,7 @@ export function startUi(home: string, port: number) {
     hostname: "127.0.0.1",
     port,
     idleTimeout: 0, // SSE connections stay open
+    maxRequestBodySize: FILE_MAX + 1024,
     routes: {
       /* identity, so a second `forge ui` can reuse this one instead of failing (D192) */
       "/api/forge": () => Response.json(ok({ app: "forge-ui", home, version: pkg.version })),
@@ -845,6 +869,89 @@ export function startUi(home: string, port: number) {
         },
         DELETE: (req) => projectCall(() => deleteComment(home, req.params.id, req.params.task, req.params.comment)),
       },
+      /* the files of every project and of none */
+      "/api/files": {
+        GET: () =>
+          projectCall(() =>
+            Object.fromEntries(
+              [...looseIds(home), ...readProjects(home).map((p) => p.id)].map((id) => [
+                id,
+                { ...listFiles(home, id), places: listPlaces(home, id), roots: placePaths(home, id) },
+              ]),
+            ),
+          ),
+      },
+      "/api/files/transfer": {
+        POST: async (req) => {
+          if (fromElsewhere(req)) return onlyForge("change files");
+          const b = await req.json().catch(() => null);
+          return projectCall(() => transferFile(home, b && typeof b === "object" ? b : {}));
+        },
+      },
+      /* a project's own files (src/projects/files.ts), and the rest of its folder (explorer.ts) */
+      "/api/projects/:id/files": {
+        GET: (req) =>
+          projectCall(() => ({
+            ...listFiles(home, req.params.id),
+            places: listPlaces(home, req.params.id),
+            roots: placePaths(home, req.params.id),
+          })),
+        /* the file's raw bytes; its name and folder in the address */
+        POST: async (req) => {
+          if (fromElsewhere(req)) return onlyForge("add files");
+          const q = new URL(req.url).searchParams;
+          return projectWait(() =>
+            addFile(
+              home,
+              req.params.id,
+              {
+                folder: q.get("folder") ?? "",
+                name: q.get("name"),
+                size: Number(req.headers.get("content-length")) || undefined,
+              },
+              req.body,
+            ),
+          );
+        },
+      },
+      /* one folder of the implementation folder */
+      "/api/projects/:id/files/code": {
+        GET: (req) => projectCall(() => listCode(home, req.params.id, new URL(req.url).searchParams.get("dir"))),
+      },
+      "/api/projects/:id/files/raw": {
+        GET: (req) => {
+          const q = new URL(req.url).searchParams;
+          try {
+            const path = q.get("path") ?? "";
+            const file = path.startsWith(":")
+              ? placeFile(home, req.params.id, path)
+              : fileAt(home, req.params.id, path).file;
+            return serveFile(file, {
+              range: req.headers.get("range"),
+              download: q.has("download"),
+              lasting: q.has("v"),
+            });
+          } catch (e) {
+            return refused(e);
+          }
+        },
+      },
+      "/api/projects/:id/files/:action": {
+        POST: async (req) => {
+          if (fromElsewhere(req)) return onlyForge("change files");
+          const actions = new Map<string, (home: string, id: string, input: Record<string, unknown>) => unknown>([
+            ["folder", addFolder],
+            ["move", moveFile],
+            ["order", orderFiles],
+            ["delete", deleteFile],
+            ["restore", restoreFile],
+          ]);
+          const run = actions.get(req.params.action);
+          if (!run) return Response.json(fail("not-found", "no such action"), { status: 404 });
+          const b = await req.json().catch(() => null);
+          return projectCall(() => run(home, req.params.id, b && typeof b === "object" ? b : {}));
+        },
+      },
       /* notes: plain markdown in projects/<id>/notes/ (src/projects/notes.ts) */
       "/api/projects/:id/notes": { GET: (req) => projectCall(() => listNotes(home, req.params.id)) },
       "/api/projects/:id/notes/file": {
@@ -898,7 +1005,10 @@ export function startUi(home: string, port: number) {
       "/api/projects/:id/notes/image": {
         POST: async (req) => {
           const bytes = new Uint8Array(await req.arrayBuffer());
-          return projectCall(() => saveNoteImage(home, req.params.id, req.headers.get("content-type") ?? "", bytes));
+          const note = new URL(req.url).searchParams.get("note") ?? "";
+          return projectCall(() =>
+            saveNoteImage(home, req.params.id, req.headers.get("content-type") ?? "", bytes, note),
+          );
         },
         GET: (req) => {
           try {

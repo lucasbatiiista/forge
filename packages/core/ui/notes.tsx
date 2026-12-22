@@ -1192,7 +1192,11 @@ export function NoteEditor({
   };
 
   const uploadImage = async (file: File) => {
-    const r = await fetch(`${base}/image`, { method: "POST", headers: { "Content-Type": file.type }, body: file });
+    const r = await fetch(`${base}/image?note=${encodeURIComponent(path)}`, {
+      method: "POST",
+      headers: { "Content-Type": file.type },
+      body: file,
+    });
     const env = await r.json();
     if (!env.ok) throw new Error(env.error?.message ?? r.statusText);
     return `${base}/image?name=${env.data.name}`;

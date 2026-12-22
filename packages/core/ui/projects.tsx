@@ -67,6 +67,7 @@ import { type ProjectSection, SignalBadge } from "./App";
 import { ALL_AREAS, AreaSelect, areaName, isLoose, looseId, useAreas } from "./areas";
 import { CropDialog, cropToWebp } from "./crop";
 import { RootCrumbs } from "./crumbs";
+import { FilesView } from "./files";
 import { IntentPage, IntentsView } from "./intents";
 import { NotesView } from "./notes";
 import { type Draft, ProjectOverview } from "./overview";
@@ -1402,6 +1403,7 @@ export function ProjectPage({
   section,
   taskId,
   notePath,
+  filePath,
   intentRef,
   onSection,
   tick,
@@ -1412,6 +1414,7 @@ export function ProjectPage({
   section: ProjectSection;
   taskId?: string;
   notePath?: string;
+  filePath?: string;
   intentRef?: string;
   onSection: (s: ProjectSection) => void;
   tick: unknown;
@@ -1542,6 +1545,9 @@ export function ProjectPage({
         <SectionTab active={section === "notes"} onClick={() => onSection("notes")}>
           {t("nt.tab")}
         </SectionTab>
+        <SectionTab active={section === "files"} onClick={() => onSection("files")}>
+          {t("fl.tab")}
+        </SectionTab>
         <SectionTab active={section === "intents"} onClick={() => onSection("intents")}>
           {t("in.tab")}
         </SectionTab>
@@ -1609,6 +1615,8 @@ export function ProjectPage({
           <TasksView projectId={p.id} tick={tick} locale={locale} />
         ) : section === "notes" ? (
           <NotesView projectId={p.id} notePath={notePath} tick={tick} locale={locale} />
+        ) : section === "files" ? (
+          <FilesView projectId={p.id} path={filePath} tick={tick} locale={locale} />
         ) : section === "intents" ? (
           <IntentsView projectId={p.id} tick={tick} locale={locale} />
         ) : (

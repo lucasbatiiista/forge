@@ -32,7 +32,7 @@ export function claudeTurn(input: TurnInput, denied: string[], on: TurnEvents): 
     Bun.which("claude", { PATH: process.env.PATH ?? "" }) ?? "claude",
     "-p",
     ...["--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages"],
-    /* no settings, hooks or commands that a project's folder may bring, and no file outside the folders given */
+    /* no settings, hooks or commands that a project's implementation folder may bring, and no file outside the folders given */
     "--restricted",
     ...["--tools", READ_TOOLS.join(",")],
     ...["--permission-mode", "manual", "--permission-prompts", "none"],

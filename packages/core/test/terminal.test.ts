@@ -114,7 +114,7 @@ const group = (pid: number) =>
     .map(Number);
 
 describe.if(canTerminal)("a terminal in the page", () => {
-  test("runs the agent in the project's folder, takes what is typed, resizes and is there for a page that comes back", async () => {
+  test("runs the agent in the project's implementation folder, takes what is typed, resizes and is there for a page that comes back", async () => {
     const ref = create();
     const id = await openIt(ref, { cols: 91, rows: 21 });
     const a = watch(ref, id);

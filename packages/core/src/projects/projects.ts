@@ -215,21 +215,23 @@ export function renameProject(home: string, oldId: string, newIdInput: unknown):
     }
   }
 
-  /* local deleted notes trash folder */
-  const oldTrash = join(home, "local", "trash", "notes", oldId);
-  if (existsSync(oldTrash)) {
-    const newTrash = join(home, "local", "trash", "notes", newId);
-    if (!existsSync(newTrash)) {
-      renameSync(oldTrash, newTrash);
-    } else {
-      for (const entry of readdirSync(oldTrash)) {
-        const src = join(oldTrash, entry);
-        const dst = join(newTrash, entry);
-        if (!existsSync(dst)) renameSync(src, dst);
+  /* what was deleted on this machine and can still be restored */
+  for (const kind of ["notes", "files"]) {
+    const oldTrash = join(home, "local", "trash", kind, oldId);
+    if (existsSync(oldTrash)) {
+      const newTrash = join(home, "local", "trash", kind, newId);
+      if (!existsSync(newTrash)) {
+        renameSync(oldTrash, newTrash);
+      } else {
+        for (const entry of readdirSync(oldTrash)) {
+          const src = join(oldTrash, entry);
+          const dst = join(newTrash, entry);
+          if (!existsSync(dst)) renameSync(src, dst);
+        }
+        try {
+          rmSync(oldTrash, { recursive: true, force: true });
+        } catch {}
       }
-      try {
-        rmSync(oldTrash, { recursive: true, force: true });
-      } catch {}
     }
   }
 

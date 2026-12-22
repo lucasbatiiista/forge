@@ -24,7 +24,7 @@ const CUT_MS = 10_000;
 const RESUME_DAYS = 20; // agents clean up old sessions; next_step rebuilds the context anyway
 const PARTIAL_MS = 80;
 
-/* what every turn may use, besides reading the project's folders */
+/* what every turn may use, besides reading the project's implementation folders */
 const FORGE_TOOLS = [
   "list_projects",
   "get_project",

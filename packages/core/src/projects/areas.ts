@@ -178,7 +178,7 @@ const countFiles = (dir: string, ext: string): number => {
   if (!existsSync(dir)) return 0;
   let n = 0;
   for (const e of readdirSync(dir, { withFileTypes: true })) {
-    if (e.name.startsWith(".") || e.name === "comments") continue;
+    if (e.name.startsWith(".") || (ext === ".md" && e.name === "comments")) continue;
     if (e.isDirectory()) n += countFiles(join(dir, e.name), ext);
     else if (e.name.endsWith(ext)) n++;
   }
@@ -188,14 +188,19 @@ const countFiles = (dir: string, ext: string): number => {
 export function areaCounts(
   home: string,
   projectIds: string[],
-): Record<string, { projects: number; tasks: number; notes: number }> {
+): Record<string, { projects: number; tasks: number; notes: number; files: number }> {
   const areas = readAreas(home);
   const out = Object.fromEntries(
     areas.map((a) => {
       const root = looseRoot(home, looseId(a.id));
       return [
         a.id,
-        { projects: 0, tasks: countFiles(join(root, "tasks"), ".md"), notes: countFiles(join(root, "notes"), ".md") },
+        {
+          projects: 0,
+          tasks: countFiles(join(root, "tasks"), ".md"),
+          notes: countFiles(join(root, "notes"), ".md"),
+          files: countFiles(join(root, "files"), ""),
+        },
       ];
     }),
   );
@@ -205,7 +210,7 @@ export function areaCounts(
 
 /* ---------- editing the list ----------
    The page sends the whole list: new areas come without an id (one is made from the name). An area can be removed
-   only when it holds nothing (no project, no loose task or note); at least one stays. Ids never change. */
+   only when it holds nothing (no project, no loose task, note or file); at least one stays. Ids never change. */
 export function saveAreas(home: string, input: unknown, projectIds: string[]): Area[] {
   if (!Array.isArray(input) || !input.length) throw new ProjectError("invalid", "keep at least one area");
   if (input.length > AREAS_MAX) throw new ProjectError("invalid", `up to ${AREAS_MAX} areas`);
@@ -242,10 +247,10 @@ export function saveAreas(home: string, input: unknown, projectIds: string[]): A
   const counts = areaCounts(home, projectIds);
   for (const gone of before.filter((b) => !next.some((a) => a.id === b.id))) {
     const c = counts[gone.id]!;
-    if (c.projects || c.tasks || c.notes)
+    if (c.projects || c.tasks || c.notes || c.files)
       throw new ProjectError(
         "invalid",
-        "move this area's projects, tasks and notes to another area before removing it",
+        "move this area's projects, tasks, notes and files to another area before removing it",
       );
   }
   writeAreaList(home, next);

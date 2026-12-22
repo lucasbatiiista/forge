@@ -1,5 +1,6 @@
 /* A project's tasks and its board (the "mini Jira"), in Forge's own open format:
-     projects/<id>/tasks/<task>.md   one file per task: YAML frontmatter (title, column, order, priority, due, labels,
+     projects/<id>/tasks/<name>.md   one file per task, called like the task and renamed with it (names.ts); YAML
+                                     frontmatter (id, what every link and the activity know it by; title, column, order, priority, due, labels,
                                      created, updated) and the description in markdown as the body;
      projects/<id>/tasks/board.yaml  the statuses (board columns), in order: { id, name, category }; the category
                                      (todo | doing | done, the Jira pattern) says what counts as progress.
@@ -9,10 +10,11 @@
    open, and is moved into a status when the dev wants. */
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { logActivity } from "./activity.ts";
 import { isLoose, looseRoot } from "./areas.ts";
-import { commentCount, commentsSignature } from "./comments.ts";
+import { commentCounts, commentsSignature } from "./comments.ts";
+import { findTaskFile, freeSlug, idOf, nameOldFiles, nameTask, TASK_RE, taskSlug } from "./names.ts";
 import { isoNow, ProjectError, pulseFile } from "./projects.ts";
 import { taskLabel } from "./title.ts";
 
@@ -48,7 +50,6 @@ export const DEFAULT_COLUMNS: Column[] = [
   { id: "done", name: null, category: "done" },
 ];
 
-const TASK_RE = /^t[a-z0-9]{4,24}$/;
 const COLUMN_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TITLE_MAX = 200;
@@ -63,9 +64,11 @@ function tasksDir(home: string, id: string): string {
   return join(home, "projects", id, "tasks");
 }
 const boardFile = (dir: string) => join(dir, "board.yaml");
+/* the file of a task, whatever it is called */
 function taskFile(dir: string, tid: string): string {
-  if (!TASK_RE.test(tid)) throw new ProjectError("not-found", `no task "${tid}"`);
-  return join(dir, `${tid}.md`);
+  const file = findTaskFile(dir, tid);
+  if (!file) throw new ProjectError("not-found", `no task "${tid}"`);
+  return file;
 }
 export const newTaskId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -149,14 +152,17 @@ export function readBoard(home: string, id: string): Board {
   const known = new Set(columns.map((c) => c.id));
   const tasks: Task[] = [];
   if (existsSync(dir)) {
-    for (const f of readdirSync(dir)) {
+    const comments = commentCounts(join(dir, ".."));
+    const seen = new Set<string>(); // a copy of a file made by hand has the same id
+    for (const f of readdirSync(dir).sort()) {
       if (!f.endsWith(".md")) continue;
-      const tid = f.slice(0, -3);
-      if (!TASK_RE.test(tid)) continue;
-      const task = parseTask(tid, readFileSync(join(dir, f), "utf8"));
+      const text = readFileSync(join(dir, f), "utf8");
+      const tid = idOf(f, text, TASK_RE);
+      const task = tid && !seen.has(tid) ? parseTask(tid, text) : null;
       if (!task) continue;
+      seen.add(task.id);
       if (task.column && !known.has(task.column)) task.column = columns[0]!.id; // a column removed elsewhere: show it in the first
-      task.comments = commentCount(join(dir, ".."), tid);
+      task.comments = comments.get(task.id) ?? 0;
       tasks.push(task);
     }
   }
@@ -164,10 +170,20 @@ export function readBoard(home: string, id: string): Board {
   return { columns, tasks, looseAt: readLooseAt(dir, columns.length) };
 }
 
+/* files called by their ids, from before they had names: once, when Forge starts. A scope that fails stays as it was. */
+export function nameOldTasks(home: string, ids: string[]): void {
+  for (const id of ids)
+    try {
+      nameOldFiles(tasksDir(home, id));
+    } catch (e) {
+      console.error(`tasks of ${id}: ${(e as Error).message}`);
+    }
+}
+
 /* ---------- writing ---------- */
 
 function renderTask(t: Task): string {
-  const fm: Record<string, unknown> = { title: t.title, column: t.column, order: t.order };
+  const fm: Record<string, unknown> = { id: t.id, title: t.title, column: t.column, order: t.order };
   if (t.priority) fm.priority = t.priority;
   if (t.due) fm.due = t.due;
   if (t.labels.length) fm.labels = t.labels;
@@ -262,8 +278,7 @@ export function createTask(home: string, id: string, input: TaskInput): Task {
   const { columns, tasks } = readBoard(home, id);
   const fields = clean(input, columns);
   const tid = typeof input.id === "string" && TASK_RE.test(input.id) ? input.id : newTaskId();
-  const file = taskFile(dir, tid);
-  if (existsSync(file)) throw new ProjectError("exists", "the task already exists");
+  if (findTaskFile(dir, tid)) throw new ProjectError("exists", "the task already exists");
   const column = fields.column ?? columns.find((c) => c.category === "todo")?.id ?? columns[0]!.id;
   const last = tasks.filter((t) => t.column === column).at(-1);
   const now = isoNow();
@@ -281,7 +296,7 @@ export function createTask(home: string, id: string, input: TaskInput): Task {
   };
   checkText(task);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(file, renderTask(task));
+  writeFileSync(join(dir, freeSlug(dir, taskSlug(task), ".md")), renderTask(task));
   /* an id comes only with Undo of a delete */
   logActivity(home, id, {
     kind: input.id === tid ? "task.restored" : "task.created",
@@ -293,7 +308,6 @@ export function createTask(home: string, id: string, input: TaskInput): Task {
 export function updateTask(home: string, id: string, tid: string, input: TaskInput): Task {
   const dir = tasksDir(home, id);
   const file = taskFile(dir, tid);
-  if (!existsSync(file)) throw new ProjectError("not-found", `no task "${tid}"`);
   const current = parseTask(tid, readFileSync(file, "utf8"));
   if (!current) throw new ProjectError("invalid", "the task file is not valid; fix it by hand first");
   if (typeof input.base_body === "string" && input.base_body.trimEnd() !== current.body.trimEnd())
@@ -301,6 +315,7 @@ export function updateTask(home: string, id: string, tid: string, input: TaskInp
   const next: Task = { ...current, ...clean(input, readColumns(dir)), updated: isoNow() };
   checkText(next);
   writeFileSync(file, renderTask(next));
+  if (taskSlug(next) !== taskSlug(current)) nameTask(dir, basename(file), next, true);
   const ref = { task: tid, title: taskLabel(next, REF_MAX) };
   if (next.column !== current.column)
     logActivity(home, id, { kind: "task.status", ref, from: current.column, to: next.column });
@@ -315,7 +330,6 @@ export function updateTask(home: string, id: string, tid: string, input: TaskInp
 export function deleteTask(home: string, id: string, tid: string): Task {
   const dir = tasksDir(home, id);
   const file = taskFile(dir, tid);
-  if (!existsSync(file)) throw new ProjectError("not-found", `no task "${tid}"`);
   const task = parseTask(tid, readFileSync(file, "utf8"));
   rmSync(file);
   logActivity(home, id, {

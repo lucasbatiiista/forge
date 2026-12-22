@@ -1,5 +1,5 @@
 /* Opening an agent on an intent (R6, S28-S34). There is one path: a terminal runs only `forge continue <intent>
-   --project p --agent a`, which goes to the project's folder and starts the agent with one message. The same command is
+   --project p --agent a`, which goes to the project's implementation folder and starts the agent with one message. The same command is
    what the UI shows to copy. Only an action of the dev gets here (C19): `POST …/open`, `forge continue`, `forge start`. */
 import { chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
@@ -118,7 +118,7 @@ export function folderOf(home: string, project: string): string {
   if (!f?.exists)
     throw new ProjectError(
       "invalid",
-      "this project has no folder on this machine, where the agent works; set it in the project's settings",
+      "this project has no implementation folder on this machine, where the agent works; set it in the project's settings",
     );
   return expand(f.path);
 }

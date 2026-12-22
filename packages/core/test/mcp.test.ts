@@ -153,6 +153,26 @@ describe("reading", () => {
   });
 });
 
+describe("saved files", () => {
+  test("an agent saves a file with a project, organizes it and finds it with its full path", async () => {
+    const source = join(home, "Vista da cidade.png");
+    writeFileSync(source, "png");
+    expect((await call("save_file", { project: "finannze", source: "x.png" })).text).toContain("full path");
+    expect((await call("save_file", { project: "finannze", source })).data.path).toBe("Vista da cidade.png");
+    await call("create_file_folder", { project: "finannze", path: "refs" });
+    await call("move_saved_file", { project: "finannze", from: "Vista da cidade.png", to: "refs/vista.png" });
+    const { files, folders } = (await call("list_saved_files", { project: "finannze", query: "VISTA" })).data;
+    expect([files.length, files[0].path, folders]).toEqual([1, "refs/vista.png", ["refs"]]);
+    await call("order_saved_files", { project: "finannze", folder: "refs", names: ["vista.png", "nope"] });
+    expect((await call("list_saved_files", { project: "finannze" })).data.order).toEqual({ refs: ["vista.png"] });
+    expect(readFileSync(files[0].file, "utf8")).toBe("png");
+    expect(readFileSync(source, "utf8")).toBe("png");
+    const away = { project: "finannze", from: "refs/vista.png", to: "vista.png", to_project: "travel-map" };
+    expect((await call("move_saved_file", away)).data).toEqual({ project: "travel-map", path: "vista.png" });
+    expect((await call("list_saved_files", { project: "travel-map" })).data.total).toBe(1);
+  });
+});
+
 describe("writing", () => {
   test("create a task, comment, update it, and the activity logs it", async () => {
     const c = await call("create_task", {
@@ -184,7 +204,7 @@ describe("writing", () => {
     const c = await call("create_task", { project: "_general", title: "Loose one", status: "" });
     expect(c.error).toBe(false);
     expect(c.data.category).toBeNull();
-    expect(readdirSync(join(home, "tasks")).some((f) => f.startsWith(c.data.id))).toBe(true);
+    expect(readdirSync(join(home, "tasks")).includes("loose-one.md")).toBe(true);
   });
   test("an unknown status lists the board's statuses", async () => {
     const untitled = await call("create_task", {

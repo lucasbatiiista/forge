@@ -27,6 +27,7 @@ const VIEWS: [RegExp, string][] = [
   [/^\/tasks(\/.*)?$/, "/tasks.html"],
   [/^\/intents(\/.*)?$/, "/intents.html"],
   [/^\/notes(\/.*)?$/, "/notes.html"],
+  [/^\/files(\/.*)?$/, "/files.html"],
   [/^\/settings(\/.*)?$/, "/settings.html"],
 ];
 

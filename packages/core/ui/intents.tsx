@@ -56,6 +56,7 @@ import { navTo, RootCrumbs, Sep } from "./crumbs";
 import { AgentPanel, InTerminal, type Live, LiveAgent, Paused, useLiveAgent, Working } from "./intent-agent";
 import { Answers, Facts, Questions } from "./intent-interview";
 import { Deliveries, Family, KeepAsOne, Progress, Relations, SplitEditor } from "./intent-split";
+import { ofStage, StageRecord, Stages, useStage } from "./intent-stage";
 import { FolderForm } from "./project-settings";
 import { type Project, ProjectImage, useProjects } from "./projects";
 import { RichEditor } from "./rich-editor";
@@ -65,7 +66,7 @@ import { openTerminal } from "./terminal";
 
 export const intentPath = (project: string, ref: string) => `/projects/${project}/intents/${ref}`;
 
-const STATE_ICON: Record<State, LucideIcon> = {
+export const STATE_ICON: Record<State, LucideIcon> = {
   pending: CircleDashed,
   running: Loader2,
   waiting: Hourglass,
@@ -74,7 +75,7 @@ const STATE_ICON: Record<State, LucideIcon> = {
   done: Check,
   skipped: Minus,
 };
-const STATE_CLS: Record<State, string> = {
+export const STATE_CLS: Record<State, string> = {
   pending: "border-border text-muted-foreground",
   running: "border-info/40 text-info bg-info/10",
   waiting: "border-warning/40 text-warning bg-warning/10",
@@ -460,6 +461,7 @@ export function IntentPage({
     children: IntentView[];
   }>(`/api/projects/${projectId}/intents/${intentRef}`, tick);
   const intent = data?.intent;
+  const [shown, pick] = useStage(intent);
   useEffect(() => {
     if (intent) document.title = `${intent.id} ${intent.title} · ${projectName} · Forge`;
   }, [intent?.id, intent?.title, projectName]);
@@ -473,6 +475,10 @@ export function IntentPage({
         </Button>
       </div>
     );
+  /* a divided intent has no line of stages: everything of it is on one page */
+  const other = !intent.invalid && !intent.children && shown && shown.id !== intent.stage.id ? shown : null;
+  const own = intent.children ? data : ofStage(intent, intent.stage.id, data.rounds, data.facts);
+  const origin = <OriginCard intent={intent} issue={data.issue} locale={locale} />;
   return (
     <LiveAgent key={`${intent.project}/${intent.ref}`} intent={intent}>
       <div className="space-y-6">
@@ -502,11 +508,27 @@ export function IntentPage({
               {!intent.invalid && <CancelOrReopen intent={intent} onChanged={load} />}
             </div>
           </div>
-          {!intent.invalid && !intent.children && <Stages intent={intent} />}
+          {!intent.invalid && !intent.children && (
+            <Stages intent={intent} shown={shown ?? intent.stage} onPick={pick} />
+          )}
         </header>
 
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
-          <div className="min-w-0 space-y-8">
+          {other && (
+            <div className="min-w-0 space-y-6">
+              <StageRecord
+                intent={intent}
+                stage={other}
+                rounds={data.rounds}
+                facts={data.facts}
+                origin={origin}
+                locale={locale}
+                onCurrent={() => pick(intent.stage.id)}
+              />
+            </div>
+          )}
+          {/* stays while another stage is on screen: what is half written in it is not lost */}
+          <div hidden={!!other} className="min-w-0 space-y-8">
             {intent.invalid ? (
               <div className="border-destructive/40 bg-destructive/5 text-destructive rounded-xl border px-4 py-3 text-sm">
                 {t("in.invalidWhy", { reason: intent.invalid })}
@@ -515,9 +537,9 @@ export function IntentPage({
               <>
                 <NextAction key={intent.ref} intent={intent} rounds={data.rounds} locale={locale} onChanged={load} />
                 {intent.children && <Deliveries intent={intent} all={data.children} locale={locale} />}
-                <OriginCard intent={intent} issue={data.issue} locale={locale} />
-                <Answers intent={intent} rounds={data.rounds} onChanged={load} />
-                <Facts facts={data.facts} />
+                {origin}
+                <Answers intent={intent} rounds={own.rounds} onChanged={load} />
+                <Facts facts={own.facts} />
               </>
             )}
             <Block title={t("in.history")}>
@@ -696,73 +718,6 @@ function HistoryList({ events, locale }: { events: ActivityEvent[]; locale: stri
         );
       })}
     </ol>
-  );
-}
-
-/* where the intent is, in its header and only there: the first stage starts where the title does, the last one ends
-   where the page does, and only the current one says its state */
-function Stages({ intent }: { intent: IntentView }) {
-  const { stage, stages } = intent;
-  const few = stages.length < 4;
-  return (
-    <div className="@container">
-      <ol aria-label={t("in.stages")} className={cn("flex", few && "max-w-md")}>
-        {stages.map((s, i) => {
-          const Icon = STATE_ICON[s.state];
-          const last = i === stages.length - 1;
-          const current = intent.status === "active" && s.id === stage.id;
-          const state = t(s.available ? `in.state.${s.state}` : "in.notAvailable");
-          return (
-            <li
-              key={s.id}
-              aria-current={current ? "step" : undefined}
-              title={`${t(`in.stage.${s.id}`)}: ${state}`}
-              className={cn("min-w-0", last ? "flex-none" : "flex-1")}
-            >
-              <span className="flex items-center">
-                <span
-                  className={cn(
-                    "bg-card grid size-7 shrink-0 place-items-center rounded-full border [&>svg]:size-3.5",
-                    STATE_CLS[s.state],
-                    !s.available && "border-dashed",
-                    !s.available && !current && "opacity-60",
-                    current && s.state === "pending" && "border-primary text-primary",
-                  )}
-                >
-                  <Icon />
-                </span>
-                {!last && (
-                  <span
-                    aria-hidden
-                    className={cn("mx-2.5 h-px flex-1", s.state === "done" ? "bg-success/50" : "bg-border")}
-                  />
-                )}
-              </span>
-              <span
-                className={cn(
-                  "mt-2 block text-xs whitespace-nowrap @2xl:text-sm",
-                  current ? "font-semibold" : "font-medium",
-                  !current && s.state !== "done" && "text-muted-foreground",
-                  /* no room for every name: the others keep theirs for the pointer and the screen reader */
-                  !current && !few && "@max-[30rem]:sr-only",
-                )}
-              >
-                {t(`in.stage.${s.id}`)}
-              </span>
-              <span
-                className={cn(
-                  "block text-xs whitespace-nowrap",
-                  s.available && s.state === "waiting" ? "text-warning" : "text-muted-foreground",
-                  !current && "sr-only",
-                )}
-              >
-                {state}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
   );
 }
 
@@ -1090,7 +1045,7 @@ function typeFor(profile: Profile, p: { profile: Profile; type: WorkType }): Wor
   return p.type === "fix" || p.type === "refactor" ? "feat" : p.type;
 }
 
-const PROFILE_ICON: Record<Profile, LucideIcon> = {
+export const PROFILE_ICON: Record<Profile, LucideIcon> = {
   bugfix: Bug,
   express: Zap,
   refactor: Wrench,

@@ -35,6 +35,20 @@ forge update --check    # only tells whether there is one
 
 A forge built from source updates with git instead: `git pull && bun install && bun run install-local`.
 
+## Agents (MCP)
+
+Forge runs an MCP server, `forge mcp`, so a conversation with your coding agent can read and change Forge: which projects exist and their status, tasks and comments, the activity log, notes; and create tasks, comment, write notes, update a project. Everything Forge does is reachable through MCP.
+
+The install script (and `forge update`) registers it with the agents it finds (Claude Code, Codex, Gemini CLI, OpenCode, Antigravity CLI). To do it yourself:
+
+```sh
+forge mcp install      # register with every agent found (idempotent)
+forge mcp status       # where it is registered
+forge mcp uninstall    # remove it
+```
+
+`FORGE_NO_MCP=1` makes the install script skip it.
+
 ## Use
 
 ```sh
@@ -84,6 +98,8 @@ forge-dev <command>    # any other command runs the CLI from source
 It starts the Bun API (restarts on change) and the Next dev server (hot reload), opens the browser, reuses whatever is already running on those ports, and Ctrl+C stops what it started.
 
 > If an installed `forge ui` is already on port 5170, `forge-dev ui` reuses it and you see the installed version, not your changes. Stop it first.
+
+To try the MCP server from source with your agents, run `forge-dev mcp install`: they start `bun packages/core/src/cli.ts mcp`, so each new agent session uses your current code, no build needed.
 
 ### Build and install locally
 

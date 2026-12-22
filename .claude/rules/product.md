@@ -112,6 +112,10 @@ Forge's workspace (projects, tasks, notes) is part of Forge itself, with no sepa
 
 - Text is edited formatted, never as raw markdown; the file stays plain markdown (`*` lists come back as `-`). Task descriptions, comments, notes and the Quick note share one editor.
 
+## Agents (MCP)
+
+- Any agent with the `forge` MCP server (registered by the installer or `forge mcp install`) can, in a conversation, see the projects, their status and summary, tasks, comments, activity and notes, and create or change tasks, comments, notes and projects. What an agent changes is logged like a change in the UI (on this machine, by the user) and shows live in an open page. **Every feature is reachable through MCP** (D194).
+
 ## Updates
 
 - When a newer release exists, the page shows "Forge X is available" with how to update, once per version until dismissed. The page asks the server every 5 minutes; the server asks GitHub only on its interval.

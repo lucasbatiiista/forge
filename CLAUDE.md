@@ -8,7 +8,7 @@ This repository holds the code. Product decisions (D-numbers), flows and contrac
 
 | Path | What |
 |---|---|
-| `packages/core/src/` | CLI (`cli.ts`), core (`projects/`, `llm/`, `sync/`, `profile/`, `update/`), the Bun API server (`ui-server/`), AI prompts (`prompts/`) |
+| `packages/core/src/` | CLI (`cli.ts`), core (`projects/`, `llm/`, `sync/`, `profile/`, `update/`), the Bun API server (`ui-server/`), the MCP server (`mcp/`), AI prompts (`prompts/`) |
 | `packages/core/ui/` | The UI: Next.js 16 static export, React 19, Tailwind v4 |
 | `packages/core/scripts/build.ts` | Build, local install, release binaries |
 | `packages/core/test/` | Tests and the demo home (`fixtures/home`) |
@@ -32,7 +32,8 @@ bun run build --all         # release binaries for every platform + SHA256SUMS
 - Code, comments, docs and UI strings in English; the UI also ships Portuguese (`ui/messages.ts`). Commit messages follow Conventional Commits.
 - Servers bind to `127.0.0.1` only. CLI output follows the D156 envelope.
 - User data stays in open formats in `~/.forge`; `local/` never syncs. Secrets (API keys, git credentials) are never written to files.
-- The core write functions are the only writers of their data (they validate and log activity); the API and CLI call them.
+- The core write functions are the only writers of their data (they validate and log activity); the API, the CLI and the MCP server call them.
+- **Everything is reachable through MCP** (D194): every feature, existing or new, is built on the core functions and exposed through the UI/API, the CLI and the `forge` MCP server (`src/mcp/tools.ts`). A feature is not done until its MCP tools exist and are tested (`test/mcp.test.ts`); what is not exposed yet is listed in the backlog.
 - Keep changes small and verify UI changes in a browser (`forge-dev ui`, or `--demo` on the fixtures). Frame times are checked when an animation changes.
 - Commit and push only when asked.
 - Keep this file general. Specific knowledge lives in `.claude/rules/`, scoped by path; when a behavior changes, update the matching rule in the same change. Work that is known but not done goes to `.claude/rules/backlog.md`.
@@ -41,7 +42,7 @@ bun run build --all         # release binaries for every platform + SHA256SUMS
 
 | File | Covers |
 |---|---|
-| `.claude/rules/architecture.md` | Processes, the state in `~/.forge`, core modules, API, AI model, sync, updates |
+| `.claude/rules/architecture.md` | Processes, the state in `~/.forge`, core modules, API, MCP server, AI model, sync, updates |
 | `.claude/rules/ui.md` | UI stack, routing, components, design system, motion, Home grid |
 | `.claude/rules/product.md` | How the product behaves, screen by screen |
 | `.claude/rules/development.md` | Dev servers, checks, build, release, install scripts |

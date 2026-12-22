@@ -21,6 +21,8 @@ paths:
 - By hand, from the repo root: `bun --watch packages/core/src/cli.ts ui --port 5180` (add `FORGE_HOME=$PWD/packages/core/test/fixtures/home` and port 5181 for the demo); from `packages/core/ui`: `FORGE_API=http://127.0.0.1:5180 NEXT_DIST_DIR=.next-real bunx next dev -H 127.0.0.1 -p 5170`. Each Next instance needs its own `NEXT_DIST_DIR`.
 - Next dev proxies `/api` to `FORGE_API` with a 5-minute `proxyTimeout` (a local model can take minutes) and rewrites deep paths to their view's page.
 - Ports are checked with `ss`, never by connecting: under WSL, connecting to a closed localhost port can hang for about two minutes.
+- **MCP while developing:** `forge-dev mcp install` registers the server with the local agents as `bun <repo>/packages/core/src/cli.ts mcp`, so every new agent session runs the current source, with no build or release; `/mcp` in Claude Code shows it. Installing a release later (`install.sh`, `forge update`) replaces that registration with the binary.
+- **MCP tests:** `test/mcp.test.ts` spawns `forge mcp` on a copy of the fixtures. To try a real agent without touching its config: `claude -p "…" --mcp-config <file> --strict-mcp-config --allowedTools "mcp__forge__*"` with a config whose `env` sets `FORGE_HOME` to a copy of the fixtures. To try `forge mcp install`, set `HOME` (and unset `XDG_CONFIG_HOME`) to a temporary folder: the agents' CLIs then write there.
 - The demo home's `config.toml` holds only `[user] name`; restore it after a test writes there. Test on a copy of the fixtures when a test writes data.
 
 ## Checks
@@ -55,4 +57,5 @@ Tags are per package (`core-v…`; modules will get `memory-v…`, etc.). `forge
 
 - `install.sh` (Linux, macOS, WSL; POSIX sh): detects the platform, downloads the binary and `SHA256SUMS` from the latest release (or `FORGE_VERSION`), checks the hash, installs into `FORGE_INSTALL_DIR` (default `~/.local/bin`) by copy then rename, and says when the folder is not on `PATH`.
 - `install.ps1` (Windows): the same into `%LOCALAPPDATA%\Programs\forge`, adding it to the user `PATH`; a running `forge.exe` is renamed before the new one is moved in.
+- Both then run `forge mcp install` (skipped with `FORGE_NO_MCP=1`; a failure only prints how to run it later).
 - Both fall back to `gh release download` when the plain download fails (private repository). `FORGE_REPO` and `FORGE_DOWNLOAD_BASE` override the source (tests: serve `dist/release/` locally).

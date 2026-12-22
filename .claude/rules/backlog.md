@@ -16,6 +16,13 @@ Known work not done yet. Add items here instead of doing them on the side; remov
 - `forge sync`, `forge project pause|activate|archive`, `forge pulse submit`, `forge home --area`, `forge doctor`, on top of the core write functions.
 - `forge ui` when a non-Forge program holds the port.
 
+## MCP (D194: everything through MCP)
+
+- Not exposed yet: deleting and restoring tasks, comments and notes (needs an Undo story for chats); editing and deleting comments; moving, renaming and transferring notes and folders, creating folders; board statuses (add, rename, reorder, remove); a project's id, image, settings (description, repos, folder, sync level) and area; areas (create, edit, focus, remove); profile, machine name, Home layout and project order; sync (status, run); the AI summary draft with the configured model; update status. Add each with its tests.
+- Codex and Gemini CLI registration follows their documented `mcp add` but has not run on a real install; Windows (agents installed as `.cmd`) has not run.
+- `update_project` lets an agent move an archived project straight to active and does not apply the WIP-limit question; decide whether it follows the UI's rules (restore goes to Paused).
+- Signing what an agent wrote (comments, activity) with the agent's name from `clientInfo`.
+
 ## Install and update
 
 - The shortcut question in the install scripts and its check in `forge doctor` (D192); where the choice is stored.

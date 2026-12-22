@@ -9,9 +9,10 @@ paths:
 ## Processes
 
 - **CLI** (`packages/core/src/cli.ts`): `forge`, `forge home [--json]`, `forge ui [--port n] [--no-open]`, `forge update [--check] [--json]`. Output follows the D156 envelope (`schema`, `ok`, `data`, `error { code, message, hint }`); exit codes `0` ok, `1` validation, `2` usage, `3` environment.
+- **MCP server** (`src/mcp/`): `forge mcp`, started by an agent over stdio for its session (see MCP below); `forge mcp install|uninstall|status [--json]` registers it with the agents found.
 - **UI server** (`src/ui-server/server.ts`): `Bun.serve` on `127.0.0.1` while `forge ui` runs (no daemon). It serves `/api/*` and, from its `fetch` fallback, the page (`src/ui-server/static.ts`).
 - `forge ui` first asks the port who is there (`GET /api/forge` → `{ app: "forge-ui", home, version }`, `src/ui-server/launch.ts`): a UI of the same Forge home is reused and opened; one of another home answers `PORT_IN_USE` (exit 3). The browser opens with `open` (macOS), `start` (Windows), `wslview` → `explorer.exe` → `cmd.exe` (WSL), `xdg-open` (Linux).
-- **One write path per kind of data.** The core write functions (below) validate, write and log activity themselves; the API, the future CLI verbs and agents call them, never write files directly.
+- **One write path per kind of data.** The core write functions (below) validate, write and log activity themselves; the API, the future CLI verbs and the MCP server call them, never write files directly.
 
 ## State
 
@@ -83,6 +84,14 @@ All under `/api`, JSON in the envelope. Project routes accept the loose scope id
 Errors map to status codes: `not-found` 404, `invalid` 400, `stale`/`exists`/`no-key`/`conflict` 409.
 
 **SSE** polls `homeSignature` every second. The response must not be compressed or buffered (`Cache-Control: no-cache, no-transform`; Next dev has `compress: false`); a plain `curl` hides buffering, so test with a browser or `curl -H 'Accept-Encoding: gzip'`.
+
+## MCP server (`mcp/`)
+
+- **Everything is reachable through MCP** (D194): a feature adds its tools in `tools.ts` and its cases in `test/mcp.test.ts`, in the same change.
+- `server.ts`: newline-delimited JSON-RPC 2.0 on stdin/stdout, no SDK. Methods: `initialize` (echoes a supported `protocolVersion` from `PROTOCOL_VERSIONS`, else the newest; `instructions` tell the agent where to start), `ping`, `tools/list`, `tools/call`; notifications get no reply; batches are answered as arrays. A tool's failure is a result with `isError` and `"<code>: <message>"`; an unknown method or tool is a JSON-RPC error. **stdout carries protocol messages only**: nothing on the `forge mcp` path may print to it.
+- `tools.ts`: each tool calls the core functions directly (no `forge ui` needed), so writes are validated, logged in the activity log and shown in the UI through SSE. Results are one JSON text block. Tools see every area (`computeByArea(…, "all")`), never only the UI's current area, and accept the loose scopes. A project is given by id or name (ignoring case); an unknown one lists the known ids. A task status is a column id, a column name, a category or `""` (no status). `save_note` requires the `version` (mtime) `read_note` returned and maps `stale` to "read it again and merge", like the page's autosave. Schemas use plain types (no `["string", "null"]` unions, which some function-calling backends reject): an empty string clears. Annotations: `readOnlyHint` on reads, `destructiveHint` on whole replacements (`save_note`, `set_project_summary`). No deletions: a chat has no Undo.
+- Tools: `overview`, `list_projects`, `get_project`, `list_areas`, `list_tasks`, `get_task`, `get_activity`, `list_notes`, `read_note`, `search_notes`; `create_task`, `update_task`, `add_comment`, `create_note`, `save_note`, `create_project`, `update_project`, `set_project_summary`. Comments are signed with `[user] name` and the machine.
+- `install.ts`: each agent's own CLI registers the server at user scope with `serverCommand()` (the compiled binary's absolute path + `mcp`; from source, bun + `cli.ts`) and `FORGE_HOME` when set; an existing registration is removed first, so `install` is idempotent. Claude Code `claude mcp add -s user` (`~/.claude.json`), Codex `codex mcp add` (`~/.codex/config.toml`), Gemini CLI `gemini mcp add -s user` (`~/.gemini/settings.json`), OpenCode `opencode mcp add --global` (`~/.config/opencode/opencode.json`, `mcp.servers`; removal edits the file, OpenCode has no remove command), Antigravity `agy mcp add` (flags before the name; `~/.gemini/config/mcp_config.json`). Status reads those files. A failed agent gets its manual step; the others still register. `forge update` runs the new binary's `mcp install` after replacing itself (`FORGE_NO_MCP=1` skips it).
 
 ## AI model (`llm/llm.ts`)
 

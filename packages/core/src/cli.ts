@@ -121,10 +121,11 @@ async function update(args: string[]) {
 
 async function mcp(args: string[]) {
   const [sub, ...flags] = args;
-  if (sub === undefined) {
+  /* --page a,b: only these tools, for a conversation inside the Forge page (D216) */
+  if (sub === undefined || sub === "--page") {
     /* stdout is the protocol from here on: nothing else may print to it */
     const { serveMcp } = await import("./mcp/server.ts");
-    return serveMcp(forgeHome());
+    return serveMcp(forgeHome(), sub ? (flags[0] ?? "").split(",") : undefined);
   }
   const json = flags.includes("--json");
   for (const a of flags) if (a !== "--json") usage(json, "UNKNOWN_FLAG", t("err.unknownFlag", { flag: a }));

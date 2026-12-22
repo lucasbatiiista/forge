@@ -48,6 +48,7 @@ import {
   updateTask,
 } from "../projects/tasks.ts";
 import { applyUpdate, UpdateError, updateStatus } from "../update/update.ts";
+import { listFiles, searchFiles } from "./files.ts";
 
 type Args = Record<string, unknown>;
 type Schema = { type: "object"; properties: Record<string, unknown>; required?: string[] };
@@ -1199,5 +1200,49 @@ export const TOOLS: Tool[] = [
         throw e;
       }
     },
+  },
+];
+
+/* for an agent inside the page that cannot list or search files by itself (D216) */
+export const PAGE_TOOLS: Tool[] = [
+  {
+    name: "list_files",
+    title: "List a project's files",
+    description: "The files of the project's folder that git does not ignore. Read one with your own tool.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: projectArg,
+        path: s("A folder inside the project; without it, the whole project"),
+        pattern: s('Only names that match, e.g. "*.md" or "src/**/*.ts"'),
+      },
+      required: ["project"],
+    },
+    annotations: read,
+    run: (home, args) => listFiles(home, scopeOf(home, args.project), text(args, "path"), text(args, "pattern")),
+  },
+  {
+    name: "search_files",
+    title: "Search in a project's files",
+    description: "The lines of the project's files that contain a text, ignoring case.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: projectArg,
+        text: s("What to look for, as it is written"),
+        path: s("A folder or a file inside the project; without it, the whole project"),
+        pattern: s('Only files whose name matches, e.g. "*.ts"'),
+      },
+      required: ["project", "text"],
+    },
+    annotations: read,
+    run: (home, args) =>
+      searchFiles(
+        home,
+        scopeOf(home, args.project),
+        text(args, "text", true)!,
+        text(args, "path"),
+        text(args, "pattern"),
+      ),
   },
 ];

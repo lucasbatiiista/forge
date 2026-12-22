@@ -613,6 +613,9 @@ register("en", {
   "ag.tool.propose_split": "Sending the list",
   "ag.tool.record_decision": "Recording your decision",
   "ag.tool.other": "Forge: {what}",
+  "ag.actedAlone":
+    "{agent} did something it did not ask Forge for, and Forge stopped it. A permission rule in your {agent} settings may allow it.",
+  "ag.notSignedIn": "{agent} is not signed in. Run {command} in a terminal and go on.",
   "ag.note.stopped": "You stopped it here.",
   "ag.note.failed": "It could not go on.",
   "ag.note.interrupted": "Forge restarted while it was working.",
@@ -1758,6 +1761,9 @@ register("pt", {
   "ag.tool.propose_split": "Enviando a lista",
   "ag.tool.record_decision": "Registrando a sua decisão",
   "ag.tool.other": "Forge: {what}",
+  "ag.actedAlone":
+    "{agent} fez algo sem pedir ao Forge, e o Forge o parou. Uma regra de permissão nas suas configurações do {agent} pode permitir isso.",
+  "ag.notSignedIn": "{agent} não está conectado à sua conta. Rode {command} em um terminal e continue.",
   "ag.note.stopped": "Você parou aqui.",
   "ag.note.failed": "Não foi possível continuar.",
   "ag.note.interrupted": "O Forge reiniciou enquanto ele trabalhava.",

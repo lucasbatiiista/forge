@@ -189,6 +189,14 @@ export function InTerminal({ intent, live }: { intent: IntentView; live: Live })
   );
 }
 
+const SIGN_IN: Record<string, string> = { antigravity: "agy login", "claude-code": "claude /login" };
+const whyFailed = (detail: string, agent: string | null) =>
+  detail === "not-signed-in"
+    ? t("ag.notSignedIn", { agent: viaName(agent ?? ""), command: SIGN_IN[agent ?? ""] ?? "" })
+    : detail === "acted-alone"
+      ? t("ag.actedAlone", { agent: viaName(agent ?? "") })
+      : detail;
+
 /* it ended without delivering: why, and going on */
 export function Paused({ live, children }: { live: Live; children?: ReactNode }) {
   const { state } = live.view;
@@ -197,7 +205,7 @@ export function Paused({ live, children }: { live: Live; children?: ReactNode })
     <Card tone={state === "idle" ? undefined : "warning"}>
       <p className="text-sm font-medium">{t(`ag.paused.${state}`, { agent: viaName(live.view.agent ?? "") })}</p>
       <p className="text-muted-foreground text-sm">{t(children ? "ag.pausedOther" : "ag.pausedHint")}</p>
-      {failure && <p className="text-destructive text-sm break-words">{failure}</p>}
+      {failure && <p className="text-destructive text-sm break-words">{whyFailed(failure, live.view.agent)}</p>}
       {children || (
         <Button onClick={() => live.start()}>
           <Bot />
@@ -387,7 +395,7 @@ export function AgentPanel({ intent }: { intent: IntentView }) {
               className={cn("text-xs break-words", x.text === "failed" ? "text-destructive" : "text-muted-foreground")}
             >
               {t(`ag.note.${x.text}`)}
-              {x.detail ? ` ${x.detail}` : ""}
+              {x.detail ? ` ${whyFailed(x.detail, view.agent)}` : ""}
             </p>
           );
         })}

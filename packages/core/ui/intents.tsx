@@ -100,6 +100,7 @@ export function viaName(via: string): string {
     opencode: "OpenCode",
     codex: "Codex",
     "codex-mcp-client": "Codex",
+    antigravity: "Antigravity",
     "antigravity-client": "Antigravity",
   };
   return known[via] ?? via;

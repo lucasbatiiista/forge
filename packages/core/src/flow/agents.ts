@@ -21,7 +21,12 @@ const RUNNERS: Runner[] = [
   { id: "claude-code", bin: "claude", inside: true, args: (m, s) => (s ? ["--resume", s, m] : [m]) },
   { id: "codex", bin: "codex", args: (m) => [m] },
   { id: "opencode", bin: "opencode", args: (m) => ["--prompt", m] },
-  { id: "antigravity", bin: "agy", args: (m) => ["-i", m] },
+  {
+    id: "antigravity",
+    bin: "agy",
+    inside: true,
+    args: (m, s) => (s ? ["--conversation", s, "-i", m] : ["-i", m]),
+  },
 ];
 
 export type AgentView = {
@@ -40,7 +45,7 @@ export function knownAgents(): (AgentView & { installed: boolean })[] {
     .map((a) => ({
       installed: a.found,
       id: a.agent,
-      name: a.name,
+      name: a.name.replace(/ CLI$/, ""),
       registered: a.registered,
       inside: !!RUNNERS.find((r) => r.id === a.agent)?.inside,
     }));
@@ -118,8 +123,8 @@ export function folderOf(home: string, project: string): string {
 }
 
 /* S29: the same for every agent. One line, no quotes: nothing in it depends on what a person typed. */
-export const messageFor = (i: IntentView) =>
-  `Work on Forge intent ${i.ref} of project ${i.project}. Call the next_step tool of the forge MCP server with intent ${i.ref} and project ${i.project}, and follow what it says. Answer in the language of the intent${i.origin.kind === "github" || i.origin.kind === "gitlab" ? "'s project (its description), not the one of the issue" : ""}.`;
+export const messageFor = (i: IntentView, server = "forge") =>
+  `Work on Forge intent ${i.ref} of project ${i.project}. Call the next_step tool of the ${server} MCP server with intent ${i.ref} and project ${i.project}, and follow what it says. Answer in the language of the intent${i.origin.kind === "github" || i.origin.kind === "gitlab" ? "'s project (its description), not the one of the issue" : ""}.`;
 
 export type AgentRun = { cmd: string[]; cwd: string; agent: AgentView };
 

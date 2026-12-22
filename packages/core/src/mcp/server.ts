@@ -5,7 +5,7 @@
 import { createInterface } from "node:readline";
 import pkg from "../../package.json" with { type: "json" };
 import { ProjectError } from "../projects/projects.ts";
-import { TOOLS } from "./tools.ts";
+import { PAGE_TOOLS, TOOLS } from "./tools.ts";
 
 /* newest first; a client asking for one of these gets it, any other gets the newest */
 export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -33,7 +33,12 @@ const error = (id: Message["id"], code: number, message: string): Reply => ({
 
 /* who is on the other side of the connection: signs what the agent writes on an intent (S39). The client says it once,
    at initialize; no tool takes it as an argument. */
-export type Session = { via: string };
+export type Session = {
+  via: string;
+  only?: string[]; // the tools of a conversation inside the page (D216); the others do not exist in it
+};
+/* one agent, one name: how each calls itself when it is not how Forge does */
+const NAMES: Record<string, string> = { "antigravity-client": "antigravity" };
 const clientName = (info: unknown): string => {
   const name = (info as { name?: unknown } | undefined)?.name;
   const clean =
@@ -44,7 +49,7 @@ const clientName = (info: unknown): string => {
           .slice(0, 60)
       : "";
   /* "ui" and "cli" are Forge's own */
-  return !clean || clean === "ui" || clean === "cli" ? "agent" : clean;
+  return !clean || clean === "ui" || clean === "cli" ? "agent" : (NAMES[clean] ?? clean);
 };
 
 /* one incoming message → its reply (null for a notification) */
@@ -53,6 +58,8 @@ export async function handle(home: string, m: Message, session: Session = { via:
   if (m.jsonrpc !== "2.0" || typeof m.method !== "string")
     return isRequest ? error(m.id, -32600, "invalid request") : null;
   if (!isRequest) return null; // notifications/initialized, notifications/cancelled…
+  const { only } = session;
+  const tools = only ? [...TOOLS, ...PAGE_TOOLS].filter((t) => only.includes(t.name)) : TOOLS;
   switch (m.method) {
     case "initialize": {
       session.via = clientName(m.params?.clientInfo);
@@ -69,11 +76,11 @@ export async function handle(home: string, m: Message, session: Session = { via:
       return reply(m.id, {});
     case "tools/list":
       return reply(m.id, {
-        tools: TOOLS.map(({ run: _run, ...t }) => t),
+        tools: tools.map(({ run: _run, ...t }) => t),
       });
     case "tools/call": {
       const name = m.params?.name;
-      const tool = TOOLS.find((t) => t.name === name);
+      const tool = tools.find((t) => t.name === name);
       if (!tool) return error(m.id, -32602, `unknown tool: ${String(name)}`);
       const args = m.params?.arguments;
       try {
@@ -94,11 +101,11 @@ export async function handle(home: string, m: Message, session: Session = { via:
   }
 }
 
-export async function serveMcp(home: string): Promise<void> {
+export async function serveMcp(home: string, only?: string[]): Promise<void> {
   const send = (r: Reply | null) => {
     if (r) process.stdout.write(`${JSON.stringify(r)}\n`);
   };
-  const session: Session = { via: "agent" };
+  const session: Session = { via: "agent", only };
   const lines = createInterface({ input: process.stdin, crlfDelay: Number.POSITIVE_INFINITY });
   for await (const line of lines) {
     if (!line.trim()) continue;

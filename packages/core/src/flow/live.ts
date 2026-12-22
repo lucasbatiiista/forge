@@ -1,16 +1,19 @@
 /* An agent working inside Forge (D211): the UI's server runs the user's own CLI, unmodified and with the user's own
-   sign-in, in its structured mode, and the page draws the conversation. Forge never reads the agent's credentials.
+   sign-in, in its structured mode, and the page draws the conversation. Forge never reads the agent's credentials. Each
+   program has its driver (turn-claude.ts, turn-acp.ts); what is common to them is here.
 
    One process per turn, always resuming the same session: nothing stays running between turns, and a restart of Forge
    loses at most the turn in progress. The conversation stays in local/agents/, which never syncs. */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
-import { serverCommand } from "../mcp/install.ts";
+import { dirname, join } from "node:path";
 import { ProjectError } from "../projects/projects.ts";
 import { expand, readSettings } from "../projects/settings.ts";
 import { chooseAgent, folderOf, installedAgents, lastAgent, messageFor, openable, rememberAgent } from "./agents.ts";
 import { getIntent, type IntentView, intentHistory } from "./intents.ts";
 import { canTerminal, endTerminalOf, stopAllTerminals, terminalOf } from "./terminal.ts";
+import type { Driver, TurnEvents } from "./turn.ts";
+import { acpTurn, PAGE_SERVER } from "./turn-acp.ts";
+import { claudeTurn } from "./turn-claude.ts";
 import { isStalled, type LiveItem, type LiveUsage, type LiveView } from "./types.ts";
 
 const MAX_TURNS = 3; // at once, across projects: plan limits assume one person's use
@@ -20,8 +23,7 @@ const CUT_MS = 10_000;
 const RESUME_DAYS = 20; // agents clean up old sessions; next_step rebuilds the context anyway
 const PARTIAL_MS = 80;
 
-/* what every turn may use: reading the project's folders and these tools of Forge */
-const READ_TOOLS = ["Read", "Glob", "Grep"];
+/* what every turn may use, besides reading the project's folders */
 const FORGE_TOOLS = [
   "list_projects",
   "get_project",
@@ -49,7 +51,8 @@ const USER_TOOLS = [
   "create_note",
 ];
 
-const EMBEDDED = `You run inside the Forge page of this intent, not in a terminal. Beside this conversation the page shows the intent, and it draws questions, suggestions and lists as forms the user fills in or confirms. So after you deliver something, do not repeat it here: end with one short sentence. Do not tell the user to open the Forge UI, a terminal or another agent. When next_step says to ask the user, the page is already asking: stop there, unless the user wrote to you. Record a decision or an answer only from what the user wrote in this conversation. You can read the project's files and cannot change them.`;
+/* the page's own server has them for an agent that cannot list or search files (mcp/files.ts) */
+const FILE_TOOLS = ["list_files", "search_files"];
 
 /* ---------- what is kept ---------- */
 
@@ -173,7 +176,7 @@ export function resumable(home: string, project: string, ref: string, agent: str
 /* ---------- turns ---------- */
 
 type Turn = {
-  proc: ReturnType<typeof spawnAgent>;
+  driver: Driver | null; // null only while it starts
   partial: string;
   activity: LiveItem | null;
   stopping: boolean;
@@ -206,7 +209,7 @@ function endLeftover(s: Saved | null) {
   if (s?.state !== "running" || !s.pid || process.platform === "win32") return;
   const ps = Bun.spawnSync(["ps", "-p", String(s.pid), "-o", "command="], { stderr: "ignore" });
   /* the number may belong to another program by now */
-  if (!ps.stdout.toString().includes("--input-format stream-json")) return;
+  if (!/--input-format stream-json|\bagy acp\b/.test(ps.stdout.toString())) return;
   try {
     process.kill(s.pid);
   } catch {
@@ -298,44 +301,22 @@ export const liveItems = readItems;
 export const livePartial = (home: string, project: string, ref: string) =>
   turns.get(keyOf(home, project, ref))?.partial ?? "";
 
-/* ---------- the CLI ---------- */
-
-function spawnAgent(home: string, project: string, session: string | null, byUser: boolean) {
-  const forge = (names: string[]) => names.map((n) => `mcp__forge__${n}`);
-  const [command, ...args] = serverCommand();
-  const mcp = { mcpServers: { forge: { command, args, env: { FORGE_HOME: resolve(home) } } } };
+/* the program of the turn: the user's own, unmodified */
+function drive(
+  home: string,
+  project: string,
+  agent: string,
+  session: string | null,
+  message: string,
+  byUser: boolean,
+  on: TurnEvents,
+): Driver {
   const cwd = folderOf(home, project);
   const others = readSettings(home, project).repos.flatMap((r) => (r.found && r.path ? [expand(r.path)] : []));
-  const cmd = [
-    Bun.which("claude", { PATH: process.env.PATH ?? "" }) ?? "claude",
-    "-p",
-    ...["--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages"],
-    /* no settings, hooks or commands that a project's folder may bring, and no file outside the folders given */
-    "--restricted",
-    ...["--tools", READ_TOOLS.join(",")],
-    ...["--permission-mode", "manual", "--permission-prompts", "none"],
-    ...["--allowedTools", forge([...FORGE_TOOLS, ...(byUser ? USER_TOOLS : [])]).join(",")],
-    ...(byUser ? [] : ["--disallowedTools", forge(USER_TOOLS).join(",")]),
-    ...["--strict-mcp-config", "--mcp-config", JSON.stringify(mcp)],
-    ...["--append-system-prompt", EMBEDDED],
-    ...others.filter((p) => p !== cwd).flatMap((p) => ["--add-dir", p]),
-    ...(session ? ["--resume", session] : []),
-  ];
-  /* a Forge started from inside an agent's own terminal must not look like a part of that session */
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== "CLAUDECODE"));
-  return Bun.spawn(cmd, { cwd, env, stdin: "pipe", stdout: "pipe", stderr: "pipe" });
-}
-
-const isRecord = (v: unknown): v is Record<string, any> => typeof v === "object" && v !== null;
-
-/* a tool call, in Forge's words: which kind, and on what */
-function toolItem(name: string, input: unknown, cwd: string): Omit<LiveItem, "id" | "at"> {
-  const v = isRecord(input) ? input : {};
-  if (name.startsWith("mcp__forge__")) return { kind: "tool", tool: name.slice("mcp__forge__".length), text: "" };
-  const path = typeof v.file_path === "string" ? v.file_path : typeof v.path === "string" ? v.path : "";
-  const near = path ? relative(cwd, path) || "." : "";
-  const text = typeof v.pattern === "string" ? v.pattern : near.startsWith("..") ? path : near;
-  return { kind: "tool", tool: name === "Read" ? "read" : name === "Glob" || name === "Grep" ? "search" : name, text };
+  const tools = [...FORGE_TOOLS, ...(byUser ? USER_TOOLS : [])];
+  const input = { home, project, cwd, folders: others.filter((p) => p !== cwd), session, message, tools };
+  if (agent === "antigravity") return acpTurn({ ...input, tools: [...tools, ...FILE_TOOLS] }, on);
+  return claudeTurn(input, byUser ? [] : USER_TOOLS, on);
 }
 
 /* one turn, from the message to the answer */
@@ -347,17 +328,25 @@ function begin(home: string, i: IntentView, agent: string, text: string | null, 
   const step = `Call next_step for intent ${ref} of project ${project} and go on. Another agent may have worked on it since: trust what it returns over what you remember.`;
   const message = session
     ? (text ?? (byUser ? step : `The user decided or answered in the Forge page. ${step}`))
-    : `${messageFor(i)}${text ? `\n\nThe user also wrote:\n${text}` : ""}`;
+    : `${messageFor(i, agent === "antigravity" ? PAGE_SERVER : "forge")}${text ? `\n\nThe user also wrote:\n${text}` : ""}`;
 
   const saved: Saved = { ...before, agent, session, state: "running", ended: before?.ended ?? null };
+  /* how the other one was paid for says nothing of this one */
+  if (before?.agent !== agent) {
+    delete saved.usage;
+    delete saved.apiKey;
+  }
   endLeftover(before);
   endWithForge();
-  const proc = spawnAgent(home, project, session, byUser);
-  saved.pid = proc.pid;
-  saved.server = process.pid;
-  saved.seen = agentActs(home, i).map((a) => a.key);
-  save(home, project, ref, saved);
-  const turn: Turn = { proc, partial: "", activity: null, stopping: false, cut: false, queue: [], again: false };
+  const turn: Turn = {
+    driver: null,
+    partial: "",
+    activity: null,
+    stopping: false,
+    cut: false,
+    queue: [],
+    again: false,
+  };
   turns.set(key, turn);
   let next = (readItems(home, project, ref).at(-1)?.id ?? 0) + 1;
   const add = (x: Omit<LiveItem, "id" | "at">) => {
@@ -374,9 +363,7 @@ function begin(home: string, i: IntentView, agent: string, text: string | null, 
     }
   };
   if (text && !fresh) add({ kind: "user", text });
-  show();
 
-  const cwd = folderOf(home, project);
   let told = 0;
   let later: ReturnType<typeof setTimeout> | undefined;
   const partial = () => {
@@ -388,73 +375,56 @@ function begin(home: string, i: IntentView, agent: string, text: string | null, 
       tell(key, { type: "partial", text: turn.partial });
     }
   };
-  let said = false;
-  let failure: string | null = null;
-  let finished = false;
-  const read = (m: Record<string, any>) => {
-    if (typeof m.session_id === "string" && m.type !== "result") saved.session = m.session_id;
-    if (m.type === "system" && m.subtype === "init") {
-      saved.apiKey = typeof m.apiKeySource === "string" && m.apiKeySource !== "none";
+  const on: TurnEvents = {
+    session: (id) => {
+      if (saved.session === id) return;
+      saved.session = id;
       save(home, project, ref, saved);
-    } else if (m.type === "stream_event" && !m.parent_tool_use_id) {
-      const e = m.event;
-      if (e?.type === "message_start") turn.partial = "";
-      else if (e?.type === "content_block_delta" && e.delta?.type === "text_delta") {
-        turn.partial += e.delta.text;
-        partial();
+    },
+    apiKey: (yes) => {
+      saved.apiKey = yes;
+      save(home, project, ref, saved);
+    },
+    usage: (u) => {
+      saved.usage = u;
+    },
+    partial: (said) => {
+      turn.partial = said;
+      partial();
+    },
+    item: (x) => {
+      const item = add(x);
+      if (x.kind === "text") {
+        clearTimeout(later);
+        turn.partial = "";
+        tell(key, { type: "partial", text: "" });
+      } else {
+        turn.activity = item;
+        show();
       }
-    } else if (m.type === "assistant" && Array.isArray(m.message?.content)) {
-      said = true;
-      for (const c of m.message.content) {
-        if (c.type === "text" && c.text.trim()) {
-          clearTimeout(later);
-          turn.partial = "";
-          add({ kind: "text", text: c.text.trim() });
-          tell(key, { type: "partial", text: "" });
-        } else if (c.type === "tool_use") {
-          turn.activity = add(toolItem(c.name, c.input, cwd));
-          show();
-        }
-      }
-    } else if (m.type === "rate_limit_event") {
-      const w = m.rate_limit_info?.unifiedWindows;
-      const part = (x: any) => (typeof x?.utilization === "number" ? Math.round(x.utilization * 100) : null);
-      if (w) saved.usage = { session: part(w.five_hour), week: part(w.seven_day) };
-    } else if (m.type === "result") {
-      finished = true;
-      if (m.is_error)
-        failure = String(m.result ?? m.errors?.[0] ?? "").trim() || (m.subtype === "success" ? "" : String(m.subtype));
-      proc.stdin.end();
-    }
+    },
   };
+  let driver: Driver;
+  try {
+    driver = drive(home, project, agent, session, message, byUser, on);
+  } catch (e) {
+    turns.delete(key);
+    throw e;
+  }
+  turn.driver = driver;
+  saved.pid = driver.pid;
+  saved.server = process.pid;
+  saved.seen = agentActs(home, i).map((a) => a.key);
+  save(home, project, ref, saved);
+  show();
 
   void (async () => {
-    const stderr = new Response(proc.stderr).text();
-    let rest = "";
-    const decoder = new TextDecoder();
-    for await (const chunk of proc.stdout) {
-      rest += decoder.decode(chunk, { stream: true });
-      const lines = rest.split("\n");
-      rest = lines.pop()!;
-      for (const line of lines) {
-        try {
-          const m = JSON.parse(line);
-          if (isRecord(m)) read(m);
-        } catch {
-          /* a line that is not a message */
-        }
-      }
-    }
-    await proc.exited;
-    if (!finished || failure !== null) {
-      const why = (await stderr).trim();
-      failure = [failure, why].find((x) => x && x !== "error_during_execution") ?? failure ?? "";
-    }
+    const { failure, lost } = await driver.end;
     clearTimeout(later);
     turns.delete(key);
     if (turn.cut) return show();
     /* the agent no longer has that session: once more from the start, since next_step rebuilds the context */
-    if (session && !said && !turn.stopping && failure?.includes("No conversation found")) {
+    if (lost && !turn.stopping) {
       save(home, project, ref, { ...saved, session: null, state: "failed" });
       const again = begin(home, i, agent, text, byUser, true);
       again.queue = turn.queue;
@@ -480,12 +450,6 @@ function begin(home: string, i: IntentView, agent: string, text: string | null, 
     show();
   });
 
-  try {
-    proc.stdin.write(`${JSON.stringify({ type: "user", message: { role: "user", content: message } })}\n`);
-    void proc.stdin.flush();
-  } catch {
-    /* it left at once: its exit tells why */
-  }
   return turn;
 }
 
@@ -551,15 +515,14 @@ export function stopLive(home: string, project: string, wanted: unknown): LiveVi
     turn.stopping = true;
     turn.queue = [];
     turn.again = false;
+    const { driver } = turn;
     try {
-      const request = { type: "control_request", request_id: "stop", request: { subtype: "interrupt" } };
-      turn.proc.stdin.write(`${JSON.stringify(request)}\n`);
-      void turn.proc.stdin.flush();
+      driver?.stop();
     } catch {
-      turn.proc.kill();
+      driver?.kill();
     }
-    const kill = setTimeout(() => turn.proc.kill(), STOP_MS);
-    void turn.proc.exited.then(() => clearTimeout(kill));
+    const kill = setTimeout(() => driver?.kill(), STOP_MS);
+    void driver?.end.finally(() => clearTimeout(kill)).catch(() => {});
     tell(key, { type: "view", view: liveView(home, project, i.ref) });
   }
   return liveView(home, project, i.ref);
@@ -589,7 +552,7 @@ export function stopAllLive() {
   stopAllTerminals();
   for (const t of turns.values()) {
     t.cut = true;
-    t.proc.kill();
+    t.driver?.kill();
   }
 }
 /* a signal ends the process without its "exit" event, and the agents would go on alone */

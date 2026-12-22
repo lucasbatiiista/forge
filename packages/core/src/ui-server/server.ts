@@ -84,10 +84,19 @@ import {
   runSync,
   SyncError,
   startAutoSync,
+  syncIdle,
   syncStatus,
   writeSyncPrefs,
 } from "../sync/sync.ts";
-import { type UpdatePrefs, updateStatus, writeUpdatePrefs } from "../update/update.ts";
+import {
+  applyUpdate,
+  canRestart,
+  restartUi,
+  UpdateError,
+  type UpdatePrefs,
+  updateStatus,
+  writeUpdatePrefs,
+} from "../update/update.ts";
 import { staticHandler } from "./static.ts";
 
 const PROJECT_STATUS = { "not-found": 404, invalid: 400, stale: 409, exists: 409 } as const;
@@ -136,7 +145,8 @@ async function llmCall(fn: () => Promise<unknown>): Promise<Response> {
 
 export function startUi(home: string, port: number) {
   const page = staticHandler();
-  startAutoSync(home);
+  const stopAutoSync = startAutoSync(home);
+  let restartPending = false;
   const json = () => ok(loadHome(home));
   const avatarVersion = () => {
     try {
@@ -161,6 +171,34 @@ export function startUi(home: string, port: number) {
       /* updates (D193): the state, "Check now", and the automatic check's preferences */
       "/api/update": async () => Response.json(ok(await updateStatus(home))),
       "/api/update/check": { POST: async () => Response.json(ok(await updateStatus(home, true))) },
+      /* the Update button (D206): installs the newest release, answers, then becomes the new version on this port. Only
+         this page may ask: another site's request carries its own Origin. */
+      "/api/update/install": {
+        POST: async (req, server) => {
+          const origin = req.headers.get("origin");
+          if (origin && URL.parse(origin)?.host !== req.headers.get("host"))
+            return Response.json(fail("forbidden", "Only the Forge page can update Forge."), { status: 403 });
+          try {
+            const done = await applyUpdate();
+            const restarting = done.updated && canRestart();
+            if (restarting && !restartPending) {
+              restartPending = true;
+              setTimeout(async () => {
+                stopAutoSync();
+                await syncIdle(home); // never cut a git run in half
+                const port = server.port!;
+                await server.stop(true);
+                restartUi(port);
+              }, 300); // the answer goes out first
+            }
+            return Response.json(ok({ ...done, restarting }));
+          } catch (e) {
+            if (e instanceof UpdateError)
+              return Response.json(fail(e.code, e.message), { status: e.code === "from-source" ? 409 : 502 });
+            throw e;
+          }
+        },
+      },
       "/api/update/prefs": {
         PUT: async (req) => {
           const body = (await req.json().catch(() => null)) as { check?: unknown; intervalMinutes?: unknown } | null;

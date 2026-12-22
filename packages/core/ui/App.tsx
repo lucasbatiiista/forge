@@ -2208,6 +2208,7 @@ export function App() {
             toast: "!bg-card !text-foreground !border-border !rounded-xl !shadow-lg",
             description: "!text-muted-foreground",
             actionButton: "!bg-primary !text-primary-foreground !rounded-md",
+            cancelButton: "!bg-transparent !text-muted-foreground hover:!text-foreground !rounded-md",
             success: "[&_[data-icon]]:!text-success",
             error: "[&_[data-icon]]:!text-destructive",
           },

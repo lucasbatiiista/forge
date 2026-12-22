@@ -18,13 +18,14 @@ Known work not done yet. Add items here instead of doing them on the side; remov
 
 ## MCP (D194: everything through MCP)
 
-- Not exposed yet: deleting and restoring tasks, comments and notes (needs an Undo story for chats); editing and deleting comments; moving, renaming and transferring notes and folders, creating folders; board statuses (add, rename, reorder, remove); a project's id, image, settings (description, repos, folder, sync level) and area; areas (create, edit, focus, remove); profile, machine name, Home layout and project order; sync (status, run); the AI summary draft with the configured model; update status. Add each with its tests.
+- Not exposed yet: deleting and restoring tasks, comments and notes (needs an Undo story for chats); editing and deleting comments; moving, renaming and transferring notes and folders, creating folders; board statuses (add, rename, reorder, remove); a project's id, image, settings (description, repos, folder, sync level) and area; areas (create, edit, focus, remove); profile, machine name, Home layout and project order; sync (status, run); the AI summary draft with the configured model; the update preferences. Add each with its tests.
 - Codex and Gemini CLI registration follows their documented `mcp add` but has not run on a real install; Windows (agents installed as `.cmd`) has not run.
 - `update_project` lets an agent move an archived project straight to active and does not apply the WIP-limit question; decide whether it follows the UI's rules (restore goes to Paused).
 - Signing what an agent wrote (comments, activity) with the agent's name from `clientInfo`.
 
 ## Install and update
 
+- Windows: restart `forge ui` by itself after an update from the UI (no `execve` there; D206).
 - The shortcut question in the install scripts and its check in `forge doctor` (D192); where the choice is stored.
 - Modules in the install scripts (D171).
 - The Windows binary and `install.ps1` have not run on a real Windows install yet; the release workflow has not run on GitHub yet.
@@ -49,7 +50,7 @@ Known work not done yet. Add items here instead of doing them on the side; remov
 - `src/projects/activity.ts`: merge window and fields union, no merge across items or kinds, a broken line skipped, `readActivity` across machines and days with `before`, `activitySince`, status vs fields vs order-only task changes, a no-op note save not logged, a cross-scope move logged on both sides; `describe()` in `ui/activity.tsx`.
 - `src/llm/llm.ts` against stub servers: Bearer key, refused key → `no-key`, Anthropic refusal → `bad-answer`, thinking blocks skipped, fallbacks only on the models that take them, key order (typed > env > keychain), the key never in a response, `chatJson` think blocks, wrapped JSON and timeouts, `cleanBaseUrl`; `chatJsonTools` (OpenAI: tool calls and results, the JSON-mode retry, the no-tools fallback, the call limit; Anthropic: the `tool_use` loop, all results in one message, `tool_choice: none` at the limit).
 - `src/projects/summary.ts`: the data sent, empty answers, the tools (unknown task, note path checks, repo not cloned here).
-- `src/update/update.ts`: `compareVersions`, `assetName`, release selection (drafts, prereleases, other packages' tags), checksum mismatch, `updateStatus` (interval, forced check, failures cached) and `readUpdatePrefs`/`writeUpdatePrefs`; `src/ui-server/static.ts`: each view path, assets, the 404 page, no build → 503; a build smoke test in CI.
+- `src/update/update.ts`: `assetName`, release selection (drafts, prereleases, other packages' tags), the restart (needs a compiled binary), `updateStatus` (interval, forced check, failures cached) and `readUpdatePrefs`/`writeUpdatePrefs`; `src/ui-server/static.ts`: each view path, assets, the 404 page, no build → 503; a build smoke test in CI.
 - `src/projects/notes.ts`: images (type and size refused, names checked on read, links rewritten on move at every depth), `reorderNotes` and `.order.json` on move/rename/transfer, `transferNote` across scopes with `.attachments/`, `recentNotes`, path checks, create refusing a taken name, stale save → 409, move/rename incl. case-only and folder into itself, delete and restore, accent-insensitive search, `notesSignature`.
 - `src/projects/comments.ts`: add/edit/delete, empty text refused, restore with the same id, the folder removed with its last comment, counts in the board.
 - `src/projects/tasks.ts`: create/update/delete, validation, `column: ""` kept and untouched by `writeColumns`, `no_status_at` clamped, column removal with `moveTo`, malformed files skipped, unknown column shown in the first; `applyFilter` in `ui/task-filter.tsx`.

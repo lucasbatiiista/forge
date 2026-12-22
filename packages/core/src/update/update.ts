@@ -1,7 +1,7 @@
 /* Updates (D193): releases are GitHub Releases of the code repository, tagged `core-v<version>`, with one binary per
    platform and a SHA256SUMS file. `forge update` replaces the running binary; `forge ui` checks on an interval set in
    Settings (`[updates] check`, `interval_minutes` in config.toml; default once a day), and Settings can check now. A private repository is reached with the `gh` sign-in or
-   GITHUB_TOKEN; a public one needs nothing. */
+   GITHUB_TOKEN; a public one needs nothing. The UI's Update button installs and restarts `forge ui` in place (D206). */
 
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -15,12 +15,15 @@ const TAG_PREFIX = "core-v";
 
 export class UpdateError extends Error {
   constructor(
-    readonly code: "unreachable" | "not-found" | "no-asset" | "bad-checksum" | "no-permission",
+    readonly code: "from-source" | "unreachable" | "not-found" | "no-asset" | "bad-checksum" | "no-permission",
     message: string,
   ) {
     super(message);
   }
 }
+
+/* read at load: after the binary is replaced, Linux may report the running one as "… (deleted)" */
+const EXEC_PATH = process.execPath;
 
 export const currentVersion = (): string => pkg.version;
 /* a binary built by scripts/build.ts; from source, updating is git pull + bun run install-local */
@@ -123,7 +126,7 @@ async function download(a: Asset): Promise<Uint8Array> {
 }
 
 /* downloads this platform's binary, checks it against SHA256SUMS and puts it where the running forge is */
-export async function installRelease(rel: Release, target: string = process.execPath): Promise<void> {
+export async function installRelease(rel: Release, target: string = EXEC_PATH): Promise<void> {
   const name = assetName();
   const bin = rel.assets.find((a) => a.name === name);
   const sums = rel.assets.find((a) => a.name === "SHA256SUMS");
@@ -156,6 +159,64 @@ export async function installRelease(rel: Release, target: string = process.exec
     if (code === "EACCES" || code === "EPERM") throw new UpdateError("no-permission", `cannot write ${dir}`);
     throw e;
   }
+}
+
+/* The new binary registers its MCP server with the agents found (D194), as the install scripts do; this process is
+   still the old binary, so the file now at EXEC_PATH runs it. FORGE_NO_MCP=1 skips it (null). Its output is captured:
+   under `forge mcp`, stdout is the protocol. */
+async function registerMcp(): Promise<{ ok: boolean; agents: unknown } | null> {
+  if (process.env.FORGE_NO_MCP === "1") return null;
+  try {
+    const p = Bun.spawn([EXEC_PATH, "mcp", "install", "--json"], {
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "ignore",
+      timeout: 120_000,
+    });
+    const out = await new Response(p.stdout).text();
+    if ((await p.exited) !== 0) return { ok: false, agents: null };
+    return { ok: true, agents: JSON.parse(out).data?.agents ?? null };
+  } catch {
+    return { ok: false, agents: null };
+  }
+}
+
+export type UpdateResult = {
+  current: string;
+  latest: string;
+  newer: boolean;
+  page: string;
+  updated: boolean;
+  mcp: { ok: boolean; agents: unknown } | null;
+};
+
+/* The whole update, shared by the CLI, the API and MCP: the newest release, its binary in place, the MCP server
+   registered. One at a time: a second caller gets the first one's result. `onInstall` runs before the download. */
+let installing: Promise<UpdateResult> | null = null;
+export function applyUpdate(onInstall?: (latest: string) => void): Promise<UpdateResult> {
+  installing ??= (async () => {
+    if (!isCompiled()) throw new UpdateError("from-source", "this forge runs from source: update it with git");
+    const current = currentVersion();
+    const rel = await latestRelease();
+    const base = { current, latest: rel.version, page: rel.page };
+    if (compareVersions(rel.version, current) <= 0) return { ...base, newer: false, updated: false, mcp: null };
+    onInstall?.(rel.version);
+    await installRelease(rel);
+    return { ...base, newer: true, updated: true, mcp: await registerMcp() };
+  })().finally(() => {
+    installing = null;
+  });
+  return installing;
+}
+
+/* `forge ui` can become the new binary in place (same process id, terminal and port) where the system has exec;
+   Windows has none, so there the dev restarts it. */
+export const canRestart = (): boolean =>
+  isCompiled() && process.platform !== "win32" && typeof process.execve === "function";
+
+export function restartUi(port: number): void {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([, v]) => v !== undefined)) as NodeJS.ProcessEnv;
+  process.execve!(EXEC_PATH, [EXEC_PATH, "ui", "--port", String(port), "--no-open"], env);
 }
 
 /* ---------- the periodic check for forge ui ---------- */

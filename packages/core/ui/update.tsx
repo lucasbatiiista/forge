@@ -1,5 +1,5 @@
 /* Updates (D193): Settings → General → Updates (version, "Check now", the automatic check and its interval) and the
-   "Forge X is available" toast. The server decides when to ask GitHub (`updateStatus` in src/update/update.ts); the
+   "Forge X is available" toast, both with the Update button (D206). The server decides when to ask GitHub (`updateStatus` in src/update/update.ts); the
    page only asks the server, on load and every few minutes, so a long-open page still hears about a new version. */
 
 import { t } from "@forge/shared";
@@ -28,7 +28,7 @@ const INTERVALS = [30, 60, 360, 720, 1440, 10080];
 const POLL_MS = 5 * 60_000;
 const DISMISSED = "forge.update.dismissed";
 
-async function call(url: string, method = "GET", body?: unknown): Promise<UpdateStatus> {
+async function call<T = UpdateStatus>(url: string, method = "GET", body?: unknown): Promise<T> {
   const r = await fetch(url, {
     method,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
@@ -36,7 +36,7 @@ async function call(url: string, method = "GET", body?: unknown): Promise<Update
   });
   const j = await r.json().catch(() => null);
   if (!j?.ok) throw new Error(j?.error?.message ?? r.statusText);
-  return j.data as UpdateStatus;
+  return j.data as T;
 }
 
 /* one shared state for the toast and the Settings card */
@@ -59,6 +59,82 @@ function useUpdateStatus() {
   return s;
 }
 
+/* The Update button: the server installs the release and restarts as the new version; this page waits for it and
+   reloads (unsaved notes still ask first). One toast tells the whole story, whichever button started it. */
+const RESTART_MS = 90_000;
+let updating = false;
+let installed: string | null = null; // installed, waiting for a restart by hand
+const updatingListeners = new Set<(v: boolean) => void>();
+const setUpdating = (v: boolean) => {
+  updating = v;
+  for (const l of updatingListeners) l(v);
+};
+
+function useUpdating() {
+  const [v, setV] = useState(updating);
+  useEffect(() => {
+    setV(updating);
+    updatingListeners.add(setV);
+    return () => {
+      updatingListeners.delete(setV);
+    };
+  }, []);
+  return v;
+}
+
+async function comesBackAs(version: string): Promise<boolean> {
+  const until = Date.now() + RESTART_MS;
+  while (Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 700));
+    try {
+      const r = await fetch("/api/forge", { cache: "no-store", signal: AbortSignal.timeout(3000) });
+      if ((await r.json()).data?.version === version) return true;
+    } catch {
+      /* restarting */
+    }
+  }
+  return false;
+}
+
+async function runUpdate(latest: string) {
+  if (updating) return;
+  setUpdating(true);
+  const id = `update-${latest}`;
+  /* the same toast changes, so its buttons and description must be cleared */
+  const base = { id, description: undefined, action: undefined, cancel: undefined };
+  const stay = { ...base, duration: Number.POSITIVE_INFINITY, closeButton: true };
+  toast.loading(t("update.installing", { version: latest }), {
+    ...base,
+    description: t("update.installingHint"),
+    duration: Number.POSITIVE_INFINITY,
+  });
+  try {
+    const done = await call<{ latest: string; updated: boolean; restarting: boolean }>("/api/update/install", "POST");
+    if (!done.updated) toast.success(t("update.upToDate"), { ...base, duration: 4000 });
+    else if (!done.restarting) {
+      installed = done.latest;
+      toast.success(t("update.manualRestart", { version: done.latest }), stay);
+    } else {
+      toast.loading(t("update.restarting"), { ...base, duration: Number.POSITIVE_INFINITY });
+      if (await comesBackAs(done.latest)) location.reload();
+      else toast.error(t("update.restartSlow"), stay);
+    }
+  } catch (e) {
+    toast.error(t("update.installFailed", { why: (e as Error).message }), {
+      ...stay,
+      action: {
+        label: t("update.install"),
+        onClick: (ev) => {
+          ev.preventDefault();
+          runUpdate(latest);
+        },
+      },
+    });
+  } finally {
+    setUpdating(false);
+  }
+}
+
 /* mounted once in App: polls the server, shows the toast once per version until dismissed (installed forge only) */
 export function useUpdateNotice() {
   useEffect(() => {
@@ -67,12 +143,20 @@ export function useUpdateNotice() {
     const id = setInterval(refresh, POLL_MS);
     const notify = (s: UpdateStatus) => {
       if (!s.compiled || !s.newer || !s.latest || localStorage.getItem(DISMISSED) === s.latest) return;
+      if (updating || installed === s.latest) return; // the toast is telling how the update goes
       const latest = s.latest;
       toast(t("update.available", { version: latest }), {
         id: `update-${latest}`,
         description: t("update.howTo"),
         duration: Number.POSITIVE_INFINITY,
-        action: { label: t("update.dismiss"), onClick: () => localStorage.setItem(DISMISSED, latest) },
+        action: {
+          label: t("update.install"),
+          onClick: (e) => {
+            e.preventDefault(); // keep the toast: it shows the progress
+            runUpdate(latest);
+          },
+        },
+        cancel: { label: t("update.dismiss"), onClick: () => localStorage.setItem(DISMISSED, latest) },
       });
     };
     listeners.add(notify);
@@ -101,6 +185,7 @@ function ago(iso: string) {
 /* Settings → General → Updates */
 export function UpdateSettings() {
   const s = useUpdateStatus();
+  const busy = useUpdating();
   const [checking, setChecking] = useState(false);
   const [checkDraft, setCheckDraft] = useState<boolean | null>(null);
   const [intervalDraft, setIntervalDraft] = useState<number | null>(null);
@@ -146,7 +231,7 @@ export function UpdateSettings() {
           </div>
           <StatusLine s={s} />
         </div>
-        <Button size="sm" variant="outline" onClick={checkNow} disabled={checking}>
+        <Button size="sm" variant="outline" onClick={checkNow} disabled={checking || busy}>
           {checking ? <Loader2 className="animate-spin" /> : <RefreshCw />}
           {t("update.checkNow")}
         </Button>
@@ -156,6 +241,12 @@ export function UpdateSettings() {
           <div className="flex items-center gap-2 font-medium">
             <ArrowUpCircle className="text-primary size-4" />
             {t("update.available", { version: s.latest ?? "" })}
+            {s.compiled && s.latest && (
+              <Button size="sm" className="ml-auto" onClick={() => runUpdate(s.latest!)} disabled={busy}>
+                {busy && <Loader2 className="animate-spin" />}
+                {t("update.install")}
+              </Button>
+            )}
           </div>
           <p className="text-muted-foreground mt-1 text-xs">
             {s.compiled ? t("update.howTo") : t("update.howToSource")}

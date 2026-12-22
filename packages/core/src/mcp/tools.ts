@@ -24,6 +24,7 @@ import {
   type Task,
   updateTask,
 } from "../projects/tasks.ts";
+import { applyUpdate, UpdateError, updateStatus } from "../update/update.ts";
 
 type Args = Record<string, unknown>;
 type Schema = { type: "object"; properties: Record<string, unknown>; required?: string[] };
@@ -32,7 +33,7 @@ export type Tool = {
   title: string;
   description: string;
   inputSchema: Schema;
-  annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: false };
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean };
   run: (home: string, args: Args) => unknown;
 };
 
@@ -725,6 +726,42 @@ export const TOOLS: Tool[] = [
       if (isLoose(id)) throw new ProjectError("invalid", "a loose scope is not a project");
       updateProject(home, id, { headline: text(args, "headline", true), summary: text(args, "summary", true) });
       return { id, headline: args.headline };
+    },
+  },
+  {
+    name: "check_update",
+    title: "Check for a Forge update",
+    description:
+      "Ask GitHub now whether a newer Forge release exists: the version of this server, the latest one, whether it is newer and its release notes page. Installs nothing.",
+    inputSchema: { type: "object", properties: {} },
+    annotations: { ...read, openWorldHint: true },
+    async run(home) {
+      const u = await updateStatus(home, true);
+      if (u.error) throw new ProjectError("invalid", u.error);
+      return { current: u.current, latest: u.latest, newer: u.newer, page: u.page, from_source: !u.compiled };
+    },
+  },
+  {
+    name: "install_update",
+    title: "Install the newest Forge",
+    description:
+      "Download the newest Forge release, check it and replace the installed forge on this machine. Only when the user asks for it. An open Forge UI and this MCP server keep running the old version until they are restarted (the UI's own Update button restarts it).",
+    inputSchema: { type: "object", properties: {} },
+    annotations: { ...overwrite, openWorldHint: true },
+    async run() {
+      try {
+        const u = await applyUpdate();
+        return {
+          previous: u.current,
+          latest: u.latest,
+          updated: u.updated,
+          note: u.updated ? "Restart forge ui and the agent's session to use it." : "Already the newest version.",
+        };
+      } catch (e) {
+        if (e instanceof UpdateError && e.code === "from-source")
+          throw new Error(`${e.message}: git pull, bun install, bun run install-local`);
+        throw e;
+      }
     },
   },
 ];

@@ -27,7 +27,7 @@ The binaries are not signed: macOS may block a binary downloaded with a browser 
 ## Update
 
 ```sh
-forge update            # installs the newest release
+forge update            # installs the newest release (or the Update button in the UI)
 forge update --check    # only tells whether there is one
 ```
 

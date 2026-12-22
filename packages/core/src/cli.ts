@@ -104,34 +104,18 @@ async function update(args: string[]) {
     return print(newer ? t("update.available", { current, latest: rel.version }) : t("update.latest", { current }));
   }
   if (!up.isCompiled()) envError(json, "FROM_SOURCE", t("err.updateFromSource"), t("err.updateFromSourceHint"));
-  if (!json) print(t("update.installing", { current, latest: rel.version }));
+  let done: Awaited<ReturnType<typeof up.applyUpdate>>;
   try {
-    await up.installRelease(rel);
+    done = await up.applyUpdate((latest) => {
+      if (!json) print(t("update.installing", { current, latest }));
+    });
   } catch (e) {
     if (e instanceof up.UpdateError)
       envError(json, `UPDATE_${e.code.toUpperCase().replace("-", "_")}`, e.message, t("err.updateHint"));
     throw e;
   }
-  /* the new binary registers its MCP server with the agents found (D194), as the install scripts do; this process is
-     still the old binary, so the file now at execPath runs it. FORGE_NO_MCP=1 skips it; a failure only prints. */
-  let mcp: unknown = null;
-  if (process.env.FORGE_NO_MCP !== "1") {
-    if (!json) print(t("update.mcp"));
-    const p = Bun.spawnSync([process.execPath, "mcp", "install", ...(json ? ["--json"] : [])], {
-      stdin: "ignore",
-      stdout: json ? "pipe" : "inherit",
-      stderr: json ? "pipe" : "inherit",
-      timeout: 120_000,
-    });
-    if (json) {
-      try {
-        mcp = JSON.parse(p.stdout?.toString() ?? "").data?.agents ?? null;
-      } catch {
-        mcp = null;
-      }
-    } else if (p.exitCode !== 0) print(t("update.mcpFailed"));
-  }
-  if (json) return print(JSON.stringify(ok({ ...data, updated: true, mcp })));
+  if (json) return print(JSON.stringify(ok({ ...done, mcp: done.mcp?.agents ?? null })));
+  if (done.mcp) print(t(done.mcp.ok ? "update.mcp" : "update.mcpFailed"));
   print(t("update.done", { latest: rel.version }));
 }
 

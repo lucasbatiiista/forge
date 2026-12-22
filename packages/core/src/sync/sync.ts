@@ -91,6 +91,10 @@ const lastLine = (s: string) =>
 const isOn = (home: string) => existsSync(join(home, ".git"));
 const inFlight = new Map<string, Promise<unknown>>();
 export const isSyncRunning = (home: string) => inFlight.has(home);
+/* resolves once no sync is running (its outcome does not matter here) */
+export const syncIdle = async (home: string): Promise<void> => {
+  await inFlight.get(home)?.catch(() => {});
+};
 
 /* [sync] auto & interval_minutes in config.toml (synced between machines; defaults to auto=true, 10 min) */
 export function readSyncPrefs(home: string): { auto: boolean; intervalMinutes: number } {

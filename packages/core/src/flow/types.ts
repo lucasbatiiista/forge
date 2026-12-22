@@ -167,3 +167,27 @@ export const isStalled = (i: IntentView, now: number): boolean =>
 
 /* what an intent still waits for before its Spec, whatever stage it is in */
 export const unmet = (i: IntentView): Related[] => (i.released ? [] : i.dependsOn.filter((d) => !d.done));
+
+/* ---------- an agent working inside Forge (D211) ---------- */
+
+/* user: what the user wrote · text: what the agent said · tool: what it did · note: how a turn ended */
+export type LiveItem = {
+  id: number;
+  at: string;
+  kind: "user" | "text" | "tool" | "note";
+  text: string;
+  tool?: string;
+  detail?: string;
+};
+/* how much of the plan's windows is used, in percent */
+export type LiveUsage = { session: number | null; week: number | null };
+export type LiveView = {
+  agent: string | null;
+  /* none: never ran here · interrupted: Forge restarted in the middle of a turn */
+  state: "none" | "running" | "stopping" | "idle" | "stopped" | "failed" | "interrupted";
+  activity: LiveItem | null;
+  queued: string[]; // written while it works
+  busyElsewhere: boolean; // another agent, in a terminal, is on it now
+  usage: LiveUsage | null;
+  apiKey: boolean; // it answers with an API key, billed by use, and not with the user's plan
+};

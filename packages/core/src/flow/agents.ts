@@ -10,12 +10,14 @@ import { ProjectError } from "../projects/projects.ts";
 import { expand, readSettings } from "../projects/settings.ts";
 import { currentEnv, type LaunchEnv } from "../ui-server/launch.ts";
 import { getIntent, type IntentView } from "./intents.ts";
+import { liveView, resumable } from "./live.ts";
 
 /* ---------- the agents ---------- */
 
-type Runner = { id: string; bin: string; args: (message: string) => string[] };
+/* `inside`: it also runs inside the Forge page (live.ts) */
+type Runner = { id: string; bin: string; inside?: true; args: (message: string, session: string | null) => string[] };
 const RUNNERS: Runner[] = [
-  { id: "claude-code", bin: "claude", args: (m) => [m] },
+  { id: "claude-code", bin: "claude", inside: true, args: (m, s) => (s ? ["--resume", s, m] : [m]) },
   { id: "opencode", bin: "opencode", args: (m) => ["--prompt", m] },
   { id: "antigravity", bin: "agy", args: (m) => ["-i", m] },
 ];
@@ -25,6 +27,7 @@ export type AgentView = {
   name: string;
   /* whether it has the `forge` MCP server; null: its config could not be read */
   registered: boolean | null;
+  inside: boolean;
 };
 
 /* the agents Forge can open that are installed here (C17) */
@@ -32,7 +35,12 @@ export function installedAgents(): AgentView[] {
   const known = new Set(RUNNERS.map((r) => r.id));
   return mcpStatus()
     .filter((a) => a.found && known.has(a.agent))
-    .map((a) => ({ id: a.agent, name: a.name, registered: a.registered }));
+    .map((a) => ({
+      id: a.agent,
+      name: a.name,
+      registered: a.registered,
+      inside: !!RUNNERS.find((r) => r.id === a.agent)?.inside,
+    }));
 }
 
 type Machine = {
@@ -54,7 +62,7 @@ export function lastAgent(home: string, project: string): string | null {
   return typeof id === "string" && installedAgents().some((a) => a.id === id) ? id : null;
 }
 
-function rememberAgent(home: string, project: string, agent: string) {
+export function rememberAgent(home: string, project: string, agent: string) {
   const all = { ...(readMachine(home).intents?.agents ?? {}), [project]: agent };
   writeTomlSection(
     machineFile(home),
@@ -67,7 +75,7 @@ function rememberAgent(home: string, project: string, agent: string) {
 }
 
 /* the given one, else the last used, else the only one; with several and no history the dev says which (A2) */
-export function chooseAgent(home: string, project: string, wanted?: unknown): AgentView {
+export function chooseAgent(home: string, project: string, wanted?: unknown, needsServer = true): AgentView {
   const here = installedAgents();
   if (!here.length)
     throw new ProjectError("invalid", "no agent Forge can open is installed here (Claude Code, OpenCode, Antigravity)");
@@ -77,17 +85,17 @@ export function chooseAgent(home: string, project: string, wanted?: unknown): Ag
   const agent = here.find((a) => a.id === id);
   if (!agent) throw new ProjectError("invalid", `"${String(id)}" is not an agent installed here (${list})`);
   /* S31: without the server the agent could only guess; Forge never registers one by itself */
-  if (agent.registered === false)
+  if (needsServer && agent.registered === false)
     throw new ProjectError("invalid", `${agent.name} does not have the forge MCP server; run \`forge mcp install\``);
   return agent;
 }
 
-const openable = (i: IntentView) => {
+export const openable = (i: IntentView) => {
   if (i.invalid) throw new ProjectError("invalid", `${i.ref}: ${i.invalid}`);
   if (i.status === "canceled") throw new ProjectError("invalid", "this intent is canceled; reopen it first");
 };
 
-function folderOf(home: string, project: string): string {
+export function folderOf(home: string, project: string): string {
   const f = readSettings(home, project).folder;
   if (!f?.exists)
     throw new ProjectError(
@@ -111,7 +119,11 @@ export function agentRun(home: string, project: string, ref: unknown, wanted?: u
   const agent = chooseAgent(home, project, wanted);
   const runner = RUNNERS.find((r) => r.id === agent.id)!;
   rememberAgent(home, project, agent.id);
-  return { cmd: [Bun.which(runner.bin)!, ...runner.args(messageFor(i))], cwd, agent };
+  return {
+    cmd: [Bun.which(runner.bin)!, ...runner.args(messageFor(i), resumable(home, project, i.ref, agent.id))],
+    cwd,
+    agent,
+  };
 }
 
 /* ---------- the command that opens it ---------- */
@@ -249,6 +261,9 @@ export async function openAgent(
 ): Promise<Opened> {
   const i = getIntent(home, project, ref);
   openable(i);
+  /* two on the same session would write over each other */
+  if (["running", "stopping"].includes(liveView(home, project, i.ref).state))
+    throw new ProjectError("invalid", "the agent is working on this intent inside Forge; stop it first");
   const cwd = folderOf(home, project);
   const agent = chooseAgent(home, project, wanted);
   rememberAgent(home, project, agent.id);

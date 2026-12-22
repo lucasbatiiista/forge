@@ -1,0 +1,390 @@
+/* An agent inside the page (D211), against a fake `claude` that plays the part its message asks for. */
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { agentRun, openAgent } from "../src/flow/agents.ts";
+import { cancelIntent, createIntent, getIntent, proposeProfile, startStage } from "../src/flow/intents.ts";
+import {
+  andGoOn,
+  liveItems,
+  liveView,
+  savedRun,
+  startLive,
+  stopAllLive,
+  stopLive,
+  subscribe,
+} from "../src/flow/live.ts";
+import { answerQuestions, askQuestions } from "../src/flow/rounds.ts";
+import { decideOn } from "../src/flow/split.ts";
+import type { LiveItem } from "../src/flow/types.ts";
+import { writeSettings } from "../src/projects/settings.ts";
+import { startUi } from "../src/ui-server/server.ts";
+
+const root = mkdtempSync(join(tmpdir(), "forge-live-"));
+const home = join(root, "home");
+const bin = join(root, "bin");
+const calls = join(root, "calls.jsonl");
+const P = "finannze";
+const ui = { via: "ui" };
+const agent = { via: "claude-code" };
+const PATH = process.env.PATH;
+
+const FAKE = `#!${process.execPath}
+import { appendFileSync } from "node:fs";
+const args = process.argv.slice(2);
+if (args[0] === "mcp" || args[0] === "--version") process.exit(0);
+const session = args.includes("--resume") ? args[args.indexOf("--resume") + 1] : "s-" + process.pid;
+const say = (o) => console.log(JSON.stringify({ session_id: session, ...o }));
+let left = "";
+let stop = () => {};
+const stopped = new Promise((r) => (stop = r));
+process.stdin.on("data", async (d) => {
+  left += d;
+  const lines = left.split("\\n");
+  left = lines.pop();
+  for (const l of lines) {
+    const m = JSON.parse(l);
+    if (m.type === "control_request") stop();
+    else await play(m.message.content);
+  }
+});
+process.stdin.on("end", () => process.exit(0));
+async function play(text) {
+  appendFileSync(${JSON.stringify(calls)}, JSON.stringify({ args, text, pid: process.pid }) + "\\n");
+  if (text.includes("LOST") && session === "gone") {
+    say({ type: "result", subtype: "error_during_execution", is_error: true, errors: ["No conversation found"] });
+    return;
+  }
+  say({ type: "system", subtype: "init", apiKeySource: text.includes("KEY") ? "ANTHROPIC_API_KEY" : "none" });
+  if (text.includes("CRASH")) { console.error("boom"); process.exit(3); }
+  console.log("not json");
+  say({ type: "assistant", message: { content: [{ type: "tool_use", name: "Read", input: { file_path: process.cwd() + "/a/b.md" } }] } });
+  say({ type: "stream_event", event: { type: "message_start" } });
+  say({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "hel" } } });
+  say({ type: "rate_limit_event", rate_limit_info: { unifiedWindows: { five_hour: { utilization: 0.161 }, seven_day: { utilization: 0.68 } } } });
+  if (text.includes("DEAF")) process.stdin.removeAllListeners("end");
+  if (text.includes("DEAF")) await new Promise(() => {});
+  if (text.includes("WAIT")) {
+    await Promise.race([stopped, Bun.sleep(400).then(() => null)]);
+  }
+  if (text.includes("LOGIN")) return say({ type: "result", subtype: "success", is_error: true, result: "Please run /login" });
+  say({ type: "assistant", message: { content: [{ type: "text", text: "hello " + text.slice(0, 12) }] } });
+  say({ type: "result", subtype: "success", is_error: false, result: "hello" });
+}
+`;
+
+const create = () => createIntent(home, P, { idea: "An idea" }, ui).intent.ref;
+const seen = () =>
+  existsSync(calls)
+    ? readFileSync(calls, "utf8")
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l) as { args: string[]; text: string; pid: number })
+    : [];
+const after = (args: string[], flag: string) => args[args.indexOf(flag) + 1] ?? "";
+const rest = async (ref: string) => {
+  for (let n = 0; n < 400; n++) {
+    if (!["running", "stopping"].includes(liveView(home, P, ref).state)) return liveView(home, P, ref);
+    await Bun.sleep(10);
+  }
+  throw new Error("still running");
+};
+const texts = (ref: string, kind: LiveItem["kind"]) =>
+  liveItems(home, P, ref)
+    .filter((x) => x.kind === kind)
+    .map((x) => x.text);
+
+beforeEach(() => {
+  rmSync(root, { recursive: true, force: true });
+  mkdirSync(bin, { recursive: true });
+  cpSync(join(import.meta.dir, "fixtures", "home"), home, { recursive: true });
+  writeFileSync(join(bin, "claude"), FAKE);
+  chmodSync(join(bin, "claude"), 0o755);
+  process.env.PATH = `${bin}:/usr/bin:/bin`;
+  writeSettings(home, P, { folder: root });
+});
+afterAll(() => {
+  process.env.PATH = PATH;
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe("a turn", () => {
+  test("runs the user's CLI, reading only, and keeps the conversation on this machine", async () => {
+    const ref = create();
+    const changes: string[] = [];
+    const off = subscribe(home, P, ref, (c) => changes.push(c.type));
+    expect(liveView(home, P, ref).state).toBe("none");
+    expect(startLive(home, P, ref, {})).toMatchObject({ state: "running", agent: "claude-code" });
+    expect(await rest(ref)).toMatchObject({ state: "idle", usage: { session: 16, week: 68 }, apiKey: false });
+    off();
+    const [call] = seen();
+    expect(call!.text).toStartWith(`Work on Forge intent ${ref}`);
+    expect(call!.args).toContain("--restricted");
+    expect(after(call!.args, "--tools")).toBe("Read,Glob,Grep");
+    expect(JSON.parse(after(call!.args, "--mcp-config")).mcpServers.forge.env.FORGE_HOME).toBe(home);
+    expect(liveItems(home, P, ref)).toMatchObject([
+      { id: 1, kind: "tool", tool: "read", text: "a/b.md" },
+      { id: 2, kind: "text", text: "hello Work on Forg" },
+    ]);
+    expect(changes).toContain("partial");
+    expect(existsSync(join(home, "local", "agents", P, `${ref}.jsonl`))).toBe(true);
+    /* the next one goes on in the same session, and a terminal can too */
+    startLive(home, P, ref, { message: " and you? " });
+    await rest(ref);
+    const session = savedRun(home, P, ref)!.session!;
+    expect(seen()[1]).toMatchObject({ text: "and you?" });
+    expect(after(seen()[1]!.args, "--resume")).toBe(session);
+    expect(agentRun(home, P, ref, "claude-code").cmd.slice(1, 3)).toEqual(["--resume", session]);
+  });
+  test("a second start is the same turn; what is written meanwhile goes after it", async () => {
+    const ref = create();
+    startLive(home, P, ref, { message: "WAIT" });
+    startLive(home, P, ref, {});
+    expect(startLive(home, P, ref, { message: "one" }).queued).toEqual(["one"]);
+    startLive(home, P, ref, { message: "two" });
+    expect(openAgent(home, P, ref, "claude-code")).rejects.toThrow("stop it first");
+    await rest(ref);
+    expect(
+      seen()
+        .map((c) => c.text)
+        .slice(1),
+    ).toEqual(["one\n\ntwo"]);
+    expect(texts(ref, "user")).toEqual(["WAIT", "one\n\ntwo"]);
+  });
+  test("stopping: it answers to being asked, or is ended", async () => {
+    const ref = create();
+    startLive(home, P, ref, { message: "WAIT" });
+    await Bun.sleep(150);
+    startLive(home, P, ref, { message: "later" });
+    expect(stopLive(home, P, ref).state).toBe("stopping");
+    expect((await rest(ref)).state).toBe("stopped");
+    expect(texts(ref, "note")).toEqual(["stopped"]);
+    expect(seen()).toHaveLength(1);
+    startLive(home, P, ref, { message: "DEAF" });
+    await Bun.sleep(150);
+    stopLive(home, P, ref);
+    expect((await rest(ref)).state).toBe("stopped");
+  });
+  test("a crash, a missing sign-in and a lost session say so or recover", async () => {
+    const ref = create();
+    startLive(home, P, ref, { message: "CRASH" });
+    expect((await rest(ref)).state).toBe("failed");
+    expect(liveItems(home, P, ref).at(-1)).toMatchObject({ kind: "note", text: "failed", detail: "boom" });
+    startLive(home, P, ref, { message: "LOGIN KEY" });
+    expect(await rest(ref)).toMatchObject({ state: "failed", apiKey: true });
+    expect(liveItems(home, P, ref).at(-1)!.detail).toBe("Please run /login");
+    /* a failure that is not a lost session keeps the conversation */
+    const kept = savedRun(home, P, ref)!.session;
+    startLive(home, P, ref, { message: "LOGIN again" });
+    expect((await rest(ref)).state).toBe("failed");
+    expect(savedRun(home, P, ref)!.session).toBe(kept);
+    expect(texts(ref, "user").filter((x) => x === "LOGIN again")).toHaveLength(1);
+    const file = join(home, "local", "agents", P, `${ref}.json`);
+    writeFileSync(file, JSON.stringify({ ...savedRun(home, P, ref), session: "gone", state: "idle" }));
+    startLive(home, P, ref, { message: "LOST" });
+    expect((await rest(ref)).state).toBe("idle");
+    expect(seen().at(-1)!.args).not.toContain("--resume");
+    expect(seen().at(-1)!.text).toContain("The user also wrote:\nLOST");
+    expect(texts(ref, "user").filter((x) => x === "LOST")).toHaveLength(1);
+    /* Forge ended in the middle */
+    writeFileSync(file, JSON.stringify({ ...savedRun(home, P, ref), state: "running" }));
+    expect(liveView(home, P, ref).state).toBe("interrupted");
+  });
+  test("bad input, a canceled intent and too many at once are refused", async () => {
+    const refs = [create(), create(), create(), create()];
+    expect(() => startLive(home, P, refs[0], { message: "" })).toThrow("the message");
+    expect(() => startLive(home, P, refs[0], { agent: "nope" })).toThrow("not an agent");
+    for (const r of refs.slice(0, 3)) startLive(home, P, r, { message: "WAIT" });
+    expect(() => startLive(home, P, refs[3], {})).toThrow("already working");
+    await Promise.all(refs.map(rest));
+  });
+});
+
+describe("when Forge ends in the middle", () => {
+  const alive = (pid: number) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  /* another Forge, that starts the turn and stays */
+  const forge = async (ref: string) => {
+    const code = `import { startLive } from ${JSON.stringify(join(import.meta.dir, "../src/flow/live.ts"))};
+      startLive(${JSON.stringify(home)}, "${P}", "${ref}", { message: "DEAF" }); setInterval(() => {}, 1000);`;
+    writeFileSync(join(root, "forge.ts"), code);
+    const proc = Bun.spawn([process.execPath, join(root, "forge.ts")], { env: { ...process.env }, stderr: "inherit" });
+    for (let n = 0; n < 300 && !liveItems(home, P, ref).some((x) => x.kind === "tool"); n++) await Bun.sleep(10);
+    return { proc, pid: seen().at(-1)!.pid };
+  };
+  test("its agents end with it", async () => {
+    const ref = create();
+    const { proc, pid } = await forge(ref);
+    expect(alive(pid)).toBe(true);
+    proc.kill("SIGTERM");
+    expect(await proc.exited).toBe(143);
+    for (let n = 0; n < 100 && alive(pid); n++) await Bun.sleep(10);
+    expect(alive(pid)).toBe(false);
+  });
+  test("killed outright, the next turn ends what was left, and does not take it for another agent", async () => {
+    const ref = create();
+    const { proc, pid } = await forge(ref);
+    startStage(home, P, ref, agent); // what its last call saved
+    proc.kill("SIGKILL");
+    await proc.exited;
+    expect(alive(pid)).toBe(true);
+    expect(liveView(home, P, ref)).toMatchObject({ state: "interrupted", busyElsewhere: false });
+    /* a server that starts ends it too, unless the Forge that runs it is still there */
+    const second = await forge(create());
+    startUi(home, 0).stop(true);
+    for (let n = 0; n < 100 && alive(pid); n++) await Bun.sleep(10);
+    expect([alive(pid), alive(second.pid)]).toEqual([false, true]);
+    second.proc.kill("SIGTERM");
+    startLive(home, P, ref, {});
+    expect((await rest(ref)).state).toBe("idle");
+  });
+});
+
+describe("going on by itself", () => {
+  const propose = (ref: string) => {
+    startStage(home, P, ref, agent);
+    proposeProfile(home, P, ref, { profile: "feature", type: "feat", reason: "x", large: true }, agent);
+  };
+  const divide = (ref: string) =>
+    andGoOn(home, P, ref, () => decideOn(home, P, ref, { what: "triage", verdict: "split" }, ui));
+  test("after a decision on the page, without the tools that decide", async () => {
+    const ref = create();
+    startLive(home, P, ref, {});
+    propose(ref); // what the agent does in its turn
+    await rest(ref);
+    divide(ref);
+    expect(liveView(home, P, ref).state).toBe("running");
+    await rest(ref);
+    const [mine, auto] = seen();
+    expect(after(mine!.args, "--allowedTools")).toContain("record_decision");
+    expect(auto!.text).toStartWith("The user decided or answered");
+    expect(after(auto!.args, "--allowedTools")).not.toContain("record_decision");
+    expect(after(auto!.args, "--disallowedTools")).toContain("mcp__forge__record_decision");
+    expect(after(auto!.args, "--disallowedTools")).toContain("mcp__forge__answer_questions");
+    /* nothing was delivered: it does not try again by itself */
+    expect(seen()).toHaveLength(2);
+    /* some answers are missing: the user still has the turn */
+    askQuestions(
+      home,
+      P,
+      ref,
+      [
+        { text: "A?", recommended: "a" },
+        { text: "B?", recommended: "b" },
+      ],
+      agent,
+    );
+    await Bun.sleep(5);
+    startLive(home, P, ref, { message: "hm" });
+    await rest(ref);
+    andGoOn(home, P, ref, () => answerQuestions(home, P, ref, { answers: [{ id: "Q1", answer: "x" }] }, ui));
+    expect(seen()).toHaveLength(3);
+    andGoOn(home, P, ref, () => answerQuestions(home, P, ref, { all_recommended: true }, ui));
+    await rest(ref);
+    expect(seen()).toHaveLength(4);
+    /* the last stage this version runs is over: nothing to go on with */
+    andGoOn(home, P, ref, () => decideOn(home, P, ref, { what: "split", verdict: "one" }, ui));
+    andGoOn(home, P, ref, () => decideOn(home, P, ref, { what: "triage", profile: "feature", type: "feat" }, ui));
+    expect(seen()).toHaveLength(4);
+  });
+  test("a decision while it still talks waits for the end of the turn", async () => {
+    const ref = create();
+    startLive(home, P, ref, { message: "WAIT" });
+    propose(ref);
+    divide(ref);
+    expect(seen().length).toBeLessThan(2);
+    await rest(ref);
+    expect(seen()).toHaveLength(2);
+  });
+  test("also when the clock stepped back after what it did", async () => {
+    const ref = create();
+    startLive(home, P, ref, {});
+    propose(ref);
+    const yaml = join(home, "projects", P, "work", ref, "intent.yaml");
+    const ahead = readFileSync(yaml, "utf8").replace(/(\nlast:\n {2}at: )\S+/, "$12099-01-01T00:00:00Z");
+    expect(ahead).toContain("2099");
+    writeFileSync(yaml, ahead);
+    await rest(ref);
+    divide(ref);
+    expect(liveView(home, P, ref).state).toBe("running");
+    await rest(ref);
+  });
+  test("an intent canceled meanwhile starts nothing more", async () => {
+    const ref = create();
+    startLive(home, P, ref, { message: "WAIT" });
+    startLive(home, P, ref, { message: "more" });
+    cancelIntent(home, P, ref, ui);
+    await rest(ref);
+    expect(seen()).toHaveLength(1);
+  });
+  test("Forge restarting by itself leaves the turn to go on later", async () => {
+    const ref = create();
+    startLive(home, P, ref, {});
+    await rest(ref);
+    startLive(home, P, ref, { message: "WAIT" });
+    startLive(home, P, ref, { message: "more" });
+    stopAllLive();
+    expect((await rest(ref)).state).toBe("interrupted");
+    expect(savedRun(home, P, ref)!.session).toBeTruthy();
+    expect(texts(ref, "note")).toEqual([]);
+  });
+  test("never when it was not started here, or a terminal took the intent over", async () => {
+    const ref = create();
+    propose(ref);
+    divide(ref);
+    expect(liveView(home, P, ref).state).toBe("none");
+    const other = create();
+    startLive(home, P, other, {});
+    await rest(other);
+    /* a terminal comes, on a clock that stepped back: earlier than the end of ours */
+    const file = join(home, "local", "agents", P, `${other}.json`);
+    writeFileSync(file, JSON.stringify({ ...savedRun(home, P, other), ended: "2099-01-01T00:00:00Z" }));
+    startStage(home, P, other, agent);
+    expect(liveView(home, P, other).busyElsewhere).toBe(true);
+    expect(() => startLive(home, P, other, {})).toThrow("another agent");
+    propose(other);
+    divide(other);
+    expect(liveView(home, P, other).state).toBe("idle");
+    expect(seen()).toHaveLength(1);
+    startLive(home, P, other, { force: true });
+    await rest(other);
+  });
+});
+
+test("the API: only this page starts, reads and decides", async () => {
+  const ref = create();
+  const server = startUi(home, 0);
+  const base = `http://127.0.0.1:${server.port}/api/projects/${P}/intents`;
+  const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+    fetch(`${base}${path}`, { method: "POST", body: JSON.stringify(body), headers });
+  try {
+    const evil = { Origin: "https://evil.example" };
+    for (const path of ["", `/${ref}/agent`, `/${ref}/agent/stop`, `/${ref}/decisions`, `/${ref}/answers`])
+      expect((await post(path, { idea: "x" }, evil)).status).toBe(403);
+    for (const path of ["agent", "agent/events"])
+      expect((await fetch(`${base}/${ref}/${path}`, { headers: { Host: "evil.example" } })).status).toBe(403);
+    expect(liveView(home, P, ref).state).toBe("none");
+
+    const events = await fetch(`${base}/${ref}/agent/events`);
+    const reader = events.body!.getReader();
+    let got = "";
+    const until = async (what: string) => {
+      while (!got.includes(what)) got += new TextDecoder().decode((await reader.read()).value);
+    };
+    await until("event: all");
+    const r = await post(`/${ref}/agent`, {}, { Origin: "http://127.0.0.1:5170" });
+    expect(((await r.json()) as any).data.state).toBe("running");
+    await until('"state":"idle"');
+    expect(got).toContain('"type":"item"');
+    await reader.cancel();
+  } finally {
+    server.stop(true);
+  }
+});

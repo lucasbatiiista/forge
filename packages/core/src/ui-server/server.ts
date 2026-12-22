@@ -20,6 +20,17 @@ import {
   startIntent,
 } from "../flow/intents.ts";
 import { issueToShow, listIssues } from "../flow/issues.ts";
+import {
+  andGoOn,
+  endLeftovers,
+  liveItems,
+  livePartial,
+  liveView,
+  startLive,
+  stopAllLive,
+  stopLive,
+  subscribe,
+} from "../flow/live.ts";
 import { answerQuestions, readRounds } from "../flow/rounds.ts";
 import { decideOn, setRelations } from "../flow/split.ts";
 import {
@@ -131,6 +142,12 @@ const fromElsewhere = (req: Request) => {
   return !!origin && !["127.0.0.1", "localhost"].includes(URL.parse(origin)?.hostname ?? "");
 };
 
+/* a page of another site whose name was pointed at this machine: its requests carry no Origin, but do carry its name */
+const strangeHost = (req: Request) =>
+  !["127.0.0.1", "localhost"].includes(URL.parse(`http://${req.headers.get("host") ?? ""}`)?.hostname ?? "");
+const onlyForge = (what: string) =>
+  Response.json(fail("forbidden", `Only the Forge page can ${what}.`), { status: 403 });
+
 const PROJECT_STATUS = {
   "not-found": 404,
   invalid: 400,
@@ -200,6 +217,7 @@ async function llmCall(fn: () => Promise<unknown>): Promise<Response> {
 const UI: Actor = { via: "ui" };
 
 export function startUi(home: string, port: number) {
+  endLeftovers(home);
   const page = staticHandler();
   const stopAutoSync = startAutoSync(home);
   let restartPending = false;
@@ -240,6 +258,7 @@ export function startUi(home: string, port: number) {
             if (restarting && !restartPending) {
               restartPending = true;
               setTimeout(async () => {
+                stopAllLive();
                 stopAutoSync();
                 await syncIdle(home); // never cut a git run in half
                 const port = server.port!;
@@ -561,8 +580,7 @@ export function startUi(home: string, port: number) {
         GET: (req) => projectCall(() => listIntents(home, req.params.id)),
         POST: async (req) => {
           const body = await req.json().catch(() => null);
-          if (body?.issue && fromElsewhere(req))
-            return Response.json(fail("forbidden", "Only the Forge page can import an issue."), { status: 403 });
+          if (fromElsewhere(req)) return onlyForge("create an intent");
           return projectWait(() => startIntent(home, req.params.id, body && typeof body === "object" ? body : {}, UI));
         },
       },
@@ -586,16 +604,24 @@ export function startUi(home: string, port: number) {
       "/api/projects/:id/intents/:intent/decisions": {
         POST: async (req) => {
           const body = await req.json().catch(() => null);
+          const { id, intent } = req.params;
+          if (fromElsewhere(req)) return onlyForge("decide");
           return projectCall(() =>
-            decideOn(home, req.params.id, req.params.intent, body && typeof body === "object" ? body : {}, UI),
+            andGoOn(home, id, intent, () =>
+              decideOn(home, id, intent, body && typeof body === "object" ? body : {}, UI),
+            ),
           );
         },
       },
       "/api/projects/:id/intents/:intent/answers": {
         POST: async (req) => {
           const body = await req.json().catch(() => null);
+          const { id, intent } = req.params;
+          if (fromElsewhere(req)) return onlyForge("answer");
           return projectCall(() =>
-            answerQuestions(home, req.params.id, req.params.intent, body && typeof body === "object" ? body : {}, UI),
+            andGoOn(home, id, intent, () =>
+              answerQuestions(home, id, intent, body && typeof body === "object" ? body : {}, UI),
+            ),
           );
         },
       },
@@ -615,6 +641,78 @@ export function startUi(home: string, port: number) {
             return { agents: installedAgents(), last: lastAgent(home, req.params.id) };
           }),
       },
+      /* the agent working inside the page (D211): how it is, starting it or writing to it, stopping it */
+      "/api/projects/:id/intents/:intent/agent": {
+        GET: (req) =>
+          strangeHost(req) ? onlyForge("see it") : projectCall(() => liveView(home, req.params.id, req.params.intent)),
+        POST: async (req) => {
+          if (fromElsewhere(req) || strangeHost(req)) return onlyForge("start an agent");
+          const body = await req.json().catch(() => null);
+          return projectCall(() =>
+            startLive(home, req.params.id, req.params.intent, body && typeof body === "object" ? body : {}),
+          );
+        },
+      },
+      "/api/projects/:id/intents/:intent/agent/stop": {
+        POST: (req) =>
+          fromElsewhere(req) || strangeHost(req)
+            ? onlyForge("stop an agent")
+            : projectCall(() => stopLive(home, req.params.id, req.params.intent)),
+      },
+      /* its conversation: everything so far, then each change. A page that reconnects gets everything again. */
+      "/api/projects/:id/intents/:intent/agent/events": (req) => {
+        if (fromElsewhere(req) || strangeHost(req)) return onlyForge("see it");
+        const project = req.params.id;
+        let ref: string;
+        try {
+          ref = getIntent(home, project, req.params.intent).ref;
+        } catch {
+          return Response.json(fail("not-found", "intent not found"), { status: 404 });
+        }
+        let end = () => {};
+        const stream = new ReadableStream({
+          start(controller) {
+            const enc = new TextEncoder();
+            const send = (event: string, data: unknown) =>
+              controller.enqueue(enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+            send("all", {
+              view: liveView(home, project, ref),
+              items: liveItems(home, project, ref),
+              partial: livePartial(home, project, ref),
+            });
+            const off = subscribe(home, project, ref, (c) => {
+              try {
+                send("change", c);
+              } catch {
+                end();
+              }
+            });
+            const beat = setInterval(() => {
+              try {
+                controller.enqueue(enc.encode(": keep-alive\n\n"));
+              } catch {
+                end();
+              }
+            }, 15_000);
+            end = () => {
+              off();
+              clearInterval(beat);
+              try {
+                controller.close();
+              } catch {}
+            };
+            req.signal.addEventListener("abort", () => end());
+          },
+          cancel: () => end(),
+        });
+        return new Response(stream, {
+          headers: {
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache, no-transform",
+            "X-Accel-Buffering": "no",
+          },
+        });
+      },
       /* opens a terminal with the agent on the intent; answers with the command to copy too (C16, C18) */
       "/api/projects/:id/intents/:intent/open": {
         POST: async (req) => {
@@ -625,7 +723,12 @@ export function startUi(home: string, port: number) {
         },
       },
       "/api/projects/:id/intents/:intent/cancel": {
-        POST: (req) => projectCall(() => cancelIntent(home, req.params.id, req.params.intent, UI)),
+        POST: (req) =>
+          projectCall(() => {
+            const i = cancelIntent(home, req.params.id, req.params.intent, UI);
+            stopLive(home, i.project, i.ref);
+            return i;
+          }),
       },
       "/api/projects/:id/intents/:intent/reopen": {
         POST: (req) => projectCall(() => reopenIntent(home, req.params.id, req.params.intent, UI)),

@@ -35,7 +35,7 @@ import {
   type WorkType,
 } from "../src/flow/types.ts";
 import { navTo } from "./crumbs";
-import { Block, Card, intentPath, NewIntent, OpenAgent, StateBadge, useLive, viaName } from "./intents";
+import { Block, Card, InChat, intentPath, NewIntent, StateBadge, useLive, viaName } from "./intents";
 import { RichEditor } from "./rich-editor";
 import { api } from "./tasks";
 
@@ -62,15 +62,6 @@ function useWrite(onChanged: Changed) {
     }
   };
   return { busy, run };
-}
-
-function InChat({ intent }: { intent: IntentView }) {
-  return (
-    <div className="border-warning/30 space-y-3 border-t pt-4">
-      <p className="text-muted-foreground text-xs">{t("in.orChat")}</p>
-      <OpenAgent intent={intent} label={t("in.continue")} quiet />
-    </div>
-  );
 }
 
 /* a way out while nothing was created */

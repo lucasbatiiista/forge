@@ -21,6 +21,7 @@ import {
   type Origin,
   PROFILES,
   type Profile,
+  type Proposal,
   STAGES,
   STATES,
   type StageId,
@@ -36,6 +37,7 @@ export * from "./types.ts";
 const DIR_RE = /^(\d{4,6})-([a-z0-9][a-z0-9-]{0,63})$/;
 const TITLE_MAX = 160;
 const IDEA_MAX = 20_000;
+const REASON_MAX = 600;
 
 /* ---------- files ---------- */
 
@@ -94,8 +96,16 @@ function parseIntent(text: string): IntentFile {
     if (!isObject(s) || !STATES.includes(s.state as State)) throw new Error(`stage "${id}" has no valid state`);
     stages[id] = s as StageRecord;
   }
+  const p = raw.proposal;
+  const proposal =
+    has(p, "title", "reason", "at", "via", "machine") &&
+    PROFILES.includes((p as Proposal).profile) &&
+    TYPES.includes((p as Proposal).type)
+      ? (p as Proposal)
+      : undefined;
   return {
     ...(raw as unknown as IntentFile),
+    proposal,
     status: raw.status === "canceled" ? "canceled" : "active",
     profile: (raw.profile as Profile | undefined) ?? null,
     type: TYPES.includes(raw.type as WorkType) ? (raw.type as WorkType) : null,
@@ -149,6 +159,7 @@ function view(project: string, folder: string, it: IntentFile): IntentView {
     stages,
     stage: current,
     needsYou: it.status === "active" && (current.state === "waiting" || current.state === "blocked"),
+    proposal: it.proposal ?? null,
     decisions: it.decisions,
     created: it.created,
     last: it.last,
@@ -181,6 +192,7 @@ function invalidView(project: string, folder: string, reason: string): IntentVie
     stages,
     stage: stages[0]!,
     needsYou: false,
+    proposal: null,
     decisions: [],
     created: { at: "", who: "", via: "", machine: "" },
     last: { at: "", via: "", machine: "" },
@@ -377,8 +389,15 @@ export function createIntent(
   });
 }
 
-/* every other write: re-reads under the lock, changes, records who touched it last */
-function change(home: string, project: string, ref: unknown, by: Actor, fn: (it: IntentFile, folder: string) => void) {
+/* every other write: re-reads under the lock, changes, records who touched it last. `fn` answers false when there is
+   nothing to write. */
+function change(
+  home: string,
+  project: string,
+  ref: unknown,
+  by: Actor,
+  fn: (it: IntentFile, folder: string) => undefined | false,
+) {
   const folder = folderOf(home, project, ref);
   return withLock(home, `${project}.intents`, () => {
     let it: IntentFile;
@@ -387,9 +406,10 @@ function change(home: string, project: string, ref: unknown, by: Actor, fn: (it:
     } catch (e) {
       throw new ProjectError("invalid", `${folder}: ${(e as Error).message}`);
     }
-    fn(it, folder);
-    it.last = stamp(home, by);
-    writeIntent(home, project, folder, it);
+    if (fn(it, folder) !== false) {
+      it.last = stamp(home, by);
+      writeIntent(home, project, folder, it);
+    }
     return { view: view(project, folder, it), folder };
   });
 }
@@ -399,6 +419,7 @@ export function cancelIntent(home: string, project: string, ref: unknown, by: Ac
   const r = change(home, project, ref, by, (it) => {
     if (it.status === "canceled") throw new ProjectError("invalid", "this intent is already canceled");
     it.status = "canceled";
+    return undefined;
   });
   logActivity(home, project, { kind: "intent.canceled", ref: { intent: r.folder, title: r.view.title, via: by.via } });
   return r.view;
@@ -413,7 +434,90 @@ export function reopenIntent(home: string, project: string, ref: unknown, by: Ac
         throw new ProjectError("exists", `its task already has another intent in progress: ${other.ref}`);
     }
     it.status = "active";
+    return undefined;
   });
   logActivity(home, project, { kind: "intent.reopened", ref: { intent: r.folder, title: r.view.title, via: by.via } });
+  return r.view;
+}
+
+/* ---------- triage ---------- */
+
+const active = (it: IntentFile) => {
+  if (it.status === "canceled")
+    throw new ProjectError("invalid", "this intent is canceled; the user can reopen it first");
+};
+const inTriage = (it: IntentFile) => {
+  active(it);
+  if (it.stages.triage?.state === "done")
+    throw new ProjectError("invalid", `the triage is already decided: ${it.profile} · ${it.type}`);
+};
+
+/* An agent is at work on the current stage: a stage not started becomes `running`, one running shows it is alive.
+   What waits for the dev is left exactly as it is (C21). */
+export function startStage(home: string, project: string, ref: unknown, by: Actor): IntentView {
+  return change(home, project, ref, by, (it, folder) => {
+    const now = view(project, folder, it).stage;
+    if (it.status === "canceled" || !now.available) return false;
+    if (now.state === "pending") {
+      it.stages[now.id] = { state: "running", at: isoNow() };
+      return undefined;
+    }
+    return now.state === "running" || now.state === "changes" ? undefined : false;
+  }).view;
+}
+
+export type ProposalInput = { profile?: unknown; type?: unknown; title?: unknown; reason?: unknown };
+
+/* C23: the agent suggests, and the intent waits for the dev. A new suggestion replaces the one still open. */
+export function proposeProfile(
+  home: string,
+  project: string,
+  ref: unknown,
+  input: ProposalInput,
+  by: Actor,
+): IntentView {
+  const profile = pick(input.profile, PROFILES, "profile");
+  const type = pick(input.type, TYPES, "type");
+  const reason = oneLine(input.reason, "the reason", REASON_MAX);
+  const title = input.title === undefined ? null : oneLine(input.title, "the title", TITLE_MAX);
+  const r = change(home, project, ref, by, (it) => {
+    inTriage(it);
+    it.proposal = { profile, type, title: title ?? it.title, reason, ...stamp(home, by) };
+    it.stages.triage = { state: "waiting", at: isoNow(), waiting_for: "profile" };
+    return undefined;
+  });
+  logActivity(home, project, {
+    kind: "intent.proposed",
+    ref: { intent: r.folder, title: r.view.title, via: by.via },
+    to: `${profile} · ${type}`,
+  });
+  return r.view;
+}
+
+export type DecisionInput = { what?: unknown; verdict?: unknown; profile?: unknown; type?: unknown; title?: unknown };
+
+/* The dev's decision on what the intent waits for. For the triage it carries the profile and the type they saw, never
+   "whatever is proposed now": a suggestion that changed meanwhile cannot be approved by accident. */
+export function decide(home: string, project: string, ref: unknown, input: DecisionInput, by: Actor): IntentView {
+  pick(input.what, ["triage"] as const, "what");
+  if (input.verdict !== undefined) pick(input.verdict, ["approved"] as const, "the verdict on the triage");
+  const profile = pick(input.profile, PROFILES, "profile");
+  const type = pick(input.type, TYPES, "type");
+  const title = input.title === undefined ? null : oneLine(input.title, "the title", TITLE_MAX);
+  const r = change(home, project, ref, by, (it) => {
+    inTriage(it);
+    const at = stamp(home, by);
+    it.profile = profile;
+    it.type = type;
+    if (title) it.title = title; // the folder keeps its name, which every link uses
+    it.stages.triage = { state: "done", at: at.at };
+    it.decisions.push({ what: "triage", verdict: "approved", who: readUserName(home) ?? "", ...at });
+    return undefined;
+  });
+  logActivity(home, project, {
+    kind: "intent.profile",
+    ref: { intent: r.folder, title: r.view.title, via: by.via },
+    to: `${profile} · ${type}`,
+  });
   return r.view;
 }

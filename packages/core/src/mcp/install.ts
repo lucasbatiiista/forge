@@ -126,11 +126,13 @@ const AGENTS: Agent[] = [
   },
 ];
 
-/* how agents start the server: this binary, or bun + cli.ts when running from source */
-export function serverCommand(): string[] {
-  if (process.env.FORGE_COMPILED === "1") return [process.execPath, "mcp"];
-  return [process.execPath, resolve(import.meta.dir, "..", "cli.ts"), "mcp"];
+/* this Forge, as a command: the binary, or bun + cli.ts when running from source */
+export function forgeCommand(): string[] {
+  if (process.env.FORGE_COMPILED === "1") return [process.execPath];
+  return [process.execPath, resolve(import.meta.dir, "..", "cli.ts")];
 }
+/* how agents start the server */
+export const serverCommand = (): string[] => [...forgeCommand(), "mcp"];
 
 function serverEnv(): Record<string, string> {
   return process.env.FORGE_HOME ? { FORGE_HOME: resolve(process.env.FORGE_HOME) } : {};

@@ -247,4 +247,29 @@ describe("intents", () => {
     ]);
     expect((await call("get_intent", { intent: "9" })).text).toStartWith("not-found");
   });
+
+  test("the triage through an agent, start to finish", async () => {
+    const idea = (await call("create_intent", { project: "finannze", idea: "See the month. Today it is by hand." }))
+      .data;
+    const at = { intent: idea.intent.name, project: "finannze" };
+    const step = (await call("next_step", at)).data;
+    expect(step).toMatchObject({ action: "work", deliver: { tool: "propose_profile" }, intent: { state: "running" } });
+    const refused = await call("propose_profile", { ...at, profile: "epic", type: "feat", title: "t", reason: "r" });
+    expect(refused.text).toContain("bugfix, express");
+    const proposal = { profile: "feature", type: "feat", title: "See the month", reason: "New behavior." };
+    expect((await call("propose_profile", { ...at, ...proposal })).data).toMatchObject({
+      waiting_for: "profile",
+      needs_the_user: true,
+      proposal,
+    });
+    expect((await call("next_step", at)).data.action).toBe("ask_the_user");
+    const { profile, type, title } = proposal;
+    expect((await call("record_decision", { ...at, what: "triage", profile, type, title })).data).toMatchObject({
+      profile: "feature",
+      title: "See the month",
+      stage: "interview",
+      last_activity: { via: "some-agent" },
+    });
+    expect((await call("next_step", at)).data.action).toBe("stop");
+  });
 });

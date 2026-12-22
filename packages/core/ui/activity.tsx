@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Ban,
   CalendarClock,
+  Check,
   CheckCircle2,
   FilePlus,
   FileText,
@@ -12,6 +13,7 @@ import {
   FolderPlus,
   Hourglass,
   ImageIcon,
+  Lightbulb,
   type LucideIcon,
   MessageSquare,
   Pencil,
@@ -423,11 +425,22 @@ export function describe(
     case "intent.created":
     case "intent.canceled":
     case "intent.reopened":
+    case "intent.proposed":
+    case "intent.profile":
       return {
-        icon: ev.kind === "intent.created" ? icon(Zap) : ev.kind === "intent.canceled" ? icon(Ban) : icon(RotateCcw),
+        icon: icon(
+          { "intent.created": Zap, "intent.canceled": Ban, "intent.proposed": Lightbulb, "intent.profile": Check }[
+            ev.kind as string
+          ] ?? RotateCcw,
+        ),
         text: (
           <>
             {t(`act.${ev.kind.replace(".", "_")}`)}{" "}
+            {ev.to && (
+              <>
+                <b className="font-medium">{profileLabel(ev.to)}</b> ·{" "}
+              </>
+            )}
             <Q>
               <b className="font-medium">{r.title}</b>
             </Q>
@@ -441,6 +454,12 @@ export function describe(
       return { icon: icon(Pencil), text: ev.kind };
   }
 }
+
+/* "feature · feat" as logged → the profile's name as the screens show it */
+const profileLabel = (to: string) => {
+  const [profile, type] = to.split(" · ");
+  return `${t(`in.profile.${profile}`)}${type ? ` (${type})` : ""}`;
+};
 
 /* the cut between the log and the dates of the files: derived events count only before the log started */
 /* file dates may carry whole seconds only: compare against the second the log started */

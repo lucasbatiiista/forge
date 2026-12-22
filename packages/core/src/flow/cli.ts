@@ -5,18 +5,23 @@ import { EXIT, fail, ok, t } from "@forge/shared";
 import { projectArea } from "../projects/areas.ts";
 import { forgeHome, readProjects } from "../projects/home.ts";
 import { ProjectError } from "../projects/projects.ts";
+import { agentRun } from "./agents.ts";
 import {
   type Actor,
   cancelIntent,
   createIntent,
+  decide,
   findIntent,
   getIntent,
   type IntentView,
   intentHistory,
+  isStalled,
   listIntents,
   listIntentsAcross,
+  proposeProfile,
   reopenIntent,
 } from "./intents.ts";
+import { nextStep } from "./next.ts";
 
 const CLI: Actor = { via: "cli" };
 
@@ -67,7 +72,7 @@ const stageLine = (i: IntentView) =>
     ? t("intent.invalid", { reason: i.invalid })
     : i.status === "canceled"
       ? t("intent.canceled")
-      : `${t(`stage.${i.stage.id}`)} · ${t(`state.${i.stage.state}`)}${i.stage.available ? "" : ` (${t("intent.notAvailable")})`}`;
+      : `${t(`stage.${i.stage.id}`)} · ${t(`state.${i.stage.state}`)}${i.stage.available ? "" : ` (${t("intent.notAvailable")})`}${isStalled(i, Date.now()) ? ` · ${t("intent.stalled")}` : ""}`;
 
 const line = (i: IntentView) => `  ${i.needsYou ? "▲" : " "} ${i.id}  ${i.title}  —  ${stageLine(i)}`;
 
@@ -94,9 +99,23 @@ export function status(args: string[]) {
   });
 }
 
+/* `forge intent create` and `forge start`: the same options */
+function create(home: string, json: boolean, flags: Record<string, string>) {
+  if (!flags.project) stop(json, EXIT.usage, "MISSING_PROJECT", t("err.needsProject"));
+  let idea: string | undefined;
+  if (flags["idea-file"])
+    try {
+      idea = readFileSync(flags["idea-file"] === "-" ? 0 : flags["idea-file"], "utf8");
+    } catch {
+      stop(json, EXIT.usage, "FILE_UNREADABLE", t("err.file", { file: flags["idea-file"] }));
+    }
+  const { title, task, profile, type } = flags;
+  return createIntent(home, flags.project, { title, task, idea, profile, type }, CLI);
+}
+
 export function intent(args: string[]) {
   const [sub, ...more] = args;
-  const { json, flags, rest } = parse(more, ["project", "title", "task", "idea-file", "profile", "type"]);
+  const { json, flags, rest } = parse(more, ["project", "title", "task", "idea-file", "profile", "type", "reason"]);
   const home = forgeHome();
   const target = () => {
     const ref = rest[0];
@@ -107,20 +126,7 @@ export function intent(args: string[]) {
   switch (sub) {
     case "create":
       return run(json, () => {
-        if (!flags.project) stop(json, EXIT.usage, "MISSING_PROJECT", t("err.needsProject"));
-        let idea: string | undefined;
-        if (flags["idea-file"])
-          try {
-            idea = readFileSync(flags["idea-file"] === "-" ? 0 : flags["idea-file"], "utf8");
-          } catch {
-            stop(json, EXIT.usage, "FILE_UNREADABLE", t("err.file", { file: flags["idea-file"] }));
-          }
-        const r = createIntent(
-          home,
-          flags.project,
-          { title: flags.title, task: flags.task, idea, profile: flags.profile, type: flags.type },
-          CLI,
-        );
+        const r = create(home, json, flags);
         if (json) return print(JSON.stringify(ok(r)));
         print(t(r.existing ? "intent.existing" : "intent.created", { id: r.intent.id, title: r.intent.title }));
       });
@@ -148,7 +154,81 @@ export function intent(args: string[]) {
         const { project, ref } = target();
         show(reopenIntent(home, project, ref, CLI));
       });
+    case "next":
+      return run(json, () => {
+        const { project, ref } = target();
+        const step = nextStep(home, project, ref, CLI);
+        if (json) return print(JSON.stringify(ok(step)));
+        print(line(step.intent));
+        print(`\n${step.instructions}`);
+        if (step.read) print(`\n${JSON.stringify(step.read, null, 2)}`);
+        if (step.deliver) print(`\n${step.deliver.cli}`);
+      });
+    case "propose":
+      return run(json, () => {
+        const { project, ref } = target();
+        show(proposeProfile(home, project, ref, flags, CLI));
+      });
     default:
       stop(json, EXIT.usage, "UNKNOWN_COMMAND", t("err.unknownCommand", { cmd: `intent ${sub ?? ""}`.trim() }));
   }
+}
+
+/* `forge approve <intent> triage --profile p --type t [--title "…"]`: the dev's decision, in full (never "as proposed") */
+export function approve(args: string[]) {
+  const { json, flags, rest } = parse(args, ["project", "profile", "type", "title"]);
+  const [ref, what] = rest;
+  if (!ref || what !== "triage" || rest.length > 2) stop(json, EXIT.usage, "MISSING_INTENT", t("err.approveUsage"));
+  const home = forgeHome();
+  run(json, () => {
+    const at = flags.project ? { project: flags.project, ref } : findIntent(home, ref);
+    const { profile, type, title } = flags;
+    const i = decide(home, at.project, at.ref, { what, verdict: "approved", profile, type, title }, CLI);
+    print(json ? JSON.stringify(ok({ intent: i })) : line(i));
+  });
+}
+
+/* runs the agent in this terminal, in the project's folder, and leaves with its exit code */
+async function runAgent(home: string, project: string, ref: string, agent?: string): Promise<never> {
+  let r: ReturnType<typeof agentRun>;
+  try {
+    r = agentRun(home, project, ref, agent);
+  } catch (e) {
+    if (!(e instanceof ProjectError)) throw e;
+    stop(false, e.code === "not-found" ? EXIT.usage : EXIT.gate, e.code, e.message);
+  }
+  if (r.agent.registered === null) process.stderr.write(`forge: ${t("agent.unknown", { name: r.agent.name })}\n`);
+  /* Ctrl+C belongs to the agent */
+  process.on("SIGINT", () => {});
+  const p = Bun.spawn(r.cmd, { cwd: r.cwd, stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+  process.exit(await p.exited);
+}
+
+/* `forge continue <intent> [--project p] [--agent a]` */
+export async function resume(args: string[]) {
+  const { json, flags, rest } = parse(args, ["project", "agent"]);
+  const ref = rest[0];
+  if (!ref || rest.length > 1) stop(json, EXIT.usage, "MISSING_INTENT", t("err.continueUsage"));
+  const home = forgeHome();
+  let at = { project: flags.project ?? "", ref };
+  if (!flags.project)
+    run(json, () => {
+      at = findIntent(home, ref);
+    });
+  await runAgent(home, at.project, at.ref, flags.agent);
+}
+
+/* `forge start --project p (--task id | --idea-file f)`: creates the intent (or finds the task's) and opens the agent */
+export async function start(args: string[]) {
+  const { json, flags, rest } = parse(args, ["project", "task", "idea-file", "title", "agent"]);
+  if (rest.length) stop(json, EXIT.usage, "UNKNOWN_ARGUMENT", t("err.unknownCommand", { cmd: `start ${rest[0]}` }));
+  const home = forgeHome();
+  let made: IntentView | null = null;
+  run(json, () => {
+    const r = create(home, json, flags);
+    print(t(r.existing ? "intent.existing" : "intent.created", { id: r.intent.id, title: r.intent.title }));
+    made = r.intent;
+  });
+  const i = made as IntentView | null;
+  if (i) await runAgent(home, i.project, i.ref, flags.agent);
 }

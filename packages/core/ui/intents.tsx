@@ -6,8 +6,11 @@ import {
   AlertTriangle,
   ArrowRight,
   Ban,
+  Bot,
   Check,
+  ChevronDown,
   CircleDashed,
+  Copy,
   FolderCog,
   History,
   Hourglass,
@@ -30,7 +33,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import type { IntentView, StageView, State } from "../src/flow/types.ts";
+import {
+  type IntentView,
+  isStalled,
+  PROFILES,
+  type Profile,
+  type StageView,
+  type State,
+  TYPES,
+  type WorkType,
+} from "../src/flow/types.ts";
 import { type ActivityEvent, describe } from "./activity";
 import { navTo, RootCrumbs, Sep } from "./crumbs";
 import { type Project, ProjectImage, useProjects } from "./projects";
@@ -72,7 +84,12 @@ export function ago(iso: string, locale: string): string {
 /* "ui", "cli" or an agent's own name, as the user knows it */
 export function viaName(via: string): string {
   if (via === "ui" || via === "cli") return t(`in.via.${via}`);
-  const known: Record<string, string> = { "claude-code": "Claude Code", opencode: "OpenCode", codex: "Codex" };
+  const known: Record<string, string> = {
+    "claude-code": "Claude Code",
+    opencode: "OpenCode",
+    codex: "Codex",
+    "antigravity-client": "Antigravity",
+  };
   return known[via] ?? via;
 }
 
@@ -345,7 +362,10 @@ export function IntentPage({
               {t("in.invalidWhy", { reason: intent.invalid })}
             </div>
           ) : (
-            <OriginCard intent={intent} />
+            <>
+              <NextAction key={intent.ref} intent={intent} locale={locale} onChanged={load} />
+              <OriginCard intent={intent} />
+            </>
           )}
           <Block title={t("in.history")} icon={<History />}>
             <HistoryList events={data.history} locale={locale} />
@@ -548,7 +568,311 @@ function CancelOrReopen({ intent, onChanged }: { intent: IntentView; onChanged: 
   );
 }
 
+/* ---------- the agent ---------- */
+
+type Agent = { id: string; name: string; registered: boolean | null };
+type Opened = { opened: boolean; command: string; agent: string };
+
+function useAgents(project: string | null) {
+  /* installing an agent or its server changes nothing in the Forge home: look again when the user comes back */
+  const [focus, setFocus] = useState(0);
+  useEffect(() => {
+    const again = () => setFocus((n) => n + 1);
+    window.addEventListener("focus", again);
+    return () => window.removeEventListener("focus", again);
+  }, []);
+  const { data } = useLive<{ agents: Agent[]; last: string | null }>(
+    project ? `/api/projects/${project}/agents` : null,
+    focus,
+  );
+  const [picked, setPicked] = useState<string | null>(null);
+  const agents = data?.agents ?? [];
+  /* the last one used here, or the only one; with several and no history the user says which */
+  const id = picked ?? data?.last ?? (agents.length === 1 ? agents[0]!.id : "");
+  return { agents, agent: agents.find((a) => a.id === id) ?? null, pick: setPicked, loaded: data !== undefined };
+}
+
+const openOn = (i: IntentView, agent: string): Promise<Opened> =>
+  api(`/api/projects/${i.project}/intents/${i.ref}/open`, "POST", { agent });
+
+/* what the last "open" answered, kept for the intent's page the user lands on after creating one */
+let lastOpened: { of: string; answer: Opened; at: number } | null = null;
+
+function CommandLine({ command }: { command: string }) {
+  return (
+    <div className="bg-muted/50 flex items-center gap-2 rounded-lg border py-1 pr-1 pl-3">
+      <code className="min-w-0 flex-1 overflow-x-auto py-1 font-mono text-xs whitespace-nowrap">{command}</code>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        aria-label={t("in.copy")}
+        title={t("in.copy")}
+        onClick={() =>
+          navigator.clipboard.writeText(command).then(
+            () => toast.success(t("in.copied")),
+            () => toast.error(t("in.copyFail")),
+          )
+        }
+      >
+        <Copy />
+      </Button>
+    </div>
+  );
+}
+
+function NoServer({ agent }: { agent: Agent }) {
+  return (
+    <div className="space-y-2">
+      <p className="text-warning text-xs">
+        {t(agent.registered === false ? "in.noServer" : "in.serverUnknown", { agent: agent.name })}
+      </p>
+      <CommandLine command="forge mcp install" />
+    </div>
+  );
+}
+
+/* opens the agent on the intent, with the other installed ones a click away. The command to copy stays in view until
+   the agent answers: a terminal that opened does not mean the agent started. */
+function OpenAgent({ intent, label, quiet }: { intent: IntentView; label: string; quiet?: boolean }) {
+  const { agents, agent, pick, loaded } = useAgents(intent.project);
+  const folder = useFolder(intent.project);
+  const [busy, setBusy] = useState(false);
+  const [opened, setOpened] = useState<{ answer: Opened; at: number } | null>(() =>
+    lastOpened?.of === `${intent.project}/${intent.ref}` ? lastOpened : null,
+  );
+  if (!loaded || folder === null) return <div className="h-9" />;
+  if (!folder) return <NoFolder project={intent.project} />;
+  if (!agents.length) return <p className="text-muted-foreground text-sm">{t("in.noAgents")}</p>;
+  const open = async () => {
+    if (!agent) return;
+    setBusy(true);
+    try {
+      setOpened({ at: Date.now(), answer: await openOn(intent, agent.id) });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const answered =
+    opened && Date.parse(intent.last.at) >= Math.floor(opened.at / 1000) * 1000 && intent.last.via !== "ui";
+  return (
+    <div className="space-y-3">
+      <div className="flex">
+        <Button
+          onClick={open}
+          variant={quiet ? "outline" : "default"}
+          disabled={busy || !agent || agent.registered === false}
+          className="rounded-r-none"
+        >
+          {busy ? <Loader2 className="animate-spin" /> : <Bot />}
+          {agent ? `${label} · ${agent.name}` : label}
+        </Button>
+        <Select
+          value={agent?.id ?? ""}
+          onChange={pick}
+          ariaLabel={t("in.pickAgent")}
+          options={agents.map((a) => ({ value: a.id, label: a.name }))}
+          trigger={<ChevronDown className="size-4" />}
+          triggerClassName={cn(
+            "grid h-9 w-9 place-items-center rounded-r-md",
+            quiet
+              ? "bg-background hover:bg-muted border border-l-0"
+              : "bg-primary text-primary-foreground hover:bg-primary/90 border-primary-foreground/20 border-l",
+          )}
+        />
+      </div>
+      {!agent && <p className="text-muted-foreground text-xs">{t("in.pickAgentHint")}</p>}
+      {agent && agent.registered !== true && <NoServer agent={agent} />}
+      {opened && !answered && (
+        <div className="space-y-2">
+          <p className={cn("text-xs", opened.answer.opened ? "text-muted-foreground" : "text-warning")}>
+            {t(opened.answer.opened ? "in.opened" : "in.notOpened")}
+          </p>
+          <CommandLine command={opened.answer.command} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* a clock for what depends on time alone: no file changes when an agent goes quiet */
+function useNow(every = 30_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), every);
+    return () => clearInterval(id);
+  }, [every]);
+  return now;
+}
+
+/* the first thing on the page: what the intent waits for, with its action */
+function NextAction({
+  intent,
+  locale,
+  onChanged,
+}: {
+  intent: IntentView;
+  locale: string;
+  onChanged: () => Promise<void>;
+}) {
+  const now = useNow();
+  const { stage } = intent;
+  if (intent.status === "canceled") return null;
+  if (!stage.available)
+    return (
+      <Card>
+        <p className="text-sm font-medium">{t("in.upToHere")}</p>
+        <p className="text-muted-foreground text-sm">
+          {t(
+            intent.profile && intent.profile !== "feature" && stage.id === "interview"
+              ? "in.profileLater"
+              : "in.stageLater",
+            { profile: profileText(intent), stage: t(`in.stage.${stage.id}`) },
+          )}
+        </p>
+      </Card>
+    );
+  if (stage.state === "waiting" && stage.waitingFor === "profile" && intent.proposal)
+    return <Triage key={intent.proposal.at} intent={intent} onChanged={onChanged} />;
+  if (stage.state === "running" && !isStalled(intent, now))
+    return (
+      <Card>
+        <p className="flex items-center gap-2 text-sm font-medium">
+          <Loader2 className="text-info size-4 animate-spin" />
+          {t("in.working", { agent: viaName(intent.last.via) })}
+        </p>
+        <p className="text-muted-foreground text-sm">{t("in.workingHint", { when: ago(intent.last.at, locale) })}</p>
+        <OpenAgent intent={intent} label={t("in.continue")} />
+      </Card>
+    );
+  const stalled = stage.state === "running";
+  return (
+    <Card tone={stalled ? "warning" : undefined}>
+      <p className="text-sm font-medium">{t(stalled ? "in.stalled" : "in.ready")}</p>
+      <p className="text-muted-foreground text-sm">
+        {stalled ? t("in.stalledHint", { when: ago(intent.last.at, locale) }) : t(`in.about.${stage.id}`)}
+      </p>
+      <OpenAgent intent={intent} label={t(stalled ? "in.continue" : "in.openAgent")} />
+    </Card>
+  );
+}
+
+function Card({ tone, children }: { tone?: "warning"; children: ReactNode }) {
+  return (
+    <section
+      className={cn(
+        "space-y-3 rounded-2xl border p-5 shadow-xs",
+        tone === "warning" ? "border-warning/40 bg-warning/10" : "bg-card",
+      )}
+    >
+      {children}
+    </section>
+  );
+}
+
+/* the agent's suggestion, to confirm as it is or changed (C23). What is sent is what is on screen. */
+function Triage({ intent, onChanged }: { intent: IntentView; onChanged: () => Promise<void> }) {
+  const p = intent.proposal!;
+  const [title, setTitle] = useState(p.title);
+  const [profile, setProfile] = useState<Profile>(p.profile);
+  const [type, setType] = useState<WorkType>(p.type);
+  const [busy, setBusy] = useState(false);
+  const confirm = async () => {
+    setBusy(true);
+    try {
+      await api(`/api/projects/${intent.project}/intents/${intent.ref}/decisions`, "POST", {
+        what: "triage",
+        verdict: "approved",
+        profile,
+        type,
+        title: title.trim(),
+      });
+      await onChanged();
+      toast.success(t("in.confirmedToast", { profile: t(`in.profile.${profile}`), type }));
+    } catch (e) {
+      toast.error((e as Error).message);
+      setBusy(false);
+    }
+  };
+  const label = "mb-1.5 block text-sm font-medium";
+  return (
+    <Card tone="warning">
+      <div>
+        <h2 className="text-sm font-semibold">{t("in.confirmProfile")}</h2>
+        <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
+          {t("in.suggested", { agent: viaName(p.via) })} {p.reason}
+        </p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">
+        <div>
+          <span className={label}>{t("in.profileLabel")}</span>
+          <Select
+            value={profile}
+            onChange={(v) => setProfile(v as Profile)}
+            ariaLabel={t("in.profileLabel")}
+            menuWidth={420}
+            options={PROFILES.map((x) => ({
+              value: x,
+              label: t(`in.profile.${x}`),
+              hint: x === p.profile ? t("in.isSuggested") : undefined,
+            }))}
+          />
+        </div>
+        <div>
+          <span className={label}>{t("in.typeLabel")}</span>
+          <Select
+            value={type}
+            onChange={(v) => setType(v as WorkType)}
+            ariaLabel={t("in.typeLabel")}
+            options={TYPES.map((x) => ({ value: x, hint: x === p.type ? t("in.isSuggested") : undefined }))}
+          />
+        </div>
+      </div>
+      <p className="text-muted-foreground text-xs">
+        {t(`in.profileHelp.${profile}`)}
+        {profile !== "feature" && ` ${t("in.onlyFeature")}`}
+      </p>
+      <label className="block">
+        <span className={label}>{t("in.titleLabel")}</span>
+        <input
+          value={title}
+          maxLength={160}
+          onChange={(e) => setTitle(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && title.trim() && !busy) void confirm();
+          }}
+          className="bg-background focus-visible:ring-ring/40 focus-visible:border-ring h-10 w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-3"
+        />
+      </label>
+      <Button onClick={confirm} disabled={busy || !title.trim()}>
+        <Check />
+        {t("in.confirm")}
+      </Button>
+      <div className="border-warning/30 space-y-3 border-t pt-4">
+        <p className="text-muted-foreground text-xs">{t("in.orChat")}</p>
+        <OpenAgent intent={intent} label={t("in.continue")} quiet />
+      </div>
+    </Card>
+  );
+}
+
 /* ---------- starting one ---------- */
+
+/* what follows creating: the page of the intent and, when an agent was chosen, its terminal. If it does not open, the
+   intent stays and its page shows the command. */
+async function createAndOpen(project: string, body: Record<string, unknown>, agent: string | null) {
+  const r = (await api(`/api/projects/${project}/intents`, "POST", body)) as { intent: IntentView; existing: boolean };
+  if (agent && r.intent.stage.available)
+    try {
+      const at = Date.now();
+      lastOpened = { of: `${r.intent.project}/${r.intent.ref}`, at, answer: await openOn(r.intent, agent) };
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  return r;
+}
+const ONLY_CREATE = "none";
 
 /* opens the new or existing intent, saying which it was */
 function arrive(r: { intent: IntentView; existing: boolean }) {
@@ -705,13 +1029,22 @@ function NewIntentModal({ projectId, projects, locale, onClose }: NewIntentProps
   const [busy, setBusy] = useState(false);
   const folder = useFolder(project || null);
   const board = useLive<Board>(project ? `/api/projects/${project}/tasks` : null, project).data;
-  const ready = !!project && folder === true && (from === "task" ? !!task : !!idea.trim());
+  const { agents, agent, pick, loaded } = useAgents(project || null);
+  const [only, setOnly] = useState(false);
+  const askAgent = loaded && agents.length > 0;
+  const ready =
+    !!project &&
+    loaded &&
+    folder === true &&
+    (from === "task" ? !!task : !!idea.trim()) &&
+    (!askAgent || only || !!agent);
 
   const create = async () => {
     if (!ready || busy) return;
     setBusy(true);
     try {
-      const r = await api(`/api/projects/${project}/intents`, "POST", from === "task" ? { task } : { idea });
+      const usable = !only && agent && agent.registered !== false ? agent.id : null;
+      const r = await createAndOpen(project, from === "task" ? { task } : { idea }, usable);
       onClose();
       arrive(r);
     } catch (e) {
@@ -833,6 +1166,29 @@ function NewIntentModal({ projectId, projects, locale, onClose }: NewIntentProps
                   <RichEditor autoFocus value={idea} onChange={setIdea} placeholder={t("in.ideaPh")} />
                 </div>
               )}
+              {askAgent && (
+                <div>
+                  <span className={label}>{t("in.agent")}</span>
+                  <Select
+                    value={only ? ONLY_CREATE : (agent?.id ?? "")}
+                    onChange={(v) => {
+                      setOnly(v === ONLY_CREATE);
+                      if (v !== ONLY_CREATE) pick(v);
+                    }}
+                    ariaLabel={t("in.agent")}
+                    placeholder={t("in.pickAgent")}
+                    options={[
+                      ...agents.map((a) => ({ value: a.id, label: a.name })),
+                      { value: ONLY_CREATE, label: t("in.dontOpen") },
+                    ]}
+                  />
+                  {!only && agent && agent.registered !== true && (
+                    <div className="mt-2">
+                      <NoServer agent={agent} />
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
         </div>
@@ -843,7 +1199,7 @@ function NewIntentModal({ projectId, projects, locale, onClose }: NewIntentProps
           </Button>
           <Button onClick={create} disabled={busy || !ready}>
             <Zap />
-            {t("in.start")}
+            {t(askAgent && !only && agent?.registered !== false ? "in.startAndOpen" : "in.start")}
           </Button>
         </footer>
       </motion.div>
@@ -861,7 +1217,8 @@ export function TaskIntent({ projectId, taskId, tick }: { projectId: string; tas
   const [busy, setBusy] = useState(false);
   const mine = data?.filter((i) => i.origin.kind === "task" && i.origin.task === taskId) ?? [];
   const intent = mine.find((i) => i.status === "active");
-  const start = async () => {
+  const { agents, agent, loaded } = useAgents(loose ? null : projectId);
+  const start = async (id: string | null) => {
     if (folder === false) {
       toast.warning(t("in.noFolder"), {
         action: { label: t("in.setFolder"), onClick: () => navTo(`/projects/${projectId}/settings`) },
@@ -870,7 +1227,7 @@ export function TaskIntent({ projectId, taskId, tick }: { projectId: string; tas
     }
     setBusy(true);
     try {
-      arrive(await api(`/api/projects/${projectId}/intents`, "POST", { task: taskId }));
+      arrive(await createAndOpen(projectId, { task: taskId }, id));
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -881,10 +1238,33 @@ export function TaskIntent({ projectId, taskId, tick }: { projectId: string; tas
   if (!data) return null;
   if (!intent)
     return (
-      <Button size="sm" variant="outline" disabled={busy || folder === null} onClick={start}>
-        <Zap />
-        {t("in.startIntent")}
-      </Button>
+      <Select
+        value=""
+        onChange={(v) => void start(v === ONLY_CREATE ? null : v)}
+        ariaLabel={t("in.startIntent")}
+        menuWidth={300}
+        options={[
+          ...agents
+            .filter((a) => a.registered !== false)
+            .map((a) => ({
+              value: a.id,
+              label: t("in.withAgent", { agent: a.name }),
+              hint: a.id === agent?.id && agents.length > 1 ? t("in.lastUsed") : undefined,
+            })),
+          { value: ONLY_CREATE, label: t("in.dontOpen") },
+        ]}
+        trigger={
+          <span className="inline-flex items-center gap-1.5 [&>svg]:size-3.5">
+            {busy ? <Loader2 className="animate-spin" /> : <Zap />}
+            {t("in.startIntent")}
+            <ChevronDown />
+          </span>
+        }
+        triggerClassName={cn(
+          "bg-background hover:bg-muted h-8 rounded-md border px-3 text-sm font-medium transition-colors",
+          (busy || folder === null || !loaded) && "pointer-events-none opacity-50",
+        )}
+      />
     );
   const path = intentPath(projectId, intent.ref);
   return (

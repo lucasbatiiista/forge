@@ -6,15 +6,19 @@ import { join } from "node:path";
 import {
   cancelIntent,
   createIntent,
+  decide,
   findIntent,
   getIntent,
   intentHistory,
   intentOfTask,
+  isStalled,
   listIntents,
+  proposeProfile,
   reopenIntent,
   titleFrom,
 } from "../src/flow/intents.ts";
 import { withLock } from "../src/flow/lock.ts";
+import { nextStep } from "../src/flow/next.ts";
 import { readActivity } from "../src/projects/activity.ts";
 import { homeSignature } from "../src/projects/home.ts";
 import { ProjectError } from "../src/projects/projects.ts";
@@ -91,7 +95,7 @@ describe("core", () => {
 
   test("a profile confirmed in the conversation closes the triage", () => {
     const { intent } = createIntent(home, "finannze", { title: "x", profile: "feature", type: "feat" }, by);
-    expect(intent.stage).toMatchObject({ id: "interview", state: "pending", available: true });
+    expect(intent.stage).toMatchObject({ id: "interview", state: "pending", available: false });
     expect(intent.decisions[0]).toMatchObject({ what: "triage", verdict: "approved", via: "test" });
     /* the other profiles are recorded and stop there (C24) */
     const bug = createIntent(home, "finannze", { title: "y", profile: "bugfix", type: "fix" }, by).intent;
@@ -141,6 +145,115 @@ describe("core", () => {
       "intent.created",
     ]);
     expect(readActivity(home, "finannze", 1)[0]!.ref).toMatchObject({ intent: "0001-one", title: "one", via: "test" });
+  });
+
+  test("triage: an agent starts it, suggests, and only the user's answer closes it", () => {
+    const i = idea("Export CSV");
+    const agent = { via: "some-agent" };
+    const first = nextStep(home, "finannze", i.ref, agent);
+    expect(first).toMatchObject({ action: "work", deliver: { tool: "propose_profile" }, read: { folder } });
+    expect(first.instructions).toContain("too large for one intent");
+    expect(first.intent).toMatchObject({ stage: { state: "running" }, last: { via: "some-agent" } });
+    expect(nextStep(home, "finannze", i.ref, agent).action).toBe("work"); // asking again is safe
+
+    const suggestion = { profile: "express", type: "feat", title: "Export the month", reason: "Small\nand clear" };
+    const waiting = proposeProfile(home, "finannze", i.ref, suggestion, agent);
+    expect(waiting).toMatchObject({
+      title: "Export CSV",
+      profile: null,
+      needsYou: true,
+      stage: { state: "waiting", waitingFor: "profile" },
+      proposal: { profile: "express", title: "Export the month", reason: "Small and clear", via: "some-agent" },
+    });
+    /* waiting: exactly that, and nothing changes (C21) */
+    const again = nextStep(home, "finannze", i.ref, { via: "other-agent" });
+    expect(again).toMatchObject({ action: "ask_the_user", read: { proposal: { profile: "express" } } });
+    expect(again.intent.stage.state).toBe("waiting");
+    expect(again.intent.last.via).toBe("some-agent");
+
+    /* the decision says what the user saw, whatever is proposed meanwhile */
+    expect(code(() => decide(home, "finannze", i.ref, { what: "triage" }, by))).toBe("invalid");
+    expect(code(() => decide(home, "finannze", i.ref, { what: "prd", profile: "feature", type: "feat" }, by))).toBe(
+      "invalid",
+    );
+    const done = decide(
+      home,
+      "finannze",
+      i.ref,
+      { what: "triage", profile: "feature", type: "feat", title: "Export the month" },
+      { via: "ui" },
+    );
+    expect(done).toMatchObject({
+      ref: "0001-export-csv",
+      title: "Export the month",
+      profile: "feature",
+      type: "feat",
+      needsYou: false,
+      stage: { id: "interview", state: "pending", available: false },
+      decisions: [{ what: "triage", verdict: "approved", via: "ui" }],
+    });
+    expect(code(() => proposeProfile(home, "finannze", i.ref, suggestion, agent))).toBe("invalid");
+    expect(code(() => decide(home, "finannze", i.ref, { what: "triage", profile: "feature", type: "feat" }, by))).toBe(
+      "invalid",
+    );
+    /* the interview does not run in this version: it is said, and not marked as running */
+    const after = nextStep(home, "finannze", i.ref, agent);
+    expect(after).toMatchObject({ action: "stop", intent: { stage: { id: "interview", state: "pending" } } });
+    expect(intentHistory(home, "finannze", i.ref).map((e) => `${e.kind} ${e.to ?? ""}`.trim())).toEqual([
+      "intent.profile feature · feat",
+      "intent.proposed express · feat",
+      "intent.created",
+    ]);
+  });
+
+  test("another profile is recorded and stops there", () => {
+    const i = idea("x");
+    decide(home, "finannze", i.ref, { what: "triage", profile: "bugfix", type: "fix" }, by);
+    const step = nextStep(home, "finannze", i.ref, by);
+    expect(step.action).toBe("stop");
+    expect(step.instructions).toContain("bugfix");
+  });
+
+  test("the next step hands over the whole task, and stops on a canceled or broken intent", () => {
+    const task = createTask(home, "finannze", { title: "Export", body: "The whole month" });
+    const { intent } = createIntent(home, "finannze", { task: task.id }, by);
+    expect(nextStep(home, "finannze", intent.ref, by).read).toMatchObject({
+      origin: { kind: "task", title: "Export", description: "The whole month", comments: [] },
+    });
+    deleteTask(home, "finannze", task.id);
+    expect(JSON.stringify(nextStep(home, "finannze", intent.ref, by).read)).toContain("no longer exists");
+    cancelIntent(home, "finannze", intent.ref, by);
+    const file = readFileSync(fileOf(intent.ref), "utf8");
+    expect(nextStep(home, "finannze", intent.ref, by).action).toBe("stop");
+    expect(readFileSync(fileOf(intent.ref), "utf8")).toBe(file);
+    expect(
+      code(() => proposeProfile(home, "finannze", intent.ref, { profile: "feature", type: "feat", reason: "r" }, by)),
+    ).toBe("invalid");
+    writeFileSync(fileOf(intent.ref), "schema: 1\n");
+    expect(code(() => nextStep(home, "finannze", intent.ref, by))).toBe("invalid");
+  });
+
+  test("an agent quiet for 15 minutes may have stopped; one that waits for the user has not", () => {
+    const i = idea("x");
+    const min = 60_000;
+    expect(isStalled(i, Date.now() + 60 * min)).toBe(false);
+    const running = nextStep(home, "finannze", i.ref, by).intent;
+    const at = Date.parse(running.last.at);
+    expect(isStalled(running, at + 14 * min)).toBe(false);
+    expect(isStalled(running, at + 15 * min)).toBe(true);
+    /* the agent comes back: the sign is new, and the notice goes away */
+    const file = readFileSync(fileOf(i.ref), "utf8");
+    const last = file.lastIndexOf("last:");
+    writeFileSync(
+      fileOf(i.ref),
+      file.slice(0, last) + file.slice(last).replace(/at: .*/, "at: 2026-01-01T00:00:00-03:00"),
+    );
+    expect(isStalled(getIntent(home, "finannze", i.ref), Date.now())).toBe(true);
+    const back = nextStep(home, "finannze", i.ref, { via: "other-agent" }).intent;
+    expect(back.last.via).toBe("other-agent");
+    expect(isStalled(back, Date.now())).toBe(false);
+    const waiting = proposeProfile(home, "finannze", i.ref, { profile: "feature", type: "feat", reason: "r" }, by);
+    expect(isStalled(waiting, at + 60 * min)).toBe(false);
   });
 
   test("the ones waiting for the user come first", () => {

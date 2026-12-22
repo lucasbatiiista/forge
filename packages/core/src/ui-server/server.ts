@@ -6,10 +6,12 @@ import { hostname } from "node:os";
 import { join, resolve } from "node:path";
 import { fail, ok } from "@forge/shared";
 import pkg from "../../package.json" with { type: "json" };
+import { installedAgents, lastAgent, openAgent } from "../flow/agents.ts";
 import {
   type Actor,
   cancelIntent,
   createIntent,
+  decide,
   getIntent,
   intentHistory,
   listIntents,
@@ -118,6 +120,12 @@ import {
 } from "../update/update.ts";
 import { canPick, pickFolder } from "./pick-folder.ts";
 import { staticHandler } from "./static.ts";
+
+/* another site must not open windows here (the dev page comes through a proxy, on another local port) */
+const fromElsewhere = (req: Request) => {
+  const origin = req.headers.get("origin");
+  return !!origin && !["127.0.0.1", "localhost"].includes(URL.parse(origin)?.hostname ?? "");
+};
 
 const PROJECT_STATUS = { "not-found": 404, invalid: 400, stale: 409, exists: 409 } as const;
 const SYNC_STATUS = {
@@ -537,6 +545,37 @@ export function startUi(home: string, port: number) {
             history: intentHistory(home, req.params.id, req.params.intent),
           })),
       },
+      "/api/projects/:id/intents/:intent/decisions": {
+        POST: async (req) => {
+          const body = await req.json().catch(() => null);
+          return projectCall(() =>
+            decide(home, req.params.id, req.params.intent, body && typeof body === "object" ? body : {}, UI),
+          );
+        },
+      },
+      /* the agents installed here, and the last one opened on this project (C17) */
+      "/api/projects/:id/agents": {
+        GET: (req) =>
+          projectCall(() => {
+            readSettings(home, req.params.id);
+            return { agents: installedAgents(), last: lastAgent(home, req.params.id) };
+          }),
+      },
+      /* opens a terminal with the agent on the intent; answers with the command to copy too (C16, C18) */
+      "/api/projects/:id/intents/:intent/open": {
+        POST: async (req) => {
+          if (fromElsewhere(req))
+            return Response.json(fail("forbidden", "Only the Forge page can open an agent."), { status: 403 });
+          const body = (await req.json().catch(() => null)) as { agent?: unknown } | null;
+          try {
+            return Response.json(ok(await openAgent(home, req.params.id, req.params.intent, body?.agent)));
+          } catch (e) {
+            if (e instanceof ProjectError)
+              return Response.json(fail(e.code, e.message), { status: PROJECT_STATUS[e.code] });
+            throw e;
+          }
+        },
+      },
       "/api/projects/:id/intents/:intent/cancel": {
         POST: (req) => projectCall(() => cancelIntent(home, req.params.id, req.params.intent, UI)),
       },
@@ -671,9 +710,7 @@ export function startUi(home: string, port: number) {
       "/api/pick-folder": {
         GET: () => Response.json(ok({ available: canPick() })),
         POST: async (req) => {
-          /* another site must not open windows here (the dev page comes through a proxy, on another local port) */
-          const origin = req.headers.get("origin");
-          if (origin && !["127.0.0.1", "localhost"].includes(URL.parse(origin)?.hostname ?? ""))
+          if (fromElsewhere(req))
             return Response.json(fail("forbidden", "Only the Forge page can open a dialog."), { status: 403 });
           const body = (await req.json().catch(() => null)) as { start?: unknown; title?: unknown } | null;
           const text = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 1000) : "");

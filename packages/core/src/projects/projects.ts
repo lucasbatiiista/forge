@@ -188,6 +188,16 @@ export function renameProject(home: string, oldId: string, newIdInput: unknown):
         writeTomlSection(mf, `projects.${newId}`, `folder = ${JSON.stringify(folder)}`);
         writeTomlSection(mf, `projects.${oldId}`, "");
       }
+      /* the agent last opened on its intents (flow/agents.ts) */
+      const agents = (parsed as { intents?: { agents?: Record<string, unknown> } }).intents?.agents;
+      if (agents && oldId in agents)
+        writeTomlSection(
+          mf,
+          "intents.agents",
+          Object.entries(agents)
+            .map(([k, v]) => `${JSON.stringify(k === oldId ? newId : k)} = ${JSON.stringify(v)}`)
+            .join("\n"),
+        );
     } catch {
       /* leave malformed machine.toml untouched */
     }

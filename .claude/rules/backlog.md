@@ -22,6 +22,7 @@ Known work not done yet. Add items here instead of doing them on the side; remov
 - Not exposed yet: deleting and restoring tasks, comments and notes (needs an Undo story for chats); editing and deleting comments; moving, renaming and transferring notes and folders, creating folders; board statuses (add, rename, reorder, remove); a project's id, image, settings (description, repos, folder, sync level) and area; areas (create, edit, focus, remove); profile, machine name, Home layout and project order; sync (status, run); the AI summary draft with the configured model; the update preferences. Add each with its tests.
 - Codex and Gemini CLI registration follows their documented `mcp add` but has not run on a real install; Windows (agents installed as `.cmd`) has not run.
 - `update_project` lets an agent move an archived project straight to active and does not apply the WIP-limit question; decide whether it follows the UI's rules (restore goes to Paused).
+- Opening an agent: Claude Code and Antigravity ran the whole triage; OpenCode opened with the message and the server connected, but the local model it used did not answer in time. macOS, Windows and Linux desktops only have tests of the command built.
 - Signing what an agent wrote outside intents (comments, activity) with the agent's name from `clientInfo`.
 
 ## Install and update
@@ -33,7 +34,7 @@ Known work not done yet. Add items here instead of doing them on the side; remov
 
 ## Features
 
-- Software factory, the rest of milestone 1: opening the agent and the next step (`next_step`), triage, GitHub and GitLab issues, the interview, the PRD (versions, approval), the PRD in a repo (with it, numbering also looks at the intents already in that repo).
+- Software factory, the rest of milestone 1: GitHub and GitLab issues, the interview, splitting a large idea into parent and child intents with dependencies (D210), the PRD (versions, approval), the PRD in a repo (with it, numbering also looks at the intents already in that repo).
 - Areas: migrate the global `[limits]` into each area and drop `limits` from `/api/profile`.
 - Notes: `[[note]]` links and backlinks; clean up images no note links any more in `notes/.attachments/`.
 - Sync: the cross-machine claim.

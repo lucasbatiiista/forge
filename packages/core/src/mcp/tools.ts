@@ -9,17 +9,21 @@ import {
   type Actor,
   cancelIntent,
   createIntent,
+  decide,
   findIntent,
   getIntent,
   type IntentView,
   intentHistory,
   intentOfTask,
+  isStalled,
   listIntents,
   listIntentsAcross,
   PROFILES,
+  proposeProfile,
   reopenIntent,
   TYPES,
 } from "../flow/intents.ts";
+import { nextStep } from "../flow/next.ts";
 import { readUserName } from "../profile/profile.ts";
 import { readActivity, readActivityAcross } from "../projects/activity.ts";
 import { ALL_AREAS, isLoose, looseId, looseIds, projectArea, readAreas, setProjectArea } from "../projects/areas.ts";
@@ -210,6 +214,7 @@ const intentView = (home: string, i: IntentView) => ({
   stage_available: i.stage.available,
   waiting_for: i.stage.waitingFor,
   needs_the_user: i.needsYou,
+  may_have_stopped: isStalled(i, Date.now()),
   last_activity: i.last,
   ...(i.invalid ? { invalid: i.invalid } : {}),
 });
@@ -817,6 +822,7 @@ export const TOOLS: Tool[] = [
         ...intentView(home, i),
         created: i.created,
         stages: i.stages,
+        proposal: i.proposal,
         decisions: i.decisions,
         history: intentHistory(home, project, ref).slice(0, 50),
       };
@@ -854,6 +860,71 @@ export const TOOLS: Tool[] = [
         by,
       );
       return { existing: r.existing, intent: intentView(home, r.intent) };
+    },
+  },
+  {
+    name: "next_step",
+    title: "Next step of an intent",
+    description:
+      "What to do now on an intent: the instructions for its current stage, what to read and what to deliver, or that it waits for the user, or that there is nothing to do. Call it first when asked to work on or continue an intent, and again after each delivery. It marks the stage as running. Follow its instructions; when action is ask_the_user or stop, do not go on by yourself.",
+    inputSchema: {
+      type: "object",
+      properties: { intent: intentArg, project: intentProjectArg },
+      required: ["intent"],
+    },
+    annotations: { ...write, idempotentHint: true },
+    run(home, args, by) {
+      const { project, ref } = intentOf(home, args);
+      const { intent, ...step } = nextStep(home, project, ref, by);
+      return { ...step, intent: intentView(home, intent) };
+    },
+  },
+  {
+    name: "propose_profile",
+    title: "Propose the workflow profile",
+    description:
+      "In an intent's triage: suggest the workflow profile, the type of change and a short title, with the reason. The intent then waits for the user to confirm or change it; a new proposal replaces the one still open.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        intent: intentArg,
+        project: intentProjectArg,
+        profile: s("Workflow profile", { enum: [...PROFILES] }),
+        type: s("Kind of change", { enum: [...TYPES] }),
+        title: s("Short title, one line: the result for the user, in their language"),
+        reason: s("Why, in one or two sentences on one line, in the user's language"),
+      },
+      required: ["intent", "profile", "type", "title", "reason"],
+    },
+    annotations: write,
+    run(home, args, by) {
+      const { project, ref } = intentOf(home, args);
+      const i = proposeProfile(home, project, ref, args, by);
+      return { ...intentView(home, i), proposal: i.proposal };
+    },
+  },
+  {
+    name: "record_decision",
+    title: "Record the user's decision",
+    description:
+      "Record what the user decided in this conversation about what the intent waits for. Only for an answer the user actually gave; never decide for them. For the triage, give the profile and type they confirmed or chose, and the title when they accepted the proposed one or gave another.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        intent: intentArg,
+        project: intentProjectArg,
+        what: s("What the decision is about", { enum: ["triage"] }),
+        profile: s("Workflow profile the user confirmed", { enum: [...PROFILES] }),
+        type: s("Kind of change the user confirmed", { enum: [...TYPES] }),
+        title: s("Title the user confirmed; leave out to keep the current one"),
+      },
+      required: ["intent", "what", "profile", "type"],
+    },
+    annotations: write,
+    run(home, args, by) {
+      const { project, ref } = intentOf(home, args);
+      const { what, profile, type, title } = args;
+      return intentView(home, decide(home, project, ref, { what, profile, type, title }, by));
     },
   },
   {

@@ -41,7 +41,9 @@ export type ActivityKind =
   | "folder.restored"
   | "intent.created"
   | "intent.canceled"
-  | "intent.reopened";
+  | "intent.reopened"
+  | "intent.proposed"
+  | "intent.profile";
 
 export interface ActivityRef {
   task?: string; // task id

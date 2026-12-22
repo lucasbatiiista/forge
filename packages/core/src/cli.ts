@@ -181,6 +181,15 @@ switch (cmd) {
   case "intent":
     (await import("./flow/cli.ts")).intent(rest);
     break;
+  case "approve":
+    (await import("./flow/cli.ts")).approve(rest);
+    break;
+  case "continue":
+    await (await import("./flow/cli.ts")).resume(rest);
+    break;
+  case "start":
+    await (await import("./flow/cli.ts")).start(rest);
+    break;
   case "--help":
   case "-h":
   case "help":

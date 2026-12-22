@@ -12,7 +12,7 @@ export type State = (typeof STATES)[number];
 export const STAGES = ["triage", "interview", "prd", "spec", "construction", "closing"] as const;
 export type StageId = (typeof STAGES)[number];
 /* what this version can run; the rest shows as "not available yet" */
-export const AVAILABLE: readonly StageId[] = ["triage", "interview", "prd"];
+export const AVAILABLE: readonly StageId[] = ["triage"];
 
 export type WaitingFor = "profile" | "answers" | "issue" | "prd";
 
@@ -35,6 +35,9 @@ export type Decision = Stamp & {
   comment?: string;
 };
 
+/* what the agent suggested in the triage, until and after the dev decides (C23) */
+export type Proposal = Stamp & { profile: Profile; type: WorkType; title: string; reason: string };
+
 /* intent.yaml; its number and slug are the folder's name */
 export type IntentFile = {
   schema: 1;
@@ -44,6 +47,7 @@ export type IntentFile = {
   type: WorkType | null;
   origin: Origin;
   stages: Partial<Record<StageId, StageRecord>>;
+  proposal?: Proposal;
   decisions: Decision[];
   created: Stamp & { who: string };
   last: Stamp;
@@ -71,8 +75,14 @@ export type IntentView = {
   stages: StageView[];
   stage: StageView; // the first one not finished
   needsYou: boolean; // waiting or blocked: the Home shows it
+  proposal: Proposal | null;
   decisions: Decision[];
   created: IntentFile["created"];
   last: Stamp;
   invalid: string | null; // the file cannot be read, and why
 };
+
+/* C14: an agent at work that has said nothing for a while may have stopped. Computed when shown, never stored. */
+export const STALLED_MS = 15 * 60_000;
+export const isStalled = (i: IntentView, now: number): boolean =>
+  !i.invalid && i.status === "active" && i.stage.state === "running" && now - Date.parse(i.last.at) >= STALLED_MS;

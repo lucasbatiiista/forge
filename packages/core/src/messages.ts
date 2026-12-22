@@ -22,6 +22,16 @@ Usage:
                       [--profile p --type t] [--json]
   forge intent show|cancel|reopen <intent> [--project p] [--json]
                         an intent is its number (0012) or its full name
+  forge start --project p (--task id | --idea-file f) [--agent a]
+                        creates the intent and opens the agent on it, here
+  forge continue <intent> [--project p] [--agent a]
+                        opens the agent (claude-code, opencode, antigravity;
+                        the last one used by default) on an intent, here
+  forge approve <intent> triage --profile p --type t [--title "…"]
+                        confirms the workflow profile
+  forge intent next <intent>
+  forge intent propose <intent> --profile p --type t --title "…" --reason "…"
+                        for an agent: what to do now, and its suggestion
   forge --help          this help
   forge --version       version
 
@@ -34,6 +44,10 @@ FORGE_HOME overrides ~/.forge.`,
   "err.intentRef": "say which intent: forge intent {cmd} <intent>",
   "err.needsProject": "say which project: --project <id>",
   "err.file": "cannot read {file}",
+  "err.approveUsage": "use: forge approve <intent> triage --profile <profile> --type <type>",
+  "err.continueUsage": "say which intent: forge continue <intent>",
+  "agent.unknown": "could not read {name}'s config; if it does not find the forge MCP server, run `forge mcp install`",
+  "intent.stalled": "may have stopped",
   "intent.none": "no intents in progress",
   "intent.created": "✔ intent {id} created: {title}",
   "intent.existing": "· this task already has intent {id} in progress: {title}",

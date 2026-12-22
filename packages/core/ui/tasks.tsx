@@ -40,6 +40,7 @@ import {
   Plus,
   Trash2,
   X,
+  Zap,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -54,6 +55,7 @@ import { Modal } from "./projects";
 import { Swap } from "./swap";
 import { CreateTask } from "./task-create";
 import { ActiveFilters, applyFilter, FilterButton, NO_FILTER, NO_STATUS, type TaskFilter } from "./task-filter";
+import { TaskBolt, TaskIntents, useTaskIntent } from "./task-intent";
 
 type Priority = "low" | "medium" | "high";
 export type Category = "todo" | "doing" | "done";
@@ -436,13 +438,15 @@ export function TasksView({ projectId, tick, locale }: { projectId: string; tick
           total={board.tasks.length}
         />
       </div>
-      <Swap id={mode}>
-        {mode === "board" ? (
-          <BoardView board={shown} locale={locale} actions={actions} onOpen={(x) => openTask(projectId, x.id)} />
-        ) : (
-          <ListView board={shown} locale={locale} actions={actions} onOpen={(x) => openTask(projectId, x.id)} />
-        )}
-      </Swap>
+      <TaskIntents project={projectId} tick={tick} locale={locale}>
+        <Swap id={mode}>
+          {mode === "board" ? (
+            <BoardView board={shown} locale={locale} actions={actions} onOpen={(x) => openTask(projectId, x.id)} />
+          ) : (
+            <ListView board={shown} locale={locale} actions={actions} onOpen={(x) => openTask(projectId, x.id)} />
+          )}
+        </Swap>
+      </TaskIntents>
       <CreateTask
         projectId={projectId}
         board={board}
@@ -828,8 +832,8 @@ function TaskCard({
       >
         {task.title}
       </div>
-      {(task.priority || due || list || task.body || !!task.comments) && (
-        <div className="text-muted-foreground mt-2 flex flex-wrap items-center gap-1.5 text-[0.7rem] [&_svg]:size-3">
+      {(!done || task.priority || due || list || task.body || !!task.comments) && (
+        <div className="text-muted-foreground mt-1.5 min-h-6 flex flex-wrap items-center gap-1.5 text-[0.7rem] [&_svg]:size-3">
           {task.priority && (
             <span className={cn("rounded-full px-1.5 py-0.5 font-medium", PRIORITY_CLS[task.priority])}>
               {t(`tk.pr.${task.priority}`)}
@@ -858,6 +862,7 @@ function TaskCard({
               {task.comments}
             </span>
           )}
+          <TaskBolt task={task} done={done} className="-mr-1 ml-auto" />
         </div>
       )}
     </div>
@@ -1152,12 +1157,14 @@ function NewColumn({ board, actions }: { board: Board; actions: Actions }) {
 
 function ListRow({
   task,
+  done,
   board,
   actions,
   onOpen,
   children,
 }: {
   task: Task;
+  done: boolean;
   board: Board;
   actions: Actions;
   onOpen: () => void;
@@ -1187,6 +1194,7 @@ function ListRow({
         aria-hidden="true"
       />
       {children}
+      <TaskBolt task={task} done={done} />
       {menu.button("shrink-0")}
       <TaskActions task={task} board={board} actions={actions} onOpen={onOpen} at={menu.at} onClose={menu.close} />
     </li>
@@ -1393,7 +1401,14 @@ function ListView({
                     const due = task.due ? dueLabel(task.due, locale) : null;
                     const list = checklist(task.body);
                     return (
-                      <ListRow key={task.id} task={task} board={board} actions={actions} onOpen={() => onOpen(task)}>
+                      <ListRow
+                        key={task.id}
+                        task={task}
+                        done={g.done}
+                        board={board}
+                        actions={actions}
+                        onOpen={() => onOpen(task)}
+                      >
                         <button
                           type="button"
                           role="checkbox"
@@ -1564,6 +1579,7 @@ export function TaskActions({
   at: MenuAt;
   onClose: () => void;
 }) {
+  const intent = useTaskIntent(task);
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
@@ -1621,6 +1637,11 @@ export function TaskActions({
           <MenuItem icon={<ExternalLink />} onClick={go(onOpen)}>
             {t("tc.open")}
           </MenuItem>
+          {intent && (
+            <MenuItem icon={<Zap />} onClick={go(intent.run)}>
+              {intent.label}
+            </MenuItem>
+          )}
           <div className="text-muted-foreground px-2.5 pt-2 pb-1 text-[0.68rem] font-semibold tracking-wide uppercase">
             {t("tc.moveTo")}
           </div>

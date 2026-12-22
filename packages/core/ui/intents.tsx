@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -1393,10 +1394,16 @@ type NewIntentProps = {
   locale: string;
   onClose: () => void;
   parent?: IntentView;
+  task?: { id: string; title: string }; // started from this one: nothing else to choose
 };
 
 export function NewIntent({ open, ...props }: NewIntentProps & { open: boolean }) {
-  return <AnimatePresence>{open && <NewIntentModal key="new" {...props} />}</AnimatePresence>;
+  if (typeof document === "undefined") return null;
+  /* outside whatever it was opened from, which may be moving or clipped */
+  return createPortal(
+    <AnimatePresence>{open && <NewIntentModal key="new" {...props} />}</AnimatePresence>,
+    document.body,
+  );
 }
 
 /* the chosen project's open tasks, in view and grouped by status like its board; one that already has an intent says so */
@@ -1666,10 +1673,10 @@ function IssuePicker({
   );
 }
 
-function NewIntentModal({ projectId, projects, locale, onClose, parent }: NewIntentProps) {
+function NewIntentModal({ projectId, projects, locale, onClose, parent, task: preset }: NewIntentProps) {
   const [project, setProject] = useState(projectId ?? (projects?.length === 1 ? projects[0]!.id : ""));
-  const [from, setFrom] = useState<"idea" | "task" | "issue">("idea");
-  const [task, setTask] = useState("");
+  const [from, setFrom] = useState<"idea" | "task" | "issue">(preset ? "task" : "idea");
+  const [task, setTask] = useState(preset?.id ?? "");
   const [issue, setIssue] = useState("");
   const [why, setWhy] = useState<Refusal | null>(null);
   const [idea, setIdea] = useState("");
@@ -1715,6 +1722,7 @@ function NewIntentModal({ projectId, projects, locale, onClose, parent }: NewInt
       void create();
     } else if (e.key === "Escape" && !document.querySelector("[data-popover]")) {
       e.preventDefault();
+      e.stopImmediatePropagation(); // a task open under it stays
       onClose();
     }
   };
@@ -1737,7 +1745,7 @@ function NewIntentModal({ projectId, projects, locale, onClose, parent }: NewInt
       <motion.div
         role="dialog"
         aria-modal
-        aria-label={t("in.new")}
+        aria-label={t(preset ? "in.startIntent" : "in.new")}
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.97, y: 4 }}
@@ -1745,7 +1753,9 @@ function NewIntentModal({ projectId, projects, locale, onClose, parent }: NewInt
         className="bg-background relative flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-2xl border shadow-2xl"
       >
         <header className="flex shrink-0 items-center gap-3 border-b px-5 py-3">
-          <h2 className="text-sm font-semibold">{parent ? t("sp.newDelivery", { id: parent.id }) : t("in.new")}</h2>
+          <h2 className="text-sm font-semibold">
+            {preset ? t("in.startIntent") : parent ? t("sp.newDelivery", { id: parent.id }) : t("in.new")}
+          </h2>
           <Button size="icon-sm" variant="ghost" className="ml-auto" aria-label={t("tc.cancel")} onClick={onClose}>
             <X />
           </Button>
@@ -1782,61 +1792,76 @@ function NewIntentModal({ projectId, projects, locale, onClose, parent }: NewInt
           {project && folder === false && <NoFolder key={project} project={project} onSaved={readFolder} />}
           {project && (
             <>
-              <div>
-                <span className={label}>{t("in.startFrom")}</span>
-                <div role="radiogroup" aria-label={t("in.startFrom")} className="grid gap-3 sm:grid-cols-3">
-                  {(["idea", "task", "issue"] as const).map((k) => {
-                    const Icon = k === "issue" ? CircleDot : ORIGIN_ICON[k];
-                    return (
-                      <button
-                        key={k}
-                        type="button"
-                        role="radio"
-                        aria-checked={from === k}
-                        onClick={() => {
-                          setFrom(k);
-                          setWhy(null);
-                        }}
-                        className={cn(
-                          "flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-left transition-colors [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0",
-                          from === k ? "border-primary bg-primary/5" : "hover:bg-muted/50",
-                        )}
-                      >
-                        <Icon className={from === k ? "text-primary" : "text-muted-foreground"} />
-                        <span>
-                          <span className="block text-sm font-medium">{t(`in.origin.${k}`)}</span>
-                          <span className="text-muted-foreground block text-xs">{t(`in.originHint.${k}`)}</span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              {from === "task" ? (
-                <TaskPicker
-                  key={project}
-                  board={board}
-                  project={project}
-                  value={task}
-                  onChange={setTask}
-                  locale={locale}
-                />
-              ) : from === "issue" ? (
-                <IssuePicker
-                  key={project}
-                  project={project}
-                  value={issue}
-                  onChange={(v) => {
-                    setIssue(v);
-                    setWhy(null);
-                  }}
-                  locale={locale}
-                />
-              ) : (
+              {preset ? (
                 <div>
-                  <span className={label}>{t("in.idea")}</span>
-                  <RichEditor autoFocus value={idea} onChange={setIdea} placeholder={t("in.ideaPh")} />
+                  <span className={label}>{t("in.startFrom")}</span>
+                  <div className="flex items-start gap-3 rounded-xl border p-3">
+                    <ListChecks className="text-primary mt-0.5 size-4 shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium">{preset.title}</span>
+                      <span className="text-muted-foreground block text-xs">{t("in.originHint.task")}</span>
+                    </span>
+                  </div>
                 </div>
+              ) : (
+                <>
+                  <div>
+                    <span className={label}>{t("in.startFrom")}</span>
+                    <div role="radiogroup" aria-label={t("in.startFrom")} className="grid gap-3 sm:grid-cols-3">
+                      {(["idea", "task", "issue"] as const).map((k) => {
+                        const Icon = k === "issue" ? CircleDot : ORIGIN_ICON[k];
+                        return (
+                          <button
+                            key={k}
+                            type="button"
+                            role="radio"
+                            aria-checked={from === k}
+                            onClick={() => {
+                              setFrom(k);
+                              setWhy(null);
+                            }}
+                            className={cn(
+                              "flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-left transition-colors [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0",
+                              from === k ? "border-primary bg-primary/5" : "hover:bg-muted/50",
+                            )}
+                          >
+                            <Icon className={from === k ? "text-primary" : "text-muted-foreground"} />
+                            <span>
+                              <span className="block text-sm font-medium">{t(`in.origin.${k}`)}</span>
+                              <span className="text-muted-foreground block text-xs">{t(`in.originHint.${k}`)}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  {from === "task" ? (
+                    <TaskPicker
+                      key={project}
+                      board={board}
+                      project={project}
+                      value={task}
+                      onChange={setTask}
+                      locale={locale}
+                    />
+                  ) : from === "issue" ? (
+                    <IssuePicker
+                      key={project}
+                      project={project}
+                      value={issue}
+                      onChange={(v) => {
+                        setIssue(v);
+                        setWhy(null);
+                      }}
+                      locale={locale}
+                    />
+                  ) : (
+                    <div>
+                      <span className={label}>{t("in.idea")}</span>
+                      <RichEditor autoFocus value={idea} onChange={setIdea} placeholder={t("in.ideaPh")} />
+                    </div>
+                  )}
+                </>
               )}
               {why && <Refused why={why} host={issueLink(issue)?.host} />}
               {askAgent && (
@@ -1880,93 +1905,5 @@ function NewIntentModal({ projectId, projects, locale, onClose, parent }: NewInt
         </footer>
       </motion.div>
     </motion.div>
-  );
-}
-
-/* ---------- on a task ---------- */
-
-/* what a task shows of its intent: a link with the stage, or the button that starts one (C4, C5) */
-export function TaskIntent({ projectId, taskId, tick }: { projectId: string; taskId: string; tick: unknown }) {
-  const loose = projectId.startsWith("_");
-  const { data } = useLive<IntentView[]>(loose ? null : `/api/projects/${projectId}/intents`, tick);
-  const [folder, readFolder] = useFolder(loose ? null : projectId);
-  const [waiting, setWaiting] = useState<{ agent: string | null } | null>(null); // for the folder
-  const [busy, setBusy] = useState(false);
-  const mine = data?.filter((i) => i.origin.kind === "task" && i.origin.task === taskId) ?? [];
-  const intent = mine.find((i) => i.status === "active");
-  const { known, agents, agent, loaded } = useAgents(loose ? null : projectId);
-  const start = async (id: string | null) => {
-    setWaiting(null);
-    setBusy(true);
-    try {
-      arrive(await createAndOpen(projectId, { task: taskId }, agents.find((a) => a.id === id) ?? null));
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  if (loose) return <p className="text-muted-foreground px-0 pt-1.5 text-xs">{t("in.looseTask")}</p>;
-  if (!data) return null;
-  if (!intent && waiting)
-    return (
-      <NoFolder
-        project={projectId}
-        onCancel={() => setWaiting(null)}
-        onSaved={async () => {
-          await readFolder();
-          await start(waiting.agent);
-        }}
-      />
-    );
-  if (!intent)
-    return (
-      <Select
-        value=""
-        onChange={(v) => {
-          const id = v === ONLY_CREATE ? null : v;
-          if (folder === false) setWaiting({ agent: id });
-          else void start(id);
-        }}
-        ariaLabel={t("in.startIntent")}
-        menuWidth={300}
-        options={[
-          ...agentOptions(known.filter((a) => !a.installed || usableAgent(a))).map((a) => ({
-            ...a,
-            label: t("in.withAgent", { agent: String(a.label) }),
-            hint: a.hint ? a.hint : a.value === agent?.id && agents.length > 1 ? t("in.lastUsed") : undefined,
-          })),
-          { value: ONLY_CREATE, label: t("in.dontOpen") },
-        ]}
-        trigger={
-          <span className="inline-flex items-center gap-1.5 [&>svg]:size-3.5">
-            {busy ? <Loader2 className="animate-spin" /> : <Zap />}
-            {t("in.startIntent")}
-            <ChevronDown />
-          </span>
-        }
-        triggerClassName={cn(
-          "bg-background hover:bg-muted h-8 rounded-md border px-3 text-sm font-medium transition-colors",
-          (busy || folder === null || !loaded) && "pointer-events-none opacity-50",
-        )}
-      />
-    );
-  const path = intentPath(projectId, intent.ref);
-  return (
-    <a
-      href={path}
-      onClick={(e) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-        e.preventDefault();
-        navTo(path);
-      }}
-      className="group flex cursor-pointer flex-col items-start gap-1.5 pt-1"
-    >
-      <span className="group-hover:text-primary inline-flex items-center gap-1 text-sm font-medium transition-colors [&>svg]:size-3.5">
-        {t("in.intentN", { id: intent.id })}
-        <ArrowRight />
-      </span>
-      <StateBadge intent={intent} />
-    </a>
   );
 }

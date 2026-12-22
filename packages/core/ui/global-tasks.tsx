@@ -48,6 +48,7 @@ import { isGeneral, type Project, ProjectImage, STATUS_DOT, useLooseProjects, us
 import { Swap } from "./swap";
 import { CreateTask } from "./task-create";
 import type { DueFilter } from "./task-filter";
+import { TaskBolt, TaskIntents } from "./task-intent";
 import { TaskModal } from "./task-page";
 import {
   api,
@@ -449,301 +450,303 @@ export function GlobalTasksPage({ tick, locale }: { tick: unknown; locale: strin
   const createBoard = createFor ? (boards[createFor] ?? { columns: [], tasks: [] }) : null;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">{t("nav.tasks")}</h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            {projectsWithTasks === 0
-              ? t("gt.leadAll", { open: openCount, done: doneCount })
-              : projectsWithTasks === 1
-                ? t("gt.leadOne", { open: openCount, done: doneCount })
-                : t("gt.lead", { open: openCount, done: doneCount, projects: projectsWithTasks })}
-          </p>
-        </div>
-        <div>
-          <Button ref={pickAnchor} size="sm" onClick={handleNewTask}>
-            <Plus />
-            {t("tc.title")}
-          </Button>
-          <Popover open={pickOpen} onClose={() => setPickOpen(false)} anchor={pickAnchor} width={250} align="end">
-            <div className="p-2">
-              <div className="text-muted-foreground px-2 py-1.5 text-[0.68rem] font-semibold tracking-wide uppercase">
-                {t("gt.pickProject")}
-              </div>
-              <ul className="space-y-0.5">
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPickOpen(false);
-                      setCreateFor(gen.id);
-                    }}
-                    className="hover:bg-muted flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors"
-                  >
-                    <ProjectImage p={gen} className="size-5 shrink-0 rounded text-[0.5rem]" />
-                    <span className="truncate">{gen.name}</span>
-                  </button>
-                </li>
-                {projects.length > 0 && <li className="my-1 border-t" aria-hidden="true" />}
-                {projects.map((p) => (
-                  <li key={p.id}>
+    <TaskIntents tick={tick} locale={locale}>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight">{t("nav.tasks")}</h1>
+            <p className="text-muted-foreground mt-1 text-sm">
+              {projectsWithTasks === 0
+                ? t("gt.leadAll", { open: openCount, done: doneCount })
+                : projectsWithTasks === 1
+                  ? t("gt.leadOne", { open: openCount, done: doneCount })
+                  : t("gt.lead", { open: openCount, done: doneCount, projects: projectsWithTasks })}
+            </p>
+          </div>
+          <div>
+            <Button ref={pickAnchor} size="sm" onClick={handleNewTask}>
+              <Plus />
+              {t("tc.title")}
+            </Button>
+            <Popover open={pickOpen} onClose={() => setPickOpen(false)} anchor={pickAnchor} width={250} align="end">
+              <div className="p-2">
+                <div className="text-muted-foreground px-2 py-1.5 text-[0.68rem] font-semibold tracking-wide uppercase">
+                  {t("gt.pickProject")}
+                </div>
+                <ul className="space-y-0.5">
+                  <li>
                     <button
                       type="button"
                       onClick={() => {
                         setPickOpen(false);
-                        setCreateFor(p.id);
+                        setCreateFor(gen.id);
                       }}
                       className="hover:bg-muted flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors"
                     >
-                      <ProjectImage p={p} className="size-5 shrink-0 rounded text-[0.5rem]" />
-                      <span className="truncate">{p.name}</span>
+                      <ProjectImage p={gen} className="size-5 shrink-0 rounded text-[0.5rem]" />
+                      <span className="truncate">{gen.name}</span>
                     </button>
                   </li>
-                ))}
-              </ul>
-            </div>
-          </Popover>
+                  {projects.length > 0 && <li className="my-1 border-t" aria-hidden="true" />}
+                  {projects.map((p) => (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPickOpen(false);
+                          setCreateFor(p.id);
+                        }}
+                        className="hover:bg-muted flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors"
+                      >
+                        <ProjectImage p={p} className="size-5 shrink-0 rounded text-[0.5rem]" />
+                        <span className="truncate">{p.name}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </Popover>
+          </div>
         </div>
-      </div>
 
-      {/* toolbar: search, project select, filter popover, group mode */}
-      <div className="flex flex-wrap items-center gap-2.5">
-        <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
-          <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === "Escape" && setQuery("")}
-            placeholder={t("gt.searchPh")}
-            className="bg-background focus-visible:ring-ring/40 focus-visible:border-ring h-9 w-full rounded-lg border pr-8 pl-9 text-sm outline-none focus-visible:ring-3"
-          />
-          {query && (
-            <button
-              type="button"
-              aria-label={t("tf.clear")}
-              onClick={() => setQuery("")}
-              className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 grid size-5 -translate-y-1/2 cursor-pointer place-items-center rounded"
-            >
-              <X className="size-3.5" />
-            </button>
-          )}
-        </div>
-        <div className="w-52">
-          <Select value={projectId} onChange={setProjectId} options={projectOptions} ariaLabel={t("gt.project")} />
-        </div>
-        <GlobalFilterButton value={filter} allLabels={allLabels} onChange={setFilter} />
-        <Select
-          value={sort}
-          onChange={(v) => setSortMode(v as SortMode)}
-          ariaLabel={t("gt.sort")}
-          menuWidth={184}
-          triggerClassName={cn(
-            "bg-background hover:bg-muted/60 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-medium shadow-xs transition-colors",
-            sort !== "manual" && "border-primary/50 text-primary",
-          )}
-          trigger={
-            <>
-              <ArrowUpDown className={cn("size-3.5 shrink-0", sort === "manual" && "text-muted-foreground")} />
-              <span className={cn(sort === "manual" && "text-muted-foreground")}>{t("gt.sort")}:</span>
-              <span>{t(`gt.sort.${sort}`)}</span>
-            </>
-          }
-          options={SORT_MODES.map((m) => ({ value: m, label: t(`gt.sort.${m}`) }))}
-        />
-        <div className="ml-auto">
-          <Segmented
-            label={t("nav.tasks")}
-            value={group}
-            onChange={setGroupMode}
-            options={[
-              ["project", t("gt.group.project")],
-              ["status", t("gt.group.status")],
-              ["flat", t("gt.group.flat")],
-            ]}
-          />
-        </div>
-      </div>
-
-      {/* active filter chips */}
-      <AnimatePresence initial={false}>
-        {filterChips.length > 0 && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
-            className="overflow-hidden"
-          >
-            <div className="flex flex-wrap items-center gap-2 pb-1">
-              {filterChips.map((c) => (
-                <span
-                  key={c.key}
-                  className="bg-card inline-flex h-7 max-w-full items-center gap-1.5 rounded-lg border pr-1 pl-2.5 text-xs shadow-xs"
-                >
-                  <span className="text-muted-foreground shrink-0">{c.label}:</span>
-                  <span className="truncate font-medium">{c.values}</span>
-                  <button
-                    type="button"
-                    aria-label={t("tf.remove", { name: c.label })}
-                    onClick={c.clear}
-                    className="text-muted-foreground hover:text-foreground hover:bg-muted grid size-5 shrink-0 cursor-pointer place-items-center rounded-md"
-                  >
-                    <X className="size-3" />
-                  </button>
-                </span>
-              ))}
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {t("tf.showing", { shown: filtered.length, total: allEntries.length })}
-              </span>
+        {/* toolbar: search, project select, filter popover, group mode */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+            <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+              placeholder={t("gt.searchPh")}
+              className="bg-background focus-visible:ring-ring/40 focus-visible:border-ring h-9 w-full rounded-lg border pr-8 pl-9 text-sm outline-none focus-visible:ring-3"
+            />
+            {query && (
               <button
                 type="button"
-                onClick={clearAll}
-                className="text-muted-foreground hover:text-foreground cursor-pointer text-xs underline-offset-2 hover:underline"
+                aria-label={t("tf.clear")}
+                onClick={() => setQuery("")}
+                className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 grid size-5 -translate-y-1/2 cursor-pointer place-items-center rounded"
               >
-                {t("tf.clearAll")}
+                <X className="size-3.5" />
               </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            )}
+          </div>
+          <div className="w-52">
+            <Select value={projectId} onChange={setProjectId} options={projectOptions} ariaLabel={t("gt.project")} />
+          </div>
+          <GlobalFilterButton value={filter} allLabels={allLabels} onChange={setFilter} />
+          <Select
+            value={sort}
+            onChange={(v) => setSortMode(v as SortMode)}
+            ariaLabel={t("gt.sort")}
+            menuWidth={184}
+            triggerClassName={cn(
+              "bg-background hover:bg-muted/60 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-medium shadow-xs transition-colors",
+              sort !== "manual" && "border-primary/50 text-primary",
+            )}
+            trigger={
+              <>
+                <ArrowUpDown className={cn("size-3.5 shrink-0", sort === "manual" && "text-muted-foreground")} />
+                <span className={cn(sort === "manual" && "text-muted-foreground")}>{t("gt.sort")}:</span>
+                <span>{t(`gt.sort.${sort}`)}</span>
+              </>
+            }
+            options={SORT_MODES.map((m) => ({ value: m, label: t(`gt.sort.${m}`) }))}
+          />
+          <div className="ml-auto">
+            <Segmented
+              label={t("nav.tasks")}
+              value={group}
+              onChange={setGroupMode}
+              options={[
+                ["project", t("gt.group.project")],
+                ["status", t("gt.group.status")],
+                ["flat", t("gt.group.flat")],
+              ]}
+            />
+          </div>
+        </div>
 
-      {!loaded ? null : allEntries.length === 0 ? (
-        <div className="bg-card text-muted-foreground flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed py-16 text-center text-sm">
-          <ListChecks className="size-7 opacity-40" />
-          <p>{t("gt.empty")}</p>
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="bg-card text-muted-foreground flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed py-16 text-center text-sm">
-          <p>{t("gt.emptyFiltered")}</p>
-          {hasFilters && (
-            <Button size="sm" variant="outline" onClick={clearAll}>
-              {t("tf.clearAll")}
-            </Button>
+        {/* active filter chips */}
+        <AnimatePresence initial={false}>
+          {filterChips.length > 0 && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className="overflow-hidden"
+            >
+              <div className="flex flex-wrap items-center gap-2 pb-1">
+                {filterChips.map((c) => (
+                  <span
+                    key={c.key}
+                    className="bg-card inline-flex h-7 max-w-full items-center gap-1.5 rounded-lg border pr-1 pl-2.5 text-xs shadow-xs"
+                  >
+                    <span className="text-muted-foreground shrink-0">{c.label}:</span>
+                    <span className="truncate font-medium">{c.values}</span>
+                    <button
+                      type="button"
+                      aria-label={t("tf.remove", { name: c.label })}
+                      onClick={c.clear}
+                      className="text-muted-foreground hover:text-foreground hover:bg-muted grid size-5 shrink-0 cursor-pointer place-items-center rounded-md"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                ))}
+                <span className="text-muted-foreground text-xs tabular-nums">
+                  {t("tf.showing", { shown: filtered.length, total: allEntries.length })}
+                </span>
+                <button
+                  type="button"
+                  onClick={clearAll}
+                  className="text-muted-foreground hover:text-foreground cursor-pointer text-xs underline-offset-2 hover:underline"
+                >
+                  {t("tf.clearAll")}
+                </button>
+              </div>
+            </motion.div>
           )}
-        </div>
-      ) : (
-        <Swap id={group}>
-          {group === "project" ? (
-            <div className="space-y-5">
-              {scopes.map((p) => {
-                const items = sortEntries(filtered.filter((e) => e.project.id === p.id));
-                if (!items.length) return null;
-                const general = isGeneral(p.id);
-                return (
-                  <section key={p.id} className="bg-card overflow-hidden rounded-2xl border shadow-xs">
-                    <header className="bg-muted/25 flex items-center gap-2.5 border-b px-4 py-3">
-                      {general ? (
-                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                          <ProjectImage p={p} className="size-6 shrink-0 rounded-md text-[0.55rem]" />
-                          <span className="truncate text-sm font-semibold">{p.name}</span>
-                          <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium tabular-nums">
-                            {items.length}
-                          </span>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => navTo(`/projects/${p.id}/tasks`)}
-                          title={t("gt.openProject")}
-                          className="group flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
-                        >
-                          <ProjectImage p={p} className="size-6 shrink-0 rounded-md text-[0.55rem]" />
-                          <span className="group-hover:text-primary truncate text-sm font-semibold transition-colors">
-                            {p.name}
-                          </span>
-                          <span className="text-muted-foreground inline-flex shrink-0 items-center gap-1 text-xs">
-                            <span className={cn("size-1.5 rounded-full", STATUS_DOT[p.status])} />
-                            {t(`prj.st.${p.status}`)}
-                          </span>
-                          <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium tabular-nums">
-                            {items.length}
-                          </span>
-                          <ChevronRight className="text-muted-foreground size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-70" />
-                        </button>
-                      )}
-                    </header>
-                    <SortableTaskList
-                      items={items}
-                      locale={locale}
-                      showProject={false}
-                      sortable={sort === "manual"}
-                      onToggle={toggleDone}
-                      onOpen={openModal}
-                      onReorder={reorderEntries}
-                      footer={
-                        <li>
+        </AnimatePresence>
+
+        {!loaded ? null : allEntries.length === 0 ? (
+          <div className="bg-card text-muted-foreground flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed py-16 text-center text-sm">
+            <ListChecks className="size-7 opacity-40" />
+            <p>{t("gt.empty")}</p>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="bg-card text-muted-foreground flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed py-16 text-center text-sm">
+            <p>{t("gt.emptyFiltered")}</p>
+            {hasFilters && (
+              <Button size="sm" variant="outline" onClick={clearAll}>
+                {t("tf.clearAll")}
+              </Button>
+            )}
+          </div>
+        ) : (
+          <Swap id={group}>
+            {group === "project" ? (
+              <div className="space-y-5">
+                {scopes.map((p) => {
+                  const items = sortEntries(filtered.filter((e) => e.project.id === p.id));
+                  if (!items.length) return null;
+                  const general = isGeneral(p.id);
+                  return (
+                    <section key={p.id} className="bg-card overflow-hidden rounded-2xl border shadow-xs">
+                      <header className="bg-muted/25 flex items-center gap-2.5 border-b px-4 py-3">
+                        {general ? (
+                          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                            <ProjectImage p={p} className="size-6 shrink-0 rounded-md text-[0.55rem]" />
+                            <span className="truncate text-sm font-semibold">{p.name}</span>
+                            <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium tabular-nums">
+                              {items.length}
+                            </span>
+                          </div>
+                        ) : (
                           <button
                             type="button"
-                            onClick={() => setCreateFor(p.id)}
-                            className="text-muted-foreground hover:text-foreground hover:bg-muted/40 flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-sm transition-colors"
+                            onClick={() => navTo(`/projects/${p.id}/tasks`)}
+                            title={t("gt.openProject")}
+                            className="group flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
                           >
-                            <Plus className="size-4.5 shrink-0 p-0.5" />
-                            {t("tk.add")}
+                            <ProjectImage p={p} className="size-6 shrink-0 rounded-md text-[0.55rem]" />
+                            <span className="group-hover:text-primary truncate text-sm font-semibold transition-colors">
+                              {p.name}
+                            </span>
+                            <span className="text-muted-foreground inline-flex shrink-0 items-center gap-1 text-xs">
+                              <span className={cn("size-1.5 rounded-full", STATUS_DOT[p.status])} />
+                              {t(`prj.st.${p.status}`)}
+                            </span>
+                            <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium tabular-nums">
+                              {items.length}
+                            </span>
+                            <ChevronRight className="text-muted-foreground size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-70" />
                           </button>
-                        </li>
-                      }
-                    />
-                  </section>
-                );
-              })}
-            </div>
-          ) : group === "status" ? (
-            <StatusGroupsView
-              entries={filtered}
-              sortEntries={sortEntries}
-              sortable={sort === "manual"}
-              locale={locale}
-              onToggle={toggleDone}
-              onOpen={openModal}
-              onReorder={reorderEntries}
-              onMoveCategory={moveStatusCategory}
-            />
-          ) : (
-            <section className="bg-card overflow-hidden rounded-2xl border shadow-xs">
-              <SortableTaskList
-                items={sortEntries(filtered)}
-                locale={locale}
-                showProject
+                        )}
+                      </header>
+                      <SortableTaskList
+                        items={items}
+                        locale={locale}
+                        showProject={false}
+                        sortable={sort === "manual"}
+                        onToggle={toggleDone}
+                        onOpen={openModal}
+                        onReorder={reorderEntries}
+                        footer={
+                          <li>
+                            <button
+                              type="button"
+                              onClick={() => setCreateFor(p.id)}
+                              className="text-muted-foreground hover:text-foreground hover:bg-muted/40 flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-sm transition-colors"
+                            >
+                              <Plus className="size-4.5 shrink-0 p-0.5" />
+                              {t("tk.add")}
+                            </button>
+                          </li>
+                        }
+                      />
+                    </section>
+                  );
+                })}
+              </div>
+            ) : group === "status" ? (
+              <StatusGroupsView
+                entries={filtered}
+                sortEntries={sortEntries}
                 sortable={sort === "manual"}
+                locale={locale}
                 onToggle={toggleDone}
                 onOpen={openModal}
                 onReorder={reorderEntries}
+                onMoveCategory={moveStatusCategory}
               />
-            </section>
-          )}
-        </Swap>
-      )}
+            ) : (
+              <section className="bg-card overflow-hidden rounded-2xl border shadow-xs">
+                <SortableTaskList
+                  items={sortEntries(filtered)}
+                  locale={locale}
+                  showProject
+                  sortable={sort === "manual"}
+                  onToggle={toggleDone}
+                  onOpen={openModal}
+                  onReorder={reorderEntries}
+                />
+              </section>
+            )}
+          </Swap>
+        )}
 
-      {quick && (
-        <TaskModal
-          key={quick.tid}
-          projectId={quick.projectId}
-          projectName={quick.projectName}
-          taskId={quick.tid}
-          from={quick.from}
-          tick={tick}
-          locale={locale}
-          onClose={() => {
-            setQuick(null);
-            loadBoards();
-          }}
-        />
-      )}
+        {quick && (
+          <TaskModal
+            key={quick.tid}
+            projectId={quick.projectId}
+            projectName={quick.projectName}
+            taskId={quick.tid}
+            from={quick.from}
+            tick={tick}
+            locale={locale}
+            onClose={() => {
+              setQuick(null);
+              loadBoards();
+            }}
+          />
+        )}
 
-      {createFor && createBoard && (
-        <CreateTask
-          projectId={createFor}
-          board={createBoard}
-          column=""
-          locale={locale}
-          onClose={() => setCreateFor(null)}
-          onCreated={async () => {
-            await loadBoards();
-          }}
-        />
-      )}
-    </div>
+        {createFor && createBoard && (
+          <CreateTask
+            projectId={createFor}
+            board={createBoard}
+            column=""
+            locale={locale}
+            onClose={() => setCreateFor(null)}
+            onCreated={async () => {
+              await loadBoards();
+            }}
+          />
+        )}
+      </div>
+    </TaskIntents>
   );
 }
 
@@ -1070,6 +1073,7 @@ function TaskRow({
           )}
         </span>
       </button>
+      <TaskBolt task={task} project={project.id} done={done} />
     </li>
   );
 }

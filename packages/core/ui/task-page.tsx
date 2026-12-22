@@ -27,9 +27,9 @@ import { DatePicker, formatDate } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { navTo, RootCrumbs } from "./crumbs";
-import { TaskIntent } from "./intents";
 import { Avatar, useProfile } from "./profile";
 import { RichEditor } from "./rich-editor";
+import { TaskIntentAction } from "./task-intent";
 import {
   api,
   type Board,
@@ -513,7 +513,16 @@ function TaskContent({
               <Clock />
               {t("tp.updatedAgo", { when: when(task.updated, locale) })}
             </span>
-            {tools && <span className="ml-auto flex items-center gap-1">{tools}</span>}
+            <span className="ml-auto flex flex-wrap items-center gap-1">
+              {tools}
+              <TaskIntentAction
+                project={projectId}
+                task={task}
+                done={!!column && isDone(column)}
+                tick={tick}
+                locale={locale}
+              />
+            </span>
           </div>
         </div>
         <Description
@@ -535,7 +544,6 @@ function TaskContent({
         locale={locale}
         onPatch={patch}
         sticky={!modal}
-        intent={<TaskIntent projectId={projectId} taskId={task.id} tick={tick} />}
       />
     </div>
   );
@@ -1085,7 +1093,6 @@ export function Details({
   onPatch,
   sticky,
   flat,
-  intent,
 }: {
   task: DetailsTask;
   columns: Column[];
@@ -1094,7 +1101,6 @@ export function Details({
   onPatch: (p: Partial<Task>) => Promise<void> | void;
   sticky?: boolean;
   flat?: boolean;
-  intent?: ReactNode; // the software factory's intent this task started
 }) {
   const due = task.due ? dueLabel(task.due, locale) : null;
   const column = columns.find((c) => c.id === task.column);
@@ -1202,7 +1208,6 @@ export function Details({
       <Row label={t("tk.labels")}>
         <LabelsField value={task.labels} all={allLabels} onChange={(labels) => onPatch({ labels })} />
       </Row>
-      {intent && <Row label={t("in.intent")}>{intent}</Row>}
       {task.created && task.updated && (
         <div className="text-muted-foreground space-y-1.5 border-t pt-4 text-xs">
           <div className="flex justify-between gap-3">

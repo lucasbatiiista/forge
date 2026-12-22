@@ -201,6 +201,7 @@ function Screen({ shown, small, onEnd }: { shown: Shown; small: boolean; onEnd: 
 
       /* a hidden tab lets go of its connection: a browser allows only a few to the same address */
       let source: EventSource | null = null;
+      let shownAny = false;
       const close = () => {
         source?.close();
         source = null;
@@ -221,6 +222,7 @@ function Screen({ shown, small, onEnd }: { shown: Shown; small: boolean; onEnd: 
             ? Uint8Array.from(atob(e.data), (c) => c.charCodeAt(0))
             : new Uint8Array();
         on("all", (e) => {
+          shownAny = true;
           const before = bytes(e);
           replaying = e.type === "all" && !e.first;
           term.reset();
@@ -241,7 +243,10 @@ function Screen({ shown, small, onEnd }: { shown: Shown; small: boolean; onEnd: 
         });
         source.onerror = () => {
           /* a dropped connection comes back by itself; a refused one means that the terminal is gone */
-          if (source?.readyState === EventSource.CLOSED) over("lost");
+          if (source?.readyState !== EventSource.CLOSED) return;
+          /* a page that was reloaded after it ended has nothing of it to show */
+          if (!shownAny) change(NOTHING);
+          over("lost");
         };
       };
       connect();

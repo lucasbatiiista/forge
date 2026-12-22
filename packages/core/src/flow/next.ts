@@ -18,6 +18,7 @@ import {
 } from "./intents.ts";
 import { talkBefore } from "./live.ts";
 import { readPrd } from "./prd.ts";
+import { missingText } from "./repo-docs.ts";
 import { openIn, readInterview, readRounds } from "./rounds.ts";
 import type { Question, Round } from "./types.ts";
 
@@ -384,6 +385,14 @@ function stepOf(home: string, project: string, ref: unknown, by: Actor): NextSte
   if (stage.waitingFor === "answers") return answersStep(home, i);
   if (stage.id === "split") return splitStep(home, i);
   if (stage.id === "interview") return interviewStep(home, i);
+  if (stage.id === "prd" && i.requirements?.missing) {
+    const { location, missing } = i.requirements;
+    return {
+      intent: i,
+      action: "stop",
+      instructions: `You cannot read the requirements here: ${missingText(location!, location!.name, missing)}. Tell the user that, and stop: do not write them again.`,
+    };
+  }
   if (stage.id === "prd" && (stage.state === "running" || stage.waitingFor === "prd")) return prdStep(home, i);
   if (stage.state === "waiting" && stage.waitingFor === "profile")
     return {

@@ -42,7 +42,7 @@ export function Requirements({
   const [act, setAct] = useState<"edit" | "ask" | null>(null);
   const before = version > 1 ? version - 1 : null;
   const { data } = useLive<PrdRead>(
-    `${base(intent)}/prd?version=${version}${before ? `&compare=${before}` : ""}`,
+    doc.missing ? null : `${base(intent)}/prd?version=${version}${before ? `&compare=${before}` : ""}`,
     tick,
   );
   const see = (n: number) => {
@@ -58,7 +58,7 @@ export function Requirements({
   }
   const latest = version === doc.version;
   const waiting = intent.stage.waitingFor === "prd";
-  const canAct = latest && intent.status === "active" && (waiting || !!doc.approved);
+  const canAct = latest && intent.status === "active" && (waiting || !!doc.approved) && !doc.missing;
   const made = doc.versions.find((v) => v.version === version);
   const asked = askedIn(intent, version);
   const answered = before ? askedIn(intent, before) : undefined;
@@ -68,7 +68,7 @@ export function Requirements({
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
           <div className="min-w-0 flex-1 basis-64">
             {title && <h2 className="text-base font-semibold">{t("in.stage.prd")}</h2>}
-            {waiting && <p className="text-muted-foreground mt-1 text-sm">{t("rq.hint")}</p>}
+            {waiting && !doc.missing && <p className="text-muted-foreground mt-1 text-sm">{t("rq.hint")}</p>}
             {doc.approved && latest && (
               <p className="flex items-center gap-2 text-sm">
                 <Check className="text-success size-4 shrink-0" />
@@ -83,7 +83,7 @@ export function Requirements({
             )}
           </div>
         </div>
-        {!act && (
+        {!act && !doc.missing && (
           <div className="flex flex-wrap items-center justify-between gap-3">
             {doc.versions.length > 1 ? (
               <Select
@@ -138,6 +138,35 @@ export function Requirements({
           </dl>
         )}
       </header>
+      {doc.missing && doc.location && (
+        <div className="space-y-2 border-t px-5 py-6 text-sm">
+          <p className="font-medium">{t("rq.missing")}</p>
+          <p className="text-muted-foreground">
+            {t(doc.missing.why === "repo" ? "rq.missingRepo" : "rq.missingHow", {
+              machine: doc.missing.machine,
+              repo: doc.location.name,
+            })}
+          </p>
+          {doc.missing.why === "commit" ? (
+            <code className="block text-xs [overflow-wrap:anywhere]">{doc.location.branch}</code>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                window.dispatchEvent(
+                  new CustomEvent("forge:navigate", { detail: `/projects/${intent.project}/settings` }),
+                )
+              }
+            >
+              {t("rq.openSettings")}
+            </Button>
+          )}
+        </div>
+      )}
+      {!doc.missing && data === null && (
+        <p className="text-muted-foreground border-t px-5 py-6 text-sm">{t("rq.noVersion")}</p>
+      )}
       {data && act === "edit" ? (
         <EditText
           intent={intent}

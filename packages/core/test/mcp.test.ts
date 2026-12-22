@@ -108,6 +108,28 @@ describe("protocol", () => {
   });
 });
 
+describe("where the requirements go", () => {
+  test("read, changed to a repo of the project and back", async () => {
+    const project = "finannze";
+    writeSettings(home, project, { repos: [{ name: "app-docs", remote: "https://github.com/someone/app-docs" }] });
+    const key = "github.com/someone/app-docs";
+    expect((await call("get_intent_settings", { project })).data).toMatchObject({
+      requirements_in: "forge",
+      repos: [{ name: "app-docs", repo: key, cloned_here: false }],
+      suggested: key,
+    });
+    expect((await call("set_intent_settings", { project })).text).toContain("repo is required");
+    expect((await call("set_intent_settings", { project, repo: "app-docs", path: "docs" })).text).toContain("{id}");
+    expect((await call("set_intent_settings", { project, repo: "app-docs" })).data).toMatchObject({
+      requirements_in: "repo",
+      repo: key,
+      path: "docs/intents/{id}-{slug}",
+    });
+    expect((await call("set_intent_settings", { project, repo: null })).data.requirements_in).toBe("forge");
+    writeSettings(home, project, { repos: [] });
+  });
+});
+
 describe("reading", () => {
   test("overview and list_projects see every area, archived only when asked", async () => {
     const o = await call("overview");

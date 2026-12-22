@@ -35,11 +35,12 @@ import { readActivity, readActivityAcross } from "../projects/activity.ts";
 import { ALL_AREAS, isLoose, looseId, looseIds, projectArea, readAreas, setProjectArea } from "../projects/areas.ts";
 import { addComment, listComments } from "../projects/comments.ts";
 import { isoLocal } from "../projects/compute.ts";
+import { DOCUMENTS_PATH, suggestedRepo } from "../projects/documents.ts";
 import { readMachineName, readProjects } from "../projects/home.ts";
 import { computeByArea } from "../projects/index.ts";
 import { createNote, listNotes, readNote, saveNote, searchNotes } from "../projects/notes.ts";
 import { createProject, ProjectError, updateProject } from "../projects/projects.ts";
-import { checkDescription, readSettings, writeSettings } from "../projects/settings.ts";
+import { checkDescription, readSettings, type Settings, writeSettings } from "../projects/settings.ts";
 import {
   type Board,
   type Category,
@@ -249,10 +250,26 @@ const intentView = (home: string, i: IntentView) => ({
       }
     : {}),
   ...(i.children ? { deliveries: i.children } : {}),
-  ...(i.requirements ? { requirements: { version: i.requirements.version, approved: !!i.requirements.approved } } : {}),
+  ...(i.requirements
+    ? {
+        requirements: {
+          version: i.requirements.version,
+          approved: !!i.requirements.approved,
+          ...(i.requirements.location ? { in_repo: i.requirements.location } : {}),
+          ...(i.requirements.missing ? { not_on_this_machine: i.requirements.missing } : {}),
+        },
+      }
+    : {}),
   may_have_stopped: isStalled(i, Date.now()),
   last_activity: i.last,
   ...(i.invalid ? { invalid: i.invalid } : {}),
+});
+
+const intentSettings = (s: Settings) => ({
+  requirements_in: s.documents ? "repo" : "forge",
+  ...(s.documents ?? {}),
+  repos: s.repos.map((r) => ({ name: r.name, repo: r.key, cloned_here: r.found })),
+  suggested: suggestedRepo(s.repos)?.key ?? null,
 });
 
 /* ---------- tools ---------- */
@@ -1242,6 +1259,37 @@ export const TOOLS: Tool[] = [
       const { project, ref } = intentOf(home, args);
       const { depends_on, order, parent, release } = args;
       return intentView(home, setRelations(home, project, ref, { depends_on, order, parent, release }, by));
+    },
+  },
+  {
+    name: "get_intent_settings",
+    title: "Intent settings of a project",
+    description:
+      "Where the requirements of the project's next intents are kept: in Forge, or in one of its repos (each version a commit on the intent's own branch), with the repos it can be and the one to suggest.",
+    inputSchema: { type: "object", properties: { project: projectArg }, required: ["project"] },
+    annotations: read,
+    run: (home, args) => intentSettings(readSettings(home, scopeOf(home, args.project))),
+  },
+  {
+    name: "set_intent_settings",
+    title: "Change the intent settings of a project",
+    description:
+      "Choose where the requirements of the project's next intents are kept; those that already have a version stay where they are. Only when the user asked for it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: projectArg,
+        repo: { type: ["string", "null"], description: "One of the project's repos, by name or key; null for Forge" },
+        path: s(`The folder of each intent in the repo, with {id} and optionally {slug}; ${DOCUMENTS_PATH} by default`),
+      },
+      required: ["project", "repo"],
+    },
+    annotations: { ...write, idempotentHint: true },
+    run(home, args) {
+      const id = scopeOf(home, args.project);
+      if (args.repo === undefined) throw new ProjectError("invalid", "repo is required; null for Forge");
+      const documents = args.repo === null ? null : { repo: args.repo, path: args.path };
+      return intentSettings(writeSettings(home, id, { documents }));
     },
   },
   {

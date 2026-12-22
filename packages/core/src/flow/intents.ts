@@ -16,12 +16,14 @@ import { readBoard } from "../projects/tasks.ts";
 import { cycleIn, phasesOf, relationNodes } from "./graph.ts";
 import { fetchIssue, type IssueSnapshot, parseIssueLink, sameIssue } from "./issues.ts";
 import { withLock } from "./lock.ts";
+import { docInRepo, isCommit, isLocation, numbersIn, type RepoDoc, type Repos, reposOf } from "./repo-docs.ts";
 import {
   type Actor,
   AVAILABLE,
   type Decision,
   type IntentFile,
   type IntentView,
+  type Missing,
   type Origin,
   OUTSIDE,
   PROFILES,
@@ -128,10 +130,17 @@ function parseIntent(text: string): IntentFile {
     !(
       Array.isArray(docs) &&
       docs.length &&
-      docs.every((d) => has(d, "hash", "at", "via", "machine") && typeof d.version === "number")
+      docs.every(
+        (d) =>
+          has(d, "hash", "at", "via", "machine") &&
+          typeof d.version === "number" &&
+          (d.commit === undefined || isCommit(d.commit)),
+      )
     )
   )
     throw new Error("intent.yaml has invalid versions of the requirements");
+  if (raw.location !== undefined && raw.location !== null && !isLocation(raw.location))
+    throw new Error("intent.yaml has an invalid location of the requirements");
   return {
     ...(raw as unknown as IntentFile),
     parent: typeof raw.parent === "string" ? raw.parent : undefined,
@@ -141,6 +150,7 @@ function parseIntent(text: string): IntentFile {
       : undefined,
     proposal,
     documents: docs ? { prd: docs as PrdVersion[] } : undefined,
+    location: (raw.location as IntentFile["location"]) ?? undefined,
     status: raw.status === "canceled" ? "canceled" : "active",
     profile: (raw.profile as Profile | undefined) ?? null,
     type: TYPES.includes(raw.type as WorkType) ? (raw.type as WorkType) : null,
@@ -167,33 +177,39 @@ export const prdFile = (home: string, project: string, folder: string) =>
 const plain = (text: string) => text.replaceAll("\r\n", "\n");
 export const hashOf = (text: string) => `sha256:${Bun.CryptoHasher.hash("sha256", plain(text), "hex")}`;
 
-/* the text when it is not what the latest version recorded (S9); a file that is gone changes nothing, since every
-   version has its copy */
-export function outsideText(home: string, project: string, folder: string, it: IntentFile): string | null {
+/* The requirements as they are now. `outside`: the text when it is not what the latest version recorded (S9); a file that
+   is gone changes nothing, since every version has its copy. `missing`: in a repo, and not on this machine yet. */
+export type Doc = { outside: string | null; missing: Missing["why"] | null; inRepo: RepoDoc | null };
+function docOf(home: string, project: string, folder: string, it: IntentFile, repos: Repos): Doc {
   const last = it.documents?.prd?.at(-1);
+  if (last && it.location) {
+    const inRepo = docInRepo(repos, it.location, last, hashOf);
+    return { outside: inRepo.outside, missing: inRepo.missing, inRepo };
+  }
   const file = prdFile(home, project, folder);
-  if (!last || !existsSync(file)) return null;
+  if (!last || !existsSync(file)) return { outside: null, missing: null, inRepo: null };
   const text = plain(readFileSync(file, "utf8"));
-  return hashOf(text) === last.hash ? null : text;
+  return { outside: hashOf(text) === last.hash ? null : text, missing: null, inRepo: null };
 }
 
 /* Every reader and writer takes the intent from here: an approval holds only for the text that was approved. */
-function readIntent(home: string, project: string, folder: string): { it: IntentFile; outside: boolean } {
+function readIntent(home: string, project: string, folder: string, repos: Repos): { it: IntentFile; doc: Doc } {
   const it = parseIntent(readFileSync(fileOf(home, project, folder), "utf8"));
-  const outside = outsideText(home, project, folder, it) !== null;
-  if (outside && it.stages.prd?.state === "done")
+  const doc = docOf(home, project, folder, it, repos);
+  if (doc.outside !== null && it.stages.prd?.state === "done")
     it.stages.prd = { ...it.stages.prd, state: "waiting", waiting_for: "prd" };
-  return { it, outside };
+  return { it, doc };
 }
 
 /* ---------- views ---------- */
 
-function requirementsOf(it: IntentFile, outside: boolean): IntentView["requirements"] {
+function requirementsOf(it: IntentFile, doc: Doc, repos: Repos): IntentView["requirements"] {
   const recorded = it.documents?.prd;
   const last = recorded?.at(-1);
   if (!recorded || !last) return null;
   const decided = it.decisions.findLast((d) => d.what === "prd");
   const ofLast = decided?.version === last.version ? decided : null;
+  const outside = doc.outside !== null;
   const versions = outside
     ? [...recorded, { version: last.version + 1, hash: "", at: last.at, via: OUTSIDE, machine: last.machine }]
     : recorded;
@@ -203,6 +219,8 @@ function requirementsOf(it: IntentFile, outside: boolean): IntentView["requireme
     outside,
     approved: ofLast?.verdict === "approved" && it.stages.prd?.state === "done" ? ofLast : null,
     request: ofLast?.verdict === "changes" ? ofLast : null,
+    location: it.location ? { ...it.location, name: repos.name(it.location.repo) } : null,
+    missing: doc.missing ? { why: doc.missing, machine: last.machine } : null,
   };
 }
 
@@ -237,7 +255,7 @@ const named = (ref: string): Related => ({
   done: false,
 });
 
-function view(project: string, folder: string, it: IntentFile, outside: boolean): IntentView {
+function view(project: string, folder: string, it: IntentFile, doc: Doc, repos: Repos): IntentView {
   const [, id, slug] = DIR_RE.exec(folder)!;
   const stages = stageViews(it);
   const current = currentOf(stages);
@@ -256,7 +274,7 @@ function view(project: string, folder: string, it: IntentFile, outside: boolean)
     needsYou: it.status === "active" && (current.state === "waiting" || current.state === "blocked"),
     proposal: it.proposal ?? null,
     split: it.split ?? null,
-    requirements: requirementsOf(it, outside),
+    requirements: requirementsOf(it, doc, repos),
     /* the names only; withRelations fills in the rest from the project's other intents */
     parent: it.parent ? named(it.parent) : null,
     key: it.key ?? null,
@@ -316,10 +334,10 @@ function invalidView(project: string, folder: string, reason: string): IntentVie
   };
 }
 
-function load(home: string, project: string, folder: string): IntentView {
+function load(home: string, project: string, folder: string, repos: Repos): IntentView {
   try {
-    const { it, outside } = readIntent(home, project, folder);
-    return view(project, folder, it, outside);
+    const { it, doc } = readIntent(home, project, folder, repos);
+    return view(project, folder, it, doc, repos);
   } catch (e) {
     return invalidView(project, folder, (e as Error).message);
   }
@@ -360,12 +378,18 @@ function withRelations(all: IntentView[]): IntentView[] {
   });
 }
 
-const loadAll = (home: string, project: string) =>
-  withRelations(
+const loadAll = (home: string, project: string) => {
+  const repos = reposOf(home, project);
+  return withRelations(
     folders(home, project)
       .filter((f) => existsSync(fileOf(home, project, f)))
-      .map((f) => load(home, project, f)),
+      .map((f) => load(home, project, f, repos)),
   );
+};
+
+/* one intent with its requirements as they are now, for who reads their text */
+export const readOne = (home: string, project: string, folder: string) =>
+  readIntent(home, project, folder, reposOf(home, project));
 
 /* those waiting for the dev first, then the latest activity */
 const order = (a: IntentView, b: IntentView) =>
@@ -615,7 +639,12 @@ export function createIntent(
 
 /* A new folder with the next number, under the caller's lock. Numbers are never reused: canceled intents stay in work/ (C3). */
 export function writeNew(home: string, project: string, data: IntentFile, by: Actor, issue?: string): string {
-  const last = Math.max(0, ...folders(home, project).map((f) => Number(DIR_RE.exec(f)![1])));
+  const { documents } = readSettings(home, project);
+  const last = Math.max(
+    0,
+    ...folders(home, project).map((f) => Number(DIR_RE.exec(f)![1])),
+    ...(documents ? numbersIn(reposOf(home, project), documents) : []),
+  );
   const folder = `${String(last + 1).padStart(4, "0")}-${slugify(data.title)}`;
   mkdirSync(join(workDir(home, project), folder), { recursive: true });
   if (issue) writeFileSync(join(workDir(home, project), folder, "issue.md"), issue);
@@ -678,17 +707,18 @@ export function change(
   project: string,
   ref: unknown,
   by: Actor,
-  fn: (it: IntentFile, folder: string) => undefined | false,
+  fn: (it: IntentFile, folder: string, doc: Doc) => undefined | false,
 ) {
   const folder = folderOf(home, project, ref);
   return withLock(home, `${project}.intents`, () => {
     let it: IntentFile;
+    let doc: Doc;
     try {
-      it = readIntent(home, project, folder).it;
+      ({ it, doc } = readOne(home, project, folder));
     } catch (e) {
       throw new ProjectError("invalid", `${folder}: ${(e as Error).message}`);
     }
-    if (fn(it, folder) !== false) {
+    if (fn(it, folder, doc) !== false) {
       it.last = stamp(home, by);
       writeIntent(home, project, folder, it);
     }
@@ -745,9 +775,9 @@ const inTriage = (it: IntentFile) => {
 /* An agent is at work on the current stage: a stage not started becomes `running`, one running shows it is alive.
    What waits for the dev is left exactly as it is (C21). */
 export function startStage(home: string, project: string, ref: unknown, by: Actor): IntentView {
-  return change(home, project, ref, by, (it) => {
+  return change(home, project, ref, by, (it, _folder, doc) => {
     const now = stageOf(it);
-    if (it.status === "canceled" || !now.available) return false;
+    if (it.status === "canceled" || !now.available || (now.id === "prd" && doc.missing)) return false;
     /* what was asked to change stays in the decisions */
     if (now.state === "pending" || now.state === "changes") {
       it.stages[now.id] = { state: "running", at: isoNow() };

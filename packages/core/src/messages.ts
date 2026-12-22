@@ -49,6 +49,9 @@ Usage:
   forge intent relate <intent> [--depends-on i,j|none] [--order n|none]
                       [--parent i|none] [--release|--hold]
                         what it needs ready, and going on without waiting
+  forge intent location --project p [--repo r [--path t] | --default]
+                        where the requirements of its next intents go: a repo
+                        of the project, or Forge itself
   forge intent next <intent>
   forge intent propose <intent> --profile p --type t --title "…" --reason "…"
                        [--large]
@@ -72,6 +75,10 @@ FORGE_HOME overrides ~/.forge.`,
   "issues.none": "no open issue",
   "err.needsProject": "say which project: --project <id>",
   "err.file": "cannot read {file}",
+  "err.locationUsage":
+    "use: forge intent location --project <id> [--repo <repo> [--path <folder with {id}>] | --default]",
+  "intent.inRepo": "in the repo {repo}, in {path}",
+  "intent.inForge": "in Forge ({home})",
   "err.approveUsage":
     "use: forge approve <intent> triage --profile <profile> --type <type> (or --split), or forge approve <intent> split --version <n> (or --one), or forge approve <intent> prd --version <n>",
   "err.prdUsage":

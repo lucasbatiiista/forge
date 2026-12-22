@@ -1,6 +1,7 @@
 /* A project's settings, split by where each fact belongs (D104, D167, D185):
    - projects/<id>/project.yaml  description and repos (by remote), syncs with the project;
-   - projects/<id>/config.yaml   sync level (full | index | none), per project, never global;
+   - projects/<id>/config.yaml   sync level (full | index | none), per project, never global; where the requirements of
+                                 its intents go (intents.documents), when not in ~/.forge;
    - local/machine.toml          this machine's folder for the project and where each repo is cloned (never syncs).
    Other keys in these files are kept as they are. */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -8,6 +9,7 @@ import { homedir } from "node:os";
 import { basename, isAbsolute, join, resolve } from "node:path";
 import { writeTomlSection } from "../profile/profile.ts";
 import { logActivity } from "./activity.ts";
+import { DOCUMENTS_PATH, type Documents } from "./documents.ts";
 import { ProjectError, pulseFile } from "./projects.ts";
 
 export const SYNC_LEVELS = ["full", "index", "none"] as const;
@@ -20,6 +22,7 @@ export type Settings = {
   repos: RepoView[];
   folder: { path: string; exists: boolean } | null;
   sync: SyncLevel;
+  documents: Documents | null; // where new intents keep their requirements; null: in ~/.forge
 };
 
 const DESCRIPTION_MAX = 500;
@@ -116,7 +119,33 @@ export function readSettings(home: string, id: string): Settings {
     repos,
     folder: typeof folder === "string" && folder ? { path: folder, exists: isDir(expand(folder)) } : null,
     sync,
+    documents: documentsIn(config),
   };
+}
+
+const section = (v: unknown) =>
+  v && typeof v === "object" && !Array.isArray(v) ? { ...(v as Record<string, unknown>) } : {};
+
+function documentsIn(config: Record<string, unknown>): Documents | null {
+  const d = section(section(config.intents).documents);
+  if (typeof d.repo !== "string" || !d.repo) return null;
+  try {
+    return { repo: d.repo, path: checkTemplate(d.path) };
+  } catch {
+    return { repo: d.repo, path: DOCUMENTS_PATH }; // changed by hand into something that cannot be used
+  }
+}
+
+/* a folder inside the repo, with the intent's number: two intents never share one */
+function checkTemplate(v: unknown): string {
+  if (v === undefined || v === null || v === "") return DOCUMENTS_PATH;
+  const path = typeof v === "string" ? v.trim().replace(/\/+$/, "") : "";
+  const bad = path.split("/").some((p) => !p || p === "." || p === ".." || p.toLowerCase() === ".git");
+  if (bad || path.length > 200 || !/^[\p{L}\p{N} ._/{}-]+$/u.test(path))
+    throw new ProjectError("invalid", `the folder is a path inside the repo, like ${DOCUMENTS_PATH}`);
+  if (path.split("{id}").length !== 2 || /[{}]/.test(path.replace("{id}", "").replaceAll("{slug}", "")))
+    throw new ProjectError("invalid", "the folder needs {id} once, the intent's number, and can have {slug}, its name");
+  return path;
 }
 
 /** A project's description is required (it is its line in the list) and short. */
@@ -129,7 +158,13 @@ export function checkDescription(value: unknown): string {
   return description;
 }
 
-export type SettingsInput = { description?: unknown; repos?: unknown; folder?: unknown; sync?: unknown };
+export type SettingsInput = {
+  description?: unknown;
+  repos?: unknown;
+  folder?: unknown;
+  sync?: unknown;
+  documents?: unknown;
+};
 
 /* Validate everything first, then write; a refused input writes nothing. */
 export function writeSettings(home: string, id: string, input: SettingsInput): Settings {
@@ -144,6 +179,16 @@ export function writeSettings(home: string, id: string, input: SettingsInput): S
       data.description = description;
       writeYaml(file, data);
     });
+  }
+
+  const current = readSettings(home, id);
+  let documents = current.documents;
+  if (input.documents !== undefined) {
+    const d = section(input.documents);
+    const wanted = d.repo;
+    if (input.documents !== null && (typeof wanted !== "string" || !wanted))
+      throw new ProjectError("invalid", "say which of the project's repos, or null to keep the requirements in Forge");
+    documents = input.documents === null ? null : { repo: wanted as string, path: checkTemplate(d.path) };
   }
 
   let paths: Record<string, string | null | undefined> | null = null;
@@ -172,6 +217,34 @@ export function writeSettings(home: string, id: string, input: SettingsInput): S
       if (repos.length) data.repos = repos;
       else delete data.repos;
       writeYaml(file, data);
+    });
+  }
+
+  /* checked against the repos as they will be, and only when one of the two changes */
+  if (documents && (input.documents !== undefined || input.repos !== undefined)) {
+    const { repo } = documents;
+    const list = input.repos === undefined ? current.repos : (input.repos as RepoRef[]);
+    const hit = list.find((r) => repoKey(r.remote) === repo.toLowerCase() || r.name === repo);
+    if (!hit)
+      throw new ProjectError(
+        "invalid",
+        input.documents === undefined
+          ? `the requirements of this project go to ${repo}; choose another place for them before removing it`
+          : `"${repo}" is not one of the project's repos`,
+      );
+    documents = { ...documents, repo: repoKey(hit.remote)! };
+  }
+  if (input.documents !== undefined) {
+    const where = documents;
+    plan.push(() => {
+      const file = join(dir, "config.yaml");
+      const data = readYaml(file);
+      const intents = section(data.intents);
+      if (where) intents.documents = where;
+      else delete intents.documents;
+      if (Object.keys(intents).length) data.intents = intents;
+      else delete data.intents;
+      if (Object.keys(data).length || existsSync(file)) writeYaml(file, data);
     });
   }
 

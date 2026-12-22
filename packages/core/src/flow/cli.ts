@@ -5,6 +5,7 @@ import { EXIT, fail, ok, t } from "@forge/shared";
 import { projectArea } from "../projects/areas.ts";
 import { forgeHome, readProjects } from "../projects/home.ts";
 import { ProjectError } from "../projects/projects.ts";
+import { readSettings, writeSettings } from "../projects/settings.ts";
 import { agentRun } from "./agents.ts";
 import {
   type Actor,
@@ -177,8 +178,10 @@ export async function intent(args: string[]) {
       "depends-on",
       "order",
       "file",
+      "repo",
+      "path",
     ],
-    ["large", "release", "hold"],
+    ["large", "release", "hold", "default"],
   );
   const home = forgeHome();
   const target = () => {
@@ -188,6 +191,21 @@ export async function intent(args: string[]) {
   };
   const show = (i: IntentView) => (json ? print(JSON.stringify(ok({ intent: i }))) : print(line(i)));
   switch (sub) {
+    /* where the requirements of the project's next intents go; alone, says where */
+    case "location":
+      return run(json, () => {
+        const { project, repo, path } = flags;
+        if (!project) stop(json, EXIT.usage, "MISSING_PROJECT", t("err.needsProject"));
+        const reset = on.has("default");
+        if (rest.length || (reset && (repo || path)) || (path && !repo))
+          stop(json, EXIT.usage, "MISSING_VALUE", t("err.locationUsage"));
+        const s =
+          repo || reset
+            ? writeSettings(home, project, { documents: reset ? null : { repo, path } })
+            : readSettings(home, project);
+        if (json) return print(JSON.stringify(ok({ documents: s.documents })));
+        print(s.documents ? t("intent.inRepo", s.documents) : t("intent.inForge", { home }));
+      });
     case "create":
       return runWait(json, async () => {
         const r = await create(home, json, flags);

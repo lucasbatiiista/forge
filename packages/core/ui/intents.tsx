@@ -664,6 +664,14 @@ function Details({
           </Row>
         )}
         <Relations key={`relations-${intent.ref}`} intent={intent} tick={tick} onChanged={onChanged} />
+        {intent.requirements?.location && (
+          <Row label={t("in.row.docs")}>
+            {intent.requirements.location.name}
+            <span className="text-muted-foreground block font-mono text-xs [overflow-wrap:anywhere]">
+              {intent.requirements.location.branch}
+            </span>
+          </Row>
+        )}
         <Row label={t("in.row.last")}>
           {ago(intent.last.at, locale)}
           <span className="text-muted-foreground block text-xs">

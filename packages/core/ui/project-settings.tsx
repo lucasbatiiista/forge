@@ -28,13 +28,20 @@ import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { DOCUMENTS_PATH, type Documents, fillPath, suggestedRepo } from "../src/projects/documents.ts";
 import { AreaSelect, areaName, refreshAreas, useAreas } from "./areas";
 import { Field, inputCls, SaveBar, Section } from "./profile";
 import { type Board, CATEGORIES, CATEGORY_DOT, type Category, type Column, colName } from "./tasks";
 
 type Sync = "full" | "index" | "none";
 type Repo = { name: string; remote: string; key?: string; path: string | null; found?: boolean };
-type Settings = { description: string; repos: Repo[]; folder: { path: string; exists: boolean } | null; sync: Sync };
+type Settings = {
+  description: string;
+  repos: Repo[];
+  folder: { path: string; exists: boolean } | null;
+  sync: Sync;
+  documents: Documents | null;
+};
 type Detected = { name: string; remote: string; key: string; path: string };
 
 async function api(url: string, method = "GET", body?: unknown) {
@@ -59,6 +66,10 @@ function why(m: string): string {
   const taken = /^a project with id "(.*)" already exists$/.exec(m);
   if (taken) return t("ps.err.idExists", { v: taken[1]! });
   if (/^id must use lowercase/.test(m)) return t("ps.err.idFormat");
+  if (/^the folder (is a path inside|needs \{id\})/.test(m))
+    return t("ps.err.docsPath", { id: "{id}", slug: "{slug}" });
+  const inUse = /^the requirements of this project go to (.*); choose another/.exec(m);
+  if (inUse) return t("ps.err.docsInUse", { v: inUse[1]! });
   if (/^use a full path/.test(m)) return t("ps.err.full");
   return m || t("prj.failed");
 }
@@ -168,6 +179,14 @@ export function ProjectSettings({
         }}
       />
       <Repos key={`r-${JSON.stringify([s.folder, s.repos])}`} id={id} machine={machine} settings={s} onSave={save} />
+      {s.repos.length > 0 && (
+        <DocsCard
+          key={`d-${JSON.stringify([s.documents, s.repos])}`}
+          repos={s.repos}
+          documents={s.documents}
+          onSave={(documents) => save({ documents })}
+        />
+      )}
       <Statuses id={id} />
       <SyncCard key={`s-${s.sync}`} sync={s.sync} onSave={(sync) => save({ sync })} />
     </div>
@@ -695,6 +714,77 @@ function ClonePath({
 }
 
 const SYNC: Sync[] = ["full", "index", "none"];
+const IN_FORGE = "forge"; // never a repo's key, which has its host
+/* where the requirements of the next intents go: Forge, or one of the repos */
+function DocsCard({
+  repos,
+  documents,
+  onSave,
+}: {
+  repos: Repo[];
+  documents: Documents | null;
+  onSave: (d: Documents | null) => Promise<void>;
+}) {
+  const [repo, setRepo] = useState(documents?.repo ?? "");
+  const [path, setPath] = useState(documents?.path ?? DOCUMENTS_PATH);
+  const suggested = suggestedRepo(repos)?.key;
+  const picked = repos.find((r) => r.key === repo);
+  const dirty = repo !== (documents?.repo ?? "") || (!!repo && path !== (documents?.path ?? DOCUMENTS_PATH));
+  return (
+    <Section
+      title={t("ps.docs")}
+      description={t("ps.docsHint")}
+      footer={
+        <SaveBar
+          dirty={dirty}
+          onSave={() => onSave(repo ? { repo, path } : null)}
+          onDiscard={() => {
+            setRepo(documents?.repo ?? "");
+            setPath(documents?.path ?? DOCUMENTS_PATH);
+          }}
+        />
+      }
+    >
+      <Field label={t("ps.docsPlace")}>
+        <Select
+          ariaLabel={t("ps.docsPlace")}
+          value={repo || IN_FORGE}
+          onChange={(v) => setRepo(v === IN_FORGE ? "" : v)}
+          options={[
+            { value: IN_FORGE, label: t("ps.docsForge") },
+            ...repos.map((r) => ({
+              value: r.key!,
+              label: r.name,
+              hint: r.key === suggested ? t("ps.docsSuggested") : undefined,
+            })),
+          ]}
+        />
+      </Field>
+      {repo && (
+        <>
+          {picked && !picked.found && <p className="text-warning text-xs">{t("ps.docsNotHere")}</p>}
+          <Field
+            label={t("ps.docsFolder")}
+            hint={t("ps.docsFolderHint", {
+              id: "{id}",
+              slug: "{slug}",
+              example: `${fillPath(path, "0012", t("ps.docsSample"))}/prd.md`,
+            })}
+          >
+            <input
+              value={path}
+              onChange={(e) => setPath(e.target.value)}
+              spellCheck={false}
+              className={cn(inputCls, "h-10 font-mono text-[0.8rem]")}
+            />
+          </Field>
+          <p className="text-muted-foreground text-xs">{t("ps.docsHow")}</p>
+        </>
+      )}
+    </Section>
+  );
+}
+
 function SyncCard({ sync, onSave }: { sync: Sync; onSave: (s: Sync) => Promise<void> }) {
   const [v, setV] = useState(sync);
   return (

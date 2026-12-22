@@ -54,6 +54,7 @@ export type Decision = Stamp & {
   who: string;
   version?: number;
   comment?: string;
+  commit?: string; // the text it was about, when the requirements are in a repo
 };
 
 /* what the agent suggested in the triage, until and after the dev decides (C23) */
@@ -103,7 +104,14 @@ export type Fact = { id: string; text: string; source: string; at: string; via: 
 /* who made a version of the requirements when their file was changed by hand */
 export const OUTSIDE = "outside";
 /* `note`: what changed, in the words of whoever submitted it */
-export type PrdVersion = Stamp & { version: number; hash: string; note?: string };
+/* `commit`: where its text is, when the requirements are in a repo */
+export type PrdVersion = Stamp & { version: number; hash: string; note?: string; commit?: string };
+
+/* why their text is not here: the repo has no folder on this machine (or left the project), or it has, without the
+   commit yet. `machine` wrote it. */
+export type Missing = { why: "repo" | "commit"; machine: string };
+/* the requirements in one of the project's repos: its key (host/owner/name), the intent's branch and the folder */
+export type DocLocation = { repo: string; branch: string; path: string };
 
 export type PrdRead = {
   version: number;
@@ -128,6 +136,7 @@ export type IntentFile = {
   proposal?: Proposal;
   split?: Split;
   documents?: { prd?: PrdVersion[] }; // every version, the latest last
+  location?: DocLocation; // set with the first version; without it they are in ~/.forge
   /* other intents of the project, by folder name: a number alone can repeat between offline machines */
   parent?: string;
   key?: string; // the item of the parent's split it came from
@@ -177,6 +186,8 @@ export type IntentView = {
     outside: boolean; // the latest was changed outside Forge, and nobody decided on it yet
     approved: Decision | null; // of the latest, while it holds
     request: Decision | null; // the changes asked for on the latest, until a new version comes
+    location: (DocLocation & { name: string }) | null; // in a repo; null in ~/.forge
+    missing: Missing | null; // their text cannot be read on this machine
   } | null;
   parent: Related | null;
   key: string | null; // the item of the parent's split it came from

@@ -247,6 +247,13 @@ function why(m: string): string {
     "unknown column": "tk.err.column",
     "the due date is YYYY-MM-DD": "tk.err.due",
   };
+  /* writing the requirements in a repo */
+  const open = /^the branch (.*) is checked out in (.*); switch/.exec(m);
+  if (open) return t("rq.err.open", { branch: open[1]!, folder: open[2]! });
+  const ways = /^the branch (.*) of (.*) went two ways/.exec(m);
+  if (ways) return t("rq.err.ways", { branch: ways[1]!, repo: ways[2]! });
+  const moved = /^the branch (.*) of (.*) could not move/.exec(m);
+  if (moved) return t("rq.err.moved", { branch: moved[1]!, repo: moved[2]! });
   return map[m] ? t(map[m]!) : m || t("prj.failed");
 }
 

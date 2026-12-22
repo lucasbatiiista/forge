@@ -142,6 +142,7 @@ const FIELD_KEYS: Record<string, string> = {
   repos: "act.f.repos",
   folder: "act.f.folder",
   sync: "act.f.sync",
+  documents: "act.f.documents",
 };
 const fieldList = (fields?: string[]) =>
   fields?.length ? ` (${fields.map((f) => (FIELD_KEYS[f] ? t(FIELD_KEYS[f]!) : f)).join(", ")})` : "";

@@ -1,14 +1,22 @@
 "use client";
-/* The requirements on the intent's page: the text of a version, what changed since the one before, and the user's part:
-   approving the version on screen, asking for changes, or editing it. */
+/* A document of an intent on its page, the requirements or the Spec: the text of a version, what changed since the one
+   before, and the user's part: approving the version on screen, asking for changes, or editing it. */
 import { t } from "@forge/shared";
 import { Check, Loader2, MessageSquareWarning, Pencil } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { checkPrd, type DiffLine, type PrdProblem } from "../src/flow/prd-text.ts";
-import { type Decision, type IntentView, OUTSIDE, type PrdRead } from "../src/flow/types.ts";
+import { checkPrd, checkSpec, type DiffLine, type DocProblem } from "../src/flow/prd-text.ts";
+import {
+  type Criterion,
+  type Decision,
+  type DocKind,
+  type DocRead,
+  type DocView,
+  type IntentView,
+  OUTSIDE,
+} from "../src/flow/types.ts";
 import { base, type Changed, field, useWrite } from "./intent-split";
 import { ago, InChat, PANEL, useLive, viaName } from "./intents";
 import { RichEditor } from "./rich-editor";
@@ -19,56 +27,65 @@ const withoutTitle = (text: string) => text.replace(/^\s*# .*\n+/, "");
 const maker = (via: string) => (via === OUTSIDE ? t("rq.byHand") : viaName(via));
 
 /* what the user asked to change in a version */
-const askedIn = (i: IntentView, version: number): Decision | undefined =>
-  i.decisions.findLast((d) => d.what === "prd" && d.verdict === "changes" && d.version === version);
+const askedIn = (i: IntentView, kind: DocKind, version: number): Decision | undefined =>
+  i.decisions.findLast((d) => d.what === kind && d.verdict === "changes" && d.version === version);
+
+const docOf = (i: IntentView, kind: DocKind): DocView | null => (kind === "prd" ? i.requirements : i.spec);
+/* the words that name the document: "rq" for the requirements, "sc" for the Spec */
+const say = (kind: DocKind, key: string, values?: Record<string, string | number>) =>
+  t(`${kind === "prd" ? "rq" : "sc"}.${key}`, values);
 
 /* The version on screen stays until the user picks another: what they approve is what they read. */
-export function Requirements({
+export function IntentDocument({
   intent,
+  kind,
+  criteria,
   tick,
   locale,
   onChanged,
   title,
 }: {
   intent: IntentView;
+  kind: DocKind;
+  criteria: Criterion[]; // of the requirements, which a Spec answers to
   tick: unknown;
   locale: string;
   onChanged: Changed;
   title?: boolean; // the stage's record has its own
 }) {
-  const doc = intent.requirements!;
+  const doc = docOf(intent, kind)!;
   const [version, setVersion] = useState(doc.version);
-  const [changes, setChanges] = useState(!!askedIn(intent, doc.version - 1));
+  const [changes, setChanges] = useState(!!askedIn(intent, kind, doc.version - 1));
   const [act, setAct] = useState<"edit" | "ask" | null>(null);
   const before = version > 1 ? version - 1 : null;
-  const { data } = useLive<PrdRead>(
-    doc.missing ? null : `${base(intent)}/prd?version=${version}${before ? `&compare=${before}` : ""}`,
+  const { data } = useLive<DocRead>(
+    doc.missing ? null : `${base(intent)}/${kind}?version=${version}${before ? `&compare=${before}` : ""}`,
     tick,
   );
   const see = (n: number) => {
     setVersion(n);
-    setChanges(n > 1 && !!askedIn(intent, n - 1));
+    setChanges(n > 1 && !!askedIn(intent, kind, n - 1));
     setAct(null);
   };
   /* what answers their own request comes up by itself; any other new version only says it is there */
   const [known, setKnown] = useState(doc.version);
   if (known !== doc.version) {
     setKnown(doc.version);
-    if (version === known && !act && askedIn(intent, known)) see(doc.version);
+    if (version === known && !act && askedIn(intent, kind, known)) see(doc.version);
   }
   const latest = version === doc.version;
-  const waiting = intent.stage.waitingFor === "prd";
+  const waiting = intent.stage.waitingFor === kind;
   const canAct = latest && intent.status === "active" && (waiting || !!doc.approved) && !doc.missing;
   const made = doc.versions.find((v) => v.version === version);
-  const asked = askedIn(intent, version);
-  const answered = before ? askedIn(intent, before) : undefined;
+  const asked = askedIn(intent, kind, version);
+  const answered = before ? askedIn(intent, kind, before) : undefined;
   return (
     <section className={cn(PANEL, waiting && "border-warning/50")}>
       <header className="space-y-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
           <div className="min-w-0 flex-1 basis-64">
-            {title && <h2 className="text-base font-semibold">{t("in.stage.prd")}</h2>}
-            {waiting && !doc.missing && <p className="text-muted-foreground mt-1 text-sm">{t("rq.hint")}</p>}
+            {title && <h2 className="text-base font-semibold">{t(`in.stage.${kind}`)}</h2>}
+            {waiting && !doc.missing && <p className="text-muted-foreground mt-1 text-sm">{say(kind, "hint")}</p>}
             {doc.approved && latest && (
               <p className="flex items-center gap-2 text-sm">
                 <Check className="text-success size-4 shrink-0" />
@@ -130,6 +147,9 @@ export function Requirements({
             {act === "edit" ? t("rq.newerEditing") : t("rq.older", { n: version, latest: doc.version })}
           </Notice>
         )}
+        {!act && made?.requirements && (
+          <p className="text-muted-foreground text-xs">{t("sc.from", { n: made.requirements })}</p>
+        )}
         {!act && (asked || answered || made?.note) && (
           <dl className="space-y-3 text-sm">
             {answered && <Said label={t("rq.youAsked")}>{answered.comment}</Said>}
@@ -138,30 +158,9 @@ export function Requirements({
           </dl>
         )}
       </header>
-      {doc.missing && doc.location && (
-        <div className="space-y-2 border-t px-5 py-6 text-sm">
-          <p className="font-medium">{t("rq.missing")}</p>
-          <p className="text-muted-foreground">
-            {t(doc.missing.why === "repo" ? "rq.missingRepo" : "rq.missingHow", {
-              machine: doc.missing.machine,
-              repo: doc.location.name,
-            })}
-          </p>
-          {doc.missing.why === "commit" ? (
-            <code className="block text-xs [overflow-wrap:anywhere]">{doc.location.branch}</code>
-          ) : (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() =>
-                window.dispatchEvent(
-                  new CustomEvent("forge:navigate", { detail: `/projects/${intent.project}/settings` }),
-                )
-              }
-            >
-              {t("rq.openSettings")}
-            </Button>
-          )}
+      {doc.missing && (
+        <div className="border-t px-5 py-6">
+          <MissingText intent={intent} doc={doc} />
         </div>
       )}
       {!doc.missing && data === null && (
@@ -170,6 +169,8 @@ export function Requirements({
       {data && act === "edit" ? (
         <EditText
           intent={intent}
+          kind={kind}
+          criteria={criteria}
           from={data}
           latest={latest}
           approved={!!doc.approved}
@@ -199,6 +200,7 @@ export function Requirements({
             {canAct && (
               <Decide
                 intent={intent}
+                kind={kind}
                 shown={data}
                 approved={!!doc.approved}
                 asking={act === "ask"}
@@ -211,6 +213,35 @@ export function Requirements({
         )
       )}
     </section>
+  );
+}
+
+/* the text is in a repo, and not here: why, and what to do */
+export function MissingText({ intent, doc }: { intent: IntentView; doc: DocView }) {
+  if (!doc.missing || !doc.location) return null;
+  return (
+    <div className="space-y-2 text-sm">
+      <p className="font-medium">{t("rq.missing")}</p>
+      <p className="text-muted-foreground">
+        {t(doc.missing.why === "repo" ? "rq.missingRepo" : "rq.missingHow", {
+          machine: doc.missing.machine,
+          repo: doc.location.name,
+        })}
+      </p>
+      {doc.missing.why === "commit" ? (
+        <code className="block text-xs [overflow-wrap:anywhere]">{doc.location.branch}</code>
+      ) : (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() =>
+            window.dispatchEvent(new CustomEvent("forge:navigate", { detail: `/projects/${intent.project}/settings` }))
+          }
+        >
+          {t("rq.openSettings")}
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -234,9 +265,13 @@ function Notice({ children, action, onAction }: { children: ReactNode; action: s
   );
 }
 
+/* something was already made from it, and goes back with it */
+const dropsMore = (i: IntentView, kind: DocKind) => (kind === "prd" ? !!i.spec : !!i.plan);
+
 /* always at hand under a long text */
 function Decide({
   intent,
+  kind,
   shown,
   approved,
   asking,
@@ -245,7 +280,8 @@ function Decide({
   onChanged,
 }: {
   intent: IntentView;
-  shown: PrdRead;
+  kind: DocKind;
+  shown: DocRead;
   approved: boolean;
   asking: boolean;
   onAsk: (on: boolean) => void;
@@ -257,7 +293,7 @@ function Decide({
   const decide = (body: object, done: string) =>
     run(async () => {
       await api(`${base(intent)}/decisions`, "POST", {
-        what: "prd",
+        what: kind,
         version: shown.version,
         hash: shown.hash,
         ...body,
@@ -278,10 +314,14 @@ function Decide({
             rows={4}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            placeholder={t("rq.askPlaceholder")}
+            placeholder={say(kind, "askPlaceholder")}
             className={cn(field, "resize-y py-2")}
           />
-          {approved && <span className="text-muted-foreground block text-xs">{t("rq.dropsApproval")}</span>}
+          {approved && (
+            <span className="text-muted-foreground block text-xs">
+              {say(kind, dropsMore(intent, kind) ? "dropsMore" : "dropsApproval")}
+            </span>
+          )}
         </label>
       )}
       <div className="flex flex-wrap items-center gap-2">
@@ -303,10 +343,10 @@ function Decide({
             {!approved && (
               <Button
                 disabled={busy || shown.problems.length > 0}
-                onClick={() => decide({ verdict: "approved" }, t("rq.approvedToast"))}
+                onClick={() => decide({ verdict: "approved" }, say(kind, "approvedToast"))}
               >
                 {busy ? <Loader2 className="animate-spin" /> : <Check />}
-                {shown.version > 1 ? t("rq.approveN", { n: shown.version }) : t("rq.approve")}
+                {shown.version > 1 ? say(kind, "approveN", { n: shown.version }) : say(kind, "approve")}
               </Button>
             )}
             <Button variant="outline" disabled={busy} onClick={onEdit}>
@@ -329,6 +369,8 @@ function Decide({
    once; or it is only saved, to read again or to hand to the agent. */
 function EditText({
   intent,
+  kind,
+  criteria,
   from,
   latest,
   approved,
@@ -337,7 +379,9 @@ function EditText({
   onCancel,
 }: {
   intent: IntentView;
-  from: PrdRead;
+  kind: DocKind;
+  criteria: Criterion[];
+  from: DocRead;
   latest: boolean;
   approved: boolean;
   onChanged: Changed;
@@ -348,18 +392,29 @@ function EditText({
   const [start] = useState(from);
   const [text, setText] = useState(start.text);
   const [tried, setTried] = useState(false);
-  const problems = useMemo(() => (tried ? checkPrd(text) : []), [tried, text]);
+  const check = (s: string) =>
+    kind === "prd"
+      ? checkPrd(s)
+      : checkSpec(
+          s,
+          criteria.map((c) => c.id),
+        );
+  const problems = tried ? check(text) : [];
   const { busy, run } = useWrite(onChanged);
   const same = text.trim() === start.text.trim();
   const save = (approve: boolean) => {
     setTried(true);
-    if (checkPrd(text).length) return;
+    if (check(text).length) return;
     void run(
       async () => {
-        const i = (await api(`${base(intent)}/prd`, "PUT", { text, base: start.version })) as IntentView;
-        const { version } = i.requirements!;
+        const i = (await api(`${base(intent)}/${kind}`, "PUT", {
+          text,
+          base: start.version,
+          requirements: start.versions.find((v) => v.version === start.version)?.requirements,
+        })) as IntentView;
+        const { version } = docOf(i, kind)!;
         try {
-          if (approve) await api(`${base(intent)}/decisions`, "POST", { what: "prd", version });
+          if (approve) await api(`${base(intent)}/decisions`, "POST", { what: kind, version });
         } finally {
           /* saved in any case: what is left to do is on that version */
           onSaved(version);
@@ -387,14 +442,14 @@ function EditText({
           <Button variant="ghost" disabled={busy} onClick={onCancel}>
             {t("rq.cancel")}
           </Button>
-          {approved && <p className="text-muted-foreground min-w-0 text-xs">{t("rq.saveHint")}</p>}
+          {approved && <p className="text-muted-foreground min-w-0 text-xs">{say(kind, "saveHint")}</p>}
         </div>
       </footer>
     </>
   );
 }
 
-function Problems({ of, intro }: { of: PrdProblem[]; intro: string }) {
+function Problems({ of, intro }: { of: DocProblem[]; intro: string }) {
   return (
     <div className="border-destructive/40 bg-destructive/5 max-h-48 overflow-y-auto rounded-xl border px-4 py-3 text-sm">
       <p className="font-medium">{intro}</p>

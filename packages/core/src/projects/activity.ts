@@ -57,7 +57,8 @@ export type ActivityKind =
   | "intent.commented" // beside the answers
   | "intent.facts" // what the agent found by itself
   | "intent.interviewed" // the interview is over
-  | "intent.submitted" // a version of the requirements
+  | "intent.level" // how much of the technical decisions goes through the user
+  | "intent.submitted" // a version of the requirements, the Spec or the work plan
   | "intent.approved"
   | "intent.changes" // asked for on them
   | "intent.split_proposed"
@@ -73,6 +74,7 @@ export interface ActivityRef {
   intent?: string; // the intent's folder name, e.g. "0012-monthly-transactions"
   via?: string; // what made the change on an intent: "ui", "cli" or the agent's name
   project?: string; // the other project of a cross-project move
+  doc?: "spec" | "plan"; // what was submitted, approved or asked to change; without it, an intent's requirements
   way?: "to" | "from"; // a cross-project move: went to `project`, or came from it
 }
 

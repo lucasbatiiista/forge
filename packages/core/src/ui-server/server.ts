@@ -32,7 +32,7 @@ import {
   stopLive,
   subscribe,
 } from "../flow/live.ts";
-import { readPrd, submitPrd } from "../flow/prd.ts";
+import { readCriteria, readDoc, submitDoc } from "../flow/prd.ts";
 import { answerQuestions, readInterview } from "../flow/rounds.ts";
 import { decideOn, setRelations } from "../flow/split.ts";
 import {
@@ -44,6 +44,7 @@ import {
   typeInTerminal,
   watchTerminal,
 } from "../flow/terminal.ts";
+import type { DocKind } from "../flow/types.ts";
 import {
   connection,
   detectLocal,
@@ -322,6 +323,21 @@ export function startUi(home: string, port: number) {
     limitRange: LIMIT_RANGE,
     avatar: avatarVersion(),
   });
+  /* a document of an intent: a version (?version), what changed since another (?compare), and the user's own edit */
+  const documentRoute = (kind: DocKind) => ({
+    GET: (req: Bun.BunRequest<"/api/projects/:id/intents/:intent/prd">) => {
+      const q = new URL(req.url).searchParams;
+      const [version, compare] = ["version", "compare"].map((k) => (q.has(k) ? Number(q.get(k)) : undefined));
+      return projectCall(() => readDoc(home, req.params.id, req.params.intent, kind, { version, compare }));
+    },
+    PUT: async (req: Bun.BunRequest<"/api/projects/:id/intents/:intent/prd">) => {
+      const body = await req.json().catch(() => null);
+      const { id, intent } = req.params;
+      if (fromElsewhere(req)) return onlyForge("change a document");
+      return projectCall(() => submitDoc(home, id, intent, kind, body && typeof body === "object" ? body : {}, UI));
+    },
+  });
+
   return Bun.serve({
     hostname: "127.0.0.1",
     port,
@@ -697,6 +713,7 @@ export function startUi(home: string, port: number) {
             ...readInterview(home, req.params.id, req.params.intent),
             children: childrenOf(home, req.params.id, req.params.intent),
             issue: issueToShow(readIssue(home, req.params.id, req.params.intent)),
+            criteria: readCriteria(home, req.params.id, req.params.intent),
           })),
       },
       "/api/projects/:id/intents/:intent/decisions": {
@@ -723,20 +740,8 @@ export function startUi(home: string, port: number) {
           );
         },
       },
-      /* the requirements: a version (?version), what changed since another (?compare), and the user's own edit */
-      "/api/projects/:id/intents/:intent/prd": {
-        GET: (req) => {
-          const q = new URL(req.url).searchParams;
-          const [version, compare] = ["version", "compare"].map((k) => (q.has(k) ? Number(q.get(k)) : undefined));
-          return projectCall(() => readPrd(home, req.params.id, req.params.intent, { version, compare }));
-        },
-        PUT: async (req) => {
-          const body = await req.json().catch(() => null);
-          const { id, intent } = req.params;
-          if (fromElsewhere(req)) return onlyForge("change the requirements");
-          return projectCall(() => submitPrd(home, id, intent, body && typeof body === "object" ? body : {}, UI));
-        },
-      },
+      "/api/projects/:id/intents/:intent/prd": documentRoute("prd"),
+      "/api/projects/:id/intents/:intent/spec": documentRoute("spec"),
       "/api/projects/:id/intents/:intent/relations": {
         PUT: async (req) => {
           const body = await req.json().catch(() => null);

@@ -1,7 +1,8 @@
-/* Intents, the unit of the software factory (D195-D208): from an idea, a Forge task or an issue to an approved PRD.
+/* Intents, the unit of the software factory (D195-D208): from an idea, a Forge task or an issue to an approved plan.
      projects/<id>/work/<number>-<slug>/intent.yaml   the intent: origin, profile, the state of each stage, decisions
                                        /issue.md      the issue it started from, as it was then
                                        /prd.md        its requirements (prd.ts)
+                                       /spec.md       its Spec (prd.ts); the work plan is in intent.yaml (plan.ts)
    These functions are the only writers: the API, the CLI and the MCP server call them. Forge stores, validates and
    says where an intent stands; the thinking is the agent's. */
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -16,18 +17,33 @@ import { readBoard } from "../projects/tasks.ts";
 import { cycleIn, phasesOf, relationNodes } from "./graph.ts";
 import { fetchIssue, type IssueSnapshot, parseIssueLink, sameIssue } from "./issues.ts";
 import { withLock } from "./lock.ts";
-import { docInRepo, isCommit, isLocation, numbersIn, type RepoDoc, type Repos, reposOf } from "./repo-docs.ts";
+import {
+  DOC_FILE,
+  docInRepo,
+  isCommit,
+  isLocation,
+  numbersIn,
+  type RepoDoc,
+  type Repos,
+  reposOf,
+} from "./repo-docs.ts";
 import {
   type Actor,
   AVAILABLE,
   type Decision,
+  DOCS,
+  type DocKind,
+  type DocVersion,
+  type DocView,
   type IntentFile,
   type IntentView,
+  LEVELS,
+  type Level,
   type Missing,
   type Origin,
   OUTSIDE,
+  type Plan,
   PROFILES,
-  type PrdVersion,
   type Profile,
   type Proposal,
   type Related,
@@ -40,6 +56,7 @@ import {
   type State,
   TYPES,
   type WorkType,
+  waitsBeforeSpec,
 } from "./types.ts";
 
 export * from "./types.ts";
@@ -124,23 +141,41 @@ function parseIntent(text: string): IntentFile {
       );
     if (!good) throw new Error("intent.yaml has an invalid split");
   }
-  const docs = isObject(raw.documents) ? raw.documents.prd : undefined;
-  if (
-    docs !== undefined &&
-    !(
+  const documents: Partial<Record<DocKind, DocVersion[]>> = {};
+  for (const kind of DOCS) {
+    const docs = isObject(raw.documents) ? raw.documents[kind] : undefined;
+    if (docs === undefined) continue;
+    const good =
       Array.isArray(docs) &&
       docs.length &&
       docs.every(
         (d) =>
           has(d, "hash", "at", "via", "machine") &&
           typeof d.version === "number" &&
-          (d.commit === undefined || isCommit(d.commit)),
-      )
-    )
-  )
-    throw new Error("intent.yaml has invalid versions of the requirements");
+          (d.commit === undefined || isCommit(d.commit)) &&
+          (kind === "prd" || typeof d.requirements === "number"),
+      );
+    if (!good) throw new Error(`intent.yaml has invalid versions of the ${kind === "prd" ? "requirements" : "Spec"}`);
+    documents[kind] = docs as DocVersion[];
+  }
+  const pl = raw.plan;
+  if (pl !== undefined) {
+    const texts = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === "string");
+    const good =
+      has(pl, "at", "via", "machine") &&
+      typeof (pl as Plan).version === "number" &&
+      typeof (pl as Plan).spec === "number" &&
+      Array.isArray((pl as Plan).units) &&
+      (pl as Plan).units.every(
+        (u) => has(u, "key", "title", "description") && texts(u.criteria) && texts(u.repos) && texts(u.depends_on),
+      );
+    if (!good) throw new Error("intent.yaml has an invalid work plan");
+  }
+  const part = raw.participation;
+  if (part !== undefined && !(isObject(part) && LEVELS.includes(part.level as Level)))
+    throw new Error("intent.yaml has an invalid level of participation");
   if (raw.location !== undefined && raw.location !== null && !isLocation(raw.location))
-    throw new Error("intent.yaml has an invalid location of the requirements");
+    throw new Error("intent.yaml has an invalid location of the documents");
   return {
     ...(raw as unknown as IntentFile),
     parent: typeof raw.parent === "string" ? raw.parent : undefined,
@@ -149,7 +184,7 @@ function parseIntent(text: string): IntentFile {
       ? raw.depends_on.filter((d): d is string => typeof d === "string")
       : undefined,
     proposal,
-    documents: docs ? { prd: docs as PrdVersion[] } : undefined,
+    documents: Object.keys(documents).length ? documents : undefined,
     location: (raw.location as IntentFile["location"]) ?? undefined,
     status: raw.status === "canceled" ? "canceled" : "active",
     profile: (raw.profile as Profile | undefined) ?? null,
@@ -170,65 +205,100 @@ export function writeIntent(home: string, project: string, folder: string, data:
   renameSync(tmp, file);
 }
 
-/* ---------- the requirements' file ---------- */
+/* ---------- the documents' files ---------- */
 
-export const prdFile = (home: string, project: string, folder: string) =>
-  join(workDir(home, project), folder, "prd.md");
+export const docFile = (home: string, project: string, folder: string, kind: DocKind) =>
+  join(workDir(home, project), folder, DOC_FILE[kind]);
 const plain = (text: string) => text.replaceAll("\r\n", "\n");
 export const hashOf = (text: string) => `sha256:${Bun.CryptoHasher.hash("sha256", plain(text), "hex")}`;
 
-/* The requirements as they are now. `outside`: the text when it is not what the latest version recorded (S9); a file that
-   is gone changes nothing, since every version has its copy. `missing`: in a repo, and not on this machine yet. */
+/* A document as it is now. `outside`: the text when it is not what the latest version recorded (S9); a file that is gone
+   changes nothing, since every version has its copy. `missing`: in a repo, and not on this machine yet. */
 export type Doc = { outside: string | null; missing: Missing["why"] | null; inRepo: RepoDoc | null };
-function docOf(home: string, project: string, folder: string, it: IntentFile, repos: Repos): Doc {
-  const last = it.documents?.prd?.at(-1);
+export type Docs = Record<DocKind, Doc>;
+function docOf(home: string, project: string, folder: string, it: IntentFile, repos: Repos, kind: DocKind): Doc {
+  const last = it.documents?.[kind]?.at(-1);
   if (last && it.location) {
-    const inRepo = docInRepo(repos, it.location, last, hashOf);
+    const inRepo = docInRepo(repos, it.location, kind, last, hashOf);
     return { outside: inRepo.outside, missing: inRepo.missing, inRepo };
   }
-  const file = prdFile(home, project, folder);
+  const file = docFile(home, project, folder, kind);
   if (!last || !existsSync(file)) return { outside: null, missing: null, inRepo: null };
   const text = plain(readFileSync(file, "utf8"));
   return { outside: hashOf(text) === last.hash ? null : text, missing: null, inRepo: null };
 }
 
-/* Every reader and writer takes the intent from here: an approval holds only for the text that was approved. */
-function readIntent(home: string, project: string, folder: string, repos: Repos): { it: IntentFile; doc: Doc } {
+/* the number of a document's latest version; one changed outside Forge is a version more. 0 without any. */
+export const latestOf = (it: IntentFile, kind: DocKind, doc: Doc) =>
+  (it.documents?.[kind]?.at(-1)?.version ?? 0) + (doc.outside === null ? 0 : 1);
+
+/* Every reader and writer takes the intent from here: an approval holds only for the text that was approved, and what
+   was made from an earlier version of the document before it goes back to the agent (C16, C25). What it is made from is
+   compared by version, so a text that is only missing on this machine changes nothing. */
+function readIntent(home: string, project: string, folder: string, repos: Repos): { it: IntentFile; docs: Docs } {
   const it = parseIntent(readFileSync(fileOf(home, project, folder), "utf8"));
-  const doc = docOf(home, project, folder, it, repos);
-  if (doc.outside !== null && it.stages.prd?.state === "done")
-    it.stages.prd = { ...it.stages.prd, state: "waiting", waiting_for: "prd" };
-  return { it, doc };
+  const docs: Docs = {
+    prd: docOf(home, project, folder, it, repos, "prd"),
+    spec: docOf(home, project, folder, it, repos, "spec"),
+  };
+  const { stages } = it;
+  for (const kind of DOCS)
+    if (docs[kind].outside !== null && stages[kind]?.state === "done")
+      stages[kind] = { ...stages[kind], state: "waiting", waiting_for: kind };
+  const drop = (id: "spec" | "plan", current: boolean) => {
+    const s = stages[id];
+    if (!current && s && (s.state === "done" || s.waiting_for === id)) stages[id] = { state: "pending", at: s.at };
+  };
+  const from = it.documents?.spec?.at(-1)?.requirements;
+  drop("spec", stages.prd?.state === "done" && from === latestOf(it, "prd", docs.prd));
+  drop("plan", stages.spec?.state === "done" && it.plan?.spec === latestOf(it, "spec", docs.spec));
+  return { it, docs };
 }
 
 /* ---------- views ---------- */
 
-function requirementsOf(it: IntentFile, doc: Doc, repos: Repos): IntentView["requirements"] {
-  const recorded = it.documents?.prd;
+function docView(it: IntentFile, kind: DocKind, doc: Doc, repos: Repos): DocView | null {
+  const recorded = it.documents?.[kind];
   const last = recorded?.at(-1);
   if (!recorded || !last) return null;
-  const decided = it.decisions.findLast((d) => d.what === "prd");
+  const decided = it.decisions.findLast((d) => d.what === kind);
   const ofLast = decided?.version === last.version ? decided : null;
   const outside = doc.outside !== null;
+  const { version, at, machine, requirements } = last;
   const versions = outside
-    ? [...recorded, { version: last.version + 1, hash: "", at: last.at, via: OUTSIDE, machine: last.machine }]
+    ? [
+        ...recorded,
+        { version: version + 1, hash: "", at, via: OUTSIDE, machine, ...(requirements ? { requirements } : {}) },
+      ]
     : recorded;
   return {
     version: versions.at(-1)!.version,
     versions,
     outside,
-    approved: ofLast?.verdict === "approved" && it.stages.prd?.state === "done" ? ofLast : null,
+    approved: ofLast?.verdict === "approved" && it.stages[kind]?.state === "done" ? ofLast : null,
     request: ofLast?.verdict === "changes" ? ofLast : null,
     location: it.location ? { ...it.location, name: repos.name(it.location.repo) } : null,
     missing: doc.missing ? { why: doc.missing, machine: last.machine } : null,
   };
 }
 
+const planDecision = (it: IntentFile, verdict: Decision["verdict"]): Decision | null => {
+  const last = it.decisions.findLast((d) => d.what === "plan");
+  return last && last.version === it.plan?.version && last.verdict === verdict ? last : null;
+};
+
 function stageViews(it: IntentFile): StageView[] {
   /* a divided intent has nothing after the split; the others have no split */
   const ids = STAGES.filter((id) => (it.stages.split ? id === "triage" || id === "split" : id !== "split"));
+  const run = !it.profile || it.profile === "feature";
+  /* the first question of the Spec, asked by Forge itself (C2): it waits for the user before any agent */
+  const asksLevel = run && !it.stages.split && it.stages.prd?.state === "done" && !it.participation;
   return ids.map((id) => {
-    const s = it.stages[id];
+    const own = it.stages[id];
+    const s: StageRecord | undefined =
+      id === "spec" && asksLevel && (own?.state ?? "pending") !== "done"
+        ? { state: "waiting", at: own?.at ?? it.stages.prd!.at, waiting_for: "level" }
+        : own;
     return {
       id,
       state: s?.state ?? "pending",
@@ -236,8 +306,7 @@ function stageViews(it: IntentFile): StageView[] {
       waitingFor: s?.state === "waiting" ? (s.waiting_for ?? null) : null,
       reason: s?.reason ?? null,
       /* the other profiles stop after the triage for now (C24) */
-      available:
-        AVAILABLE.includes(id) && (id === "triage" || id === "split" || !it.profile || it.profile === "feature"),
+      available: AVAILABLE.includes(id) && (id === "triage" || id === "split" || run),
     };
   });
 }
@@ -255,7 +324,7 @@ const named = (ref: string): Related => ({
   done: false,
 });
 
-function view(project: string, folder: string, it: IntentFile, doc: Doc, repos: Repos): IntentView {
+function view(project: string, folder: string, it: IntentFile, docs: Docs, repos: Repos): IntentView {
   const [, id, slug] = DIR_RE.exec(folder)!;
   const stages = stageViews(it);
   const current = currentOf(stages);
@@ -274,7 +343,12 @@ function view(project: string, folder: string, it: IntentFile, doc: Doc, repos: 
     needsYou: it.status === "active" && (current.state === "waiting" || current.state === "blocked"),
     proposal: it.proposal ?? null,
     split: it.split ?? null,
-    requirements: requirementsOf(it, doc, repos),
+    requirements: docView(it, "prd", docs.prd, repos),
+    participation: it.participation?.level ?? null,
+    spec: docView(it, "spec", docs.spec, repos),
+    plan: it.plan ?? null,
+    planApproved: it.stages.plan?.state === "done" ? planDecision(it, "approved") : null,
+    planRequest: planDecision(it, "changes"),
     /* the names only; withRelations fills in the rest from the project's other intents */
     parent: it.parent ? named(it.parent) : null,
     key: it.key ?? null,
@@ -319,6 +393,11 @@ function invalidView(project: string, folder: string, reason: string): IntentVie
     proposal: null,
     split: null,
     requirements: null,
+    participation: null,
+    spec: null,
+    plan: null,
+    planApproved: null,
+    planRequest: null,
     parent: null,
     key: null,
     order: null,
@@ -336,8 +415,8 @@ function invalidView(project: string, folder: string, reason: string): IntentVie
 
 function load(home: string, project: string, folder: string, repos: Repos): IntentView {
   try {
-    const { it, doc } = readIntent(home, project, folder, repos);
-    return view(project, folder, it, doc, repos);
+    const { it, docs } = readIntent(home, project, folder, repos);
+    return view(project, folder, it, docs, repos);
   } catch (e) {
     return invalidView(project, folder, (e as Error).message);
   }
@@ -367,15 +446,23 @@ function withRelations(all: IntentView[]): IntentView[] {
     const dependsOn = i.dependsOn.map(about);
     const children = i.stage.id === "split" && i.stage.state === "done" ? counted(i.ref) : null;
     const approved = i.stages.some((s) => s.id === "prd" && s.state === "done");
+    const held = approved && !i.released && dependsOn.some((d) => !d.done);
     return {
       ...i,
+      ...(held && i.stage.waitingFor === "level" ? notYet(i) : {}),
       parent: i.parent && about(i.parent),
       dependsOn,
       phase: phases.get(i.ref) ?? 1,
-      held: approved && !i.released && dependsOn.some((d) => !d.done),
+      held,
       children: children && { total: children.length, done: children.filter(isDone).length },
     };
   });
+}
+
+/* its Spec does not even ask its first question while it waits for others (C27) */
+function notYet(i: IntentView): Pick<IntentView, "stage" | "stages" | "needsYou"> {
+  const stage: StageView = { ...i.stage, state: "pending", waitingFor: null };
+  return { stage, stages: i.stages.map((s) => (s.id === "spec" ? stage : s)), needsYou: false };
 }
 
 const loadAll = (home: string, project: string) => {
@@ -387,7 +474,7 @@ const loadAll = (home: string, project: string) => {
   );
 };
 
-/* one intent with its requirements as they are now, for who reads their text */
+/* one intent with its documents as they are now, for who reads their text */
 export const readOne = (home: string, project: string, folder: string) =>
   readIntent(home, project, folder, reposOf(home, project));
 
@@ -707,18 +794,18 @@ export function change(
   project: string,
   ref: unknown,
   by: Actor,
-  fn: (it: IntentFile, folder: string, doc: Doc) => undefined | false,
+  fn: (it: IntentFile, folder: string, docs: Docs) => undefined | false,
 ) {
   const folder = folderOf(home, project, ref);
   return withLock(home, `${project}.intents`, () => {
     let it: IntentFile;
-    let doc: Doc;
+    let docs: Docs;
     try {
-      ({ it, doc } = readOne(home, project, folder));
+      ({ it, docs } = readOne(home, project, folder));
     } catch (e) {
       throw new ProjectError("invalid", `${folder}: ${(e as Error).message}`);
     }
-    if (fn(it, folder, doc) !== false) {
+    if (fn(it, folder, docs) !== false) {
       it.last = stamp(home, by);
       writeIntent(home, project, folder, it);
     }
@@ -772,12 +859,21 @@ const inTriage = (it: IntentFile) => {
     );
 };
 
+/* the document a stage needs and this machine does not have */
+export const unreadable = (stage: StageId, docs: Record<DocKind, { missing: unknown } | null>): DocKind | null =>
+  (stage === "prd" || stage === "spec" || stage === "plan") && docs.prd?.missing
+    ? "prd"
+    : (stage === "spec" || stage === "plan") && docs.spec?.missing
+      ? "spec"
+      : null;
+
 /* An agent is at work on the current stage: a stage not started becomes `running`, one running shows it is alive.
    What waits for the dev is left exactly as it is (C21). */
 export function startStage(home: string, project: string, ref: unknown, by: Actor): IntentView {
-  return change(home, project, ref, by, (it, _folder, doc) => {
+  return change(home, project, ref, by, (it, folder, docs) => {
     const now = stageOf(it);
-    if (it.status === "canceled" || !now.available || (now.id === "prd" && doc.missing)) return false;
+    if (it.status === "canceled" || !now.available || unreadable(now.id, docs)) return false;
+    if (now.id === "spec" && waitsBeforeSpec(getIntent(home, project, folder))) return false;
     /* what was asked to change stays in the decisions */
     if (now.state === "pending" || now.state === "changes") {
       it.stages[now.id] = { state: "running", at: isoNow() };

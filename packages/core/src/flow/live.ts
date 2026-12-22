@@ -15,7 +15,7 @@ import { type Driver, PAGE_SERVER, type TurnEvents } from "./turn.ts";
 import { acpTurn } from "./turn-acp.ts";
 import { claudeTurn } from "./turn-claude.ts";
 import { codexTurn } from "./turn-codex.ts";
-import { isStalled, type LiveItem, type LiveUsage, type LiveView } from "./types.ts";
+import { isStalled, type LiveItem, type LiveUsage, type LiveView, waitsBeforeSpec } from "./types.ts";
 
 const MAX_TURNS = 3; // at once, across projects: plan limits assume one person's use
 const MESSAGE_MAX = 20_000;
@@ -44,6 +44,9 @@ const FORGE_TOOLS = [
   "propose_split",
   "submit_prd",
   "read_prd",
+  "submit_spec",
+  "read_spec",
+  "propose_plan",
 ];
 /* only in a turn the user started by writing: an agent going on by itself cannot answer or approve in their place */
 const USER_TOOLS = [
@@ -461,7 +464,10 @@ function begin(home: string, i: IntentView, agent: string, text: string | null, 
 
 /* the stage has work for an agent, and nothing waits for the user */
 const toDo = (i: IntentView) =>
-  i.status === "active" && i.stage.available && ["pending", "running", "changes"].includes(i.stage.state);
+  i.status === "active" &&
+  i.stage.available &&
+  ["pending", "running", "changes"].includes(i.stage.state) &&
+  !waitsBeforeSpec(i);
 
 const insideOf = (chosen: string | null) => installedAgents().find((a) => a.inside && a.id === chosen)?.id;
 

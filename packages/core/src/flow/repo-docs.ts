@@ -1,4 +1,4 @@
-/* The requirements in one of the project's repos (S22-S27, C39): each version is a commit on the intent's own branch,
+/* The documents (requirements and Spec) in one of the project's repos (S22-S27, C39): each version is a commit on the intent's own branch,
    written straight into git's database. The user's branch, files and index are never touched, nothing is fetched or
    pushed, and the repo's hooks do not run. Which version is which stays in intent.yaml, with its commit. */
 import { randomUUID } from "node:crypto";
@@ -7,9 +7,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ProjectError } from "../projects/projects.ts";
 import { expand, readSettings, tilde } from "../projects/settings.ts";
-import type { DocLocation, Missing } from "./types.ts";
+import type { DocKind, DocLocation, Missing } from "./types.ts";
 
-const FILE = "prd.md";
+export const DOC_FILE: Record<DocKind, string> = { prd: "prd.md", spec: "spec.md" };
+export const DOC_NAME: Record<DocKind, string> = { prd: "the requirements", spec: "the Spec" };
 const BRANCH_RE = /^[a-z]+\/\d{4,6}-[a-z0-9-]+\/intent$/;
 const COMMIT_RE = /^[0-9a-f]{40,64}$/;
 
@@ -53,7 +54,7 @@ function git(dir: string, args: string[], more: { input?: string; env?: Record<s
 
 function must(dir: string, args: string[], more?: Parameters<typeof git>[2]): string {
   const r = git(dir, args, more);
-  if (!r.ok) throw new ProjectError("invalid", `git could not record the requirements: ${r.why || args[0]}`);
+  if (!r.ok) throw new ProjectError("invalid", `git could not record the document: ${r.why || args[0]}`);
   return r.out.trim();
 }
 
@@ -116,11 +117,12 @@ export function needRepo(repos: Repos, key: string): Repo {
 
 /* a commit never changes, so what was read from it stays read */
 const texts = new Map<string, string | null>();
-export function textAt(repo: Repo, commit: string, path: string): string | null {
-  const key = `${repo.dir}\0${commit}\0${path}`;
+export function textAt(repo: Repo, commit: string, path: string, kind: DocKind): string | null {
+  const file = `${path}/${DOC_FILE[kind]}`;
+  const key = `${repo.dir}\0${commit}\0${file}`;
   const had = texts.get(key);
   if (had !== undefined) return had;
-  const r = git(repo.dir, ["show", `${commit}:${path}/${FILE}`]);
+  const r = git(repo.dir, ["show", `${commit}:${file}`]);
   /* not here today can be here after a fetch */
   if (!r.ok) return null;
   if (texts.size > 300) texts.clear();
@@ -128,6 +130,13 @@ export function textAt(repo: Repo, commit: string, path: string): string | null 
   texts.set(key, text);
   return text;
 }
+
+/* the one that has the others behind it: the two documents of an intent are commits of the same branch */
+export const newestOf = (repo: Repo, commits: string[]): string | null =>
+  commits.reduce<string | null>(
+    (a, b) => (!a || (has(repo, a) && has(repo, b) && isAncestor(repo, a, b)) ? b : a),
+    null,
+  );
 
 const has = (repo: Repo, commit: string) =>
   [...repo.refs.values()].includes(commit) || git(repo.dir, ["cat-file", "-e", `${commit}^{commit}`]).ok;
@@ -151,6 +160,7 @@ export type RepoDoc = { repo: Repo | null; head: Head | null; missing: Missing["
 export function docInRepo(
   repos: Repos,
   at: DocLocation,
+  kind: DocKind,
   last: { commit?: string; hash: string },
   hashOf: (text: string) => string,
 ): RepoDoc {
@@ -159,17 +169,17 @@ export function docInRepo(
   const head = headOf(repo, at.branch);
   const clean = { repo, head, missing: null, outside: null };
   if (head.tip && head.tip === last.commit) return clean;
-  const text = head.tip ? textAt(repo, head.tip, at.path) : null;
+  const text = head.tip ? textAt(repo, head.tip, at.path, kind) : null;
   if (text !== null && hashOf(text) === last.hash) return clean;
   if (!last.commit || !has(repo, last.commit)) return { ...clean, missing: "commit" };
   if (text === null || isAncestor(repo, head.tip!, last.commit)) return clean;
   return { ...clean, outside: text };
 }
 
-export const missingText = (at: DocLocation, name: string, m: Missing): string =>
+export const missingText = (kind: DocKind, at: DocLocation, name: string, m: Missing): string =>
   m.why === "repo"
-    ? `the text of the requirements is in the repo ${name}, branch ${at.branch}, and that repo has no folder on this machine; set it in the project's settings`
-    : `the text of the requirements is not on this machine: it is in the repo ${name}, branch ${at.branch}, last written on ${m.machine}. Push that branch there and fetch it here`;
+    ? `the text of ${DOC_NAME[kind]} is in the repo ${name}, branch ${at.branch}, and that repo has no folder on this machine; set it in the project's settings`
+    : `the text of ${DOC_NAME[kind]} is not on this machine: it is in the repo ${name}, branch ${at.branch}, last written on ${m.machine}. Push that branch there and fetch it here`;
 
 /* ---------- writing ---------- */
 
@@ -193,17 +203,18 @@ function checkedOutAt(repo: Repo, branch: string): string | null {
   return null;
 }
 
-/* One version as a commit on the intent's branch, created from the default branch the first time. `from`: the commit of
-   the version before, for a branch that was deleted. The branch moves only if nobody moved it meanwhile. */
+/* One version as a commit on the intent's branch, created from the default branch the first time. `before`: the last
+   commit Forge made on it, for a branch that was deleted. `first`: this document has no version yet. The branch moves only if nobody moved it meanwhile. */
 export function commitText(
   repo: Repo,
   at: DocLocation,
+  kind: DocKind,
   text: string,
   message: string,
-  from: { head: Head; before: string | null },
+  from: { head: Head; before: string | null; first: boolean },
 ): string {
   const { dir } = repo;
-  const { head, before } = from;
+  const { head, before, first } = from;
   if (head.diverged)
     throw new ProjectError(
       "stale",
@@ -213,18 +224,19 @@ export function commitText(
   if (busy)
     throw new ProjectError(
       "invalid",
-      `the branch ${at.branch} is checked out in ${tilde(busy)}; switch that folder to another branch, so that Forge can write the requirements without changing its files`,
+      `the branch ${at.branch} is checked out in ${tilde(busy)}; switch that folder to another branch, so that Forge can write ${DOC_NAME[kind]} without changing its files`,
     );
   /* a branch left behind the last version goes on from it, so that no version is lost */
   const behind = !!before && (!head.tip || (has(repo, before) && isAncestor(repo, head.tip, before)));
-  const parent = (behind ? before : head.tip) ?? baseOf(repo);
+  const main = first || !(before || head.tip) ? baseOf(repo) : null;
+  const parent = (behind ? before : head.tip) ?? main;
   if (!parent)
     throw new ProjectError(
       "invalid",
       `${repo.name} has no main or master branch with a commit to start from; make its first commit, or fetch it`,
     );
-  const file = `${at.path}/${FILE}`;
-  if (!head.tip && !before && git(dir, ["cat-file", "-e", `${parent}:${file}`]).ok)
+  const file = `${at.path}/${DOC_FILE[kind]}`;
+  if (first && main && git(dir, ["cat-file", "-e", `${main}:${file}`]).ok)
     throw new ProjectError("exists", `${repo.name} already has ${file}, from something else`);
   if (!git(dir, ["var", "GIT_AUTHOR_IDENT"]).ok || !git(dir, ["var", "GIT_COMMITTER_IDENT"]).ok)
     throw new ProjectError("invalid", "git does not know who you are; set user.name and user.email in git's config");
@@ -237,7 +249,14 @@ export function commitText(
     must(dir, ["update-index", "--add", "--cacheinfo", `100644,${blob},${file}`], own);
     const tree = must(dir, ["write-tree"], own);
     const commit = must(dir, ["commit-tree", tree, "-p", parent, "-F", "-"], { input: message });
-    const moved = git(dir, ["update-ref", "-m", "forge: requirements", LOCAL + at.branch, commit, head.local ?? ""]);
+    const moved = git(dir, [
+      "update-ref",
+      "-m",
+      `forge: ${kind === "prd" ? "requirements" : "spec"}`,
+      LOCAL + at.branch,
+      commit,
+      head.local ?? "",
+    ]);
     if (!moved.ok)
       throw new ProjectError(
         "stale",

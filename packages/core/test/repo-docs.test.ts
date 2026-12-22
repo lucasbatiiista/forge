@@ -6,11 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cancelIntent, createIntent, getIntent, listIntents, startStage } from "../src/flow/intents.ts";
 import { nextStep } from "../src/flow/next.ts";
-import { decidePrd, readPrd, submitPrd } from "../src/flow/prd.ts";
+import { decideDoc, readDoc, submitDoc } from "../src/flow/prd.ts";
 import { closeInterview } from "../src/flow/rounds.ts";
+import { decideOn } from "../src/flow/split.ts";
 import { suggestedRepo } from "../src/projects/documents.ts";
 import { readSettings, writeSettings } from "../src/projects/settings.ts";
-import { PRD } from "./prd-sample.ts";
+import { PRD, SPEC } from "./prd-sample.ts";
 
 const root = mkdtempSync(join(tmpdir(), "forge-repo-docs-"));
 const P = "finannze";
@@ -46,8 +47,9 @@ function writing(h = home): string {
   startStage(h, P, ref, agent);
   return ref;
 }
-const submit = (ref: string, text: string, base: number, h = home) => submitPrd(h, P, ref, { text, base }, agent);
-const approve = (ref: string, version: number, h = home) => decidePrd(h, P, ref, { version }, ui);
+const submit = (ref: string, text: string, base: number, h = home) =>
+  submitDoc(h, P, ref, "prd", { text, base }, agent);
+const approve = (ref: string, version: number, h = home) => decideDoc(h, P, ref, "prd", { version }, ui);
 const doc = (ref: string, h = home) => getIntent(h, P, ref).requirements!;
 const branch = (ref: string) => `feat/${ref}/intent`;
 const at = (ref: string) => `docs/intents/${ref}/prd.md`;
@@ -118,8 +120,8 @@ describe("writing", () => {
       location: { repo: KEY, name: "app-docs", branch: branch(ref), path: `docs/intents/${ref}` },
       missing: null,
     });
-    expect(readPrd(home, P, ref, { version: 1 }).text).toBe(PRD);
-    expect(readPrd(home, P, ref, { compare: 1 }).changes!.filter((c) => c.kind !== "same")).toHaveLength(2);
+    expect(readDoc(home, P, ref, "prd", { version: 1 }).text).toBe(PRD);
+    expect(readDoc(home, P, ref, "prd", { compare: 1 }).changes!.filter((c) => c.kind !== "same")).toHaveLength(2);
     /* no copy in Forge's folder, no push */
     const own = join(home, "projects", P, "work", ref);
     expect([existsSync(join(own, "prd.md")), existsSync(join(own, "versions"))]).toEqual([false, false]);
@@ -192,13 +194,13 @@ describe("changed by hand", () => {
     approve(ref, 1);
     byHand(repo, ref, V2);
     expect(doc(ref)).toMatchObject({ version: 2, outside: true, approved: null });
-    expect(readPrd(home, P, ref).text).toBe(V2);
+    expect(readDoc(home, P, ref, "prd").text).toBe(V2);
     const tip = git(repo, "rev-parse", branch(ref));
     approve(ref, 2);
     /* that commit is the version: Forge makes no other */
     expect(git(repo, "rev-parse", branch(ref))).toBe(tip);
     expect(doc(ref)).toMatchObject({ version: 2, outside: false, approved: { commit: tip } });
-    expect(readPrd(home, P, ref, { version: 1 }).text).toBe(PRD);
+    expect(readDoc(home, P, ref, "prd", { version: 1 }).text).toBe(PRD);
   });
   test("a deleted branch loses nothing: the next version goes on from the last", () => {
     const ref = writing();
@@ -208,6 +210,32 @@ describe("changed by hand", () => {
     expect(doc(ref)).toMatchObject({ version: 1, outside: false, missing: null });
     submit(ref, V2, 1);
     expect(git(repo, "rev-parse", `${branch(ref)}~1`)).toBe(first);
+  });
+  test("the Spec goes beside the requirements, on the same branch, and neither is lost with it", () => {
+    const ref = writing();
+    submit(ref, PRD, 0);
+    approve(ref, 1);
+    decideOn(home, P, ref, { what: "level", level: "all" }, ui);
+    startStage(home, P, ref, agent);
+    /* a change of the setting is for the next intents */
+    writeSettings(home, P, { documents: null });
+    const input = { text: SPEC, base: 0, requirements: 1 };
+    submitDoc(home, P, ref, "spec", input, agent);
+    const tip = git(repo, "rev-parse", branch(ref));
+    expect(git(repo, "show", `${tip}:docs/intents/${ref}/spec.md`)).toBe(SPEC.trim());
+    expect(git(repo, "show", `${tip}:${at(ref)}`)).toBe(PRD.trim());
+    expect(git(repo, "log", "-1", "--format=%s", tip)).toContain("spec of intent");
+    decideOn(home, P, ref, { what: "spec", version: 1 }, ui);
+    expect(getIntent(home, P, ref)).toMatchObject({ stage: { id: "plan" }, spec: { approved: { commit: tip } } });
+    expect(doc(ref)).toMatchObject({ version: 1, outside: false, missing: null });
+
+    git(repo, "branch", "-qD", branch(ref));
+    expect(getIntent(home, P, ref)).toMatchObject({ stage: { id: "plan" }, requirements: { outside: false } });
+    /* an older document written now still goes on from the newest commit */
+    submit(ref, V2, 1);
+    expect(git(repo, "rev-parse", `${branch(ref)}~1`)).toBe(tip);
+    expect(git(repo, "show", `${branch(ref)}:docs/intents/${ref}/spec.md`)).toBe(SPEC.trim());
+    expect(getIntent(home, P, ref)).toMatchObject({ stage: { id: "prd" }, spec: { outside: false, approved: null } });
   });
 });
 
@@ -228,7 +256,7 @@ describe("another machine", () => {
     expect(doc(ref, home2)).toMatchObject({ version: 1, outside: false, missing: { why: "commit", machine } });
     expect(() => submit(ref, V2, 1, home2)).toThrow("Push that branch");
     expect(() => approve(ref, 1, home2)).toThrow("Push that branch");
-    expect(() => readPrd(home2, P, ref)).toThrow("Push that branch");
+    expect(() => readDoc(home2, P, ref, "prd")).toThrow("Push that branch");
     expect(nextStep(home2, P, ref, agent)).toMatchObject({ action: "stop" });
     expect(nextStep(home2, P, ref, agent).instructions).toContain(branch(ref));
 
@@ -243,7 +271,7 @@ describe("another machine", () => {
     git(repo, "push", "-q", "origin", branch(ref));
     git(repo2, "fetch", "-q");
     expect(doc(ref, home2)).toMatchObject({ missing: null, outside: false, approved: { version: 1 } });
-    expect(readPrd(home2, P, ref).text).toBe(PRD);
+    expect(readDoc(home2, P, ref, "prd").text).toBe(PRD);
   });
 
   test("a repo with no folder here says that, not to push, and keeps the approval", () => {

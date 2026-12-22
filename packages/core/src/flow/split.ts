@@ -28,7 +28,9 @@ import {
   writeIntent,
   writeNew,
 } from "./intents.ts";
-import { decidePrd } from "./prd.ts";
+import { decidePlan } from "./plan.ts";
+import { decideDoc } from "./prd.ts";
+import { chooseLevel } from "./rounds.ts";
 
 const ITEMS_MAX = 20;
 const DESCRIPTION_MAX = 4_000;
@@ -106,13 +108,22 @@ export function proposeSplit(home: string, project: string, ref: unknown, input:
   return r.view;
 }
 
-export type AnyDecision = DecisionInput & { version?: unknown; items?: unknown; comment?: unknown; hash?: unknown };
+export type AnyDecision = DecisionInput & {
+  version?: unknown;
+  items?: unknown;
+  comment?: unknown;
+  hash?: unknown;
+  level?: unknown;
+  units?: unknown;
+};
 
 /* every decision of the dev goes through here */
 export function decideOn(home: string, project: string, ref: unknown, input: AnyDecision, by: Actor): IntentView {
-  const what = pick(input.what, ["triage", "split", "prd"] as const, "what");
+  const what = pick(input.what, ["triage", "split", "prd", "level", "spec", "plan"] as const, "what");
   if (what === "triage") return decide(home, project, ref, input, by);
-  if (what === "prd") return decidePrd(home, project, ref, input, by);
+  if (what === "prd" || what === "spec") return decideDoc(home, project, ref, what, input, by);
+  if (what === "level") return chooseLevel(home, project, ref, input.level, by);
+  if (what === "plan") return decidePlan(home, project, ref, input, by);
   const verdict = pick(input.verdict ?? "approved", ["approved", "one"] as const, "the verdict on the split");
   return verdict === "one" ? keepAsOne(home, project, ref, by) : confirmSplit(home, project, ref, input, by);
 }

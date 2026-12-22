@@ -1,6 +1,6 @@
 /* The factory's vocabulary, shared with the page (types and constants only, no node imports). */
 
-import type { DiffLine, PrdProblem } from "./prd-text.ts";
+import type { DiffLine, DocProblem } from "./prd-text.ts";
 
 export const PROFILES = ["bugfix", "express", "refactor", "feature", "exploration"] as const;
 export type Profile = (typeof PROFILES)[number];
@@ -12,12 +12,21 @@ export const STATES = ["pending", "running", "waiting", "changes", "blocked", "d
 export type State = (typeof STATES)[number];
 
 /* `split` takes the place of every stage after the triage in an intent divided into others (D210) */
-export const STAGES = ["triage", "split", "interview", "prd", "spec", "construction", "closing"] as const;
+export const STAGES = ["triage", "split", "interview", "prd", "spec", "plan", "construction", "closing"] as const;
 export type StageId = (typeof STAGES)[number];
 /* what this version can run; the rest shows as "not available yet" */
-export const AVAILABLE: readonly StageId[] = ["triage", "split", "interview", "prd"];
+export const AVAILABLE: readonly StageId[] = ["triage", "split", "interview", "prd", "spec", "plan"];
 
-export type WaitingFor = "profile" | "answers" | "split" | "issue" | "prd";
+export type WaitingFor = "profile" | "answers" | "split" | "issue" | "prd" | "level" | "spec" | "plan";
+
+/* the documents of an intent: its requirements and its Spec */
+export const DOCS = ["prd", "spec"] as const;
+export type DocKind = (typeof DOCS)[number];
+
+/* How much of the technical decisions goes through the user, asked at the start of each Spec (D219): every one, only
+   those with impact, or none. The Spec waits for their approval in any case. */
+export const LEVELS = ["all", "impact", "auto"] as const;
+export type Level = (typeof LEVELS)[number];
 
 export type Origin =
   | { kind: "idea"; text: string }
@@ -49,12 +58,13 @@ export type Actor = { via: string };
 type Stamp = { at: string; via: string; machine: string };
 
 export type Decision = Stamp & {
-  what: "triage" | "split" | "issue" | "prd";
+  what: "triage" | "split" | "issue" | "prd" | "level" | "spec" | "plan";
   verdict: "approved" | "changes" | "refused" | "split" | "one";
   who: string;
   version?: number;
   comment?: string;
-  commit?: string; // the text it was about, when the requirements are in a repo
+  commit?: string; // the text it was about, when the documents are in a repo
+  level?: Level;
 };
 
 /* what the agent suggested in the triage, until and after the dev decides (C23) */
@@ -77,6 +87,19 @@ export type SplitItem = {
   depends_on: string[]; // keys of other items
   created: string | null;
 };
+/* One work unit of the plan: a piece that can be demonstrated when it is done. Without criteria, it prepares others. */
+export type PlanUnit = {
+  key: string;
+  title: string;
+  description: string; // what can be demonstrated when it is done
+  criteria: string[]; // C1, C2… of the requirements
+  repos: string[]; // by name; empty in a project without them
+  depends_on: string[]; // keys of other units
+};
+/* `spec`: the version of the Spec it was made from */
+export type Plan = Stamp & { version: number; spec: number; units: PlanUnit[]; note?: string };
+export type Criterion = { id: string; text: string };
+
 export type Split = Stamp & { version: number; overview: string; items: SplitItem[]; confirmed?: string };
 
 /* interview.yaml: questions in rounds, what the dev answered, and the facts the agent found.
@@ -98,28 +121,35 @@ export type Question = {
 export type RoundComment = { text: string; who: string; at: string; via: string };
 export type Round = { at: string; via: string; stage: StageId; questions: Question[]; comments?: RoundComment[] };
 /* what the agent found out by itself, apart from what the dev decided. `source`: "origin", a link, or a file of the
-   project, from its folder, with the line when there is one ("src/a.ts:42") */
-export type Fact = { id: string; text: string; source: string; at: string; via: string };
+   project, from its folder, with the line when there is one ("src/a.ts:42"). `stage`: only for those of the Spec */
+export type Fact = { id: string; text: string; source: string; at: string; via: string; stage?: StageId };
 
-/* who made a version of the requirements when their file was changed by hand */
+/* who made a version of a document when its file was changed by hand */
 export const OUTSIDE = "outside";
 /* `note`: what changed, in the words of whoever submitted it */
-/* `commit`: where its text is, when the requirements are in a repo */
-export type PrdVersion = Stamp & { version: number; hash: string; note?: string; commit?: string };
+/* `commit`: where its text is, when the documents are in a repo */
+/* `requirements`: for a version of the Spec, the version of the requirements it was made from */
+export type DocVersion = Stamp & {
+  version: number;
+  hash: string;
+  note?: string;
+  commit?: string;
+  requirements?: number;
+};
 
 /* why their text is not here: the repo has no folder on this machine (or left the project), or it has, without the
    commit yet. `machine` wrote it. */
 export type Missing = { why: "repo" | "commit"; machine: string };
-/* the requirements in one of the project's repos: its key (host/owner/name), the intent's branch and the folder */
+/* the documents in one of the project's repos: its key (host/owner/name), the intent's branch and the folder */
 export type DocLocation = { repo: string; branch: string; path: string };
 
-export type PrdRead = {
+export type DocRead = {
   version: number;
   latest: number;
   hash: string; // of the text, for a decision to say exactly what was read
   text: string;
-  versions: PrdVersion[]; // the first to the latest; one changed outside Forge is the last, still not recorded
-  problems: PrdProblem[]; // only what was changed outside Forge can have them
+  versions: DocVersion[]; // the first to the latest; one changed outside Forge is the last, still not recorded
+  problems: DocProblem[]; // only what was changed outside Forge can have them
   compare?: number;
   changes?: DiffLine[]; // from `compare` to `version`
 };
@@ -135,7 +165,9 @@ export type IntentFile = {
   stages: Partial<Record<StageId, StageRecord>>;
   proposal?: Proposal;
   split?: Split;
-  documents?: { prd?: PrdVersion[] }; // every version, the latest last
+  documents?: Partial<Record<DocKind, DocVersion[]>>; // every version, the latest last
+  participation?: Stamp & { level: Level; who: string };
+  plan?: Plan;
   location?: DocLocation; // set with the first version; without it they are in ~/.forge
   /* other intents of the project, by folder name: a number alone can repeat between offline machines */
   parent?: string;
@@ -165,6 +197,17 @@ export type Related = {
   done: boolean;
 };
 
+/* a document of an intent, without its text */
+export type DocView = {
+  version: number; // the latest
+  versions: DocVersion[];
+  outside: boolean; // the latest was changed outside Forge, and nobody decided on it yet
+  approved: Decision | null; // of the latest, while it holds
+  request: Decision | null; // the changes asked for on the latest, until a new version comes
+  location: (DocLocation & { name: string }) | null; // in a repo; null in ~/.forge
+  missing: Missing | null; // their text cannot be read on this machine
+};
+
 export type IntentView = {
   id: string; // "0012"
   ref: string; // "0012-monthly-transactions", unique in the project
@@ -180,22 +223,19 @@ export type IntentView = {
   needsYou: boolean; // waiting or blocked: the Home shows it
   proposal: Proposal | null;
   split: Split | null;
-  requirements: {
-    version: number; // the latest
-    versions: PrdVersion[];
-    outside: boolean; // the latest was changed outside Forge, and nobody decided on it yet
-    approved: Decision | null; // of the latest, while it holds
-    request: Decision | null; // the changes asked for on the latest, until a new version comes
-    location: (DocLocation & { name: string }) | null; // in a repo; null in ~/.forge
-    missing: Missing | null; // their text cannot be read on this machine
-  } | null;
+  requirements: DocView | null;
+  participation: Level | null; // chosen at the start of the Spec
+  spec: DocView | null;
+  plan: Plan | null;
+  planApproved: Decision | null; // of the plan as it is, while it holds
+  planRequest: Decision | null; // the changes asked for on it, until a new version comes
   parent: Related | null;
   key: string | null; // the item of the parent's split it came from
   order: number | null;
   dependsOn: Related[];
   phase: number; // from the dependencies; those of one phase can run in parallel
   released: boolean;
-  held: boolean; // approved, and waiting for what it depends on (S49)
+  held: boolean; // requirements approved, and waiting for what it depends on (S49)
   children: { total: number; done: number } | null; // only for a divided intent; canceled ones do not count
   decisions: Decision[];
   created: IntentFile["created"];
@@ -210,6 +250,10 @@ export const isStalled = (i: IntentView, now: number): boolean =>
 
 /* what an intent still waits for before its Spec, whatever stage it is in */
 export const unmet = (i: IntentView): Related[] => (i.released ? [] : i.dependsOn.filter((d) => !d.done));
+
+/* It stops before its Spec until what it depends on is done, or the user lets it go on. One already started goes on. */
+export const waitsBeforeSpec = (i: IntentView): boolean =>
+  i.held && i.stage.id === "spec" && i.stage.state === "pending" && !i.spec;
 
 /* where an intent stands for the user, in the lists and on Home */
 export type Standing = "done" | "waiting" | "running" | "ready" | "later";

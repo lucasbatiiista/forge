@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Subprocess } from "bun";
 import { writeSettings } from "../src/projects/settings.ts";
+import { SPEC, UNITS } from "./prd-sample.ts";
 
 const CLI = join(import.meta.dir, "..", "src", "cli.ts");
 let home: string;
@@ -296,7 +297,7 @@ describe("intents", () => {
     expect((await call("list_intents", { project: "finannze" })).data).toEqual([]);
     expect((await call("reopen_intent", { intent: "0001", project: "Finannze" })).data.status).toBe("active");
     const full = (await call("get_intent", { intent: "0001-export-to-csv" })).data;
-    expect(full.stages).toHaveLength(6);
+    expect(full.stages).toHaveLength(7);
     expect(full.history.map((e: { kind: string }) => e.kind)).toEqual([
       "intent.reopened",
       "intent.canceled",
@@ -388,11 +389,44 @@ describe("intents", () => {
     expect((await call("record_decision", { ...prd, version: 1 })).text).toContain("version 2");
     expect((await call("record_decision", { ...prd, version: 2 })).data).toMatchObject({
       stage: "spec",
-      stage_available: false,
+      waiting_for: "level",
       requirements: { version: 2, approved: true },
+    });
+    /* the Spec and the work plan */
+    expect((await call("next_step", at)).data).toMatchObject({
+      action: "ask_the_user",
+      deliver: { fields: { what: "level" } },
+    });
+    await call("record_decision", { ...at, what: "level", level: "impact" });
+    const step2 = (await call("next_step", at)).data;
+    expect(step2).toMatchObject({ action: "work", deliver: { tool: "submit_spec" }, or: { tool: "ask_questions" } });
+    expect(step2.read.participation).toContain("only the choices with impact");
+    /* these requirements have one criterion */
+    const text = SPEC.replace("- **C2** · On the page, with an empty month.", "");
+    const input = { ...at, base: 0, requirements: 2 };
+    const refused2 = await call("submit_spec", { ...input, text: text.replace("- **C1** · ", "") });
+    expect(refused2.text).toContain("C1 is not in section 6");
+    expect((await call("submit_spec", { ...input, text })).data).toMatchObject({
+      waiting_for: "spec",
+      spec: { version: 1, approved: false, from_requirements: 2 },
+    });
+    expect((await call("read_spec", at)).data).toMatchObject({ version: 1, versions: [{ requirements: 2 }] });
+    await call("record_decision", { ...at, what: "spec", version: 1 });
+    expect((await call("next_step", at)).data).toMatchObject({
+      deliver: { tool: "propose_plan" },
+      read: { criteria: [{ id: "C1", text: "It shows the total." }] },
+    });
+    const units = [UNITS[0]!, { ...UNITS[1]!, criteria: ["C1"] }];
+    expect((await call("propose_plan", { ...at, units: UNITS.slice(0, 1), base: 0, spec: 1 })).text).toContain("C1");
+    await call("propose_plan", { ...at, units, base: 0, spec: 1 });
+    expect((await call("record_decision", { ...at, what: "plan", version: 1 })).data).toMatchObject({
+      stage: "construction",
+      stage_available: false,
+      plan: { version: 1, approved: true, work_units: 2 },
     });
     expect((await call("next_step", at)).data.action).toBe("stop");
     expect((await call("get_intent", at)).data).toMatchObject({
+      work_plan: { units },
       facts: [{ text: "By hand today" }],
       interview: [{ questions: [{ answer: "Me" }, { state: "unspecified" }] }],
     });

@@ -186,7 +186,11 @@ switch (cmd) {
     (await import("./flow/cli.ts")).interview(rest);
     break;
   case "prd":
-    (await import("./flow/cli.ts")).prd(rest);
+  case "spec":
+    (await import("./flow/cli.ts")).document(cmd, rest);
+    break;
+  case "plan":
+    (await import("./flow/cli.ts")).plan(rest);
     break;
   case "changes":
     (await import("./flow/cli.ts")).changes(rest);

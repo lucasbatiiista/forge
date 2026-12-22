@@ -41,6 +41,7 @@ import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { issueLink } from "../src/flow/issue-link.ts";
 import {
+  type Criterion,
   type Fact,
   type IntentView,
   type IssueRepo,
@@ -53,12 +54,14 @@ import {
   TYPES,
   unmet,
   type WorkType,
+  waitsBeforeSpec,
 } from "../src/flow/types.ts";
 import { type ActivityEvent, describe } from "./activity";
 import { navTo, RootCrumbs, Sep } from "./crumbs";
 import { AgentPanel, InTerminal, type Live, LiveAgent, Paused, useLiveAgent, Working } from "./intent-agent";
+import { IntentDocument, MissingText } from "./intent-document";
 import { Answers, Facts, Questions } from "./intent-interview";
-import { Requirements } from "./intent-requirements";
+import { LevelQuestion, LevelValue, WaitsForOthers, WorkPlan } from "./intent-plan";
 import { Deliveries, Family, IntentLink, KeepAsOne, Phases, Progress, Relations, SplitEditor } from "./intent-split";
 import { ofStage, StageRecord, Stages, useStage } from "./intent-stage";
 import { FolderForm } from "./project-settings";
@@ -479,6 +482,7 @@ export function IntentPage({
     history: ActivityEvent[];
     issue: string | null;
     rounds: Round[];
+    criteria: Criterion[];
     facts: Fact[];
     children: IntentView[];
   }>(`/api/projects/${projectId}/intents/${intentRef}`, tick);
@@ -558,6 +562,7 @@ export function IntentPage({
                 rounds={data.rounds}
                 facts={data.facts}
                 origin={origin}
+                criteria={data.criteria}
                 tick={tick}
                 locale={locale}
                 onChanged={load}
@@ -581,12 +586,28 @@ export function IntentPage({
                   onChanged={load}
                   onStage={pick}
                 />
-                {intent.stage.id === "prd" && intent.requirements && (
-                  <Requirements
-                    key={`requirements-${intent.ref}`}
+                {(["prd", "spec"] as const).map(
+                  (kind) =>
+                    intent.stage.id === kind &&
+                    (kind === "prd" ? intent.requirements : intent.spec) && (
+                      <IntentDocument
+                        key={`${kind}-${intent.ref}`}
+                        kind={kind}
+                        title
+                        intent={intent}
+                        criteria={data.criteria}
+                        tick={tick}
+                        locale={locale}
+                        onChanged={load}
+                      />
+                    ),
+                )}
+                {intent.stage.id === "plan" && intent.plan && (
+                  <WorkPlan
+                    key={`plan-${intent.ref}`}
                     title
                     intent={intent}
-                    tick={tick}
+                    criteria={data.criteria}
                     locale={locale}
                     onChanged={load}
                   />
@@ -664,6 +685,11 @@ function Details({
           </Row>
         )}
         <Relations key={`relations-${intent.ref}`} intent={intent} tick={tick} onChanged={onChanged} />
+        {intent.participation && (
+          <Row label={t("in.row.level")}>
+            <LevelValue intent={intent} onChanged={onChanged} />
+          </Row>
+        )}
         {intent.requirements?.location && (
           <Row label={t("in.row.docs")}>
             {intent.requirements.location.name}
@@ -1040,19 +1066,29 @@ function NextAction({
               { profile: profileText(intent), stage: t(`in.stage.${stage.id}`) },
             )}
           </p>
-          {intent.requirements?.approved && (
-            <Button size="sm" variant="outline" className="mt-2" onClick={() => onStage("prd")}>
-              {t("rq.readApproved")}
+          {intent.planApproved && (
+            <Button size="sm" variant="outline" className="mt-2" onClick={() => onStage("plan")}>
+              {t("pl.seeApproved")}
               <ArrowRight />
             </Button>
           )}
         </div>
       </div>
     );
+  if (waitsBeforeSpec(intent)) return <WaitsForOthers intent={intent} onChanged={onChanged} />;
+  if (stage.waitingFor === "level") return <LevelQuestion intent={intent} onChanged={onChanged} />;
   if (live?.running && !stage.waitingFor) return <Working live={live} />;
   if (stage.waitingFor === "answers")
     return <Questions key={rounds.length} intent={intent} rounds={rounds} onChanged={onChanged} />;
-  if (stage.waitingFor === "prd") return null; // the document itself, below
+  if (stage.waitingFor === "prd" || stage.waitingFor === "spec" || stage.waitingFor === "plan") return null; // below
+  /* the text this stage is made from is on another machine, and no agent can go on here */
+  const lost = stage.id !== "prd" && [intent.requirements, intent.spec].find((d) => d?.missing);
+  if (lost && !(stage.id === "spec" && lost === intent.spec))
+    return (
+      <Card tone="warning">
+        <MissingText intent={intent} doc={lost} />
+      </Card>
+    );
   if (stage.waitingFor === "split" && intent.split) return <SplitEditor intent={intent} onChanged={onChanged} />;
   /* a delivery of a divided intent comes with its suggestion: it can be confirmed without opening an agent */
   if (stage.id === "triage" && (stage.state === "waiting" || stage.state === "pending") && intent.proposal)
@@ -1088,7 +1124,7 @@ function NextAction({
           : changes
             ? t("rq.toChangeHint")
             : rounds.some((r) => r.stage === stage.id)
-              ? t("sp.readyAnswered")
+              ? t(stage.id === "spec" ? "sc.readyAnswered" : "sp.readyAnswered")
               : stage.id === "split"
                 ? t("sp.ready")
                 : t(`in.about.${stage.id}`)}

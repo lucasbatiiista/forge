@@ -42,9 +42,12 @@ Usage:
   forge interview answer <intent> --file f | --recommended
                         answers the agent's open questions
   forge prd show <intent> [--version n] [--compare n]
+  forge spec show <intent> [--version n] [--compare n]
+  forge plan show <intent>
                         the requirements, or what changed since version n
-  forge approve <intent> prd --version n
-  forge changes <intent> prd --version n --file f
+  forge approve <intent> prd|spec|plan --version n
+  forge approve <intent> level --level all|impact|auto
+  forge changes <intent> prd|spec|plan --version n --file f
                         approves that version, or says what to change in it
   forge intent relate <intent> [--depends-on i,j|none] [--order n|none]
                       [--parent i|none] [--release|--hold]
@@ -60,6 +63,8 @@ Usage:
   forge interview close <intent>
   forge intent split <intent> --file f
   forge prd submit <intent> --file f --base n [--note "…"]
+  forge spec submit <intent> --file f --base n --requirements n [--note "…"]
+  forge plan submit <intent> --file f --base n --spec n [--note "…"]
                         for an agent: what to do now, and what it delivers
   forge --help          this help
   forge --version       version
@@ -80,10 +85,13 @@ FORGE_HOME overrides ~/.forge.`,
   "intent.inRepo": "in the repo {repo}, in {path}",
   "intent.inForge": "in Forge ({home})",
   "err.approveUsage":
-    "use: forge approve <intent> triage --profile <profile> --type <type> (or --split), or forge approve <intent> split --version <n> (or --one), or forge approve <intent> prd --version <n>",
+    "use: forge approve <intent> triage --profile <profile> --type <type> (or --split), or forge approve <intent> split --version <n> (or --one), forge approve <intent> prd|spec|plan --version <n> (plan: --file <file> with the list as you want it), or forge approve <intent> level --level <all|impact|auto>",
+  "err.specUsage":
+    "use: forge spec show <intent> [--version <n>] [--compare <n>], or forge spec submit <intent> --file <file> --base <n> --requirements <n>",
+  "err.planUsage": "use: forge plan show <intent>, or forge plan submit <intent> --file <file> --base <n> --spec <n>",
   "err.prdUsage":
     "use: forge prd show <intent> [--version <n>] [--compare <n>], or forge prd submit <intent> --file <file> --base <n>",
-  "err.changesUsage": "use: forge changes <intent> prd --version <n> --file <file>",
+  "err.changesUsage": "use: forge changes <intent> prd|spec|plan --version <n> --file <file>",
   "err.interviewUsage":
     "use: forge interview ask|answer|fact <intent> --file <file> (answer also takes --recommended), or forge interview close <intent>",
   "err.continueUsage": "say which intent: forge continue <intent>",
@@ -104,8 +112,14 @@ FORGE_HOME overrides ~/.forge.`,
   "stage.interview": "Interview",
   "stage.prd": "Requirements",
   "stage.spec": "Spec",
+  "stage.plan": "Work plan",
   "stage.construction": "Construction",
   "stage.closing": "Closing",
+  "plan.none": "There is no work plan yet",
+  "plan.head": "Version {n}, from version {spec} of the Spec",
+  "plan.after": "after {list}",
+  "plan.prepares": "prepares the others",
+  "plan.uncovered": "Not covered by any work unit: {list}",
   "state.pending": "pending",
   "state.running": "running",
   "state.waiting": "waiting for you",

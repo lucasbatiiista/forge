@@ -7,6 +7,7 @@ import { forgeHome, readProjects } from "../projects/home.ts";
 import { ProjectError } from "../projects/projects.ts";
 import { readSettings, writeSettings } from "../projects/settings.ts";
 import { agentRun } from "./agents.ts";
+import { phasesOf } from "./graph.ts";
 import {
   type Actor,
   cancelIntent,
@@ -25,10 +26,13 @@ import {
 } from "./intents.ts";
 import { listIssues } from "./issues.ts";
 import { nextStep } from "./next.ts";
-import { PrdError, readPrd, submitPrd } from "./prd.ts";
+import { proposePlan } from "./plan.ts";
+import { uncovered } from "./plan-list.ts";
+import { DocError, readCriteria, readDoc, submitDoc } from "./prd.ts";
 import { problemText } from "./prd-text.ts";
 import { answerQuestions, askQuestions, closeInterview, readInterview, recordFacts } from "./rounds.ts";
 import { type AnyDecision, decideOn, proposeSplit, setRelations } from "./split.ts";
+import type { DocKind } from "./types.ts";
 
 const CLI: Actor = { via: "cli" };
 
@@ -84,7 +88,7 @@ const ENV_CODES = ["tool-missing", "not-logged-in", "no-access", "unavailable"];
 function refuse(json: boolean, e: unknown): never {
   if (!(e instanceof ProjectError)) throw e;
   const exit = e.code === "not-found" ? EXIT.usage : ENV_CODES.includes(e.code) ? EXIT.env : EXIT.gate;
-  if (e instanceof PrdError) stop(json, exit, e.problems[0]!.code, e.message);
+  if (e instanceof DocError) stop(json, exit, e.problems[0]!.code, e.message);
   stop(json, exit, e.code.toUpperCase().replaceAll("-", "_"), e.message);
 }
 
@@ -290,25 +294,36 @@ const numberOf = (json: boolean, v: string | undefined, flag: string): number =>
   return n;
 };
 
-/* `forge prd submit <intent> --file f --base n [--note "…"]` and `forge prd show <intent> [--version n] [--compare n]` */
-export function prd(args: string[]) {
+/* `forge prd|spec submit <intent> --file f --base n [--note "…"]` (a Spec also takes `--requirements n`, the version it
+   was made from) and `forge prd|spec show <intent> [--version n] [--compare n]` */
+export function document(kind: DocKind, args: string[]) {
   const [sub, ...more] = args;
-  const { json, flags, rest } = parse(more, ["project", "file", "base", "note", "version", "compare"]);
+  const { json, flags, rest } = parse(more, [
+    "project",
+    "file",
+    "base",
+    "note",
+    "version",
+    "compare",
+    ...(kind === "spec" ? ["requirements"] : []),
+  ]);
   const ref = rest[0];
   if ((sub !== "submit" && sub !== "show") || !ref || rest.length > 1)
-    stop(json, EXIT.usage, "MISSING_INTENT", t("err.prdUsage"));
+    stop(json, EXIT.usage, "MISSING_INTENT", t(`err.${kind}Usage`));
   const home = forgeHome();
   run(json, () => {
     const at = flags.project ? { project: flags.project, ref } : findIntent(home, ref);
     if (sub === "submit") {
       const base = numberOf(json, flags.base, "--base");
-      const i = submitPrd(home, at.project, at.ref, { text: textFrom(json, flags.file), base, note: flags.note }, CLI);
+      const requirements = kind === "spec" ? numberOf(json, flags.requirements, "--requirements") : undefined;
+      const input = { text: textFrom(json, flags.file), base, note: flags.note, requirements };
+      const i = submitDoc(home, at.project, at.ref, kind, input, CLI);
       return print(json ? JSON.stringify(ok({ intent: i })) : line(i));
     }
     const [version, compare] = (["version", "compare"] as const).map((k) =>
       flags[k] === undefined ? undefined : numberOf(json, flags[k], `--${k}`),
     );
-    const r = readPrd(home, at.project, at.ref, { version, compare });
+    const r = readDoc(home, at.project, at.ref, kind, { version, compare });
     if (json) return print(JSON.stringify(ok(r)));
     if (!r.changes) print(r.text.trimEnd());
     else for (const c of r.changes) print(`${{ same: " ", gone: "-", new: "+" }[c.kind]} ${c.text}`);
@@ -316,11 +331,52 @@ export function prd(args: string[]) {
   });
 }
 
-/* `forge changes <intent> prd --version n --file f`: what the dev wants different, in that version */
+/* `forge plan submit <intent> --file f --base n --spec n [--note "…"]` and `forge plan show <intent>` */
+export function plan(args: string[]) {
+  const [sub, ...more] = args;
+  const { json, flags, rest } = parse(more, ["project", "file", "base", "spec", "note"]);
+  const ref = rest[0];
+  if ((sub !== "submit" && sub !== "show") || !ref || rest.length > 1)
+    stop(json, EXIT.usage, "MISSING_INTENT", t("err.planUsage"));
+  const home = forgeHome();
+  run(json, () => {
+    const at = flags.project ? { project: flags.project, ref } : findIntent(home, ref);
+    if (sub === "submit") {
+      const base = numberOf(json, flags.base, "--base");
+      const spec = numberOf(json, flags.spec, "--spec");
+      const units = fieldOf(dataFrom(json, flags.file), "units");
+      const i = proposePlan(home, at.project, at.ref, { units, base, spec, note: flags.note }, CLI);
+      return print(json ? JSON.stringify(ok({ intent: i })) : line(i));
+    }
+    const i = getIntent(home, at.project, at.ref);
+    const criteria = readCriteria(home, at.project, at.ref);
+    if (json) return print(JSON.stringify(ok({ plan: i.plan, approved: i.planApproved, criteria })));
+    if (!i.plan) return print(t("plan.none"));
+    const { units } = i.plan;
+    const phases = phasesOf(units);
+    const title = (k: string) => units.find((u) => u.key === k)?.title || k;
+    print(t("plan.head", { n: i.plan.version, spec: i.plan.spec }));
+    for (const [n, u] of units.entries()) {
+      print(`\n${n + 1}. ${u.title}  (${t("intent.phase", { n: phases.get(u.key) ?? 1 }).trim()})`);
+      print(`   ${u.description.replaceAll("\n", "\n   ")}`);
+      const about = [
+        u.criteria.join(", ") || t("plan.prepares"),
+        u.repos.join(", "),
+        u.depends_on.length ? t("plan.after", { list: u.depends_on.map(title).join(", ") }) : "",
+      ];
+      print(`   ${about.filter(Boolean).join(" · ")}`);
+    }
+    const left = uncovered(units, criteria);
+    if (left.length) print(`\n${t("plan.uncovered", { list: left.map((c) => c.id).join(", ") })}`);
+  });
+}
+
+/* `forge changes <intent> prd|spec|plan --version n --file f`: what the dev wants different, in that version */
 export function changes(args: string[]) {
   const { json, flags, rest } = parse(args, ["project", "version", "file"]);
   const [ref, what] = rest;
-  if (!ref || what !== "prd" || rest.length > 2) stop(json, EXIT.usage, "MISSING_INTENT", t("err.changesUsage"));
+  if (!ref || (what !== "prd" && what !== "spec" && what !== "plan") || rest.length > 2)
+    stop(json, EXIT.usage, "MISSING_INTENT", t("err.changesUsage"));
   const home = forgeHome();
   run(json, () => {
     const at = flags.project ? { project: flags.project, ref } : findIntent(home, ref);
@@ -333,15 +389,18 @@ export function changes(args: string[]) {
 
 /* `forge approve <intent> triage --profile p --type t [--title "…"]`, or `triage --split`: the dev's decision, in full
    (never "as proposed"). `forge approve <intent> split --version n [--file f]`, or `split --one`: with no file, the
-   list as it is in that version. `forge approve <intent> prd --version n`: the requirements, in the version read. */
+   list as it is in that version. `forge approve <intent> prd|spec|plan --version n`: in the version read (a plan takes
+   `--file f`, the list as the dev wants it). `forge approve <intent> level --level l`: how much they take part in the
+   technical decisions. */
 export function approve(args: string[]) {
   const { json, flags, rest, on } = parse(
     args,
-    ["project", "profile", "type", "title", "version", "file"],
+    ["project", "profile", "type", "title", "version", "file", "level"],
     ["split", "one"],
   );
   const [ref, what] = rest;
-  if (!ref || (what !== "triage" && what !== "split" && what !== "prd") || rest.length > 2)
+  const known = ["triage", "split", "prd", "level", "spec", "plan"] as const;
+  if (!ref || !known.includes(what as (typeof known)[number]) || rest.length > 2)
     stop(json, EXIT.usage, "MISSING_INTENT", t("err.approveUsage"));
   const home = forgeHome();
   run(json, () => {
@@ -350,15 +409,24 @@ export function approve(args: string[]) {
     const input: AnyDecision =
       what === "triage"
         ? { what, verdict: on.has("split") ? "split" : "approved", profile, type, title }
-        : what === "prd"
-          ? { what, verdict: "approved", version: numberOf(json, flags.version, "--version") }
-          : on.has("one")
-            ? { what, verdict: "one" }
-            : {
+        : what === "level"
+          ? { what, level: flags.level }
+          : what !== "split"
+            ? {
                 what,
-                version: Number(flags.version),
-                items: file ? fieldOf(dataFrom(json, file), "items") : getIntent(home, at.project, at.ref).split?.items,
-              };
+                verdict: "approved",
+                version: numberOf(json, flags.version, "--version"),
+                ...(what === "plan" && file ? { units: fieldOf(dataFrom(json, file), "units") } : {}),
+              }
+            : on.has("one")
+              ? { what, verdict: "one" }
+              : {
+                  what,
+                  version: Number(flags.version),
+                  items: file
+                    ? fieldOf(dataFrom(json, file), "items")
+                    : getIntent(home, at.project, at.ref).split?.items,
+                };
     const i = decideOn(home, at.project, at.ref, input, CLI);
     if (json) return print(JSON.stringify(ok({ intent: i, children: childrenOf(home, at.project, i.ref) })));
     print(line(i));

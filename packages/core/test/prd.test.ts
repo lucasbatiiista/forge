@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createIntent, getIntent, intentHistory, startStage } from "../src/flow/intents.ts";
 import { nextStep } from "../src/flow/next.ts";
-import { decidePrd, PrdError, readPrd, submitPrd } from "../src/flow/prd.ts";
+import { DocError, decideDoc, readDoc, submitDoc } from "../src/flow/prd.ts";
 import { checkPrd, diffLines } from "../src/flow/prd-text.ts";
 import { answerQuestions, askQuestions, closeInterview, readInterview, recordFacts } from "../src/flow/rounds.ts";
 import { setRelations } from "../src/flow/split.ts";
@@ -26,10 +26,11 @@ const V3 = V2.replace("Printing.", "Printing and exporting.");
 const dir = (ref: string) => join(home, "projects", P, "work", ref);
 const prdOf = (ref: string) => getIntent(home, P, ref).stages.find((s) => s.id === "prd")!;
 const doc = (ref: string) => getIntent(home, P, ref).requirements;
-const submit = (ref: string, text: string, base: number, by = agent) => submitPrd(home, P, ref, { text, base }, by);
-const approve = (ref: string, version: number, by = ui) => decidePrd(home, P, ref, { version }, by);
+const submit = (ref: string, text: string, base: number, by = agent) =>
+  submitDoc(home, P, ref, "prd", { text, base }, by);
+const approve = (ref: string, version: number, by = ui) => decideDoc(home, P, ref, "prd", { version }, by);
 const ask = (ref: string, version: number, comment = "Show the total", by = ui) =>
-  decidePrd(home, P, ref, { verdict: "changes", version, comment }, by);
+  decideDoc(home, P, ref, "prd", { verdict: "changes", version, comment }, by);
 /* at the requirements, and an agent already on it */
 function writing(): string {
   const ref = createIntent(home, P, { idea: "See the month", profile: "feature", type: "feat" }, ui).intent.ref;
@@ -83,7 +84,7 @@ describe("what the text must have", () => {
     } catch (e) {
       error = e;
     }
-    expect(error).toBeInstanceOf(PrdError);
+    expect(error).toBeInstanceOf(DocError);
     expect((error as Error).message).toContain("line 19: C1 is used twice");
     expect((error as Error).message).toContain("section 5 is empty");
     expect(doc(ref)).toBeNull();
@@ -92,6 +93,11 @@ describe("what the text must have", () => {
 });
 
 describe("what changed", () => {
+  test("a table with its columns lined up again is the same table", () => {
+    const d = diffLines("| A | B |\n| --- | --- |\n| one | two |", "| A   | B     |\n| --- | ----- |\n| one | three |");
+    expect(d.map((x) => x.kind)).toEqual(["same", "same", "gone", "new"]);
+  });
+
   test("by line, with the words that changed inside one", () => {
     const d = diffLines("a\nIt shows the month.\nb\nc", "a\nIt shows the year.\nb\nd\nc");
     expect(d.map((x) => x.kind)).toEqual(["same", "gone", "new", "same", "new", "same"]);
@@ -132,16 +138,16 @@ describe("versions and decisions", () => {
       read: { asked_for: { version: 1, comment: "Show the total" }, current: { version: 1, text: PRD } },
       deliver: { tool: "submit_prd", fields: { base: "1" } },
     });
-    submitPrd(home, P, ref, { text: V2, base: 1, note: "The total" }, agent);
+    submitDoc(home, P, ref, "prd", { text: V2, base: 1, note: "The total" }, agent);
     expect(doc(ref)).toMatchObject({ version: 2, request: null, approved: null });
-    expect(readPrd(home, P, ref, { version: 1 }).text).toBe(PRD);
-    expect(readPrd(home, P, ref, { compare: 1 }).changes!.filter((c) => c.kind !== "same")).toHaveLength(2);
+    expect(readDoc(home, P, ref, "prd", { version: 1 }).text).toBe(PRD);
+    expect(readDoc(home, P, ref, "prd", { compare: 1 }).changes!.filter((c) => c.kind !== "same")).toHaveLength(2);
     expect(() => approve(ref, 1)).toThrow("version 2");
-    expect(() => decidePrd(home, P, ref, {}, ui)).toThrow("version 2");
-    expect(approve(ref, 2, agent)).toMatchObject({ stage: { id: "spec", available: false }, needsYou: false });
+    expect(() => decideDoc(home, P, ref, "prd", {}, ui)).toThrow("version 2");
+    expect(approve(ref, 2, agent)).toMatchObject({ stage: { id: "spec", waitingFor: "level" }, needsYou: true });
     expect(doc(ref)!.approved).toMatchObject({ version: 2, via: "claude-code" });
     expect(doc(ref)!.approved!.machine).toBeTruthy();
-    expect(nextStep(home, P, ref, agent).action).toBe("stop");
+    expect(nextStep(home, P, ref, agent).action).toBe("ask_the_user");
     expect(
       intentHistory(home, P, ref)
         .map((e) => `${e.kind} ${e.to ?? ""}`)
@@ -156,10 +162,10 @@ describe("versions and decisions", () => {
     expect(() => approve(ref, 1)).toThrow("no requirements waiting");
     expect(() => submit(ref, PRD, 1)).toThrow("base 0");
     submit(ref, PRD.replaceAll("\n", "\r\n"), 0);
-    expect(readPrd(home, P, ref).text).toBe(PRD);
+    expect(readDoc(home, P, ref, "prd").text).toBe(PRD);
     expect(() => submit(ref, V2, 0)).toThrow("version 1");
     expect(() => submit(ref, PRD, 1)).toThrow("same text");
-    expect(() => readPrd(home, P, ref, { version: 2 })).toThrow("no version 2");
+    expect(() => readDoc(home, P, ref, "prd", { version: 2 })).toThrow("no version 2");
   });
   test("a new version drops the approval, and so do changes asked for after it", () => {
     const ref = writing();
@@ -215,15 +221,15 @@ describe("changed by hand", () => {
       stage: { id: "prd", state: "waiting" },
       requirements: { version: 2, outside: true, approved: null },
     });
-    expect(readPrd(home, P, ref, { compare: 1 })).toMatchObject({ version: 2, text: V2, problems: [] });
-    expect(readPrd(home, P, ref, { version: 1 }).text).toBe(PRD);
+    expect(readDoc(home, P, ref, "prd", { compare: 1 })).toMatchObject({ version: 2, text: V2, problems: [] });
+    expect(readDoc(home, P, ref, "prd", { version: 1 }).text).toBe(PRD);
     expect(() => approve(ref, 1)).toThrow("version 2");
     /* changed again after it was read, under the same number */
-    const { hash } = readPrd(home, P, ref);
+    const { hash } = readDoc(home, P, ref, "prd");
     edit(ref, V3);
-    expect(() => decidePrd(home, P, ref, { version: 2, hash }, ui)).toThrow("changed after you read it");
+    expect(() => decideDoc(home, P, ref, "prd", { version: 2, hash }, ui)).toThrow("changed after you read it");
     edit(ref, V2);
-    decidePrd(home, P, ref, { version: 2, hash }, ui);
+    decideDoc(home, P, ref, "prd", { version: 2, hash }, ui);
     expect(doc(ref)).toMatchObject({ version: 2, outside: false, versions: [{}, { via: "outside" }] });
     expect(readFileSync(join(dir(ref), "versions", "prd-2.md"), "utf8")).toBe(V2);
   });
@@ -231,7 +237,7 @@ describe("changed by hand", () => {
     const ref = writing();
     submit(ref, PRD, 0);
     edit(ref, "nothing left");
-    expect(readPrd(home, P, ref).problems.length).toBeGreaterThan(1);
+    expect(readDoc(home, P, ref, "prd").problems.length).toBeGreaterThan(1);
     expect(() => approve(ref, 2)).toThrow("PRD_SECTION");
     expect(existsSync(join(dir(ref), "versions", "prd-2.md"))).toBe(false);
     ask(ref, 2, "Bring it back");
@@ -247,11 +253,11 @@ describe("changed by hand", () => {
     edit(ref, V2);
     expect(() => submit(ref, V3, 1)).toThrow("version 2");
     submit(ref, V3, 2);
-    expect(readPrd(home, P, ref, { version: 2 }).text).toBe(V2);
+    expect(readDoc(home, P, ref, "prd", { version: 2 }).text).toBe(V2);
     approve(ref, 3);
     rmSync(join(dir(ref), "prd.md"));
     expect(doc(ref)).toMatchObject({ version: 3, outside: false, approved: { version: 3 } });
-    expect(readPrd(home, P, ref).text).toBe(V3);
+    expect(readDoc(home, P, ref, "prd").text).toBe(V3);
   });
 });
 

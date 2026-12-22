@@ -32,6 +32,7 @@ import {
   TYPES,
   unmet,
   type WorkType,
+  waitsBeforeSpec,
 } from "../src/flow/types.ts";
 import { navTo } from "./crumbs";
 import {
@@ -671,6 +672,7 @@ export function Relations({ intent, tick, onChanged }: { intent: IntentView; tic
       !closes(i.ref),
   );
   const waiting = unmet(intent);
+  const stopped = waitsBeforeSpec(intent); // the page's first card says it, with the way out
   const lost = intent.released ? [] : intent.dependsOn.filter((d) => d.status !== "active");
   return (
     <>
@@ -705,7 +707,7 @@ export function Relations({ intent, tick, onChanged }: { intent: IntentView; tic
             ))}
           </ul>
           {editable && lost.length > 0 && <p className="text-warning mt-1.5 text-xs">{t("sp.lost")}</p>}
-          {editable && !lost.length && waiting.length > 0 && (
+          {editable && !lost.length && waiting.length > 0 && !stopped && (
             <p className="text-muted-foreground mt-1.5 text-xs">{t("sp.waitHint")}</p>
           )}
           {intent.released && refs.length > 0 && (
@@ -730,7 +732,7 @@ export function Relations({ intent, tick, onChanged }: { intent: IntentView; tic
                   triggerClassName={QUIET}
                 />
               )}
-              {waiting.length > 0 && (
+              {waiting.length > 0 && !stopped && (
                 <button type="button" disabled={busy} onClick={() => save({ release: true })} className={QUIET}>
                   {t("sp.release")}
                 </button>

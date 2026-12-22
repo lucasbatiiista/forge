@@ -3,7 +3,7 @@
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const FILES = ["intent.yaml", "interview.yaml", "prd.md"];
+const FILES = ["intent.yaml", "interview.yaml", "prd.md", "spec.md"];
 
 export function intentsSignature(projectDir: string): string {
   const dir = join(projectDir, "work");

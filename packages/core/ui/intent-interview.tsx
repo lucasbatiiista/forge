@@ -20,7 +20,8 @@ const answerOf = (id: string, g: Given) =>
 export function Questions({ intent, rounds, onChanged }: { intent: IntentView; rounds: Round[]; onChanged: Changed }) {
   const asked = rounds.filter((r) => r.stage === intent.stage.id);
   const open = asked.flatMap((r) => r.questions).filter((q) => q.state === "open");
-  const interview = intent.stage.id === "interview";
+  /* the words of each stage that asks */
+  const own = { interview: "iv", spec: "sc" }[intent.stage.id as string] ?? "sp";
   const [given, setGiven] = useState<Record<string, Given>>({});
   const [comment, setComment] = useState("");
   const { busy, run } = useWrite(onChanged);
@@ -34,14 +35,10 @@ export function Questions({ intent, rounds, onChanged }: { intent: IntentView; r
     <Card tone="warning">
       <div>
         <h2 className="text-base font-semibold">
-          {!interview
-            ? t("sp.questions")
-            : asked.length > 1
-              ? t("iv.questionsN", { n: asked.length })
-              : t("iv.questions")}
+          {own !== "sp" && asked.length > 1 ? t(`${own}.questionsN`, { n: asked.length }) : t(`${own}.questions`)}
         </h2>
         <p className="text-muted-foreground mt-1 text-sm">
-          {t(interview ? "iv.questionsHint" : "sp.questionsHint", { agent: viaName(rounds.at(-1)?.via ?? "") })}
+          {t(`${own}.questionsHint`, { agent: viaName(rounds.at(-1)?.via ?? "") })}
         </p>
       </div>
       <ol className="space-y-6">
@@ -49,6 +46,7 @@ export function Questions({ intent, rounds, onChanged }: { intent: IntentView; r
           <li key={q.id}>
             <QuestionField
               q={q}
+              technical={own === "sc"}
               place={open.length > 1 ? `${n + 1}/${open.length}` : undefined}
               value={given[q.id] ?? {}}
               onChange={(v) => setGiven((all) => ({ ...all, [q.id]: v }))}
@@ -119,11 +117,13 @@ function Choice({
 
 function QuestionField({
   q,
+  technical,
   place,
   value,
   onChange,
 }: {
   q: Question;
+  technical?: boolean; // a choice of how to build it: there is nothing to leave out
   place?: string; // "2/6"
   value: Given;
   onChange: (v: Given) => void;
@@ -179,9 +179,11 @@ function QuestionField({
         </div>
         {/* the ways out, the same on every question, on one line */}
         <div className="flex flex-wrap items-center">
-          <Choice name={name} on={!!value.out} onPick={() => onChange({ out: true, text: value.text })}>
-            {t("sp.notNow")}
-          </Choice>
+          {!technical && (
+            <Choice name={name} on={!!value.out} onPick={() => onChange({ out: true, text: value.text })}>
+              {t("sp.notNow")}
+            </Choice>
+          )}
           <Choice name={name} on={!!value.later} onPick={() => onChange({ later: true, text: value.text })}>
             {t("iv.later")}
           </Choice>
@@ -249,7 +251,7 @@ function Settled({
   if (edit && canChange)
     return (
       <li className="space-y-3 px-5 py-4">
-        <QuestionField q={q} value={edit} onChange={setEdit} />
+        <QuestionField q={q} technical={intent.stage.id === "spec"} value={edit} onChange={setEdit} />
         <div className="flex gap-2">
           <Button
             size="sm"

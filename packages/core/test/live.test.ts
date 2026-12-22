@@ -17,7 +17,7 @@ import {
   subscribe,
 } from "../src/flow/live.ts";
 import { nextStep } from "../src/flow/next.ts";
-import { submitPrd } from "../src/flow/prd.ts";
+import { submitDoc } from "../src/flow/prd.ts";
 import { answerQuestions, askQuestions, closeInterview } from "../src/flow/rounds.ts";
 import { decideOn } from "../src/flow/split.ts";
 import type { LiveItem } from "../src/flow/types.ts";
@@ -313,7 +313,7 @@ describe("going on by itself", () => {
     startStage(home, P, ref, agent);
     closeInterview(home, P, ref, agent);
     startStage(home, P, ref, agent);
-    submitPrd(home, P, ref, { text: PRD, base: 0 }, agent);
+    submitDoc(home, P, ref, "prd", { text: PRD, base: 0 }, agent);
     await rest(ref);
     expect(seen()).toHaveLength(6);
     const tools = after(seen()[5]!.args, "--allowedTools")!;
@@ -325,13 +325,17 @@ describe("going on by itself", () => {
       decideOn(home, P, ref, { what, verdict: "changes", version: 1, comment: "Totals" }, ui),
     );
     startStage(home, P, ref, agent);
-    submitPrd(home, P, ref, { text: PRD.replace("It shows.", "It shows the total."), base: 1 }, agent);
+    submitDoc(home, P, ref, "prd", { text: PRD.replace("It shows.", "It shows the total."), base: 1 }, agent);
     await rest(ref);
     expect(seen()).toHaveLength(7);
     andGoOn(home, P, ref, () => decideOn(home, P, ref, { what, verdict: "approved", version: 2 }, ui));
     expect(liveView(home, P, ref).state).toBe("idle");
     expect(seen()).toHaveLength(7);
-    expect(getIntent(home, P, ref).stage).toMatchObject({ id: "spec", state: "pending", available: false });
+    expect(getIntent(home, P, ref).stage).toMatchObject({ id: "spec", state: "waiting", waitingFor: "level" });
+    /* the user's answer starts it again, by itself */
+    andGoOn(home, P, ref, () => decideOn(home, P, ref, { what: "level", level: "all" }, ui));
+    expect(liveView(home, P, ref).state).toBe("running");
+    await rest(ref);
   });
   test("a decision while it still talks waits for the end of the turn", async () => {
     const ref = create();

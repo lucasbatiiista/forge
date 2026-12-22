@@ -6,9 +6,10 @@ import { ArrowRight } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { Fact, IntentView, Round, StageId, StageView } from "../src/flow/types.ts";
+import type { Criterion, Fact, IntentView, Round, StageId, StageView } from "../src/flow/types.ts";
+import { IntentDocument } from "./intent-document";
 import { Answers, Facts } from "./intent-interview";
-import { Requirements } from "./intent-requirements";
+import { WorkPlan } from "./intent-plan";
 import { ago, PANEL, PROFILE_ICON, Row, STATE_CLS, STATE_ICON, viaName } from "./intents";
 
 const read = () => new URLSearchParams(location.search).get("stage");
@@ -136,7 +137,7 @@ export function ofStage(intent: IntentView, id: StageId, rounds: Round[], facts:
   const after = intent.stages.find((s) => s.id !== "triage")?.id;
   return {
     rounds: rounds.filter((r) => (has(r.stage) ? r.stage : after) === id),
-    facts: id === after ? facts : [],
+    facts: facts.filter((f) => (f.stage && has(f.stage) ? f.stage : after) === id),
   };
 }
 
@@ -147,6 +148,7 @@ export function StageRecord({
   rounds,
   facts,
   origin,
+  criteria,
   tick,
   locale,
   onChanged,
@@ -157,6 +159,7 @@ export function StageRecord({
   rounds: Round[];
   facts: Fact[];
   origin: ReactNode; // what the triage started from
+  criteria: Criterion[];
   tick: unknown;
   locale: string;
   onChanged: () => Promise<void>;
@@ -181,12 +184,23 @@ export function StageRecord({
       {stage.reason && <p className="text-sm">{stage.reason}</p>}
       {stage.id === "triage" && <Triaged intent={intent} locale={locale} />}
       {stage.id === "triage" && origin}
-      {stage.id === "prd" && intent.requirements && (
-        <Requirements intent={intent} tick={tick} locale={locale} onChanged={onChanged} />
+      {(stage.id === "prd" || stage.id === "spec") && (stage.id === "prd" ? intent.requirements : intent.spec) && (
+        <IntentDocument
+          key={stage.id}
+          kind={stage.id}
+          intent={intent}
+          criteria={criteria}
+          tick={tick}
+          locale={locale}
+          onChanged={onChanged}
+        />
+      )}
+      {stage.id === "plan" && intent.plan && (
+        <WorkPlan intent={intent} criteria={criteria} locale={locale} onChanged={onChanged} />
       )}
       <Answers intent={intent} rounds={own.rounds} onChanged={async () => {}} />
       <Facts facts={own.facts} />
-      {stage.id !== "triage" && stage.id !== "prd" && !own.rounds.length && !own.facts.length && (
+      {!["triage", "prd", "spec", "plan"].includes(stage.id) && !own.rounds.length && !own.facts.length && (
         <p className="text-muted-foreground text-sm">{t("st.noRecord")}</p>
       )}
     </>

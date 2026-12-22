@@ -10,12 +10,15 @@ import {
   type Actor,
   cancelIntent,
   childrenOf,
+  type DocRead,
+  type DocView,
   findIntent,
   getIntent,
   type IntentView,
   intentHistory,
   intentOfTask,
   isStalled,
+  LEVELS,
   listIntents,
   listIntentsAcross,
   PROFILES,
@@ -27,7 +30,8 @@ import {
 } from "../flow/intents.ts";
 import { listIssues } from "../flow/issues.ts";
 import { nextStep } from "../flow/next.ts";
-import { readPrd, submitPrd } from "../flow/prd.ts";
+import { proposePlan } from "../flow/plan.ts";
+import { readCriteria, readDoc, submitDoc } from "../flow/prd.ts";
 import { problemText } from "../flow/prd-text.ts";
 import { answerQuestions, askQuestions, closeInterview, readInterview, recordFacts } from "../flow/rounds.ts";
 import { decideOn, proposeSplit, setRelations } from "../flow/split.ts";
@@ -238,6 +242,34 @@ const splitItems = {
   },
 };
 
+const documentView = (d: DocView) => ({
+  version: d.version,
+  approved: !!d.approved,
+  ...(d.location ? { in_repo: d.location } : {}),
+  ...(d.missing ? { not_on_this_machine: d.missing } : {}),
+});
+
+const planUnits = {
+  type: "array",
+  description: "Every work unit, in the suggested order",
+  items: {
+    type: "object",
+    properties: {
+      key: s('Short name used in depends_on: lowercase letters, numbers and hyphens, e.g. "sign-in"'),
+      title: s("What it delivers, 3 to 8 words"),
+      description: s("What can be demonstrated when it is done"),
+      criteria: {
+        type: "array",
+        items: { type: "string" },
+        description: "Criteria of the requirements it covers (C1, C2…); empty only for one that prepares others",
+      },
+      repos: { type: "array", items: { type: "string" }, description: "Names of the project's repos it touches" },
+      depends_on: { type: "array", items: { type: "string" }, description: "Keys of the work units it needs ready" },
+    },
+    required: ["key", "title", "description"],
+  },
+};
+
 const intentView = (home: string, i: IntentView) => ({
   id: i.id,
   name: i.ref,
@@ -262,16 +294,10 @@ const intentView = (home: string, i: IntentView) => ({
       }
     : {}),
   ...(i.children ? { deliveries: i.children } : {}),
-  ...(i.requirements
-    ? {
-        requirements: {
-          version: i.requirements.version,
-          approved: !!i.requirements.approved,
-          ...(i.requirements.location ? { in_repo: i.requirements.location } : {}),
-          ...(i.requirements.missing ? { not_on_this_machine: i.requirements.missing } : {}),
-        },
-      }
-    : {}),
+  ...(i.requirements ? { requirements: documentView(i.requirements) } : {}),
+  ...(i.participation ? { participation: i.participation } : {}),
+  ...(i.spec ? { spec: { ...documentView(i.spec), from_requirements: i.spec.versions.at(-1)?.requirements } } : {}),
+  ...(i.plan ? { plan: { version: i.plan.version, approved: !!i.planApproved, work_units: i.plan.units.length } } : {}),
   may_have_stopped: isStalled(i, Date.now()),
   last_activity: i.last,
   ...(i.invalid ? { invalid: i.invalid } : {}),
@@ -282,6 +308,13 @@ const intentSettings = (s: Settings) => ({
   ...(s.documents ?? {}),
   repos: s.repos.map((r) => ({ name: r.name, repo: r.key, cloned_here: r.found })),
   suggested: suggestedRepo(s.repos)?.key ?? null,
+});
+
+const shownDocument = (r: DocRead) => ({
+  ...r,
+  versions: r.versions.map(({ hash: _, ...v }) => v),
+  problems: r.problems.map(problemText),
+  changes: r.changes?.filter((c) => c.kind !== "same").map((c) => `${c.kind === "gone" ? "-" : "+"} ${c.text}`),
 });
 
 /* ---------- tools ---------- */
@@ -1041,6 +1074,7 @@ export const TOOLS: Tool[] = [
         interview: rounds,
         facts,
         ...(i.split ? { split: i.split } : {}),
+        ...(i.plan ? { work_plan: i.plan, criteria: readCriteria(home, project, ref) } : {}),
         ...(i.children
           ? {
               children: childrenOf(home, project, ref).map((c) => ({ ...intentView(home, c), phase: c.phase })),
@@ -1162,32 +1196,48 @@ export const TOOLS: Tool[] = [
     name: "record_decision",
     title: "Record the user's decision",
     description:
-      'Record what the user decided in this conversation about what the intent waits for. Only for an answer the user actually gave; never decide for them. For the triage: the profile and type they confirmed or chose, and the title when they accepted the proposed one or gave another; or only verdict "split" when they chose to split it. For a proposed split (what: split): the version and the full list they saw, which creates the intents; or verdict "one" to go back to a single intent. For the requirements (what: prd): the version they read, approved, or verdict "changes" with what they asked for in the comment.',
+      'Record what the user decided in this conversation about what the intent waits for. Only for an answer the user actually gave; never decide for them. For the triage: the profile and type they confirmed or chose, and the title when they accepted the proposed one or gave another; or only verdict "split" when they chose to split it. For a proposed split (what: split): the version and the full list they saw, which creates the intents; or verdict "one" to go back to a single intent. For the requirements (what: prd), the Spec (what: spec) or the work plan (what: plan): the version they read, approved, or verdict "changes" with what they asked for in the comment. For how much they take part in the technical decisions (what: level): the level they chose, at the start of the Spec or while it is being made.',
     inputSchema: {
       type: "object",
       properties: {
         intent: intentArg,
         project: intentProjectArg,
-        what: s("What the decision is about", { enum: ["triage", "split", "prd"] }),
-        verdict: s("approved (the default), split (triage only), one (split only) or changes (prd only)", {
+        what: s("What the decision is about", { enum: ["triage", "split", "prd", "level", "spec", "plan"] }),
+        verdict: s("approved (the default), split (triage only), one (split only) or changes (prd, spec and plan)", {
           enum: ["approved", "split", "one", "changes"],
         }),
         profile: s("Workflow profile the user confirmed", { enum: [...PROFILES] }),
         type: s("Kind of change the user confirmed", { enum: [...TYPES] }),
         title: s("Title the user confirmed; leave out to keep the current one"),
-        version: { type: "integer", description: "For a split or the requirements: the version the user saw" },
+        version: {
+          type: "integer",
+          description: "For a split, the requirements, the Spec or the work plan: the version the user saw",
+        },
+        level: s(
+          "For what: level. all: every technical choice goes through the user; impact: only those with impact; auto: none",
+          {
+            enum: [...LEVELS],
+          },
+        ),
+        units: { ...planUnits, description: "For a work plan the user adjusted here: the full list as they want it" },
         items: { ...splitItems, description: "For a split: the full list the user confirmed" },
-        comment: s("For changes in the requirements: what to change, in the user's words"),
+        comment: s("For changes: what to change, in the user's words"),
       },
       required: ["intent", "what"],
     },
     annotations: write,
     run(home, args, by) {
       const { project, ref } = intentOf(home, args);
-      const { what, verdict, profile, type, title, version, items, comment } = args;
+      const { what, verdict, profile, type, title, version, items, comment, level, units } = args;
       return intentView(
         home,
-        decideOn(home, project, ref, { what, verdict, profile, type, title, version, items, comment }, by),
+        decideOn(
+          home,
+          project,
+          ref,
+          { what, verdict, profile, type, title, version, items, comment, level, units },
+          by,
+        ),
       );
     },
   },
@@ -1195,7 +1245,7 @@ export const TOOLS: Tool[] = [
     name: "ask_questions",
     title: "Ask a round of questions",
     description:
-      "In an intent's split, interview or requirements: record questions the user has to answer, all that can be asked now in one round, each with a recommended answer. The intent then waits, and the same questions show in the Forge UI. Only when next_step asks for it.",
+      "In an intent's split, interview, requirements or Spec: record questions the user has to answer, all that can be asked now in one round, each with a recommended answer. The intent then waits, and the same questions show in the Forge UI. Only when next_step asks for it.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1338,7 +1388,7 @@ export const TOOLS: Tool[] = [
     run(home, args, by) {
       const { project, ref } = intentOf(home, args);
       const { text, base, note } = args;
-      return intentView(home, submitPrd(home, project, ref, { text, base, note }, by));
+      return intentView(home, submitDoc(home, project, ref, "prd", { text, base, note }, by));
     },
   },
   {
@@ -1359,13 +1409,76 @@ export const TOOLS: Tool[] = [
     annotations: read,
     run(home, args) {
       const { project, ref } = intentOf(home, args);
-      const r = readPrd(home, project, ref, { version: args.version, compare: args.compare });
-      return {
-        ...r,
-        versions: r.versions.map(({ hash: _, ...v }) => v),
-        problems: r.problems.map(problemText),
-        changes: r.changes?.filter((c) => c.kind !== "same").map((c) => `${c.kind === "gone" ? "-" : "+"} ${c.text}`),
-      };
+      return shownDocument(readDoc(home, project, ref, "prd", { version: args.version, compare: args.compare }));
+    },
+  },
+  {
+    name: "submit_spec",
+    title: "Submit the Spec",
+    description:
+      "Send the Spec of an intent (its technical design), whole, for the user to approve; or a new version of it. Forge checks the sections and that every acceptance criterion says where it is tested, and refuses with everything to fix. Also when the user asked for a change in this conversation. A new version of an approved Spec drops its approval and the work plan's: only when the user asked for it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        intent: intentArg,
+        project: intentProjectArg,
+        text: s("The whole document in markdown, in the user's language, with the sections next_step describes"),
+        base: { type: "integer", description: "The version of the Spec it was made from; 0 for the first" },
+        requirements: { type: "integer", description: "The version of the approved requirements it answers to" },
+        note: s("What changed from that version, in one or two sentences for the user"),
+      },
+      required: ["intent", "text", "base", "requirements"],
+    },
+    annotations: write,
+    run(home, args, by) {
+      const { project, ref } = intentOf(home, args);
+      const { text, base, note, requirements } = args;
+      return intentView(home, submitDoc(home, project, ref, "spec", { text, base, note, requirements }, by));
+    },
+  },
+  {
+    name: "read_spec",
+    title: "Read the Spec",
+    description:
+      "The Spec of an intent: the text of the latest version, or of another, who made each version and from which version of the requirements, and what changed since one of them.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        intent: intentArg,
+        project: intentProjectArg,
+        version: { type: "integer", description: "Leave out for the latest" },
+        compare: { type: "integer", description: "An earlier version: adds the lines gone and new since it" },
+      },
+      required: ["intent"],
+    },
+    annotations: read,
+    run(home, args) {
+      const { project, ref } = intentOf(home, args);
+      return shownDocument(readDoc(home, project, ref, "spec", { version: args.version, compare: args.compare }));
+    },
+  },
+  {
+    name: "propose_plan",
+    title: "Propose the work plan",
+    description:
+      "Send the work plan of an approved Spec, whole, for the user to adjust and approve; or a new version of it. Forge refuses one that leaves a criterion uncovered or whose dependencies form a circle, saying where. Also when the user asked for a change in this conversation. get_intent shows the plan as it is.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        intent: intentArg,
+        project: intentProjectArg,
+        units: planUnits,
+        base: { type: "integer", description: "The version of the plan it replaces; 0 for the first" },
+        spec: { type: "integer", description: "The version of the approved Spec it was made from" },
+        note: s("What changed from that version, in one or two sentences for the user"),
+      },
+      required: ["intent", "units", "base", "spec"],
+    },
+    annotations: write,
+    run(home, args, by) {
+      const { project, ref } = intentOf(home, args);
+      const { units, base, spec, note } = args;
+      return intentView(home, proposePlan(home, project, ref, { units, base, spec, note }, by));
     },
   },
   {

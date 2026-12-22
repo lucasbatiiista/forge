@@ -1,7 +1,7 @@
 /* The interview (S16, S17): questions to the dev, in rounds, answered on the page or in the chat, and the facts the
    agent found, each with its source:
      projects/<id>/work/<intent>/interview.yaml
-   A round waits until every question of it is settled. The split of a large idea asks in the same file. */
+   A round waits until every question of it is settled. The split of a large idea and the Spec ask in the same file. */
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { readUserName } from "../profile/profile.ts";
@@ -13,10 +13,15 @@ import {
   active,
   change,
   folderOf,
+  getIntent,
   type IntentView,
   isObject,
+  LEVELS,
   oneLine,
+  pick,
   stageOf,
+  stamp,
+  waitsBeforeSpec,
   workDir,
 } from "./intents.ts";
 import type { Fact, IntentFile, Question, Round, StageId } from "./types.ts";
@@ -27,7 +32,7 @@ const ANSWER_MAX = 4_000;
 const FACTS_MAX = 20;
 const SOURCE_MAX = 500;
 /* the stages that ask */
-const ASKING: readonly StageId[] = ["split", "interview"];
+const ASKING: readonly StageId[] = ["split", "interview", "spec"];
 
 type Interview = { rounds: Round[]; facts: Fact[] };
 
@@ -79,6 +84,7 @@ const numbered = (ids: string[]) => Math.max(0, ...ids.map((id) => Number(id.sli
 function asking(it: IntentFile): StageId | null {
   active(it);
   const now = stageOf(it);
+  if (now.id === "spec" && now.waitingFor === "level") return null;
   return ASKING.includes(now.id) && now.available && now.state !== "done" ? now.id : null;
 }
 
@@ -87,6 +93,48 @@ function writing(it: IntentFile): boolean {
   active(it);
   const now = stageOf(it);
   return now.id === "prd" && now.available && now.state === "running";
+}
+
+/* open questions out of the rounds; what was answered or said stays */
+function withoutOpen(rounds: Round[], stage: StageId): Round[] {
+  for (const x of rounds) if (x.stage === stage) x.questions = x.questions.filter((q) => q.state !== "open");
+  return rounds.filter((x) => x.questions.length || x.comments?.length);
+}
+
+/* How much of the technical decisions goes through the dev (R1). It can change while the Spec is being made and holds
+   from there on (C4): with less asked, what was still open goes back to the agent. */
+export function chooseLevel(home: string, project: string, ref: unknown, level: unknown, by: Actor): IntentView {
+  const chosen = pick(level, LEVELS, "the level of participation");
+  const r = change(home, project, ref, by, (it, folder) => {
+    active(it);
+    const now = stageOf(it);
+    if (now.id !== "spec" || !now.available)
+      throw new ProjectError("invalid", "the level of participation is chosen while the Spec is being made");
+    if (waitsBeforeSpec(getIntent(home, project, folder)))
+      throw new ProjectError(
+        "invalid",
+        "this intent waits for the ones it depends on before its Spec; the user can let it go on without waiting",
+      );
+    const before = it.participation?.level;
+    if (before === chosen) return false;
+    const at = stamp(home, by);
+    const who = readUserName(home) ?? "";
+    it.participation = { level: chosen, who, ...at };
+    it.decisions.push({ what: "level", verdict: "approved", level: chosen, who, ...at });
+    if (!it.stages.spec) it.stages.spec = { state: "pending", at: at.at };
+    if (before && LEVELS.indexOf(chosen) > LEVELS.indexOf(before) && it.stages.spec.waiting_for === "answers") {
+      const all = read(home, project, folder);
+      write(home, project, folder, { ...all, rounds: withoutOpen(all.rounds, "spec") });
+      it.stages.spec = { state: "pending", at: at.at };
+    }
+    return undefined;
+  });
+  logActivity(home, project, {
+    kind: "intent.level",
+    ref: { intent: r.folder, title: r.view.title, via: by.via },
+    to: chosen,
+  });
+  return r.view;
 }
 
 /* one more round, from the agent; the intent then waits for the dev */
@@ -118,11 +166,19 @@ export function askQuestions(home: string, project: string, ref: unknown, questi
     const all = read(home, project, folder);
     if (it.stages[stage]?.state === "waiting")
       throw new ProjectError("invalid", "the intent already waits for the user; call next_step to see for what");
+    if (stage === "spec") {
+      if (it.stages.spec?.state !== "running")
+        throw new ProjectError("invalid", "this intent is not at its Spec yet; call next_step");
+      if (it.participation?.level === "auto")
+        throw new ProjectError(
+          "invalid",
+          "the user left every technical choice to you: decide, and list each choice with its reason in the Spec",
+        );
+    }
     const first = numbered(all.rounds.flatMap((x) => x.questions.map((q) => q.id))) + 1;
     /* Still open while the stage is not waiting: a write cut in the middle, or a split given up and taken again. This
        round takes the place of what is open; what was answered stays. */
-    for (const x of all.rounds) if (x.stage === stage) x.questions = x.questions.filter((q) => q.state !== "open");
-    all.rounds = all.rounds.filter((x) => x.questions.length || x.comments?.length);
+    all.rounds = withoutOpen(all.rounds, stage);
     all.rounds.push({
       at: isoNow(),
       via: by.via,
@@ -204,7 +260,9 @@ export function answerQuestions(
     }
     write(home, project, folder, file);
     /* answered in the chat, the agent goes on by itself; on the page, it has to be called */
-    if (it.stages[stage]?.waiting_for === "answers" && !openIn(file.rounds, stage).length)
+    const waits = it.stages[stage]?.waiting_for;
+    if ((waits === "answers" && !openIn(file.rounds, stage).length) || waits === "spec")
+      /* a Spec already written came from the answers before: it goes back to the agent */
       it.stages[stage] = { state: by.via === "ui" || by.via === "cli" ? "pending" : "running", at: isoNow() };
     return undefined;
   });
@@ -264,13 +322,14 @@ export function recordFacts(home: string, project: string, ref: unknown, facts: 
   });
   let added = 0;
   const r = change(home, project, ref, by, (it, folder) => {
-    if (!asking(it) && !writing(it))
+    const stage = asking(it);
+    if (!stage && !writing(it))
       throw new ProjectError("invalid", "this intent is not at a stage that records facts; call next_step");
     const all = read(home, project, folder);
     let last = numbered(all.facts.map((f) => f.id));
     for (const f of clean) {
       if (all.facts.some((x) => x.text === f.text && x.source === f.source)) continue;
-      all.facts.push({ id: `F${++last}`, ...f, at: isoNow(), via: by.via });
+      all.facts.push({ id: `F${++last}`, ...f, at: isoNow(), via: by.via, ...(stage === "spec" ? { stage } : {}) });
       added++;
     }
     if (!added) return false;

@@ -1,13 +1,32 @@
-/* The text of the requirements (S18, S21): what it must have, and what changed between two versions. Pure, so the page
+/* The texts of the requirements (S18, S21) and of the Spec: what each must have, and what changed between two versions. Pure, so the page
    uses it too. Sections are known by their number and items by their id, so the titles can be in any language. */
+
+import type { Criterion } from "./types.ts";
 
 export const PRD_SECTIONS = 7;
 const REQUIREMENTS = 4;
 const ASSUMPTIONS = 7;
 
-export type PrdProblem = {
-  code: "PRD_SECTION" | "PRD_MISSING_CRITERIA" | "PRD_DUPLICATE_ID" | "PRD_MISPLACED";
-  what: "missing" | "empty" | "order" | "none" | "no-criterion" | "no-requirement" | "duplicate" | "misplaced";
+export type DocProblem = {
+  code:
+    | "PRD_SECTION"
+    | "PRD_MISSING_CRITERIA"
+    | "PRD_DUPLICATE_ID"
+    | "PRD_MISPLACED"
+    | "SPEC_SECTION"
+    | "SPEC_COVERAGE"
+    | "SPEC_UNKNOWN_CRITERION";
+  what:
+    | "missing"
+    | "empty"
+    | "order"
+    | "none"
+    | "no-criterion"
+    | "no-requirement"
+    | "duplicate"
+    | "misplaced"
+    | "uncovered"
+    | "unknown";
   line: number; // from 1; 0 for what is not there
   at: string; // the section's number, or the item's id
 };
@@ -16,22 +35,19 @@ const HEADING = /^##\s+(\d+)[.)]?(?=\s|$)/;
 /* only what defines an item: "see R3" in a sentence is a mention */
 const ITEM = /^\s*[-*+]\s+\*\*([RCA])(\d+)\b/;
 
-/* every problem at once, in the order of the text */
-export function checkPrd(text: string): PrdProblem[] {
-  const problems: PrdProblem[] = [];
-  const add = (code: PrdProblem["code"], what: PrdProblem["what"], line: number, at: string | number) =>
-    problems.push({ code, what, line, at: String(at) });
-  const sections = new Map<number, { line: number; filled: boolean }>();
-  const seen = new Set<string>();
+type Sections = Map<number, { line: number; filled: boolean }>;
+
+/* Goes through a document whose sections are "## 1." to "## <total>.": says which one each line is in, leaving out what
+   is inside a code block, and what is wrong with the sections. */
+function readSections(
+  text: string,
+  total: number,
+  problem: (what: "missing" | "empty" | "order", line: number, at: number) => void,
+  onLine: (line: string, n: number, section: number, heading: boolean) => void,
+): Sections {
+  const sections: Sections = new Map();
   let section = 0;
   let last = 0;
-  let requirement: { id: string; line: number; criteria: number } | null = null;
-  let requirements = 0;
-  const closeRequirement = () => {
-    if (requirement && !requirement.criteria)
-      add("PRD_MISSING_CRITERIA", "no-criterion", requirement.line, requirement.id);
-    requirement = null;
-  };
   let fence: string | null = null;
   text.split("\n").forEach((line, i) => {
     const n = i + 1;
@@ -44,52 +60,124 @@ export function checkPrd(text: string): PrdProblem[] {
     }
     const h = HEADING.exec(line);
     if (h) {
-      closeRequirement();
       section = Number(h[1]);
-      if (section < 1 || section > PRD_SECTIONS || section <= last || sections.has(section))
-        add("PRD_SECTION", "order", n, section);
+      if (section < 1 || section > total || section <= last || sections.has(section)) problem("order", n, section);
       last = Math.max(last, section);
       if (!sections.has(section)) sections.set(section, { line: n, filled: false });
+      onLine(line, n, section, true);
       return;
     }
     /* the mark of an empty list item says nothing */
     if (/[\p{L}\p{N}]/u.test(line.replaceAll("&nbsp;", "")) && !/^#{1,6}\s/.test(line) && sections.has(section))
       sections.get(section)!.filled = true;
-    const item = ITEM.exec(line);
-    if (!item) return;
-    const kind = item[1]!;
-    const id = `${kind}${Number(item[2])}`;
-    if (seen.has(id)) add("PRD_DUPLICATE_ID", "duplicate", n, id);
-    seen.add(id);
-    if (section !== (kind === "A" ? ASSUMPTIONS : REQUIREMENTS)) {
-      add("PRD_MISPLACED", "misplaced", n, id);
-      return;
-    }
-    if (kind === "R") {
-      closeRequirement();
-      requirement = { id, line: n, criteria: 0 };
-      requirements++;
-    } else if (kind === "C") {
-      if (requirement) requirement.criteria++;
-      else add("PRD_MISSING_CRITERIA", "no-requirement", n, id);
-    }
+    onLine(line, n, section, false);
   });
-  closeRequirement();
-  for (let s = 1; s <= PRD_SECTIONS; s++) {
+  for (let s = 1; s <= total; s++) {
     const found = sections.get(s);
-    if (!found) add("PRD_SECTION", "missing", 0, s);
-    else if (!found.filled) add("PRD_SECTION", "empty", found.line, s);
-    else if (s === REQUIREMENTS && !requirements) add("PRD_MISSING_CRITERIA", "none", found.line, s);
+    if (!found) problem("missing", 0, s);
+    else if (!found.filled) problem("empty", found.line, s);
   }
-  return problems.sort((a, b) => (a.line || 1e9) - (b.line || 1e9));
+  return sections;
+}
+
+const inOrder = (problems: DocProblem[]) => problems.sort((a, b) => (a.line || 1e9) - (b.line || 1e9));
+
+/* every problem at once, in the order of the text */
+export function checkPrd(text: string): DocProblem[] {
+  const problems: DocProblem[] = [];
+  const add = (code: DocProblem["code"], what: DocProblem["what"], line: number, at: string | number) =>
+    problems.push({ code, what, line, at: String(at) });
+  const seen = new Set<string>();
+  let requirement: { id: string; line: number; criteria: number } | null = null;
+  let requirements = 0;
+  const closeRequirement = () => {
+    if (requirement && !requirement.criteria)
+      add("PRD_MISSING_CRITERIA", "no-criterion", requirement.line, requirement.id);
+    requirement = null;
+  };
+  const sections = readSections(
+    text,
+    PRD_SECTIONS,
+    (what, line, at) => add("PRD_SECTION", what, line, at),
+    (line, n, section, heading) => {
+      if (heading) return closeRequirement();
+      const item = ITEM.exec(line);
+      if (!item) return;
+      const kind = item[1]!;
+      const id = `${kind}${Number(item[2])}`;
+      if (seen.has(id)) add("PRD_DUPLICATE_ID", "duplicate", n, id);
+      seen.add(id);
+      if (section !== (kind === "A" ? ASSUMPTIONS : REQUIREMENTS)) {
+        add("PRD_MISPLACED", "misplaced", n, id);
+        return;
+      }
+      if (kind === "R") {
+        closeRequirement();
+        requirement = { id, line: n, criteria: 0 };
+        requirements++;
+      } else if (kind === "C") {
+        if (requirement) requirement.criteria++;
+        else add("PRD_MISSING_CRITERIA", "no-requirement", n, id);
+      }
+    },
+  );
+  closeRequirement();
+  const main = sections.get(REQUIREMENTS);
+  if (main?.filled && !requirements) add("PRD_MISSING_CRITERIA", "none", main.line, REQUIREMENTS);
+  return inOrder(problems);
+}
+
+/* the acceptance criteria of the requirements, as they are written */
+export function criteriaOf(text: string): Criterion[] {
+  const out = new Map<string, string>();
+  readSections(
+    text,
+    PRD_SECTIONS,
+    () => {},
+    (line, _n, section) => {
+      const item = section === REQUIREMENTS ? /^\s*[-*+]\s+\*\*C(\d+)\b[^*]*\*\*\s*[·:–-]?\s*(.*)$/.exec(line) : null;
+      if (item && !out.has(`C${Number(item[1])}`)) out.set(`C${Number(item[1])}`, item[2]!.replace(/[*`]/g, "").trim());
+    },
+  );
+  return [...out].map(([id, text]) => ({ id, text }));
+}
+
+/* ---------- the Spec ---------- */
+
+export const SPEC_SECTIONS = 8;
+export const SPEC_TESTS = 6; // where each criterion is tested
+
+/* `criteria`: the ids in the approved requirements; every one has to say where it is tested (C11) */
+export function checkSpec(text: string, criteria: readonly string[]): DocProblem[] {
+  const problems: DocProblem[] = [];
+  const covered = new Set<string>();
+  readSections(
+    text,
+    SPEC_SECTIONS,
+    (what, line, at) => problems.push({ code: "SPEC_SECTION", what, line, at: String(at) }),
+    (line, n, section) => {
+      if (section !== SPEC_TESTS) return;
+      /* "- **C1** · …", "- **C1, C2** · …", or the first cell of a table */
+      const ids = /^\s*(?:[-*+]\s+|\|\s*)(?:\*\*)?(C\d+\b(?:\s*(?:,|e|and|y)?\s*C\d+\b)*)/.exec(line)?.[1];
+      for (const [, digits] of ids?.matchAll(/C(\d+)/g) ?? []) {
+        const id = `C${Number(digits)}`;
+        if (criteria.includes(id)) covered.add(id);
+        else problems.push({ code: "SPEC_UNKNOWN_CRITERION", what: "unknown", line: n, at: id });
+      }
+    },
+  );
+  for (const id of criteria)
+    if (!covered.has(id)) problems.push({ code: "SPEC_COVERAGE", what: "uncovered", line: 0, at: id });
+  return inOrder(problems);
 }
 
 /* for an agent and the terminal; the page has its own words */
-export function problemText({ what, at, line }: PrdProblem): string {
-  const say: Record<PrdProblem["what"], string> = {
+export function problemText({ code, what, at, line }: DocProblem): string {
+  const total = code.startsWith("SPEC") ? SPEC_SECTIONS : PRD_SECTIONS;
+  const say: Record<DocProblem["what"], string> = {
     missing: `section ${at} is missing: add a heading "## ${at}. …"`,
     empty: `section ${at} is empty: write it, or say why it has nothing`,
-    order: `section ${at} is out of place: the headings go from "## 1." to "## ${PRD_SECTIONS}.", in order, once each`,
+    order: `section ${at} is out of place: the headings go from "## 1." to "## ${total}.", in order, once each`,
     none: `section ${at} has no requirement: write each as "- **R1 · Name**", with its criteria under it as "- **C1** · …"`,
     "no-criterion": `${at} has no acceptance criterion: add at least one "- **C…** · …" under it, or take it out`,
     "no-requirement": `${at} has no requirement above it: move it under its "- **R… · …**"`,
@@ -97,6 +185,8 @@ export function problemText({ what, at, line }: PrdProblem): string {
     misplaced: at.startsWith("A")
       ? `${at} is an assumption outside section ${ASSUMPTIONS}: move it there`
       : `${at} is outside section ${REQUIREMENTS}: move it there, or mention it without starting a list item with it`,
+    uncovered: `${at} is not in section ${SPEC_TESTS}: say where it will be tested, as "- **${at}** · …"`,
+    unknown: `${at} is not a criterion of the approved requirements: correct it or take it out`,
   };
   return `${line ? `line ${line}: ` : ""}${say[what]}`;
 }
@@ -157,13 +247,17 @@ function words(from: string, to: string): [DiffLine["parts"], DiffLine["parts"]]
   return [mark(a, new Set(pairs.map(([i]) => i))), mark(b, new Set(pairs.map(([, j]) => j)))];
 }
 
+/* the page's editor lines up a table's columns: the same row with other spaces is the same row */
+const sameRow = (line: string) =>
+  line.startsWith("|") ? line.replace(/\s*\|\s*/g, "|").replace(/(:?)-{3,}(:?)(?=\|)/g, "$1---$2") : line;
+
 export function diffLines(from: string, to: string): DiffLine[] {
   const a = from.trimEnd().split("\n");
   const b = to.trimEnd().split("\n");
   const out: DiffLine[] = [];
   let i = 0;
   let j = 0;
-  for (const [x, y] of [...common(a, b), [a.length, b.length] as const]) {
+  for (const [x, y] of [...common(a.map(sameRow), b.map(sameRow)), [a.length, b.length] as const]) {
     const gone = a.slice(i, x).map((text): DiffLine => ({ kind: "gone", text }));
     const added = b.slice(j, y).map((text): DiffLine => ({ kind: "new", text }));
     for (let k = 0; k < Math.min(gone.length, added.length); k++) {

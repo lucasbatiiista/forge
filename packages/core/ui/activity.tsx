@@ -16,6 +16,7 @@ import {
   ImageIcon,
   Lightbulb,
   Link2,
+  ListChecks,
   type LucideIcon,
   MessageCircleQuestion,
   MessageSquare,
@@ -26,6 +27,7 @@ import {
   RotateCcw,
   Search,
   Settings2,
+  SlidersHorizontal,
   Sparkles,
   Split,
   Tag,
@@ -50,6 +52,7 @@ export type ActivityEvent = {
     project?: string;
     way?: "to" | "from";
     intent?: string;
+    doc?: "spec" | "plan";
     via?: string;
   };
   from?: string | null;
@@ -508,6 +511,7 @@ export function describe(
     case "intent.commented":
     case "intent.facts":
     case "intent.interviewed":
+    case "intent.level":
     case "intent.submitted":
     case "intent.approved":
     case "intent.changes":
@@ -517,7 +521,8 @@ export function describe(
     case "intent.released":
     case "intent.held": {
       const what = `${ev.kind.slice(7)}${ev.kind === "intent.related" && !ev.to ? "None" : ""}`;
-      const actKey = ctx.own && OWN.has(what) ? `act.own.${what}` : `act.intent_${what}`;
+      const act = ctx.own && OWN.has(what) ? `act.own.${what}` : `act.intent_${what}`;
+      const actKey = r.doc ? `${act}.${r.doc}` : act;
       return {
         icon: icon(
           {
@@ -531,7 +536,8 @@ export function describe(
             "intent.commented": MessageSquare,
             "intent.facts": Search,
             "intent.interviewed": Check,
-            "intent.submitted": FileText,
+            "intent.level": SlidersHorizontal,
+            "intent.submitted": r.doc === "plan" ? ListChecks : FileText,
             "intent.approved": Check,
             "intent.changes": MessageSquareWarning,
             "intent.split_proposed": Lightbulb,
@@ -543,7 +549,7 @@ export function describe(
         ),
         text: (
           <>
-            {t(actKey, { n: ev.to ?? "" })}{" "}
+            {t(actKey, { n: ev.kind === "intent.level" ? t(`lv.${ev.to}Short`) : (ev.to ?? "") })}{" "}
             {ev.to && (ev.kind === "intent.proposed" || ev.kind === "intent.profile") && (
               <>
                 <b className="font-medium">{profileLabel(ev.to)}</b>
@@ -569,6 +575,7 @@ export function describe(
 
 /* the lines that end in "of" or "for" have their own words when no title follows */
 const OWN = new Set([
+  "level",
   "kept_one",
   "asked",
   "answered",

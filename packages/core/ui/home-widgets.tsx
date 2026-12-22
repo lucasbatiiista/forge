@@ -97,7 +97,7 @@ export function useHomeData(tick: unknown, lang?: string) {
     loadNotes();
     loadActivity();
   }, [tick]);
-  const [intents, setIntents] = useState<IntentView[]>([]);
+  const [intents, setIntents] = useState<IntentView[] | null>(null);
   useEffect(() => {
     fetch("/api/home/intents")
       .then((r) => r.json())
@@ -165,7 +165,7 @@ export function useHomeData(tick: unknown, lang?: string) {
     };
     const needs: Need[] = [];
     /* intents waiting for the user come first: work is stopped until they answer */
-    for (const i of intents) {
+    for (const i of intents ?? []) {
       const p = i.needsYou ? byId.get(i.project) : undefined;
       if (!p) continue;
       needs.push({
@@ -360,36 +360,6 @@ export function useHomeData(tick: unknown, lang?: string) {
       });
     }
     evs.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-    /* where each active project was left: its latest event, and the task to pick up (in progress first, else the next to do) */
-    const PR = { high: 0, medium: 1, low: 2 } as Record<string, number>;
-    const resume = live
-      .filter((p) => p.status === "active")
-      .map((p) => {
-        /* a change to the project itself (description, image, status) has no event of its own: say so rather than "nothing" */
-        const last: Ev | null =
-          evs.find((e) => e.p.id === p.id) ??
-          (p.updated
-            ? {
-                key: `${p.id}/proj`,
-                at: p.updated,
-                p,
-                icon: <Pencil />,
-                text: t("hw.ev.project"),
-                path: `/projects/${p.id}`,
-              }
-            : null);
-        const open = (boards[p.id]?.tasks ?? []).filter((x) => cat(p.id, x) !== "done");
-        const doingT = open
-          .filter((x) => cat(p.id, x) === "doing")
-          .sort((a, z) => Date.parse(z.updated) - Date.parse(a.updated))[0];
-        const todoT = open
-          .filter((x) => cat(p.id, x) === "todo")
-          .sort((a, z) => (PR[a.priority ?? ""] ?? 3) - (PR[z.priority ?? ""] ?? 3) || a.order - z.order)[0];
-        const at = last?.at ?? p.updated ?? "";
-        return { p, last, at, next: doingT ?? todoT ?? null, nextDoing: !!doingT, open: open.length };
-      })
-      .sort((a, z) => (Date.parse(z.at) || 0) - (Date.parse(a.at) || 0));
-
     const noteCounts = notes?.counts ?? {};
 
     return {
@@ -402,7 +372,6 @@ export function useHomeData(tick: unknown, lang?: string) {
       dated,
       needs,
       evs: evs.slice(0, 30),
-      resume,
       horizon,
       recentNotes,
       noteCounts,
@@ -414,7 +383,10 @@ export function useHomeData(tick: unknown, lang?: string) {
     d: derived,
     actions,
     reloadNotes: loadNotes,
-    waitingIntents: intents.filter((i) => i.needsYou).length,
+    intents,
+    comments: tasks?.comments ?? [],
+    ready: !!tasks && !!notes,
+    waitingIntents: (intents ?? []).filter((i) => i.needsYou).length,
   };
 }
 
@@ -422,93 +394,6 @@ type Home = ReturnType<typeof useHomeData>;
 const rowCls =
   "hover:bg-muted/60 group -mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-lg px-2 text-left transition-colors";
 const Empty = ({ children }: { children: ReactNode }) => <p className="text-muted-foreground text-sm">{children}</p>;
-
-/* ---------- Continue where you left off: one row per active project ---------- */
-
-export function ContinueWidget({ home, locale }: { home: Home; locale: string }) {
-  const { d } = home;
-  if (!d) return null;
-  if (!d.resume.length) return <Empty>{t("hw.noActive")}</Empty>;
-  const itemCls =
-    "hover:bg-muted/60 group flex w-full cursor-pointer items-center gap-2.5 px-3 py-2 text-left transition-colors";
-  return (
-    <ul className="space-y-3">
-      {d.resume.map(({ p, last, at, next, nextDoing, open }) => (
-        <li
-          key={p.id}
-          className="border-border/70 bg-background/40 divide-border/50 overflow-hidden rounded-xl border divide-y"
-        >
-          {/* unified 3-row card: every row shares the same size-7 left icon column, text left edge and hover/chevron rhythm */}
-          <button type="button" onClick={() => go(`/projects/${p.id}`)} className={cn(itemCls, "py-2.5")}>
-            <ProjectImage p={p} className="size-7 shrink-0 rounded-lg text-[0.65rem]" />
-            <span className="group-hover:text-primary min-w-0 flex-1 truncate text-sm font-semibold transition-colors">
-              {p.name}
-            </span>
-            {at && <span className="text-muted-foreground shrink-0 text-xs">{agoText(at, locale)}</span>}
-            <ChevronRight className="text-muted-foreground size-3.5 shrink-0 opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-70" />
-          </button>
-
-          {last ? (
-            <button type="button" onClick={() => (last.onOpen ? last.onOpen() : go(last.path))} className={itemCls}>
-              <span className="bg-muted/70 text-muted-foreground grid size-7 shrink-0 place-items-center rounded-lg [&>svg]:size-3.5">
-                {last.icon}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="group-hover:text-primary block truncate text-xs transition-colors [&_b]:font-medium">
-                  {last.text}
-                </span>
-                <span className="text-muted-foreground block truncate text-[0.7rem]">{t("hw.lastActivity")}</span>
-              </span>
-              <ChevronRight className="text-muted-foreground size-3.5 shrink-0 opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-70" />
-            </button>
-          ) : (
-            <div className="flex items-center gap-2.5 px-3 py-2">
-              <span className="bg-muted/50 text-muted-foreground/70 grid size-7 shrink-0 place-items-center rounded-lg">
-                <Pencil className="size-3.5" />
-              </span>
-              <span className="text-muted-foreground truncate text-xs">{t("hw.noActivityYet")}</span>
-            </div>
-          )}
-
-          {next ? (
-            <button type="button" onClick={() => openTask(p.id, next.id)} className={itemCls}>
-              <span
-                className={cn(
-                  "grid size-7 shrink-0 place-items-center rounded-lg",
-                  nextDoing ? "bg-info/15 text-info" : "bg-muted/70 text-muted-foreground",
-                )}
-              >
-                <ListChecks className="size-3.5" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="group-hover:text-primary block truncate text-xs font-medium transition-colors">
-                  {next.title}
-                </span>
-                <span className="text-muted-foreground flex items-center gap-1.5 truncate text-[0.7rem]">
-                  <span
-                    className={cn("size-1.5 shrink-0 rounded-full", nextDoing ? "bg-info" : "bg-muted-foreground/50")}
-                  />
-                  <span className="truncate">
-                    {nextDoing ? t("hw.inProgress") : t("hw.nextTodo")}
-                    {open > 1 ? ` · ${t("hw.moreOpen", { n: open - 1 })}` : ""}
-                  </span>
-                </span>
-              </span>
-              <ChevronRight className="text-muted-foreground size-3.5 shrink-0 opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-70" />
-            </button>
-          ) : (
-            <div className="flex items-center gap-2.5 px-3 py-2">
-              <span className="bg-muted/50 text-muted-foreground/70 grid size-7 shrink-0 place-items-center rounded-lg">
-                <ListChecks className="size-3.5" />
-              </span>
-              <span className="text-muted-foreground truncate text-xs">{t("hw.noOpenTasks")}</span>
-            </div>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /* ---------- In progress: the tasks being worked on, across projects ---------- */
 

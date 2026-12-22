@@ -318,7 +318,7 @@ function IntentCard({ intent, under, locale }: { intent: IntentView; under: Inte
 }
 
 /* each intent with the ones it was divided into; the group goes where its most urgent one would */
-function grouped(list: IntentView[]): { intent: IntentView; under: IntentView[] }[] {
+export function grouped(list: IntentView[]): { intent: IntentView; under: IntentView[] }[] {
   const parentOf = (i: IntentView) => i.parent && list.find((p) => p.project === i.project && p.ref === i.parent?.ref);
   const seen = new Set<IntentView>();
   return list.flatMap((i) => {

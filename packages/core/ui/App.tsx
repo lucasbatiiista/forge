@@ -17,6 +17,7 @@ import {
   FolderKanban,
   FolderOpen,
   GripVertical,
+  History,
   Home,
   Hourglass,
   Info,
@@ -59,7 +60,6 @@ import type { HomeData, ProjectView, Signal } from "../src/projects/types.ts";
 import {
   ActivityWidget,
   AttentionWidget,
-  ContinueWidget,
   DeadlinesWidget,
   DoingWidget,
   homeStats,
@@ -76,10 +76,12 @@ import { TasksWidget, TasksWidgetOptions, useTaskWidget } from "./tasks-widget";
 import "./messages.ts";
 import { Toaster } from "sonner";
 import { AreaSwitcher } from "./areas";
+import { ContinueWidget } from "./continue-widget";
 import { navTo } from "./crumbs";
 import { GlobalNotesPage } from "./global-notes";
 import { GlobalTasksPage } from "./global-tasks";
 import { AreaIntentsPage } from "./intents";
+import { IntentsWidget, NewIntentAction } from "./intents-widget";
 import { NoteModal, openNote } from "./notes";
 import { Avatar, type Profile, SettingsPage, useProfile } from "./profile";
 import { isGeneral, ProjectImage, ProjectPage, ProjectsPage } from "./projects";
@@ -297,6 +299,7 @@ type WidgetId =
   | "active"
   | "projects"
   | "tasks"
+  | "intents"
   | "doing"
   | "due"
   | "quicknote"
@@ -315,6 +318,7 @@ const ALL_WIDGETS: WidgetId[] = [
   "active",
   "projects",
   "tasks",
+  "intents",
   "doing",
   "due",
   "quicknote",
@@ -363,6 +367,7 @@ const WIDGET_DEFAULT: Record<WidgetId, Omit<LayoutItem, "i">> = {
   attention: { x: 0, y: 19, w: 12, h: 6 },
   activity: { x: 8, y: 11, w: 4, h: 8 },
   tasks: { x: 0, y: 5, w: 6, h: 6 },
+  intents: { x: 0, y: 25, w: 6, h: 8 },
   doing: { x: 0, y: 19, w: 4, h: 6 },
   due: { x: 4, y: 19, w: 4, h: 6 },
   notes: { x: 8, y: 19, w: 4, h: 6 },
@@ -382,6 +387,7 @@ const WIDGET_MIN: Record<WidgetId, { minW: number; minH: number }> = {
   quicknote: { minW: 3, minH: 6 },
   notes: { minW: 3, minH: 4 },
   tasks: { minW: 3, minH: 5 },
+  intents: { minW: 3, minH: 5 },
   doing: { minW: 3, minH: 4 },
   attention: { minW: 3, minH: 3 },
   activity: { minW: 3, minH: 4 },
@@ -1435,11 +1441,12 @@ const WIDGET_META: Record<WidgetId, { label: string; icon: ReactNode }> = {
   "stat-due": { label: "stat.due", icon: <CalendarClock /> },
   "stat-notes": { label: "stat.notes", icon: <FileText /> },
   "stat-waiting": { label: "stat.waiting", icon: <Hourglass /> },
-  active: { label: "sec.continue", icon: <FolderKanban /> },
+  active: { label: "sec.continue", icon: <History /> },
   projects: { label: "sec.projects", icon: <FolderOpen /> },
   quicknote: { label: "sec.quickNote", icon: <NotebookPen /> },
   notes: { label: "sec.notes", icon: <FileText /> },
   tasks: { label: "sec.tasks", icon: <ListTodo /> },
+  intents: { label: "nav.intents", icon: <Zap /> },
   doing: { label: "sec.doing", icon: <ListChecks /> },
   due: { label: "sec.due", icon: <CalendarClock /> },
   attention: { label: "sec.attention", icon: <AlertTriangle /> },
@@ -1932,11 +1939,7 @@ export function App() {
         );
       case "active":
         return (
-          <Panel
-            title={t("sec.continue")}
-            icon={<FolderKanban />}
-            count={data.limits.wipEnabled ? `${active.length}/${data.limits.wipLimit}` : active.length}
-          >
+          <Panel title={t("sec.continue")} icon={<History />}>
             <ContinueWidget home={home} locale={locale} />
           </Panel>
         );
@@ -1971,6 +1974,12 @@ export function App() {
             action={<TasksWidgetOptions home={home} settings={taskWidget} />}
           >
             <TasksWidget home={home} settings={taskWidget} locale={locale} />
+          </Panel>
+        );
+      case "intents":
+        return (
+          <Panel title={t("nav.intents")} icon={<Zap />} split action={<NewIntentAction home={home} locale={locale} />}>
+            <IntentsWidget home={home} locale={locale} />
           </Panel>
         );
       case "doing":

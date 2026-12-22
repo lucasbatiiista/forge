@@ -36,7 +36,7 @@ const dotOf = (s: Show) => (s === "none" ? LOOSE_DOT : CATEGORY_DOT[s]);
 const showName = (s: Show) => (s === "none" ? t("tk.noStatus") : t(`tk.cat.${s}`));
 const PAGE = 30; // rows of a group before "show more"
 const FOLDED = "forge-tasks-widget-folded";
-const toggled = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+export const toggled = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
 export function useTaskWidget() {
   const [value, setValue] = useState<TaskWidget>(TASK_WIDGET);
@@ -211,6 +211,67 @@ export function TasksWidgetOptions({ home, settings }: { home: Home; settings: S
   );
 }
 
+/* ---------- the bar on top, also of the Intents widget ---------- */
+
+export function QuickFilter({
+  on,
+  dot,
+  name,
+  n,
+  onClick,
+}: {
+  on: boolean;
+  dot: string;
+  name: string;
+  n: number;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cn(
+        "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border px-2 text-xs transition-colors",
+        on ? "border-primary/50 bg-primary/8" : "text-muted-foreground hover:bg-muted",
+      )}
+    >
+      <span className={cn("size-2 shrink-0 rounded-full", dot)} />
+      {name}
+      <span className="text-muted-foreground tabular-nums">{n}</span>
+    </button>
+  );
+}
+
+export function WidgetSearch({
+  value,
+  onChange,
+  label,
+}: {
+  value: string;
+  onChange: (text: string) => void;
+  label: string;
+}) {
+  return (
+    <label className="focus-within:border-ring text-muted-foreground ml-auto flex h-7 min-w-32 flex-1 items-center gap-1.5 rounded-lg border px-2 @2xl:max-w-56">
+      <Search className="size-3.5 shrink-0" />
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && value) {
+            e.stopPropagation();
+            onChange("");
+          }
+        }}
+        placeholder={label}
+        aria-label={label}
+        className="text-foreground placeholder:text-muted-foreground w-full min-w-0 bg-transparent text-xs outline-none"
+      />
+    </label>
+  );
+}
+
 /* ---------- the list ---------- */
 
 export function TasksWidget({ home, settings, locale }: { home: Home; settings: Settings; locale: string }) {
@@ -284,44 +345,23 @@ export function TasksWidget({ home, settings, locale }: { home: Home; settings: 
           const on = w.show.includes(s);
           const n = found.filter((e) => e.show === s).length;
           return (
-            <button
+            <QuickFilter
               key={s}
-              type="button"
-              aria-pressed={on}
+              on={on}
+              dot={dotOf(s)}
+              name={showName(s)}
+              n={n}
               onClick={() => change({ show: toggled(w.show, s) })}
-              className={cn(
-                "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border px-2 text-xs transition-colors",
-                on ? "border-primary/50 bg-primary/8" : "text-muted-foreground hover:bg-muted",
-              )}
-            >
-              <span className={cn("size-2 shrink-0 rounded-full", dotOf(s))} />
-              {showName(s)}
-              <span className="text-muted-foreground tabular-nums">{n}</span>
-            </button>
+            />
           );
         })}
-        <label className="focus-within:border-ring text-muted-foreground ml-auto flex h-7 min-w-32 flex-1 items-center gap-1.5 rounded-lg border px-2 @2xl:max-w-56">
-          <Search className="size-3.5 shrink-0" />
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && text) {
-                e.stopPropagation();
-                setText("");
-              }
-            }}
-            placeholder={t("tw.search")}
-            aria-label={t("tw.search")}
-            className="text-foreground placeholder:text-muted-foreground w-full min-w-0 bg-transparent text-xs outline-none"
-          />
-        </label>
+        <WidgetSearch value={text} onChange={setText} label={t("tw.search")} />
       </div>
       <ScrollBody>
         {!list.length && (
           <p className="text-muted-foreground py-2 text-sm">{t(entries.length ? "tw.noMatch" : "tw.empty")}</p>
         )}
-        <div className="space-y-3">
+        <div className="space-y-4">
           {groups.map((g) => {
             const closed = w.group !== "none" && folded.includes(`${w.group}:${g.key}`);
             const all = more.includes(`${w.group}:${g.key}`);
@@ -333,7 +373,7 @@ export function TasksWidget({ home, settings, locale }: { home: Home; settings: 
                     type="button"
                     aria-expanded={!closed}
                     onClick={() => fold(g.key)}
-                    className="hover:bg-muted/60 -mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-left text-xs font-semibold transition-colors"
+                    className="hover:bg-muted/60 -mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-semibold transition-colors"
                   >
                     <ChevronRight
                       className={cn(
@@ -342,7 +382,7 @@ export function TasksWidget({ home, settings, locale }: { home: Home; settings: 
                       )}
                     />
                     <GroupTitle group={g} by={w.group} byId={byId} />
-                    <span className="text-muted-foreground font-normal tabular-nums">{g.entries.length}</span>
+                    <span className="text-muted-foreground text-xs font-normal tabular-nums">{g.entries.length}</span>
                   </button>
                 )}
                 {!closed &&
@@ -353,6 +393,7 @@ export function TasksWidget({ home, settings, locale }: { home: Home; settings: 
                       p={byId.get(e.project)}
                       columns={boards[e.project]?.columns ?? []}
                       fields={w.group === "due" ? w.fields : w.fields.filter((f) => f !== w.group)} // the group already says it
+                      inGroup={w.group !== "none"}
                       locale={locale}
                       onMove={(c) => move(e, c)}
                     />
@@ -361,7 +402,7 @@ export function TasksWidget({ home, settings, locale }: { home: Home; settings: 
                   <button
                     type="button"
                     onClick={() => setMore((m) => [...m, `${w.group}:${g.key}`])}
-                    className="text-primary cursor-pointer py-1 pl-6 text-xs hover:underline"
+                    className="text-primary cursor-pointer py-1 pl-11 text-xs hover:underline"
                   >
                     {t("tw.more", { n: g.entries.length - rows.length })}
                   </button>
@@ -388,7 +429,7 @@ function GroupTitle({
   if (by === "status")
     return (
       <>
-        <span className={cn("size-2 shrink-0 rounded-full", dotOf(first.show))} />
+        <span className={cn("size-2.5 shrink-0 rounded-full", dotOf(first.show))} />
         <span className="truncate">{first.column ? colName(first.column) : t("tk.noStatus")}</span>
       </>
     );
@@ -396,7 +437,7 @@ function GroupTitle({
     const p = byId.get(group.key);
     return (
       <>
-        {p && <ProjectImage p={p} className="size-5 shrink-0 rounded-md text-[0.55rem]" />}
+        {p && <ProjectImage p={p} className="size-6 shrink-0 rounded-md text-[0.6rem]" />}
         <span className="truncate">{p?.name ?? group.key}</span>
       </>
     );
@@ -410,6 +451,7 @@ function Row({
   p,
   columns,
   fields,
+  inGroup,
   locale,
   onMove,
 }: {
@@ -417,6 +459,7 @@ function Row({
   p: Project | undefined;
   columns: import("./tasks").Column[];
   fields: TaskWidget["fields"];
+  inGroup: boolean; // under a title: set in, so that it reads as part of it
   locale: string;
   onMove: (column: string) => void;
 }) {
@@ -427,13 +470,18 @@ function Row({
   const steps = has("checklist") ? checklist(task.body) : null;
   const status = e.column ? colName(e.column) : t("tk.noStatus");
   return (
-    <div className="hover:bg-muted/60 group -mx-2 flex items-center rounded-lg pr-2 transition-colors">
+    <div
+      className={cn(
+        "hover:bg-muted/60 group -mr-2 flex items-center rounded-lg pr-2 transition-colors",
+        inGroup ? "ml-2" : "-ml-2",
+      )}
+    >
       <Select
         value={task.column}
         onChange={onMove}
         ariaLabel={t("tw.statusOf", { status })}
         className="shrink-0"
-        triggerClassName="grid size-8 place-items-center rounded-lg"
+        triggerClassName="grid size-9 place-items-center rounded-lg"
         trigger={
           <span
             title={status}
@@ -467,7 +515,7 @@ function Row({
       <button
         type="button"
         onClick={() => openTask(e.project, task.id)}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-1.5 text-left"
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2.5 text-left"
       >
         <span
           className={cn(

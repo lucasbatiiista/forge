@@ -490,10 +490,10 @@ export function Family({ intent, tick }: { intent: IntentView; tick: unknown }) 
   );
 }
 
-type Standing = "done" | "waiting" | "running" | "ready" | "later";
+export type Standing = "done" | "waiting" | "running" | "ready" | "later";
 /* what one of its intents is to the user now: in the order they are told */
-const STANDINGS: Standing[] = ["waiting", "running", "ready", "later", "done"];
-const STANDING_BAR: Record<Standing, string> = {
+export const STANDINGS: Standing[] = ["waiting", "running", "ready", "later", "done"];
+export const STANDING_BAR: Record<Standing, string> = {
   done: "bg-success",
   waiting: "bg-warning",
   running: "bg-info",
@@ -501,7 +501,7 @@ const STANDING_BAR: Record<Standing, string> = {
   later: "bg-muted-foreground/25",
 };
 const isDone = (c: IntentView) => c.stages.some((s) => s.id === "closing" && s.state === "done");
-const standing = (c: IntentView): Standing => {
+export const standing = (c: IntentView): Standing => {
   if (isDone(c)) return "done";
   if (c.needsYou) return "waiting";
   if (c.stage.state === "running") return "running";
@@ -521,11 +521,16 @@ export function Progress({ of }: { of: IntentView[] }) {
   const s = STANDINGS.find((x) => of.some((c) => standing(c) === x));
   if (!s) return null;
   return (
-    <span className="flex shrink-0 items-center gap-3">
-      <span className="w-28">
+    <span className="flex max-w-full min-w-0 items-center gap-3">
+      <span className="w-28 min-w-10">
         <Pieces of={of} />
       </span>
-      <span className={cn("text-xs", s === "waiting" ? "text-warning font-medium" : "text-muted-foreground")}>
+      <span
+        className={cn(
+          "shrink-0 text-xs whitespace-nowrap",
+          s === "waiting" ? "text-warning font-medium" : "text-muted-foreground",
+        )}
+      >
         {t(`sp.is.${s}`, { n: of.filter((c) => standing(c) === s).length })}
       </span>
     </span>

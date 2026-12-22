@@ -7,6 +7,8 @@ import {
   ArrowUp,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   GitMerge,
   Loader2,
   Plus,
@@ -570,6 +572,79 @@ function Delivery({ intent: c }: { intent: IntentView }) {
   );
 }
 
+/* On top of an intent that came from a divided one: which one that is, and going to the ones beside it */
+export function Family({ intent, tick }: { intent: IntentView; tick: unknown }) {
+  const { data } = useLive<IntentView[]>(`/api/projects/${intent.project}/intents`, tick);
+  const { parent } = intent;
+  if (!parent) return null;
+  const all = (data ?? [])
+    .filter((c) => c.parent?.ref === parent.ref && (c.status === "active" || c.ref === intent.ref))
+    .sort((a, b) => a.phase - b.phase || (a.order ?? 1e9) - (b.order ?? 1e9) || a.ref.localeCompare(b.ref));
+  const at = all.findIndex((c) => c.ref === intent.ref);
+  const go = (c: IntentView) => navTo(intentPath(c.project, c.ref));
+  const step = (c: IntentView | undefined, label: string, icon: ReactNode) => {
+    const name = c ? `${t(label)}: ${c.id} ${c.title}` : t(label);
+    return (
+      <Button size="icon-sm" variant="ghost" disabled={!c} aria-label={name} title={name} onClick={() => c && go(c)}>
+        {icon}
+      </Button>
+    );
+  };
+  return (
+    <div className={cn(PANEL, "flex flex-wrap items-center gap-x-4 gap-y-1 py-1.5 pr-2 pl-4")}>
+      <div className="flex min-w-0 flex-1 basis-64 items-center gap-3 py-1">
+        <SplitIcon className="text-primary size-4 shrink-0" />
+        <p className="min-w-0 truncate text-sm">
+          <span className="text-muted-foreground mr-2">{t("sp.partOf")}</span>
+          <span className="font-semibold">
+            <IntentLink project={intent.project} to={parent.ref}>
+              <Named {...parent} />
+            </IntentLink>
+          </span>
+        </p>
+      </div>
+      {all.length > 1 && at >= 0 && (
+        <nav aria-label={t("sp.siblings")} className="flex shrink-0 items-center gap-1">
+          {step(all[at - 1], "sp.previous", <ChevronLeft />)}
+          <Select
+            value={intent.ref}
+            onChange={(ref) => {
+              const to = all.find((c) => c.ref === ref);
+              if (to && ref !== intent.ref) go(to);
+            }}
+            ariaLabel={t("sp.siblings")}
+            menuWidth={420}
+            options={all.map((c) => ({
+              value: c.ref,
+              text: `${c.id} ${c.title}`,
+              label: (
+                <span className="flex min-w-0 items-center gap-2">
+                  <span
+                    aria-hidden
+                    title={t(`sp.is.${standing(c)}`, { n: 1 })}
+                    className={cn("size-2 shrink-0 rounded-full", STANDING_BAR[standing(c)])}
+                  />
+                  <span className="truncate">
+                    <Named {...c} />
+                  </span>
+                </span>
+              ),
+            }))}
+            trigger={
+              <span className="flex items-center gap-1 text-sm font-medium tabular-nums">
+                {t("sp.nOf", { n: at + 1, total: all.length })}
+                <ChevronDown className="text-muted-foreground size-4" />
+              </span>
+            }
+            triggerClassName="hover:bg-muted rounded-md px-2 py-1"
+          />
+          {step(all[at + 1], "sp.next", <ChevronRight />)}
+        </nav>
+      )}
+    </div>
+  );
+}
+
 type Standing = "done" | "waiting" | "running" | "ready" | "later";
 /* what one of its intents is to the user now: in the order they are told */
 const STANDINGS: Standing[] = ["waiting", "running", "ready", "later", "done"];
@@ -746,13 +821,6 @@ export function Relations({ intent, tick, onChanged }: { intent: IntentView; tic
   const lost = intent.released ? [] : intent.dependsOn.filter((d) => d.status !== "active");
   return (
     <>
-      {intent.parent && (
-        <Row label={t("sp.partOf")}>
-          <IntentLink project={intent.project} to={intent.parent.ref}>
-            <Named {...intent.parent} />
-          </IntentLink>
-        </Row>
-      )}
       {(refs.length > 0 || (editable && free.length > 0)) && (
         <Row label={t("sp.dependsOn")}>
           <ul className="space-y-1.5">

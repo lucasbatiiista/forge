@@ -53,7 +53,7 @@ import {
 import { type ActivityEvent, describe } from "./activity";
 import { navTo, RootCrumbs, Sep } from "./crumbs";
 import { AgentPanel, InTerminal, type Live, LiveAgent, Paused, useLiveAgent, Working } from "./intent-agent";
-import { Answers, Deliveries, KeepAsOne, Progress, Questions, Relations, SplitEditor } from "./intent-split";
+import { Answers, Deliveries, Family, KeepAsOne, Progress, Questions, Relations, SplitEditor } from "./intent-split";
 import { FolderForm } from "./project-settings";
 import { type Project, ProjectImage, useProjects } from "./projects";
 import { RichEditor } from "./rich-editor";
@@ -482,6 +482,8 @@ export function IntentPage({
           <Sep />
           <span className="text-foreground truncate">{intent.title}</span>
         </nav>
+
+        {intent.parent && <Family intent={intent} tick={tick} />}
 
         <header className="space-y-6">
           <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">

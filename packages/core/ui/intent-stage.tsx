@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Fact, IntentView, Round, StageId, StageView } from "../src/flow/types.ts";
 import { Answers, Facts } from "./intent-interview";
+import { Requirements } from "./intent-requirements";
 import { ago, PANEL, PROFILE_ICON, Row, STATE_CLS, STATE_ICON, viaName } from "./intents";
 
 const read = () => new URLSearchParams(location.search).get("stage");
@@ -146,7 +147,9 @@ export function StageRecord({
   rounds,
   facts,
   origin,
+  tick,
   locale,
+  onChanged,
   onCurrent,
 }: {
   intent: IntentView;
@@ -154,7 +157,9 @@ export function StageRecord({
   rounds: Round[];
   facts: Fact[];
   origin: ReactNode; // what the triage started from
+  tick: unknown;
   locale: string;
+  onChanged: () => Promise<void>;
   onCurrent: () => void;
 }) {
   const own = ofStage(intent, stage.id, rounds, facts);
@@ -176,9 +181,12 @@ export function StageRecord({
       {stage.reason && <p className="text-sm">{stage.reason}</p>}
       {stage.id === "triage" && <Triaged intent={intent} locale={locale} />}
       {stage.id === "triage" && origin}
+      {stage.id === "prd" && intent.requirements && (
+        <Requirements intent={intent} tick={tick} locale={locale} onChanged={onChanged} />
+      )}
       <Answers intent={intent} rounds={own.rounds} onChanged={async () => {}} />
       <Facts facts={own.facts} />
-      {stage.id !== "triage" && !own.rounds.length && !own.facts.length && (
+      {stage.id !== "triage" && stage.id !== "prd" && !own.rounds.length && !own.facts.length && (
         <p className="text-muted-foreground text-sm">{t("st.noRecord")}</p>
       )}
     </>

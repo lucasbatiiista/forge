@@ -18,6 +18,7 @@ import {
   type LucideIcon,
   MessageCircleQuestion,
   MessageSquare,
+  MessageSquareWarning,
   MessagesSquare,
   Pencil,
   Plus,
@@ -437,8 +438,12 @@ export function describe(
     case "intent.kept_one":
     case "intent.asked":
     case "intent.answered":
+    case "intent.commented":
     case "intent.facts":
     case "intent.interviewed":
+    case "intent.submitted":
+    case "intent.approved":
+    case "intent.changes":
     case "intent.split_proposed":
     case "intent.split":
     case "intent.related":
@@ -456,8 +461,12 @@ export function describe(
             "intent.dividing": Split,
             "intent.asked": MessageCircleQuestion,
             "intent.answered": MessagesSquare,
+            "intent.commented": MessageSquare,
             "intent.facts": Search,
             "intent.interviewed": Check,
+            "intent.submitted": FileText,
+            "intent.approved": Check,
+            "intent.changes": MessageSquareWarning,
             "intent.split_proposed": Lightbulb,
             "intent.split": Split,
             "intent.related": Link2,
@@ -496,8 +505,12 @@ const OWN = new Set([
   "kept_one",
   "asked",
   "answered",
+  "commented",
   "facts",
   "interviewed",
+  "submitted",
+  "approved",
+  "changes",
   "split_proposed",
   "split",
   "related",

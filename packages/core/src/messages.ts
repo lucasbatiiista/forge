@@ -41,6 +41,11 @@ Usage:
                         goes back to a single one
   forge interview answer <intent> --file f | --recommended
                         answers the agent's open questions
+  forge prd show <intent> [--version n] [--compare n]
+                        the requirements, or what changed since version n
+  forge approve <intent> prd --version n
+  forge changes <intent> prd --version n --file f
+                        approves that version, or says what to change in it
   forge intent relate <intent> [--depends-on i,j|none] [--order n|none]
                       [--parent i|none] [--release|--hold]
                         what it needs ready, and going on without waiting
@@ -51,6 +56,7 @@ Usage:
   forge interview fact <intent> --file f
   forge interview close <intent>
   forge intent split <intent> --file f
+  forge prd submit <intent> --file f --base n [--note "…"]
                         for an agent: what to do now, and what it delivers
   forge --help          this help
   forge --version       version
@@ -67,7 +73,10 @@ FORGE_HOME overrides ~/.forge.`,
   "err.needsProject": "say which project: --project <id>",
   "err.file": "cannot read {file}",
   "err.approveUsage":
-    "use: forge approve <intent> triage --profile <profile> --type <type> (or --split), or forge approve <intent> split --version <n> (or --one)",
+    "use: forge approve <intent> triage --profile <profile> --type <type> (or --split), or forge approve <intent> split --version <n> (or --one), or forge approve <intent> prd --version <n>",
+  "err.prdUsage":
+    "use: forge prd show <intent> [--version <n>] [--compare <n>], or forge prd submit <intent> --file <file> --base <n>",
+  "err.changesUsage": "use: forge changes <intent> prd --version <n> --file <file>",
   "err.interviewUsage":
     "use: forge interview ask|answer|fact <intent> --file <file> (answer also takes --recommended), or forge interview close <intent>",
   "err.continueUsage": "say which intent: forge continue <intent>",

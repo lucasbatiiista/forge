@@ -433,6 +433,19 @@
   .forge-prose .selectedCell {
     background: color-mix(in oklab, var(--primary) 12%, transparent);
   }
+  /* a document to read whole (the requirements): sections and items set apart */
+  .forge-doc .forge-prose {
+    font-size: 0.9375rem;
+  }
+  .forge-doc .forge-prose > h2:not(:first-child) {
+    margin-top: 1.9em;
+  }
+  .forge-doc .forge-prose > ul > li + li {
+    margin-top: 0.9em;
+  }
+  .forge-doc .forge-prose li > ul {
+    margin-top: 0.35em;
+  }
   .forge-prose p.is-editor-empty:first-child::before {
     content: attr(data-placeholder);
     color: var(--muted-foreground);

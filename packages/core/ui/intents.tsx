@@ -47,15 +47,18 @@ import {
   PROFILES,
   type Profile,
   type Round,
+  type StageId,
   type State,
   TYPES,
+  unmet,
   type WorkType,
 } from "../src/flow/types.ts";
 import { type ActivityEvent, describe } from "./activity";
 import { navTo, RootCrumbs, Sep } from "./crumbs";
 import { AgentPanel, InTerminal, type Live, LiveAgent, Paused, useLiveAgent, Working } from "./intent-agent";
 import { Answers, Facts, Questions } from "./intent-interview";
-import { Deliveries, Family, KeepAsOne, Progress, Relations, SplitEditor } from "./intent-split";
+import { Requirements } from "./intent-requirements";
+import { Deliveries, Family, IntentLink, KeepAsOne, Phases, Progress, Relations, SplitEditor } from "./intent-split";
 import { ofStage, StageRecord, Stages, useStage } from "./intent-stage";
 import { FolderForm } from "./project-settings";
 import { type Project, ProjectImage, useProjects } from "./projects";
@@ -251,6 +254,8 @@ function IntentCard({ intent, under, locale }: { intent: IntentView; under: Inte
     localStorage.setItem(CLOSED_KEY, JSON.stringify(open ? [...others, key] : others));
     setOpen(!open);
   };
+  const gone = under.filter((c) => c.status !== "active");
+  const waits = intent.status === "active" ? unmet(intent) : [];
   const parts = intent.status === "active" && intent.children ? under.filter((c) => c.status === "active") : [];
   return (
     <li className="bg-card overflow-hidden rounded-2xl border shadow-xs">
@@ -268,6 +273,19 @@ function IntentCard({ intent, under, locale }: { intent: IntentView; under: Inte
                   <OriginText intent={intent} />
                   <span aria-hidden>·</span>
                   <span className="shrink-0">{ago(intent.last.at, locale)}</span>
+                  {waits.length > 0 && (
+                    <>
+                      <span aria-hidden>·</span>
+                      <span className="text-foreground truncate">
+                        {t("sp.after", {
+                          list:
+                            waits.length === 1
+                              ? `${waits[0]!.id} ${waits[0]!.title}`
+                              : waits.map((d) => d.id).join(", "),
+                        })}
+                      </span>
+                    </>
+                  )}
                 </>
               )}
             </span>
@@ -288,31 +306,23 @@ function IntentCard({ intent, under, locale }: { intent: IntentView; under: Inte
         )}
       </div>
       {open && under.length > 0 && (
-        <ul className="bg-background/40 border-t py-1.5">
-          {under.map((c, n) => (
-            <li key={c.ref} className="relative">
-              {/* the guide that ties each one to the intent it is part of */}
-              <span
-                aria-hidden
-                className={cn(
-                  "bg-border absolute left-6 w-px",
-                  n === 0 ? "-top-1.5" : "top-0",
-                  n === under.length - 1 ? "bottom-1/2" : "bottom-0",
-                )}
-              />
-              <span aria-hidden className="bg-border absolute top-1/2 left-6 h-px w-3" />
-              <RowLink intent={c} className="flex-wrap gap-x-3 gap-y-1 py-2 pr-4 pl-12">
-                <span className="min-w-0 flex-1 basis-72">
-                  <RowTitle intent={c} />
-                </span>
-                {c.profile && !c.invalid && (
-                  <span className="text-muted-foreground hidden shrink-0 text-xs sm:inline">{profileText(c)}</span>
-                )}
-                <StateBadge intent={c} quiet />
-              </RowLink>
-            </li>
-          ))}
-        </ul>
+        <div className="border-t px-4 pt-4 pb-1">
+          <Phases of={under.filter((c) => c.status === "active")} />
+          {gone.length > 0 && (
+            <ul className="pb-3 pl-10">
+              {gone.map((c) => (
+                <li key={c.ref}>
+                  <RowLink intent={c} className="gap-4 rounded-lg px-3 py-1.5">
+                    <span className="min-w-0 flex-1">
+                      <RowTitle intent={c} />
+                    </span>
+                    <StateBadge intent={c} quiet />
+                  </RowLink>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </li>
   );
@@ -482,20 +492,34 @@ export function IntentPage({
   return (
     <LiveAgent key={`${intent.project}/${intent.ref}`} intent={intent}>
       <div className="space-y-6">
-        <nav className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-sm">
-          <RootCrumbs />
-          <button type="button" onClick={onProject} className="hover:text-foreground truncate">
-            {projectName}
-          </button>
-          <Sep />
-          <button type="button" onClick={onIntents} className="hover:text-foreground shrink-0">
-            {t("in.tab")}
-          </button>
-          <Sep />
-          <span className="text-foreground truncate">{intent.title}</span>
-        </nav>
-
-        {intent.parent && <Family intent={intent} tick={tick} />}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <nav className="text-muted-foreground flex min-w-0 flex-1 basis-80 items-center gap-1.5 text-sm">
+            <RootCrumbs />
+            <button type="button" onClick={onProject} className="hover:text-foreground truncate">
+              {projectName}
+            </button>
+            <Sep />
+            <button type="button" onClick={onIntents} className="hover:text-foreground shrink-0">
+              {t("in.tab")}
+            </button>
+            <Sep />
+            {/* the divided one it is part of is one more step of the path */}
+            {intent.parent && (
+              <>
+                <IntentLink
+                  project={intent.project}
+                  to={intent.parent.ref}
+                  className="hover:text-foreground min-w-0 truncate"
+                >
+                  {intent.parent.title}
+                </IntentLink>
+                <Sep />
+              </>
+            )}
+            <span className="text-foreground min-w-0 truncate">{intent.title}</span>
+          </nav>
+          {intent.parent && <Family intent={intent} tick={tick} />}
+        </div>
 
         <header className="space-y-6">
           <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
@@ -522,7 +546,9 @@ export function IntentPage({
                 rounds={data.rounds}
                 facts={data.facts}
                 origin={origin}
+                tick={tick}
                 locale={locale}
+                onChanged={load}
                 onCurrent={() => pick(intent.stage.id)}
               />
             </div>
@@ -535,7 +561,24 @@ export function IntentPage({
               </div>
             ) : (
               <>
-                <NextAction key={intent.ref} intent={intent} rounds={data.rounds} locale={locale} onChanged={load} />
+                <NextAction
+                  key={intent.ref}
+                  intent={intent}
+                  rounds={data.rounds}
+                  locale={locale}
+                  onChanged={load}
+                  onStage={pick}
+                />
+                {intent.stage.id === "prd" && intent.requirements && (
+                  <Requirements
+                    key={`requirements-${intent.ref}`}
+                    title
+                    intent={intent}
+                    tick={tick}
+                    locale={locale}
+                    onChanged={load}
+                  />
+                )}
                 {intent.children && <Deliveries intent={intent} all={data.children} locale={locale} />}
                 {origin}
                 <Answers intent={intent} rounds={own.rounds} onChanged={load} />
@@ -951,11 +994,13 @@ function NextAction({
   rounds,
   locale,
   onChanged,
+  onStage,
 }: {
   intent: IntentView;
   rounds: Round[];
   locale: string;
   onChanged: () => Promise<void>;
+  onStage: (id: StageId) => void;
 }) {
   const now = useNow();
   const live = useLiveAgent();
@@ -975,12 +1020,19 @@ function NextAction({
               { profile: profileText(intent), stage: t(`in.stage.${stage.id}`) },
             )}
           </p>
+          {intent.requirements?.approved && (
+            <Button size="sm" variant="outline" className="mt-2" onClick={() => onStage("prd")}>
+              {t("rq.readApproved")}
+              <ArrowRight />
+            </Button>
+          )}
         </div>
       </div>
     );
   if (live?.running && !stage.waitingFor) return <Working live={live} />;
   if (stage.waitingFor === "answers")
     return <Questions key={rounds.length} intent={intent} rounds={rounds} onChanged={onChanged} />;
+  if (stage.waitingFor === "prd") return null; // the document itself, below
   if (stage.waitingFor === "split" && intent.split) return <SplitEditor intent={intent} onChanged={onChanged} />;
   /* a delivery of a divided intent comes with its suggestion: it can be confirmed without opening an agent */
   if (stage.id === "triage" && (stage.state === "waiting" || stage.state === "pending") && intent.proposal)
@@ -1006,17 +1058,20 @@ function NextAction({
       </Card>
     );
   const stalled = stage.state === "running";
+  const changes = stage.state === "changes";
   return (
     <Card tone={stalled ? "warning" : undefined}>
-      <p className="text-sm font-medium">{t(stalled ? "in.stalled" : "in.ready")}</p>
+      <p className="text-sm font-medium">{t(stalled ? "in.stalled" : changes ? "rq.toChange" : "in.ready")}</p>
       <p className="text-muted-foreground text-sm">
         {stalled
           ? t("in.stalledHint", { when: ago(intent.last.at, locale) })
-          : rounds.some((r) => r.stage === stage.id)
-            ? t("sp.readyAnswered")
-            : stage.id === "split"
-              ? t("sp.ready")
-              : t(`in.about.${stage.id}`)}
+          : changes
+            ? t("rq.toChangeHint")
+            : rounds.some((r) => r.stage === stage.id)
+              ? t("sp.readyAnswered")
+              : stage.id === "split"
+                ? t("sp.ready")
+                : t(`in.about.${stage.id}`)}
       </p>
       <OpenAgent intent={intent} label={t(stalled ? "in.continue" : "in.openAgent")} />
       {stage.id === "split" && (

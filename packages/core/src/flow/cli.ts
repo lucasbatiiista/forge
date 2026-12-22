@@ -24,6 +24,8 @@ import {
 } from "./intents.ts";
 import { listIssues } from "./issues.ts";
 import { nextStep } from "./next.ts";
+import { PrdError, readPrd, submitPrd } from "./prd.ts";
+import { problemText } from "./prd-text.ts";
 import { answerQuestions, askQuestions, closeInterview, readInterview, recordFacts } from "./rounds.ts";
 import { type AnyDecision, decideOn, proposeSplit, setRelations } from "./split.ts";
 
@@ -81,6 +83,7 @@ const ENV_CODES = ["tool-missing", "not-logged-in", "no-access", "unavailable"];
 function refuse(json: boolean, e: unknown): never {
   if (!(e instanceof ProjectError)) throw e;
   const exit = e.code === "not-found" ? EXIT.usage : ENV_CODES.includes(e.code) ? EXIT.env : EXIT.gate;
+  if (e instanceof PrdError) stop(json, exit, e.problems[0]!.code, e.message);
   stop(json, exit, e.code.toUpperCase().replaceAll("-", "_"), e.message);
 }
 
@@ -122,15 +125,18 @@ export function status(args: string[]) {
 const listOf = (v: string | undefined) =>
   v === undefined ? undefined : v === "none" ? [] : v.split(",").map((x) => x.trim());
 
-/* a JSON or YAML file, `-` for stdin (S38) */
-function dataFrom(json: boolean, file: string | undefined): unknown {
+/* the text of a file, `-` for stdin (S38) */
+function textFrom(json: boolean, file: string | undefined): string {
   if (!file) stop(json, EXIT.usage, "MISSING_VALUE", t("err.missingValue", { flag: "--file" }));
-  let text: string;
   try {
-    text = readFileSync(file === "-" ? 0 : file, "utf8");
+    return readFileSync(file === "-" ? 0 : file, "utf8");
   } catch {
     stop(json, EXIT.usage, "FILE_UNREADABLE", t("err.file", { file }));
   }
+}
+/* the same, as JSON or YAML */
+function dataFrom(json: boolean, file: string | undefined): unknown {
+  const text = textFrom(json, file);
   try {
     return Bun.YAML.parse(text);
   } catch (e) {
@@ -259,9 +265,57 @@ export async function intent(args: string[]) {
   }
 }
 
+const numberOf = (json: boolean, v: string | undefined, flag: string): number => {
+  if (v === undefined) stop(json, EXIT.usage, "MISSING_VALUE", t("err.missingValue", { flag }));
+  const n = Number(v);
+  if (!Number.isInteger(n)) stop(json, EXIT.usage, "MISSING_VALUE", t("err.missingValue", { flag }));
+  return n;
+};
+
+/* `forge prd submit <intent> --file f --base n [--note "…"]` and `forge prd show <intent> [--version n] [--compare n]` */
+export function prd(args: string[]) {
+  const [sub, ...more] = args;
+  const { json, flags, rest } = parse(more, ["project", "file", "base", "note", "version", "compare"]);
+  const ref = rest[0];
+  if ((sub !== "submit" && sub !== "show") || !ref || rest.length > 1)
+    stop(json, EXIT.usage, "MISSING_INTENT", t("err.prdUsage"));
+  const home = forgeHome();
+  run(json, () => {
+    const at = flags.project ? { project: flags.project, ref } : findIntent(home, ref);
+    if (sub === "submit") {
+      const base = numberOf(json, flags.base, "--base");
+      const i = submitPrd(home, at.project, at.ref, { text: textFrom(json, flags.file), base, note: flags.note }, CLI);
+      return print(json ? JSON.stringify(ok({ intent: i })) : line(i));
+    }
+    const [version, compare] = (["version", "compare"] as const).map((k) =>
+      flags[k] === undefined ? undefined : numberOf(json, flags[k], `--${k}`),
+    );
+    const r = readPrd(home, at.project, at.ref, { version, compare });
+    if (json) return print(JSON.stringify(ok(r)));
+    if (!r.changes) print(r.text.trimEnd());
+    else for (const c of r.changes) print(`${{ same: " ", gone: "-", new: "+" }[c.kind]} ${c.text}`);
+    for (const p of r.problems) process.stderr.write(`forge: ${problemText(p)}\n`);
+  });
+}
+
+/* `forge changes <intent> prd --version n --file f`: what the dev wants different, in that version */
+export function changes(args: string[]) {
+  const { json, flags, rest } = parse(args, ["project", "version", "file"]);
+  const [ref, what] = rest;
+  if (!ref || what !== "prd" || rest.length > 2) stop(json, EXIT.usage, "MISSING_INTENT", t("err.changesUsage"));
+  const home = forgeHome();
+  run(json, () => {
+    const at = flags.project ? { project: flags.project, ref } : findIntent(home, ref);
+    const version = numberOf(json, flags.version, "--version");
+    const comment = textFrom(json, flags.file);
+    const i = decideOn(home, at.project, at.ref, { what, verdict: "changes", version, comment }, CLI);
+    print(json ? JSON.stringify(ok({ intent: i })) : line(i));
+  });
+}
+
 /* `forge approve <intent> triage --profile p --type t [--title "…"]`, or `triage --split`: the dev's decision, in full
    (never "as proposed"). `forge approve <intent> split --version n [--file f]`, or `split --one`: with no file, the
-   list as it is in that version. */
+   list as it is in that version. `forge approve <intent> prd --version n`: the requirements, in the version read. */
 export function approve(args: string[]) {
   const { json, flags, rest, on } = parse(
     args,
@@ -269,7 +323,7 @@ export function approve(args: string[]) {
     ["split", "one"],
   );
   const [ref, what] = rest;
-  if (!ref || (what !== "triage" && what !== "split") || rest.length > 2)
+  if (!ref || (what !== "triage" && what !== "split" && what !== "prd") || rest.length > 2)
     stop(json, EXIT.usage, "MISSING_INTENT", t("err.approveUsage"));
   const home = forgeHome();
   run(json, () => {
@@ -278,13 +332,15 @@ export function approve(args: string[]) {
     const input: AnyDecision =
       what === "triage"
         ? { what, verdict: on.has("split") ? "split" : "approved", profile, type, title }
-        : on.has("one")
-          ? { what, verdict: "one" }
-          : {
-              what,
-              version: Number(flags.version),
-              items: file ? fieldOf(dataFrom(json, file), "items") : getIntent(home, at.project, at.ref).split?.items,
-            };
+        : what === "prd"
+          ? { what, verdict: "approved", version: numberOf(json, flags.version, "--version") }
+          : on.has("one")
+            ? { what, verdict: "one" }
+            : {
+                what,
+                version: Number(flags.version),
+                items: file ? fieldOf(dataFrom(json, file), "items") : getIntent(home, at.project, at.ref).split?.items,
+              };
     const i = decideOn(home, at.project, at.ref, input, CLI);
     if (json) return print(JSON.stringify(ok({ intent: i, children: childrenOf(home, at.project, i.ref) })));
     print(line(i));
@@ -316,7 +372,11 @@ export function interview(args: string[]) {
                 home,
                 at.project,
                 at.ref,
-                { answers: fieldOf(data, "answers"), all_recommended: all },
+                {
+                  answers: fieldOf(data, "answers"),
+                  all_recommended: all,
+                  comment: isObject(data) ? data.comment : undefined,
+                },
                 CLI,
               );
     const { rounds, facts } = readInterview(home, at.project, i.ref);

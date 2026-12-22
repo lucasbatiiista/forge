@@ -97,17 +97,35 @@ describe("the interview", () => {
     expect(facts).toHaveLength(2);
     const done = closeInterview(home, P, ref, other);
     expect(done.stages.find((s) => s.id === "interview")!.state).toBe("done");
-    expect(done).toMatchObject({ needsYou: false, stage: { id: "prd", state: "pending", available: false } });
-    expect(nextStep(home, P, ref, other)).toMatchObject({ action: "stop" });
+    expect(done).toMatchObject({ needsYou: false, stage: { id: "prd", state: "pending", available: true } });
     expect(() => answer(ref, [{ id: "Q1", answer: "x" }])).toThrow("closed");
     expect(() => ask(ref, "Late?")).toThrow("not at a stage");
     expect(() => fact(ref, "Late", "origin")).toThrow("not at a stage");
     expect(() => closeInterview(home, P, ref, other)).toThrow("not at the interview");
+    expect(nextStep(home, P, ref, other)).toMatchObject({ action: "work", deliver: { tool: "submit_prd" } });
     const kinds = intentHistory(home, P, ref).map((e) => e.kind);
     expect(kinds.filter((k) => k === "intent.facts")).toHaveLength(2);
     expect(kinds).toContain("intent.interviewed");
   });
 
+  test("what the user adds beside the answers reaches the agent, here and in the requirements", () => {
+    const ref = create();
+    nextStep(home, P, ref, agent);
+    const say = (input: object) => answerQuestions(home, P, ref, input, ui);
+    expect(() => say({ comment: "Early" })).toThrow("no questions");
+    ask(ref, "Who?", "Print?");
+    expect(() => say({ comment: " " })).toThrow("no answer");
+    expect(say({ comment: "Start small" }).stage.state).toBe("waiting");
+    say({ all_recommended: true, comment: "And keep it in Portuguese" });
+    const user_comments = ["Start small", "And keep it in Portuguese"];
+    expect(readInterview(home, P, ref).rounds[0]!.comments).toMatchObject([{ via: "ui" }, { text: user_comments[1] }]);
+    expect(nextStep(home, P, ref, agent).read).toMatchObject({ user_comments });
+    ask(ref, "More?");
+    say({ all_recommended: true });
+    closeInterview(home, P, ref, agent);
+    expect(nextStep(home, P, ref, agent).read).toMatchObject({ user_comments });
+    expect(intentHistory(home, P, ref).map((e) => e.kind)).toContain("intent.commented");
+  });
   test("not before the triage ends, nor for the other types", () => {
     for (const ref of [create({}), create({ profile: "bugfix", type: "fix" })]) {
       expect(() => ask(ref, "Who?")).toThrow("not at a stage");

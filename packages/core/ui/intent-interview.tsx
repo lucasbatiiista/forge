@@ -3,7 +3,7 @@
    a large idea is split. */
 import { t } from "@forge/shared";
 import { Check, Loader2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Fact, IntentView, Question, Round } from "../src/flow/types.ts";
@@ -12,19 +12,24 @@ import { Block, Card, InChat, PANEL, viaName } from "./intents";
 import { api } from "./tasks";
 
 /* what is picked for one question: one of the answers, their own, out of this intent, or not decided yet */
-type Given = { answer?: string; own?: boolean; out?: boolean; later?: boolean };
-const isGiven = (g: Given | undefined) => !!(g?.out || g?.later || g?.answer?.trim());
+type Given = { answer?: string; own?: boolean; out?: boolean; later?: boolean; text?: string };
+const isGiven = (g: Given | undefined) => !!(g?.out || g?.later || (g?.own ? g.text : g?.answer)?.trim());
 const answerOf = (id: string, g: Given) =>
-  g.out ? { id, out_of_scope: true } : g.later ? { id, unspecified: true } : { id, answer: g.answer };
+  g.out ? { id, out_of_scope: true } : g.later ? { id, unspecified: true } : { id, answer: g.own ? g.text : g.answer };
 
 export function Questions({ intent, rounds, onChanged }: { intent: IntentView; rounds: Round[]; onChanged: Changed }) {
   const asked = rounds.filter((r) => r.stage === intent.stage.id);
   const open = asked.flatMap((r) => r.questions).filter((q) => q.state === "open");
   const interview = intent.stage.id === "interview";
   const [given, setGiven] = useState<Record<string, Given>>({});
+  const [comment, setComment] = useState("");
   const { busy, run } = useWrite(onChanged);
   const ready = open.filter((q) => isGiven(given[q.id]));
-  const send = (body: unknown) => run(() => api(`${base(intent)}/answers`, "POST", body), t("sp.answeredToast"));
+  const send = (body: object) =>
+    run(async () => {
+      await api(`${base(intent)}/answers`, "POST", { ...body, ...(comment.trim() ? { comment } : {}) });
+      setComment("");
+    }, t("sp.answeredToast"));
   return (
     <Card tone="warning">
       <div>
@@ -51,6 +56,16 @@ export function Questions({ intent, rounds, onChanged }: { intent: IntentView; r
           </li>
         ))}
       </ol>
+      <label className="block space-y-2 border-t pt-5 text-sm">
+        <span className="block font-medium">{t("iv.comment")}</span>
+        <textarea
+          rows={3}
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+          placeholder={t("iv.commentPlaceholder")}
+          className={cn(field, "field-sizing-content min-h-20 resize-none py-2")}
+        />
+      </label>
       <div className="flex flex-wrap items-center gap-2">
         <Button
           disabled={busy || !ready.length}
@@ -115,6 +130,7 @@ function QuestionField({
 }) {
   const options = [q.recommended, ...(q.options ?? []).filter((o) => o !== q.recommended)];
   const name = `question-${q.id}`;
+  const text = useRef<HTMLTextAreaElement>(null);
   return (
     <fieldset>
       <legend className="mb-2 text-sm font-medium">
@@ -125,7 +141,7 @@ function QuestionField({
         {options.map((o) => {
           const on = !value.own && value.answer === o;
           return (
-            <Choice key={o} name={name} on={on} onPick={() => onChange({ answer: o })}>
+            <Choice key={o} name={name} on={on} onPick={() => onChange({ answer: o, text: value.text })}>
               <span className="min-w-0 flex-1">
                 {o}
                 {o === q.recommended && (
@@ -138,30 +154,38 @@ function QuestionField({
             </Choice>
           );
         })}
+        {/* always there: writing is the answer, and what was written stays when another one is tried */}
+        <div className={cn("flex items-start gap-3 px-3 py-1.5", value.own && "bg-primary/10")}>
+          <input
+            type="radio"
+            name={name}
+            checked={!!value.own}
+            onChange={() => {
+              onChange({ own: true, text: value.text });
+              text.current?.focus();
+            }}
+            aria-label={t("sp.other")}
+            className="accent-primary mt-2 size-4 shrink-0 cursor-pointer outline-none focus-visible:ring-2"
+          />
+          <textarea
+            ref={text}
+            rows={1}
+            value={value.text ?? ""}
+            aria-label={`${t("sp.other")}: ${q.text}`}
+            placeholder={t("iv.write")}
+            onChange={(e) => onChange({ own: true, text: e.target.value })}
+            className="placeholder:text-muted-foreground field-sizing-content min-h-8 w-full resize-none bg-transparent py-1.5 text-sm outline-none"
+          />
+        </div>
         {/* the ways out, the same on every question, on one line */}
         <div className="flex flex-wrap items-center">
-          <Choice name={name} on={!!value.own} onPick={() => onChange({ own: true, answer: "" })}>
-            {t("sp.other")}
-          </Choice>
-          <Choice name={name} on={!!value.out} onPick={() => onChange({ out: true })}>
+          <Choice name={name} on={!!value.out} onPick={() => onChange({ out: true, text: value.text })}>
             {t("sp.notNow")}
           </Choice>
-          <Choice name={name} on={!!value.later} onPick={() => onChange({ later: true })}>
+          <Choice name={name} on={!!value.later} onPick={() => onChange({ later: true, text: value.text })}>
             {t("iv.later")}
           </Choice>
         </div>
-        {value.own && (
-          <div className="p-2">
-            <textarea
-              autoFocus
-              rows={2}
-              value={value.answer ?? ""}
-              aria-label={q.text}
-              onChange={(e) => onChange({ own: true, answer: e.target.value })}
-              className={cn(field, "py-2")}
-            />
-          </div>
-        )}
       </div>
     </fieldset>
   );
@@ -182,12 +206,19 @@ export function Answers({ intent, rounds, onChanged }: { intent: IntentView; rou
           intent.stage.waitingFor !== "split",
       })),
   );
-  if (!settled.length) return null;
+  const comments = rounds.flatMap((r) => r.comments ?? []);
+  if (!settled.length && !comments.length) return null;
   return (
     <Block title={t("sp.answers")}>
       <ul className={cn(PANEL, "divide-y text-sm")}>
         {settled.map(({ q, canChange }) => (
           <Settled key={q.id} intent={intent} q={q} canChange={canChange} onChanged={onChanged} />
+        ))}
+        {comments.map((c) => (
+          <li key={`${c.at} ${c.text}`} className="px-5 py-3.5">
+            <p className="text-muted-foreground">{t("iv.yourComment")}</p>
+            <p className="mt-0.5 font-medium whitespace-pre-wrap">{c.text}</p>
+          </li>
         ))}
       </ul>
     </Block>
@@ -212,7 +243,9 @@ function Settled({
       ? { out: true }
       : q.state === "unspecified"
         ? { later: true }
-        : { answer: q.answer, own: q.answer !== q.recommended && !q.options?.includes(q.answer ?? "") };
+        : q.answer === q.recommended || q.options?.includes(q.answer ?? "")
+          ? { answer: q.answer }
+          : { own: true, text: q.answer };
   if (edit && canChange)
     return (
       <li className="space-y-3 px-5 py-4">

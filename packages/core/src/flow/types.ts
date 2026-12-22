@@ -1,5 +1,7 @@
 /* The factory's vocabulary, shared with the page (types and constants only, no node imports). */
 
+import type { DiffLine, PrdProblem } from "./prd-text.ts";
+
 export const PROFILES = ["bugfix", "express", "refactor", "feature", "exploration"] as const;
 export type Profile = (typeof PROFILES)[number];
 
@@ -13,7 +15,7 @@ export type State = (typeof STATES)[number];
 export const STAGES = ["triage", "split", "interview", "prd", "spec", "construction", "closing"] as const;
 export type StageId = (typeof STAGES)[number];
 /* what this version can run; the rest shows as "not available yet" */
-export const AVAILABLE: readonly StageId[] = ["triage", "split", "interview"];
+export const AVAILABLE: readonly StageId[] = ["triage", "split", "interview", "prd"];
 
 export type WaitingFor = "profile" | "answers" | "split" | "issue" | "prd";
 
@@ -91,10 +93,28 @@ export type Question = {
   at?: string;
   previous?: { answer: string; at: string; via: string }[];
 };
-export type Round = { at: string; via: string; stage: StageId; questions: Question[] };
+/* `comments`: what the dev added on their own, beside the answers */
+export type RoundComment = { text: string; who: string; at: string; via: string };
+export type Round = { at: string; via: string; stage: StageId; questions: Question[]; comments?: RoundComment[] };
 /* what the agent found out by itself, apart from what the dev decided. `source`: "origin", a link, or a file of the
    project, from its folder, with the line when there is one ("src/a.ts:42") */
 export type Fact = { id: string; text: string; source: string; at: string; via: string };
+
+/* who made a version of the requirements when their file was changed by hand */
+export const OUTSIDE = "outside";
+/* `note`: what changed, in the words of whoever submitted it */
+export type PrdVersion = Stamp & { version: number; hash: string; note?: string };
+
+export type PrdRead = {
+  version: number;
+  latest: number;
+  hash: string; // of the text, for a decision to say exactly what was read
+  text: string;
+  versions: PrdVersion[]; // the first to the latest; one changed outside Forge is the last, still not recorded
+  problems: PrdProblem[]; // only what was changed outside Forge can have them
+  compare?: number;
+  changes?: DiffLine[]; // from `compare` to `version`
+};
 
 /* intent.yaml; its number and slug are the folder's name */
 export type IntentFile = {
@@ -107,6 +127,7 @@ export type IntentFile = {
   stages: Partial<Record<StageId, StageRecord>>;
   proposal?: Proposal;
   split?: Split;
+  documents?: { prd?: PrdVersion[] }; // every version, the latest last
   /* other intents of the project, by folder name: a number alone can repeat between offline machines */
   parent?: string;
   key?: string; // the item of the parent's split it came from
@@ -150,6 +171,13 @@ export type IntentView = {
   needsYou: boolean; // waiting or blocked: the Home shows it
   proposal: Proposal | null;
   split: Split | null;
+  requirements: {
+    version: number; // the latest
+    versions: PrdVersion[];
+    outside: boolean; // the latest was changed outside Forge, and nobody decided on it yet
+    approved: Decision | null; // of the latest, while it holds
+    request: Decision | null; // the changes asked for on the latest, until a new version comes
+  } | null;
   parent: Related | null;
   key: string | null; // the item of the parent's split it came from
   order: number | null;
@@ -171,6 +199,17 @@ export const isStalled = (i: IntentView, now: number): boolean =>
 
 /* what an intent still waits for before its Spec, whatever stage it is in */
 export const unmet = (i: IntentView): Related[] => (i.released ? [] : i.dependsOn.filter((d) => !d.done));
+
+/* where an intent stands for the user, in the lists and on Home */
+export type Standing = "done" | "waiting" | "running" | "ready" | "later";
+export const standing = (i: IntentView): Standing => {
+  if (i.stages.some((s) => s.id === "closing" && s.state === "done")) return "done";
+  if (i.needsYou) return "waiting";
+  if (i.stage.state === "running") return "running";
+  /* changes asked for are work for the agent, as much as a stage not started */
+  const ready = i.stage.state === "pending" || i.stage.state === "changes";
+  return i.stage.available && ready && !unmet(i).length ? "ready" : "later";
+};
 
 /* ---------- an agent working inside Forge (D211) ---------- */
 

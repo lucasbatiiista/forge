@@ -82,6 +82,13 @@ function asking(it: IntentFile): StageId | null {
   return ASKING.includes(now.id) && now.available && now.state !== "done" ? now.id : null;
 }
 
+/* the requirements are being written: what comes up then goes back to the interview (S11) */
+function writing(it: IntentFile): boolean {
+  active(it);
+  const now = stageOf(it);
+  return now.id === "prd" && now.available && now.state === "running";
+}
+
 /* one more round, from the agent; the intent then waits for the dev */
 export function askQuestions(home: string, project: string, ref: unknown, questions: unknown, by: Actor): IntentView {
   if (!Array.isArray(questions) || !questions.length || questions.length > QUESTIONS_MAX)
@@ -105,7 +112,8 @@ export function askQuestions(home: string, project: string, ref: unknown, questi
     };
   });
   const r = change(home, project, ref, by, (it, folder) => {
-    const stage = asking(it);
+    const reopens = writing(it);
+    const stage = reopens ? "interview" : asking(it);
     if (!stage) throw new ProjectError("invalid", "this intent is not at a stage that asks questions; call next_step");
     const all = read(home, project, folder);
     if (it.stages[stage]?.state === "waiting")
@@ -114,7 +122,7 @@ export function askQuestions(home: string, project: string, ref: unknown, questi
     /* Still open while the stage is not waiting: a write cut in the middle, or a split given up and taken again. This
        round takes the place of what is open; what was answered stays. */
     for (const x of all.rounds) if (x.stage === stage) x.questions = x.questions.filter((q) => q.state !== "open");
-    all.rounds = all.rounds.filter((x) => x.questions.length);
+    all.rounds = all.rounds.filter((x) => x.questions.length || x.comments?.length);
     all.rounds.push({
       at: isoNow(),
       via: by.via,
@@ -123,6 +131,7 @@ export function askQuestions(home: string, project: string, ref: unknown, questi
     });
     write(home, project, folder, all);
     it.stages[stage] = { state: "waiting", at: isoNow(), waiting_for: "answers" };
+    if (reopens) it.stages.prd = { state: "pending", at: isoNow() };
     return undefined;
   });
   logActivity(home, project, {
@@ -133,10 +142,10 @@ export function askQuestions(home: string, project: string, ref: unknown, questi
   return r.view;
 }
 
-export type AnswersInput = { answers?: unknown; all_recommended?: unknown };
+export type AnswersInput = { answers?: unknown; all_recommended?: unknown; comment?: unknown };
 
 /* The dev's answers: a text, the recommended one, "leave it out" or "not decided yet". Some can come now and the rest later; one already given
-   can change, and the earlier one is kept. */
+   can change, and the earlier one is kept. `comment`: anything else they want taken into account. */
 export function answerQuestions(
   home: string,
   project: string,
@@ -146,7 +155,12 @@ export function answerQuestions(
 ): IntentView {
   const given = input.answers === undefined || input.answers === null ? [] : input.answers;
   if (!Array.isArray(given) || !given.every(isObject)) throw new ProjectError("invalid", "answers is a list");
-  if (!given.length && input.all_recommended !== true)
+  if (input.comment !== undefined && input.comment !== null && typeof input.comment !== "string")
+    throw new ProjectError("invalid", "the comment is a text");
+  const comment = input.comment?.trim();
+  if (comment && comment.length > ANSWER_MAX)
+    throw new ProjectError("invalid", `the comment takes up to ${ANSWER_MAX} characters`);
+  if (!given.length && input.all_recommended !== true && !comment)
     throw new ProjectError("invalid", "there is no answer to record");
   let n = 0;
   const r = change(home, project, ref, by, (it, folder) => {
@@ -154,6 +168,8 @@ export function answerQuestions(
     const file = read(home, project, folder);
     if (!file.rounds.length) throw new ProjectError("invalid", "this intent has no questions");
     if (!stage) throw new ProjectError("invalid", "this stage is already closed; its answers do not change");
+    if (comment && !file.rounds.some((x) => x.stage === stage))
+      throw new ProjectError("invalid", "nothing was asked at this stage yet, so there is no round to comment on");
     const all = file.rounds.filter((x) => x.stage === stage).flatMap((x) => x.questions);
     const settle = (q: Question, state: Question["state"], answer?: string) => {
       if (q.state === state && q.answer === answer) return;
@@ -180,7 +196,12 @@ export function answerQuestions(
     }
     if (input.all_recommended === true)
       for (const q of all) if (q.state === "open") settle(q, "answered", q.recommended);
-    if (!n) return false;
+    if (!n && !comment) return false;
+    if (comment) {
+      const round = file.rounds.findLast((x) => x.stage === stage)!;
+      const said = { text: comment, who: readUserName(home) ?? "", at: isoNow(), via: by.via };
+      round.comments = [...(round.comments ?? []), said];
+    }
     write(home, project, folder, file);
     /* answered in the chat, the agent goes on by itself; on the page, it has to be called */
     if (it.stages[stage]?.waiting_for === "answers" && !openIn(file.rounds, stage).length)
@@ -192,6 +213,11 @@ export function answerQuestions(
       kind: "intent.answered",
       ref: { intent: r.folder, title: r.view.title, via: by.via },
       to: String(n),
+    });
+  else if (comment)
+    logActivity(home, project, {
+      kind: "intent.commented",
+      ref: { intent: r.folder, title: r.view.title, via: by.via },
     });
   return r.view;
 }
@@ -238,7 +264,7 @@ export function recordFacts(home: string, project: string, ref: unknown, facts: 
   });
   let added = 0;
   const r = change(home, project, ref, by, (it, folder) => {
-    if (!asking(it))
+    if (!asking(it) && !writing(it))
       throw new ProjectError("invalid", "this intent is not at a stage that records facts; call next_step");
     const all = read(home, project, folder);
     let last = numbered(all.facts.map((f) => f.id));

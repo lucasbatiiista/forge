@@ -141,6 +141,8 @@ function actionText(x: LiveItem): string {
     "record_fact",
     "close_interview",
     "propose_split",
+    "submit_prd",
+    "read_prd",
     "record_decision",
   ];
   if (known.includes(x.tool ?? "")) return t(`ag.tool.${x.tool}`, { what: x.text });

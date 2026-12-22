@@ -32,6 +32,7 @@ import {
   stopLive,
   subscribe,
 } from "../flow/live.ts";
+import { readPrd, submitPrd } from "../flow/prd.ts";
 import { answerQuestions, readInterview } from "../flow/rounds.ts";
 import { decideOn, setRelations } from "../flow/split.ts";
 import {
@@ -680,6 +681,20 @@ export function startUi(home: string, port: number) {
               answerQuestions(home, id, intent, body && typeof body === "object" ? body : {}, UI),
             ),
           );
+        },
+      },
+      /* the requirements: a version (?version), what changed since another (?compare), and the user's own edit */
+      "/api/projects/:id/intents/:intent/prd": {
+        GET: (req) => {
+          const q = new URL(req.url).searchParams;
+          const [version, compare] = ["version", "compare"].map((k) => (q.has(k) ? Number(q.get(k)) : undefined));
+          return projectCall(() => readPrd(home, req.params.id, req.params.intent, { version, compare }));
+        },
+        PUT: async (req) => {
+          const body = await req.json().catch(() => null);
+          const { id, intent } = req.params;
+          if (fromElsewhere(req)) return onlyForge("change the requirements");
+          return projectCall(() => submitPrd(home, id, intent, body && typeof body === "object" ? body : {}, UI));
         },
       },
       "/api/projects/:id/intents/:intent/relations": {

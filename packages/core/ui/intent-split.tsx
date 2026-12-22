@@ -27,6 +27,8 @@ import {
   PROFILES,
   type Profile,
   type SplitItem,
+  type Standing,
+  standing,
   TYPES,
   unmet,
   type WorkType,
@@ -381,7 +383,17 @@ function Item({
 
 /* ---------- a divided intent ---------- */
 
-function IntentLink({ project, to, children }: { project: string; to: string; children: ReactNode }) {
+export function IntentLink({
+  project,
+  to,
+  className = "hover:text-primary min-w-0 underline-offset-2 hover:underline",
+  children,
+}: {
+  project: string;
+  to: string;
+  className?: string;
+  children: ReactNode;
+}) {
   const path = intentPath(project, to);
   return (
     <a
@@ -391,7 +403,7 @@ function IntentLink({ project, to, children }: { project: string; to: string; ch
         e.preventDefault();
         navTo(path);
       }}
-      className="hover:text-primary min-w-0 cursor-pointer underline-offset-2 hover:underline"
+      className={className}
     >
       {children}
     </a>
@@ -412,12 +424,15 @@ function Delivery({ intent: c }: { intent: IntentView }) {
           </span>
         )}
       </span>
+      {c.profile && !c.invalid && (
+        <span className="text-muted-foreground hidden shrink-0 text-xs sm:inline">{t(`in.profile.${c.profile}`)}</span>
+      )}
       <StateBadge intent={c} quiet />
     </RowLink>
   );
 }
 
-/* On top of an intent that came from a divided one: which one that is, and going to the ones beside it */
+/* going to the ones beside an intent that came from a divided one; which one that is, the path on top says */
 export function Family({ intent, tick }: { intent: IntentView; tick: unknown }) {
   const { data } = useLive<IntentView[]>(`/api/projects/${intent.project}/intents`, tick);
   const { parent } = intent;
@@ -435,62 +450,47 @@ export function Family({ intent, tick }: { intent: IntentView; tick: unknown }) 
       </Button>
     );
   };
+  if (all.length < 2 || at < 0) return null;
   return (
-    <div className={cn(PANEL, "flex flex-wrap items-center gap-x-4 gap-y-1 py-1.5 pr-2 pl-4")}>
-      <div className="flex min-w-0 flex-1 basis-64 items-center gap-3 py-1">
-        <SplitIcon className="text-primary size-4 shrink-0" />
-        <p className="min-w-0 truncate text-sm">
-          <span className="text-muted-foreground mr-2">{t("sp.partOf")}</span>
-          <span className="font-semibold">
-            <IntentLink project={intent.project} to={parent.ref}>
-              <Named {...parent} />
-            </IntentLink>
-          </span>
-        </p>
-      </div>
-      {all.length > 1 && at >= 0 && (
-        <nav aria-label={t("sp.siblings")} className="flex shrink-0 items-center gap-1">
-          {step(all[at - 1], "sp.previous", <ChevronLeft />)}
-          <Select
-            value={intent.ref}
-            onChange={(ref) => {
-              const to = all.find((c) => c.ref === ref);
-              if (to && ref !== intent.ref) go(to);
-            }}
-            ariaLabel={t("sp.siblings")}
-            menuWidth={420}
-            options={all.map((c) => ({
-              value: c.ref,
-              text: `${c.id} ${c.title}`,
-              label: (
-                <span className="flex min-w-0 items-center gap-2">
-                  <span
-                    aria-hidden
-                    title={t(`sp.is.${standing(c)}`, { n: 1 })}
-                    className={cn("size-2 shrink-0 rounded-full", STANDING_BAR[standing(c)])}
-                  />
-                  <span className="truncate">
-                    <Named {...c} />
-                  </span>
-                </span>
-              ),
-            }))}
-            trigger={
-              <span className="flex items-center gap-1 text-sm font-medium tabular-nums">
-                {t("sp.nOf", { n: at + 1, total: all.length })}
-                <ChevronDown className="text-muted-foreground size-4" />
+    <nav aria-label={t("sp.siblings")} className="-my-1 -mr-1.5 ml-auto flex shrink-0 items-center">
+      {step(all[at - 1], "sp.previous", <ChevronLeft />)}
+      <Select
+        value={intent.ref}
+        onChange={(ref) => {
+          const to = all.find((c) => c.ref === ref);
+          if (to && ref !== intent.ref) go(to);
+        }}
+        ariaLabel={t("sp.siblings")}
+        menuWidth={420}
+        options={all.map((c) => ({
+          value: c.ref,
+          text: `${c.id} ${c.title}`,
+          label: (
+            <span className="flex min-w-0 items-center gap-2">
+              <span
+                aria-hidden
+                title={t(`sp.is.${standing(c)}`, { n: 1 })}
+                className={cn("size-2 shrink-0 rounded-full", STANDING_BAR[standing(c)])}
+              />
+              <span className="truncate">
+                <Named id={c.id} title={c.title} />
               </span>
-            }
-            triggerClassName="hover:bg-muted rounded-md px-2 py-1"
-          />
-          {step(all[at + 1], "sp.next", <ChevronRight />)}
-        </nav>
-      )}
-    </div>
+            </span>
+          ),
+        }))}
+        trigger={
+          <span className="flex items-center gap-1 text-muted-foreground text-sm tabular-nums">
+            {t("sp.nOf", { n: at + 1, total: all.length })}
+            <ChevronDown className="size-4" />
+          </span>
+        }
+        triggerClassName="hover:bg-muted rounded-md px-2 py-1"
+      />
+      {step(all[at + 1], "sp.next", <ChevronRight />)}
+    </nav>
   );
 }
 
-export type Standing = "done" | "waiting" | "running" | "ready" | "later";
 /* what one of its intents is to the user now: in the order they are told */
 export const STANDINGS: Standing[] = ["waiting", "running", "ready", "later", "done"];
 export const STANDING_BAR: Record<Standing, string> = {
@@ -499,13 +499,6 @@ export const STANDING_BAR: Record<Standing, string> = {
   running: "bg-info",
   ready: "bg-primary/40",
   later: "bg-muted-foreground/25",
-};
-const isDone = (c: IntentView) => c.stages.some((s) => s.id === "closing" && s.state === "done");
-export const standing = (c: IntentView): Standing => {
-  if (isDone(c)) return "done";
-  if (c.needsYou) return "waiting";
-  if (c.stage.state === "running") return "running";
-  return c.stage.available && c.stage.state === "pending" && !unmet(c).length ? "ready" : "later";
 };
 
 const Pieces = ({ of }: { of: IntentView[] }) => (
@@ -537,12 +530,65 @@ export function Progress({ of }: { of: IntentView[] }) {
   );
 }
 
+/* The intents of a divided one in the order they go: a line of numbered phases, each with what can go on together, and
+   each intent with what it comes after. */
+export function Phases({ of }: { of: IntentView[] }) {
+  const phases = [...new Set(of.map((c) => c.phase))].sort((a, b) => a - b);
+  return (
+    <ol>
+      {phases.map((phase, n) => {
+        const here = of.filter((c) => c.phase === phase);
+        const done = here.every((c) => standing(c) === "done");
+        const now = here.some((c) => ["waiting", "running", "ready"].includes(standing(c)));
+        return (
+          <li key={phase} className="relative flex gap-3 pb-3">
+            {n < phases.length - 1 && (
+              <span
+                aria-hidden
+                className={cn(
+                  "absolute top-8 -bottom-1 left-3.5 w-px -translate-x-1/2",
+                  done ? "bg-success/50" : "bg-border",
+                )}
+              />
+            )}
+            <span
+              className={cn(
+                "bg-card mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border text-xs font-medium tabular-nums [&>svg]:size-3.5",
+                done
+                  ? "border-success/40 text-success bg-success/10"
+                  : now
+                    ? "border-primary text-primary"
+                    : "text-muted-foreground",
+              )}
+            >
+              {done ? <Check /> : n + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              {here.length > 1 && (
+                <p className="text-muted-foreground flex min-h-8 items-center px-3 text-xs">
+                  {t("sp.together", { n: here.length })}
+                </p>
+              )}
+              <ul>
+                {here.map((c) => (
+                  <li key={c.ref}>
+                    <Delivery intent={c} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 export function Deliveries({ intent, all, locale }: { intent: IntentView; all: IntentView[]; locale: string }) {
   const [adding, setAdding] = useState(false);
   const children = all
     .filter((c) => c.status === "active")
     .sort((a, b) => a.phase - b.phase || (a.order ?? 1e9) - (b.order ?? 1e9));
-  const phases = [...new Set(children.map((c) => c.phase))];
   const count = (s: Standing) => children.filter((c) => standing(c) === s).length;
   return (
     <>
@@ -573,52 +619,9 @@ export function Deliveries({ intent, all, locale }: { intent: IntentView; all: I
           {children.length > 0 && <Pieces of={children} />}
         </header>
         {children.length > 0 ? (
-          <ol className="p-5 pb-3">
-            {phases.map((phase, n) => {
-              const here = children.filter((c) => c.phase === phase);
-              const done = here.every(isDone);
-              const now = here.some((c) => ["waiting", "running", "ready"].includes(standing(c)));
-              return (
-                <li key={phase} className="relative flex gap-3 pb-3">
-                  {n < phases.length - 1 && (
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "absolute top-8 -bottom-1 left-3.5 w-px -translate-x-1/2",
-                        done ? "bg-success/50" : "bg-border",
-                      )}
-                    />
-                  )}
-                  <span
-                    className={cn(
-                      "bg-card mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border text-xs font-medium tabular-nums [&>svg]:size-3.5",
-                      done
-                        ? "border-success/40 text-success bg-success/10"
-                        : now
-                          ? "border-primary text-primary"
-                          : "text-muted-foreground",
-                    )}
-                  >
-                    {done ? <Check /> : n + 1}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    {here.length > 1 && (
-                      <p className="text-muted-foreground flex min-h-8 items-center px-3 text-xs">
-                        {t("sp.together", { n: here.length })}
-                      </p>
-                    )}
-                    <ul>
-                      {here.map((c) => (
-                        <li key={c.ref}>
-                          <Delivery intent={c} />
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
+          <div className="p-5 pb-3">
+            <Phases of={children} />
+          </div>
         ) : (
           <p className="text-muted-foreground p-5 text-sm">{t("sp.noDeliveries")}</p>
         )}

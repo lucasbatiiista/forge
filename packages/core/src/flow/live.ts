@@ -42,6 +42,8 @@ const FORGE_TOOLS = [
   "record_fact",
   "close_interview",
   "propose_split",
+  "submit_prd",
+  "read_prd",
 ];
 /* only in a turn the user started by writing: an agent going on by itself cannot answer or approve in their place */
 const USER_TOOLS = [
@@ -459,7 +461,7 @@ function begin(home: string, i: IntentView, agent: string, text: string | null, 
 
 /* the stage has work for an agent, and nothing waits for the user */
 const toDo = (i: IntentView) =>
-  i.status === "active" && i.stage.available && (i.stage.state === "pending" || i.stage.state === "running");
+  i.status === "active" && i.stage.available && ["pending", "running", "changes"].includes(i.stage.state);
 
 const insideOf = (chosen: string | null) => installedAgents().find((a) => a.inside && a.id === chosen)?.id;
 
@@ -542,7 +544,7 @@ export function andGoOn(home: string, project: string, wanted: unknown, act: () 
   const after = act();
   const turn = turns.get(keyOf(home, project, before.ref));
   if (turn) turn.again = !turn.stopping;
-  else if (ours && after.stage.state === "pending" && toDo(after) && turns.size < MAX_TURNS)
+  else if (ours && after.stage.state !== "running" && toDo(after) && turns.size < MAX_TURNS)
     try {
       begin(home, after, s!.agent, null, false);
     } catch {

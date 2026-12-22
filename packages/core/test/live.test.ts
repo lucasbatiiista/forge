@@ -17,11 +17,13 @@ import {
   subscribe,
 } from "../src/flow/live.ts";
 import { nextStep } from "../src/flow/next.ts";
+import { submitPrd } from "../src/flow/prd.ts";
 import { answerQuestions, askQuestions, closeInterview } from "../src/flow/rounds.ts";
 import { decideOn } from "../src/flow/split.ts";
 import type { LiveItem } from "../src/flow/types.ts";
 import { writeSettings } from "../src/projects/settings.ts";
 import { startUi } from "../src/ui-server/server.ts";
+import { PRD } from "./prd-sample.ts";
 
 const root = mkdtempSync(join(tmpdir(), "forge-live-"));
 const home = join(root, "home");
@@ -306,13 +308,30 @@ describe("going on by itself", () => {
     expect(seen()).toHaveLength(5);
     expect(after(seen()[4]!.args, "--allowedTools")).toContain("mcp__forge__record_fact");
     expect(after(seen()[4]!.args, "--allowedTools")).toContain("mcp__forge__close_interview");
-    /* what the agent does in the turn the answer starts: it closes, and nothing more runs in this version */
+    /* what the agent does in the turn the answer starts: it closes and writes, and then the user has to decide */
     andGoOn(home, P, ref, () => answerQuestions(home, P, ref, { all_recommended: true }, ui));
     startStage(home, P, ref, agent);
     closeInterview(home, P, ref, agent);
+    startStage(home, P, ref, agent);
+    submitPrd(home, P, ref, { text: PRD, base: 0 }, agent);
     await rest(ref);
     expect(seen()).toHaveLength(6);
-    expect(getIntent(home, P, ref).stage).toMatchObject({ id: "prd", state: "pending", available: false });
+    const tools = after(seen()[5]!.args, "--allowedTools")!;
+    expect(tools).toContain("mcp__forge__submit_prd");
+    expect(tools).not.toContain("mcp__forge__record_decision");
+    /* changes asked for on the page: it goes on by itself; approved: there is nothing more to do in this version */
+    const what = "prd";
+    andGoOn(home, P, ref, () =>
+      decideOn(home, P, ref, { what, verdict: "changes", version: 1, comment: "Totals" }, ui),
+    );
+    startStage(home, P, ref, agent);
+    submitPrd(home, P, ref, { text: PRD.replace("It shows.", "It shows the total."), base: 1 }, agent);
+    await rest(ref);
+    expect(seen()).toHaveLength(7);
+    andGoOn(home, P, ref, () => decideOn(home, P, ref, { what, verdict: "approved", version: 2 }, ui));
+    expect(liveView(home, P, ref).state).toBe("idle");
+    expect(seen()).toHaveLength(7);
+    expect(getIntent(home, P, ref).stage).toMatchObject({ id: "spec", state: "pending", available: false });
   });
   test("a decision while it still talks waits for the end of the turn", async () => {
     const ref = create();

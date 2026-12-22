@@ -294,8 +294,46 @@ describe("intents", () => {
       { id: "Q1", recommended: true },
       { id: "Q2", unspecified: true },
     ];
-    expect((await call("answer_questions", { ...at, answers })).data.state).toBe("running");
-    expect((await call("close_interview", at)).data).toMatchObject({ stage: "prd", stage_available: false });
+    const extra = "Keep it on one page";
+    expect((await call("answer_questions", { ...at, answers, comment: extra })).data.state).toBe("running");
+    expect((await call("next_step", at)).data.read).toMatchObject({ user_comments: [extra] });
+    expect((await call("close_interview", at)).data).toMatchObject({ stage: "prd", stage_available: true });
+    /* and the requirements: refused with what to fix, changes asked for, approved */
+    expect((await call("next_step", at)).data).toMatchObject({
+      action: "work",
+      deliver: { tool: "submit_prd", fields: { base: "0" } },
+      or: { tool: "ask_questions" },
+      read: { answers: [{ answer: "Me" }, { answer: "not decided yet" }], facts: [{ text: "By hand today" }] },
+    });
+    const bad = await call("submit_prd", { ...at, text: "# x\n\n## 1. Why\n\nBecause.", base: 0 });
+    expect(bad.text).toContain("section 4 is missing");
+    const doc = (c: string) =>
+      `# Month\n\n## 1. Why\n\nA.\n\n## 2. Who\n\nMe.\n\n## 3. Goals\n\nOne.\n\n## 4. Requirements\n\n- **R1 · See it.** The month.\n  - **C1** · ${c}\n\n## 5. Out\n\nPrint.\n\n## 6. Limits\n\nNone.\n\n## 7. Assumptions\n\n- **A1** · In euros.\n`;
+    expect((await call("submit_prd", { ...at, text: doc("It shows."), base: 0 })).data).toMatchObject({
+      waiting_for: "prd",
+      needs_the_user: true,
+      requirements: { version: 1, approved: false },
+    });
+    const prd = { ...at, what: "prd" };
+    expect((await call("record_decision", { ...prd, verdict: "changes", version: 1 })).text).toContain("comment");
+    const comment = "Show the total";
+    await call("record_decision", { ...prd, verdict: "changes", version: 1, comment });
+    expect((await call("next_step", at)).data).toMatchObject({
+      read: { asked_for: { comment }, current: { version: 1 } },
+      deliver: { fields: { base: "1" } },
+    });
+    await call("submit_prd", { ...at, text: doc("It shows the total."), base: 1, note: "The total" });
+    expect((await call("read_prd", { ...at, compare: 1 })).data).toMatchObject({
+      version: 2,
+      versions: [{ version: 1, via: "some-agent" }, { note: "The total" }],
+      changes: ["-   - **C1** · It shows.", "+   - **C1** · It shows the total."],
+    });
+    expect((await call("record_decision", { ...prd, version: 1 })).text).toContain("version 2");
+    expect((await call("record_decision", { ...prd, version: 2 })).data).toMatchObject({
+      stage: "spec",
+      stage_available: false,
+      requirements: { version: 2, approved: true },
+    });
     expect((await call("next_step", at)).data.action).toBe("stop");
     expect((await call("get_intent", at)).data).toMatchObject({
       facts: [{ text: "By hand today" }],

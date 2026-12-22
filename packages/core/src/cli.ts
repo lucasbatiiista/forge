@@ -185,6 +185,12 @@ switch (cmd) {
   case "interview":
     (await import("./flow/cli.ts")).interview(rest);
     break;
+  case "prd":
+    (await import("./flow/cli.ts")).prd(rest);
+    break;
+  case "changes":
+    (await import("./flow/cli.ts")).changes(rest);
+    break;
   case "approve":
     (await import("./flow/cli.ts")).approve(rest);
     break;

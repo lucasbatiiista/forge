@@ -3,6 +3,7 @@
 import { t } from "@forge/shared";
 import {
   ArrowRight,
+  Ban,
   CalendarClock,
   CheckCircle2,
   FilePlus,
@@ -20,8 +21,10 @@ import {
   Sparkles,
   Tag,
   Trash2,
+  Zap,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { navTo } from "./crumbs";
 import { noteUrl, openNote } from "./notes";
 import { type Column, colName, isDone, openTask, taskPath } from "./tasks";
 
@@ -30,7 +33,15 @@ export type ActivityEvent = {
   machine: string;
   kind: string;
   scope: string;
-  ref?: { task?: string; title?: string; path?: string; project?: string; way?: "to" | "from" };
+  ref?: {
+    task?: string;
+    title?: string;
+    path?: string;
+    project?: string;
+    way?: "to" | "from";
+    intent?: string;
+    via?: string;
+  };
   from?: string | null;
   to?: string | null;
   fields?: string[];
@@ -408,6 +419,21 @@ export function describe(
             {t("act.area")} <b className="font-medium">{ev.to ? (ctx.areaName?.(ev.to) ?? ev.to) : ""}</b>
           </>
         ),
+      };
+    case "intent.created":
+    case "intent.canceled":
+    case "intent.reopened":
+      return {
+        icon: ev.kind === "intent.created" ? icon(Zap) : ev.kind === "intent.canceled" ? icon(Ban) : icon(RotateCcw),
+        text: (
+          <>
+            {t(`act.${ev.kind.replace(".", "_")}`)}{" "}
+            <Q>
+              <b className="font-medium">{r.title}</b>
+            </Q>
+          </>
+        ),
+        open: r.intent ? () => navTo(`/projects/${ev.scope}/intents/${r.intent}`) : undefined,
       };
     case "board.statuses":
       return { icon: icon(Settings2), text: t("act.statuses") };

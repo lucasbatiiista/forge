@@ -1,10 +1,21 @@
 /* forge ui (D99, D188): Bun.serve on 127.0.0.1 while open; the page is a thin client of /api/home.
    Live updates: poll the home's signature every second and push through Server-Sent Events. */
+
 import { existsSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fail, ok } from "@forge/shared";
 import pkg from "../../package.json" with { type: "json" };
+import {
+  type Actor,
+  cancelIntent,
+  createIntent,
+  getIntent,
+  intentHistory,
+  listIntents,
+  listIntentsAcross,
+  reopenIntent,
+} from "../flow/intents.ts";
 import {
   connection,
   detectLocal,
@@ -75,7 +86,15 @@ import {
   renameProject,
   updateProject,
 } from "../projects/projects.ts";
-import { checkDescription, detectRepos, readSettings, settingsSummary, writeSettings } from "../projects/settings.ts";
+import {
+  checkDescription,
+  detectRepos,
+  expand,
+  readSettings,
+  settingsSummary,
+  tilde,
+  writeSettings,
+} from "../projects/settings.ts";
 import { draftSummary } from "../projects/summary.ts";
 import { createTask, deleteTask, readBoard, taskSummary, updateTask, writeColumns } from "../projects/tasks.ts";
 import {
@@ -97,6 +116,7 @@ import {
   updateStatus,
   writeUpdatePrefs,
 } from "../update/update.ts";
+import { canPick, pickFolder } from "./pick-folder.ts";
 import { staticHandler } from "./static.ts";
 
 const PROJECT_STATUS = { "not-found": 404, invalid: 400, stale: 409, exists: 409 } as const;
@@ -142,6 +162,8 @@ async function llmCall(fn: () => Promise<unknown>): Promise<Response> {
     throw e;
   }
 }
+
+const UI: Actor = { via: "ui" };
 
 export function startUi(home: string, port: number) {
   const page = staticHandler();
@@ -491,6 +513,36 @@ export function startUi(home: string, port: number) {
           return Response.json(ok({ boards, comments: comments.slice(0, 50) }));
         },
       },
+      /* the software factory's intents (src/flow/intents.ts) */
+      "/api/home/intents": {
+        GET: () =>
+          projectCall(() =>
+            listIntentsAcross(
+              home,
+              loadHome(home).projects.map((p) => p.id),
+            ),
+          ),
+      },
+      "/api/projects/:id/intents": {
+        GET: (req) => projectCall(() => listIntents(home, req.params.id)),
+        POST: async (req) => {
+          const body = await req.json().catch(() => null);
+          return projectCall(() => createIntent(home, req.params.id, body && typeof body === "object" ? body : {}, UI));
+        },
+      },
+      "/api/projects/:id/intents/:intent": {
+        GET: (req) =>
+          projectCall(() => ({
+            intent: getIntent(home, req.params.id, req.params.intent),
+            history: intentHistory(home, req.params.id, req.params.intent),
+          })),
+      },
+      "/api/projects/:id/intents/:intent/cancel": {
+        POST: (req) => projectCall(() => cancelIntent(home, req.params.id, req.params.intent, UI)),
+      },
+      "/api/projects/:id/intents/:intent/reopen": {
+        POST: (req) => projectCall(() => reopenIntent(home, req.params.id, req.params.intent, UI)),
+      },
       "/api/projects/:id/tasks": {
         GET: (req) => projectCall(() => readBoard(home, req.params.id)),
         POST: async (req) => {
@@ -613,6 +665,24 @@ export function startUi(home: string, port: number) {
         PUT: async (req) => {
           const body = await req.json().catch(() => null);
           return projectCall(() => writeSettings(home, req.params.id, body && typeof body === "object" ? body : {}));
+        },
+      },
+      /* the system's folder dialog, for the page's "Browse" buttons; it answers when the user closes it */
+      "/api/pick-folder": {
+        GET: () => Response.json(ok({ available: canPick() })),
+        POST: async (req) => {
+          /* another site must not open windows here (the dev page comes through a proxy, on another local port) */
+          const origin = req.headers.get("origin");
+          if (origin && !["127.0.0.1", "localhost"].includes(URL.parse(origin)?.hostname ?? ""))
+            return Response.json(fail("forbidden", "Only the Forge page can open a dialog."), { status: 403 });
+          const body = (await req.json().catch(() => null)) as { start?: unknown; title?: unknown } | null;
+          const text = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 1000) : "");
+          try {
+            const path = await pickFolder(text(body?.title) || "Forge", expand(text(body?.start)) || null);
+            return Response.json(ok({ path: path && tilde(resolve(path)) }));
+          } catch (e) {
+            return Response.json(fail("no-dialog", (e as Error).message), { status: 409 });
+          }
         },
       },
       "/api/projects/:id/detect": {

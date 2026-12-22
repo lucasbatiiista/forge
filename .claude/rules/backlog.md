@@ -14,6 +14,7 @@ Known work not done yet. Add items here instead of doing them on the side; remov
 
 - `forge init`: asks the user's name (`[user] name`) and the machine's name (`[machine] name`, default hostname); offers sync at the end (FL-INIT-01).
 - `forge sync`, `forge project pause|activate|archive`, `forge pulse submit`, `forge home --area`, `forge doctor`, on top of the core write functions.
+- The folder dialog (`src/ui-server/pick-folder.ts`) has run only on WSL; macOS, Linux (zenity, kdialog) and native Windows have not.
 - `forge ui` when a non-Forge program holds the port.
 
 ## MCP (D194: everything through MCP)
@@ -21,7 +22,7 @@ Known work not done yet. Add items here instead of doing them on the side; remov
 - Not exposed yet: deleting and restoring tasks, comments and notes (needs an Undo story for chats); editing and deleting comments; moving, renaming and transferring notes and folders, creating folders; board statuses (add, rename, reorder, remove); a project's id, image, settings (description, repos, folder, sync level) and area; areas (create, edit, focus, remove); profile, machine name, Home layout and project order; sync (status, run); the AI summary draft with the configured model; the update preferences. Add each with its tests.
 - Codex and Gemini CLI registration follows their documented `mcp add` but has not run on a real install; Windows (agents installed as `.cmd`) has not run.
 - `update_project` lets an agent move an archived project straight to active and does not apply the WIP-limit question; decide whether it follows the UI's rules (restore goes to Paused).
-- Signing what an agent wrote (comments, activity) with the agent's name from `clientInfo`.
+- Signing what an agent wrote outside intents (comments, activity) with the agent's name from `clientInfo`.
 
 ## Install and update
 
@@ -32,6 +33,7 @@ Known work not done yet. Add items here instead of doing them on the side; remov
 
 ## Features
 
+- Software factory, the rest of milestone 1: opening the agent and the next step (`next_step`), triage, GitHub and GitLab issues, the interview, the PRD (versions, approval), the PRD in a repo (with it, numbering also looks at the intents already in that repo).
 - Areas: migrate the global `[limits]` into each area and drop `limits` from `/api/profile`.
 - Notes: `[[note]]` links and backlinks; clean up images no note links any more in `notes/.attachments/`.
 - Sync: the cross-machine claim.

@@ -8,7 +8,7 @@ paths:
 
 ## Processes
 
-- **CLI** (`packages/core/src/cli.ts`): `forge`, `forge home [--json]`, `forge ui [--port n] [--no-open]`, `forge update [--check] [--json]`. Output follows the D156 envelope (`schema`, `ok`, `data`, `error { code, message, hint }`); exit codes `0` ok, `1` validation, `2` usage, `3` environment.
+- **CLI** (`packages/core/src/cli.ts`): `forge`, `forge home [--json]`, `forge ui [--port n] [--no-open]`, `forge update [--check] [--json]`, `forge status`, `forge intent create|show|cancel|reopen` (`src/flow/cli.ts`). Output follows the D156 envelope (`schema`, `ok`, `data`, `error { code, message, hint }`); exit codes `0` ok, `1` validation, `2` usage, `3` environment.
 - **MCP server** (`src/mcp/`): `forge mcp`, started by an agent over stdio for its session (see MCP below); `forge mcp install|uninstall|status [--json]` registers it with the agents found.
 - **UI server** (`src/ui-server/server.ts`): `Bun.serve` on `127.0.0.1` while `forge ui` runs (no daemon). It serves `/api/*` and, from its `fetch` fallback, the page (`src/ui-server/static.ts`).
 - `forge ui` first asks the port who is there (`GET /api/forge` → `{ app: "forge-ui", home, version }`, `src/ui-server/launch.ts`): a UI of the same Forge home is reused and opened; one of another home answers `PORT_IN_USE` (exit 3). The browser opens with `open` (macOS), `start` (Windows), `wslview` → `explorer.exe` → `cmd.exe` (WSL), `xdg-open` (Linux).
@@ -28,10 +28,12 @@ Everything lives in `~/.forge` (or `$FORGE_HOME`), in open formats (markdown wit
 | `projects/<id>/image.webp` | The project image |
 | `projects/<id>/tasks/` | One `<t…>.md` per task; `board.yaml`; `comments/<task>/<c…>.md` |
 | `projects/<id>/notes/` | Notes as plain markdown in folders; `.attachments/` (images), `.order.json` (sibling order per folder) |
+| `projects/<id>/work/<number>-<slug>/intent.yaml` | One intent of the software factory: origin, workflow profile, the state of each stage, decisions, last activity |
 | `projects/<id>/activity/` | The activity log, one `<YYYY-MM-DD>-<machine slug>.jsonl` per day per machine |
 | `tasks/`, `notes/`, `activity/` | Loose items (no project) of the first area (`_general`) |
 | `areas/<id>/tasks\|notes\|activity/` | Loose items of other areas (`_<area>`) |
 | `local/machine.toml` | This machine: `[machine] name`, `[llm]`, `[projects.<id>] folder`, `[repos] "<host/owner/repo>" = "<path>"`, `[areas] current` |
+| `local/locks/` | Locks between processes while an intent is written |
 | `local/trash/notes/<scope>/<stamp>/` | Deleted notes and folders (restorable) |
 | `local/sync.json`, `local/update.json` | Last sync result; last update check |
 
@@ -49,6 +51,10 @@ Paths written to `machine.toml` use `~`. Files are written whole (YAML comments 
 - **`projects/index.ts`**: `loadHome` (the current area's projects), `computeByArea` (each area's projects with its own focus; "all" sums the WIP limits that are on). Signals: cooling, deadline passed, due soon, invalid pulse.
 - **`projects/home.ts`**: `homeSignature` (pulses, tasks, notes, images, activity of every scope: what the SSE watches), the machine name (`[machine] name`, empty = hostname).
 - **`projects/activity.ts`**: the activity log. Each event is one JSON line `{ at, machine, kind, ref?: { task, title, path, project, way }, from?, to?, fields?, n? }`; a machine writes only its own files, so sync never conflicts on them. Written by the core write functions (tasks, comments, notes, projects, settings, areas, the image route); `logActivity` never throws. `task.edited`, `note.edited` and `comment.edited` on the same item within 10 minutes rewrite the last line (`fields` united, `n` counts). Reordering alone and saves that change nothing are not logged. Kept forever.
+- **`flow/`** (the software factory, D208; it imports from `projects/`, which only imports `flow/signature.ts` for the live updates):
+  - `types.ts`: profiles, stages, the seven states (D200), `IntentFile`, `IntentView`; no node imports, so the page uses it too. `AVAILABLE` lists the stages this version runs.
+  - `intents.ts`: `createIntent`, `cancelIntent`, `reopenIntent` (the only writers), `listIntents`, `listIntentsAcross`, `getIntent`, `findIntent` (without a project), `intentOfTask`, `intentHistory`. Every write takes an `Actor` (`{ via }`: `ui`, `cli` or the agent's name), re-reads the file under the lock, and replaces it by rename. Numbers are never reused (canceled intents stay). An intent needs the project's folder on this machine. A task has at most one active intent; the link is derived from the intent's `origin`, the task file knows nothing. A file that cannot be read becomes a view with `invalid`, never an error for the others. A reference is the number or `<number>-<slug>`; a number two machines used offline must be given in full.
+  - `lock.ts`: `withLock`, a file created exclusively with the pid; one of a dead process is taken over.
 - **`projects/summary.ts`**: the AI summary (see AI model).
 - **`profile/profile.ts`**: name, layout (`cleanLayout` accepts only `{ i, x, y, w, h }`), project order (ids, deduplicated, up to 1000), limits (`LIMIT_RANGE`, D184 defaults).
 - **`llm/llm.ts`**, **`sync/sync.ts`**, **`update/update.ts`**: below.
@@ -67,6 +73,7 @@ All under `/api`, JSON in the envelope. Project routes accept the loose scope id
 | `GET\|PUT /api/machine` | Machine name (0–40 characters) |
 | `GET\|POST /api/projects`, `PATCH /api/projects/:id`, `POST /api/projects/:id/rename` | List (archived included), create (`{ id?, name, status, deadline, description, area? }`), patch the pulse (`{ patch, mtime }`), rename the id |
 | `GET\|PUT /api/projects/:id/settings`, `POST …/detect` | Description, repos, sync, folder |
+| `GET\|POST /api/pick-folder` | Whether this system has a folder dialog; opens it and answers with the chosen path, or null (`src/ui-server/pick-folder.ts`: Explorer on Windows and WSL, Finder, zenity or kdialog; one at a time) |
 | `GET\|PUT\|DELETE /api/projects/:id/image` | Project image (WebP under 512 KB) |
 | `PUT /api/projects/:id/area` | Move a project to an area |
 | `GET\|POST …/tasks`, `PATCH\|DELETE …/tasks/:task`, `PUT …/board` | Tasks and board (`looseAt` = `no_status_at`); POST takes an `id` only to restore (Undo) |
@@ -75,6 +82,7 @@ All under `/api`, JSON in the envelope. Project routes accept the loose scope id
 | `POST /api/notes/transfer` | Move a note or folder across scopes |
 | `GET …/activity?limit&before`, `GET /api/home/activity?limit` | Activity, newest first, with `since` (first logged event per scope) |
 | `GET /api/home/tasks`, `GET /api/home/notes?limit` | Every board and the latest comments; recent notes across scopes |
+| `GET\|POST …/intents`, `GET …/intents/:intent`, `POST …/intents/:intent/cancel\|reopen`, `GET /api/home/intents` | Intents of a project; one with its history; those of the current area's projects |
 | `GET\|PUT /api/areas`, `PUT /api/areas/current` | Areas (`{ areas, current, counts, colors, icons }`) |
 | `POST /api/projects/:id/summary/draft` | AI summary draft |
 | `GET\|PUT /api/llm`, `POST /api/llm/models`, `POST /api/llm/detect` | AI model setting |
@@ -90,7 +98,7 @@ Errors map to status codes: `not-found` 404, `invalid` 400, `stale`/`exists`/`no
 - **Everything is reachable through MCP** (D194): a feature adds its tools in `tools.ts` and its cases in `test/mcp.test.ts`, in the same change.
 - `server.ts`: newline-delimited JSON-RPC 2.0 on stdin/stdout, no SDK. Methods: `initialize` (echoes a supported `protocolVersion` from `PROTOCOL_VERSIONS`, else the newest; `instructions` tell the agent where to start), `ping`, `tools/list`, `tools/call`; notifications get no reply; batches are answered as arrays. A tool's failure is a result with `isError` and `"<code>: <message>"`; an unknown method or tool is a JSON-RPC error. **stdout carries protocol messages only**: nothing on the `forge mcp` path may print to it.
 - `tools.ts`: each tool calls the core functions directly (no `forge ui` needed), so writes are validated, logged in the activity log and shown in the UI through SSE. Results are one JSON text block. Tools see every area (`computeByArea(…, "all")`), never only the UI's current area, and accept the loose scopes. A project is given by id or name (ignoring case); an unknown one lists the known ids. A task status is a column id, a column name, a category or `""` (no status). `save_note` requires the `version` (mtime) `read_note` returned and maps `stale` to "read it again and merge", like the page's autosave. Schemas use plain types (no `["string", "null"]` unions, which some function-calling backends reject): an empty string clears. Annotations: `readOnlyHint` on reads, `destructiveHint` on whole replacements (`save_note`, `set_project_summary`). No deletions: a chat has no Undo.
-- Tools: `overview`, `list_projects`, `get_project`, `list_areas`, `list_tasks`, `get_task`, `get_activity`, `list_notes`, `read_note`, `search_notes`; `create_task`, `update_task`, `add_comment`, `create_note`, `save_note`, `create_project`, `update_project`, `set_project_summary`; `check_update`, `install_update`. Comments are signed with `[user] name` and the machine.
+- Tools: `overview`, `list_projects`, `get_project`, `list_areas`, `list_tasks`, `get_task`, `get_activity`, `list_notes`, `read_note`, `search_notes`; `create_task`, `update_task`, `add_comment`, `create_note`, `save_note`, `create_project`, `update_project`, `set_project_summary`; `list_intents`, `get_intent`, `create_intent`, `cancel_intent`, `reopen_intent`; `check_update`, `install_update`. Comments are signed with `[user] name` and the machine. What an agent does to an intent is signed with its name from `initialize`'s `clientInfo` (`Session` in `server.ts`, passed to every tool's `run`); no tool takes it as an argument.
 - `install.ts`: each agent's own CLI registers the server at user scope with `serverCommand()` (the compiled binary's absolute path + `mcp`; from source, bun + `cli.ts`) and `FORGE_HOME` when set; an existing registration is removed first, so `install` is idempotent. Claude Code `claude mcp add -s user` (`~/.claude.json`), Codex `codex mcp add` (`~/.codex/config.toml`), Gemini CLI `gemini mcp add -s user` (`~/.gemini/settings.json`), OpenCode `opencode mcp add --global` (`~/.config/opencode/opencode.json`, `mcp.servers`; removal edits the file, OpenCode has no remove command), Antigravity `agy mcp add` (flags before the name; `~/.gemini/config/mcp_config.json`). Status reads those files. A failed agent gets its manual step; the others still register. `forge update` runs the new binary's `mcp install` after replacing itself (`FORGE_NO_MCP=1` skips it).
 
 ## AI model (`llm/llm.ts`)

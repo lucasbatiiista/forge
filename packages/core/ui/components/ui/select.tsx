@@ -21,6 +21,7 @@ export interface SelectOption {
   value: string;
   label?: ReactNode;
   hint?: ReactNode;
+  text?: string; // what the search looks at when the label is not plain text
 }
 
 export function Select({
@@ -125,7 +126,8 @@ export function Select({
     const base = s
       ? options.filter(
           (o) =>
-            o.value.toLowerCase().includes(s) || (typeof o.label === "string" && o.label.toLowerCase().includes(s)),
+            o.value.toLowerCase().includes(s) ||
+            (o.text ?? (typeof o.label === "string" ? o.label : "")).toLowerCase().includes(s),
         )
       : options;
     if (allowCustom && s && !options.some((o) => o.value.toLowerCase() === s))

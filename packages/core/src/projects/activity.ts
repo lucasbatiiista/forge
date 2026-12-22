@@ -38,12 +38,17 @@ export type ActivityKind =
   | "folder.renamed"
   | "folder.moved"
   | "folder.deleted"
-  | "folder.restored";
+  | "folder.restored"
+  | "intent.created"
+  | "intent.canceled"
+  | "intent.reopened";
 
 export interface ActivityRef {
   task?: string; // task id
-  title?: string; // task title at the time
+  title?: string; // task or intent title at the time
   path?: string; // note or folder path at the time
+  intent?: string; // the intent's folder name, e.g. "0012-monthly-transactions"
+  via?: string; // what made the change on an intent: "ui", "cli" or the agent's name
   project?: string; // the other project of a cross-project move
   way?: "to" | "from"; // a cross-project move: went to `project`, or came from it
 }
@@ -173,7 +178,8 @@ export function readActivity(home: string, id: string, limit = 50, before?: stri
     }
     if (out.length >= limit && extra-- <= 0) break;
   }
-  out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  /* reversed first: of two events in the same millisecond, the one written last is the newest */
+  out.reverse().sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return out.slice(0, limit);
 }
 

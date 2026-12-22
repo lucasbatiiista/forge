@@ -13,6 +13,7 @@ export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "202
 const INSTRUCTIONS = `Forge holds the user's projects (software or not), their tasks, comments, notes and activity, in ~/.forge.
 Start with overview or list_projects to learn the project ids; tools accept a project id or its name.
 Tasks and notes without a project live in loose scopes ("_general" for the first area; list_areas has the others).
+An intent is a piece of work on its way through the software factory, from an idea or a task; list_intents shows where each stands.
 Writes are saved at once, logged in the project's activity and shown live in the Forge UI. Deleting is not available here.`;
 
 type Message = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
@@ -30,14 +31,31 @@ const error = (id: Message["id"], code: number, message: string): Reply => ({
   error: { code, message },
 });
 
+/* who is on the other side of the connection: signs what the agent writes on an intent (S39). The client says it once,
+   at initialize; no tool takes it as an argument. */
+export type Session = { via: string };
+const clientName = (info: unknown): string => {
+  const name = (info as { name?: unknown } | undefined)?.name;
+  const clean =
+    typeof name === "string"
+      ? name
+          .replace(/[^\p{L}\p{N} ._-]+/gu, "")
+          .trim()
+          .slice(0, 60)
+      : "";
+  /* "ui" and "cli" are Forge's own */
+  return !clean || clean === "ui" || clean === "cli" ? "agent" : clean;
+};
+
 /* one incoming message → its reply (null for a notification) */
-export async function handle(home: string, m: Message): Promise<Reply | null> {
+export async function handle(home: string, m: Message, session: Session = { via: "agent" }): Promise<Reply | null> {
   const isRequest = m.id !== undefined && m.id !== null;
   if (m.jsonrpc !== "2.0" || typeof m.method !== "string")
     return isRequest ? error(m.id, -32600, "invalid request") : null;
   if (!isRequest) return null; // notifications/initialized, notifications/cancelled…
   switch (m.method) {
     case "initialize": {
+      session.via = clientName(m.params?.clientInfo);
       const asked = m.params?.protocolVersion;
       const version = typeof asked === "string" && PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0];
       return reply(m.id, {
@@ -59,7 +77,11 @@ export async function handle(home: string, m: Message): Promise<Reply | null> {
       if (!tool) return error(m.id, -32602, `unknown tool: ${String(name)}`);
       const args = m.params?.arguments;
       try {
-        const data = await tool.run(home, args && typeof args === "object" ? (args as Record<string, unknown>) : {});
+        const data = await tool.run(
+          home,
+          args && typeof args === "object" ? (args as Record<string, unknown>) : {},
+          session,
+        );
         return reply(m.id, { content: [{ type: "text", text: JSON.stringify(data ?? null) }] });
       } catch (e) {
         const message =
@@ -76,6 +98,7 @@ export async function serveMcp(home: string): Promise<void> {
   const send = (r: Reply | null) => {
     if (r) process.stdout.write(`${JSON.stringify(r)}\n`);
   };
+  const session: Session = { via: "agent" };
   const lines = createInterface({ input: process.stdin, crlfDelay: Number.POSITIVE_INFINITY });
   for await (const line of lines) {
     if (!line.trim()) continue;
@@ -87,8 +110,8 @@ export async function serveMcp(home: string): Promise<void> {
       continue;
     }
     if (Array.isArray(msg)) {
-      const replies = (await Promise.all(msg.map((x) => handle(home, x as Message)))).filter(Boolean);
+      const replies = (await Promise.all(msg.map((x) => handle(home, x as Message, session)))).filter(Boolean);
       if (replies.length) process.stdout.write(`${JSON.stringify(replies)}\n`);
-    } else send(await handle(home, msg as Message));
+    } else send(await handle(home, msg as Message, session));
   }
 }

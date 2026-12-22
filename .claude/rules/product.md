@@ -11,7 +11,7 @@ Forge's workspace (projects, tasks, notes) is part of Forge itself, with no sepa
 ## Shell and navigation
 
 - Dashboard layout: a collapsible left sidebar (state in localStorage), content at full width, no page header (each page starts with its own title).
-- Sidebar groups: **Workspace** (Home, Projects, Tasks, Notes), **Build** (Software factory), **Manage** (Memory, Library). Modules not built show greyed with "not installed". The area switcher sits at the top.
+- Sidebar groups: **Workspace** (Home, Projects, Tasks, Notes), **Build** (Intents, in Portuguese Demandas), **Manage** (Memory, Library). Modules not built show greyed with "not installed". The area switcher sits at the top.
 - **Sidebar collapse has fixed geometry:** icons, avatar and sync icon stay at x = 32 (the 64 px rail's center) through the animation; texts stay mounted and fade (`railFade`); one vertical rhythm: 12 px header → first group, 8 px group name → items, 2 px between items, 20 px between groups (in the rail a line sits halfway between groups, none above the first).
 - **Brand:** the wordmark `forge` with a solid monochrome hammer on its left (`ForgeMark` in `ui/App.tsx`), sized to the cap height on the text baseline; it links to the Home (Ctrl/Cmd-click: new tab; `inert` while collapsed). Favicon: the hammer (`ui/app/icon.svg`, dark/light by the system theme).
 - **Tab title:** "{Page} · Forge" in the current language, with the count of projects needing attention first ("(2) Home · Forge"); a project page uses the project's name.
@@ -55,13 +55,13 @@ Forge's workspace (projects, tasks, notes) is part of Forge itself, with no sepa
 ## Project page (`/projects/<id>`)
 
 - Header: breadcrumb; the image (top-aligned), then the name, the status chip and the signals on one line, the description under it; "updated … on <machine>" at the right of the name's line.
-- Section tabs: Overview, Tasks (with the open count), Notes, the greyed future ones (Memory, Software factory, Sessions), and Settings at the right end.
+- Section tabs: Overview, Tasks (with the open count), Notes, Intents, the greyed future ones (Memory, Sessions), and Settings at the right end.
 - **Overview** is read, not edit, and derived from the project's data:
   - **Summary:** a "Summary" label with "Generate with AI" / "Update with AI", a "Waiting on …" chip when waiting, a headline and a formatted description (a short paragraph and a 2–4 item list), and "summary updated … on <machine>". **The summary is never typed by hand.**
   - In progress; Late and due soon; **Recent activity** from the activity log: tasks created, edited (which fields), moved, deleted and restored; comments; notes and folders created, edited, renamed, moved (across projects too), deleted and restored; summary, status, name, id, deadline, waiting on, settings, image, area and task statuses. Edits of one item within 10 minutes show as one line with "n changes"; deleted items show without a link. Events older than the log come from file timestamps.
   - Side: Tasks progress (done/total, per-status counts, late and due-this-week chips), Project facts (deadline, sync, folder, repos with clone state; "Edit" goes to Settings), Notes (the five changed last; "See all").
 - **Generate with AI:** the configured model writes the headline and description in the page's language from the project, its tasks and an index of what else exists; it reads the activity log, a task with its comments, a note, a note search or a repo's git history (never file contents) only when it needs them. The result is saved at once; the toast names the model, says what it read ("Also read: the activity log, git history" / "From the tasks alone") and offers Undo. Without a model or key, the toast offers to set one up.
-- **Settings:** General (image, name, id, description, deadline, area); Folder and repos (the project folder on this machine with "Detect repos"; repos by remote, each with its clone path on this machine: green when it exists, amber when not, "not cloned here" when unset; add by pasting a remote); Tasks (statuses); Sync (Everything / Only the summary / Nothing, D185).
+- **Settings:** General (image, name, id, description, deadline, area); Folder and repos (the project folder on this machine, typed or chosen in the system's file explorer with "Browse", which also serves the clone paths, with "Detect repos"; repos by remote, each with its clone path on this machine: green when it exists, amber when not, "not cloned here" when unset; add by pasting a remote); Tasks (statuses); Sync (Everything / Only the summary / Nothing, D185).
 - A sticky save bar appears only with edits ("Unsaved changes", Discard, Save).
 
 ## Tasks (`/projects/<id>/tasks`)
@@ -119,3 +119,15 @@ Forge's workspace (projects, tasks, notes) is part of Forge itself, with no sepa
 ## Updates
 
 - When a newer release exists, the page shows "Forge X is available" with **Update** and **Dismiss**, once per version until dismissed. **Update** shows its progress in the same toast, Forge restarts in place and the page reloads (D206); a failure says why and offers to try again. Forge never updates by itself. The page asks the server every 5 minutes; the server asks GitHub only on its interval.
+
+## Software factory: intents
+
+In Portuguese an intent is a **demanda** and a workflow profile a **perfil**; the profiles' names stay in English. The UI never says "PRD": the stage and its document are **Requirements** (Requisitos).
+
+- **An intent** is a piece of work on its way through the factory: it starts from a task or an idea and goes through stages (Triage, Interview, Requirements, then Spec, Construction and Closing, shown as "not available yet"). Each stage has one of seven states: pending, running, waiting for you, changes requested, blocked, done, skipped.
+- **Where:** the sidebar's Intents (`/intents`) lists the intents of the current area; a project's Intents tab lists its own. Those waiting for the user come first; canceled ones are hidden behind a button.
+- **New intent:** in `/intents` the project comes first, and nothing else shows until it is chosen (a project's own tab already knows it). The dialog starts from an idea, the default (only its description; the title comes from its first sentence), or from an open task. A project without a folder on this machine cannot start one: the dialog says so, with a button to its settings.
+- **On a task** (page and quick view), the details show **Start intent**, or a link to the active intent with its stage. A task without a project says to move it to one.
+- **An intent's page:** title, stage, profile, last activity (when, through what, on which machine), where it started from, its history, and the stages at the side with what happens in the current one.
+- **Cancel** asks for a second click on the same button and offers Undo; the intent stays readable and can be reopened at the same stage. Its task is not changed.
+- **Home:** an intent waiting for the user or blocked shows first in Project alerts, with what it waits for.

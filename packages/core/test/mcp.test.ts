@@ -5,6 +5,7 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Subprocess } from "bun";
+import { writeSettings } from "../src/projects/settings.ts";
 
 const CLI = join(import.meta.dir, "..", "src", "cli.ts");
 let home: string;
@@ -216,4 +217,34 @@ describe("writing", () => {
 
 test("stdout carried only protocol messages", () => {
   expect(buffer).toBe("");
+});
+
+describe("intents", () => {
+  test("an agent creates one from a task, signed with its own name", async () => {
+    await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "some-agent" } });
+    const refused = await call("create_intent", { project: "finannze", title: "x" });
+    expect(refused.error).toBe(true);
+    expect(refused.text).toContain("folder");
+    writeSettings(home, "finannze", { folder: home });
+    const task = (await call("create_task", { project: "finannze", title: "Export to CSV" })).data;
+    const made = (await call("create_intent", { project: "finannze", task: task.id })).data;
+    expect(made).toMatchObject({
+      existing: false,
+      intent: { id: "0001", stage: "triage", state: "pending", last_activity: { via: "some-agent" } },
+    });
+    expect((await call("create_intent", { project: "finannze", task: task.id })).data.existing).toBe(true);
+    expect((await call("get_task", { project: "finannze", task: task.id })).data.intent.id).toBe("0001");
+    expect((await call("list_intents")).data.map((i: { id: string }) => i.id)).toEqual(["0001"]);
+    expect((await call("cancel_intent", { intent: "1" })).data.status).toBe("canceled");
+    expect((await call("list_intents", { project: "finannze" })).data).toEqual([]);
+    expect((await call("reopen_intent", { intent: "0001", project: "Finannze" })).data.status).toBe("active");
+    const full = (await call("get_intent", { intent: "0001-export-to-csv" })).data;
+    expect(full.stages).toHaveLength(6);
+    expect(full.history.map((e: { kind: string }) => e.kind)).toEqual([
+      "intent.reopened",
+      "intent.canceled",
+      "intent.created",
+    ]);
+    expect((await call("get_intent", { intent: "9" })).text).toStartWith("not-found");
+  });
 });

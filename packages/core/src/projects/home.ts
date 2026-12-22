@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { join } from "node:path";
+import { intentsSignature } from "../flow/signature.ts";
 import { writeTomlSection } from "../profile/profile.ts";
 import { activitySignature } from "./activity.ts";
 import { looseIds, looseRoot } from "./areas.ts";
@@ -85,6 +86,8 @@ export function homeSignature(home: string): string {
       if (tasks) parts.push(`${id}/tasks:${tasks}`);
       const notes = notesSignature(join(dir, id));
       if (notes) parts.push(`${id}/notes:${notes}`);
+      const intents = intentsSignature(join(dir, id));
+      if (intents) parts.push(`${id}/work:${intents}`);
       const activity = activitySignature(join(dir, id));
       if (activity) parts.push(`${id}/activity:${activity}`);
     }

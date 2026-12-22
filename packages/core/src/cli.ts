@@ -175,6 +175,12 @@ switch (cmd) {
   case "mcp":
     await mcp(rest);
     break;
+  case "status":
+    (await import("./flow/cli.ts")).status(rest);
+    break;
+  case "intent":
+    (await import("./flow/cli.ts")).intent(rest);
+    break;
   case "--help":
   case "-h":
   case "help":

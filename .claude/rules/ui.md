@@ -14,7 +14,7 @@ paths:
 
 ## Routing
 
-- One client, many views with real URLs: `/`, `/projects`, `/projects/<id>[/tasks[/<task>]|/notes/<path>|/settings]`, `/tasks`, `/notes`, `/settings[?tab=areas|general]` (`routeFrom`/`useView` in `ui/App.tsx`). Next pages exist for `/`, `/projects`, `/tasks`, `/notes`, `/settings`.
+- One client, many views with real URLs: `/`, `/projects`, `/projects/<id>[/tasks[/<task>]|/notes/<path>|/intents[/<intent>]|/settings]`, `/tasks`, `/notes`, `/intents`, `/settings[?tab=areas|general]` (`routeFrom`/`useView` in `ui/App.tsx`). Next pages exist for `/`, `/projects`, `/tasks`, `/notes`, `/intents`, `/settings`.
 - Deeper paths render their view's page: Next dev uses `rewrites` (`next.config.mjs`), the Bun server uses `VIEWS` in `src/ui-server/static.ts`. **A new view needs both.**
 - Quick views (`TaskModal`, `NoteModal`) are hosted globally in `App.tsx` and opened by events (`openTask()`, `openNote()`); Ctrl/Cmd-click on any link opens the full page in a new tab.
 - Window events tie the page together: `forge:home` (fresh Home data), `forge:config`, `forge:sync`, `forge:navigate`, `forge:open-task`.

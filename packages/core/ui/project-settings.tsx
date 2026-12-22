@@ -299,6 +299,59 @@ function ProjectArea({ id, area, onChanged }: { id: string; area?: string; onCha
   );
 }
 
+/* opens the system's folder dialog (the server does it: a page cannot learn a folder's path); nothing where there is none */
+function BrowseButton({
+  start,
+  title,
+  onPick,
+  small,
+}: {
+  start: string;
+  title: string;
+  onPick: (path: string) => void;
+  small?: boolean;
+}) {
+  const [available, setAvailable] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    api("/api/pick-folder").then(
+      (r: { available: boolean }) => setAvailable(r.available),
+      () => {},
+    );
+  }, []);
+  if (!available) return null;
+  const pick = async () => {
+    setOpen(true);
+    try {
+      const { path } = (await api("/api/pick-folder", "POST", { start: start.trim(), title })) as {
+        path: string | null;
+      };
+      if (path) onPick(path);
+    } catch {
+      toast.error(t("ps.browseFail"));
+    } finally {
+      setOpen(false);
+    }
+  };
+  return (
+    <Button
+      type="button"
+      variant={small ? "ghost" : "outline"}
+      size={small ? "icon-sm" : "default"}
+      aria-label={t("ps.browse")}
+      title={t("ps.browseHint")}
+      disabled={open}
+      onClick={(e) => {
+        e.preventDefault();
+        void pick();
+      }}
+    >
+      {open ? <Loader2 className="animate-spin" /> : <FolderOpen />}
+      {!small && t("ps.browse")}
+    </Button>
+  );
+}
+
 function Repos({
   id,
   machine,
@@ -366,8 +419,8 @@ function Repos({
       }
     >
       <Field label={t("ps.folder")} hint={t("ps.folderHint", { where })}>
-        <div className="flex gap-2">
-          <div className="relative flex-1">
+        <div className="flex flex-wrap gap-2">
+          <div className="relative min-w-56 flex-1">
             <FolderOpen className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
             <input
               value={folder}
@@ -377,6 +430,7 @@ function Repos({
               className={cn(inputCls, "h-10 pl-9 font-mono text-[0.8rem]")}
             />
           </div>
+          <BrowseButton start={folder} title={t("ps.folder")} onPick={setFolder} />
           <Button
             type="button"
             variant="outline"
@@ -542,6 +596,7 @@ function ClonePath({
           spellCheck={false}
           className={cn(inputCls, "h-8 font-mono text-xs")}
         />
+        <BrowseButton small start={v} title={t("ps.clonePathEdit")} onPick={setV} />
         <Button size="icon-sm" variant="ghost" aria-label="OK" onClick={done}>
           <Check />
         </Button>

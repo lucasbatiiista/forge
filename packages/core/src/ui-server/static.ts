@@ -25,6 +25,7 @@ const TYPES: Record<string, string> = {
 const VIEWS: [RegExp, string][] = [
   [/^\/projects(\/.*)?$/, "/projects.html"],
   [/^\/tasks(\/.*)?$/, "/tasks.html"],
+  [/^\/intents(\/.*)?$/, "/intents.html"],
   [/^\/notes(\/.*)?$/, "/notes.html"],
   [/^\/settings(\/.*)?$/, "/settings.html"],
 ];

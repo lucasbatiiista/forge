@@ -66,8 +66,10 @@ import { SyncButton } from "./sync";
 import "./messages.ts";
 import { Toaster } from "sonner";
 import { AreaSwitcher } from "./areas";
+import { navTo } from "./crumbs";
 import { GlobalNotesPage } from "./global-notes";
 import { GlobalTasksPage } from "./global-tasks";
+import { AreaIntentsPage } from "./intents";
 import { NoteModal, openNote } from "./notes";
 import { Avatar, type Profile, SettingsPage, useProfile } from "./profile";
 import { isGeneral, ProjectImage, ProjectPage, ProjectsPage } from "./projects";
@@ -185,12 +187,12 @@ function useLang() {
 
 /* The dev's name, from ~/.forge/config.toml through /api/profile. undefined = still loading. */
 /* Two screens in one client: the Home and Settings. Real URLs (/ and /settings) so reload and back work. */
-type View = "home" | "projects" | "project" | "tasks" | "notes" | "settings";
+type View = "home" | "projects" | "project" | "tasks" | "notes" | "intents" | "settings";
 /* /projects/<id> is a project's own page; the id is the folder name */
-export type ProjectSection = "overview" | "tasks" | "notes" | "settings";
+export type ProjectSection = "overview" | "tasks" | "notes" | "intents" | "settings";
 const routeFrom = (
   path: string,
-): { view: View; id?: string; section?: ProjectSection; task?: string; note?: string } => {
+): { view: View; id?: string; section?: ProjectSection; task?: string; note?: string; intent?: string } => {
   const p = path.replace(/\/+$/, "");
   /* a note: /projects/<id>/notes/<folder>/<name> (the file name without .md) */
   const nm = /\/projects\/([a-z0-9][a-z0-9-]{0,63})\/notes(?:\/(.+))?$/.exec(p);
@@ -205,7 +207,9 @@ const routeFrom = (
   }
   const tm = /\/projects\/([a-z0-9][a-z0-9-]{0,63})\/tasks\/(t[a-z0-9]{4,24})$/.exec(p); // a task's own page
   if (tm) return { view: "project", id: tm[1], section: "tasks", task: tm[2] };
-  const m = /\/projects\/([a-z0-9][a-z0-9-]{0,63})(?:\/(settings|tasks))?$/.exec(p);
+  const im = /\/projects\/([a-z0-9][a-z0-9-]{0,63})\/intents\/(\d[a-z0-9-]{0,80})$/.exec(p); // an intent's own page
+  if (im) return { view: "project", id: im[1], section: "intents", intent: im[2] };
+  const m = /\/projects\/([a-z0-9][a-z0-9-]{0,63})(?:\/(settings|tasks|intents))?$/.exec(p);
   if (m) return { view: "project", id: m[1], section: (m[2] as ProjectSection | undefined) ?? "overview" };
   return {
     view: p.endsWith("/settings")
@@ -216,9 +220,14 @@ const routeFrom = (
           ? "tasks"
           : p.endsWith("/notes")
             ? "notes"
-            : "home",
+            : p.endsWith("/intents")
+              ? "intents"
+              : "home",
   };
 };
+
+const countAttention = (data: HomeData | null, waitingIntents: number) =>
+  (data?.projects.filter((p) => p.signals.some((s) => s.kind !== "due-soon")).length ?? 0) + waitingIntents;
 
 const VIEW_TITLE: Record<View, string> = {
   home: "home.title",
@@ -226,6 +235,7 @@ const VIEW_TITLE: Record<View, string> = {
   project: "nav.projects",
   tasks: "nav.tasks",
   notes: "nav.notes",
+  intents: "nav.intents",
   settings: "nav.settings",
 };
 function useView() {
@@ -261,6 +271,7 @@ function useView() {
     section: route.section ?? "overview",
     task: route.task,
     note: route.note,
+    intent: route.intent,
     go,
   };
 }
@@ -787,9 +798,9 @@ function ProjectCard({ p, locale }: { p: ProjectView; locale: string }) {
             <MessageSquare />
             {t("continue")}
           </Button>
-          <Button size="sm" variant="outline" className="flex-1" disabled title={t("factorySoon")}>
+          <Button size="sm" variant="outline" className="flex-1" onClick={() => navTo(`/projects/${p.id}/intents`)}>
             <Factory />
-            {t("factory")}
+            {t("in.tab")}
           </Button>
         </div>
       )}
@@ -937,7 +948,15 @@ function Sidebar({
     },
     {
       label: t("nav.build"),
-      items: [{ id: "factory", icon: <Zap />, label: t("nav.factory"), badge: t("nav.notInstalled") }],
+      items: [
+        {
+          id: "intents",
+          icon: <Zap />,
+          label: t("nav.intents"),
+          active: view === "intents",
+          onClick: () => go("intents"),
+        },
+      ],
     },
     {
       label: t("nav.manage"),
@@ -1551,14 +1570,25 @@ export function App() {
   const sidebar = useCollapsed();
   const profile = useProfile();
   const widgets = useGrid();
-  const { view, id: projectId, section: projectSection, task: taskId, note: notePath, go } = useView();
+  const {
+    view,
+    id: projectId,
+    section: projectSection,
+    task: taskId,
+    note: notePath,
+    intent: intentRef,
+    go,
+  } = useView();
   useUpdateNotice();
+  const home = useHomeData(data, lang);
+  /* projects with an alert, plus the intents stopped until the user answers */
+  const attention = countAttention(data, home.waitingIntents);
   /* tab title follows the language; the count of things needing attention shows first, like an inbox */
   useEffect(() => {
     if (view === "project") return; // the project page names the tab after the project
-    const n = data ? data.projects.filter((p) => p.signals.some((x) => x.kind !== "due-soon")).length : 0;
+    const n = attention;
     document.title = `${n ? `(${n}) ` : ""}${t(VIEW_TITLE[view])} · Forge`;
-  }, [lang, data, view]);
+  }, [lang, attention, view]);
   useEffect(() => {
     if (view !== "home") setEditing(false);
   }, [view]);
@@ -1574,9 +1604,15 @@ export function App() {
       const d = (e as CustomEvent<{ projectId: string; path: string; from?: DOMRect | null }>).detail;
       if (d?.projectId && d?.path) setQuickNote(d);
     };
+    /* leaving a quick view for an intent or the settings closes it ("Open full page" closes itself) */
+    const onLeave = (e: Event) => {
+      if (/\/(intents(\/|$)|settings$)/.test((e as CustomEvent<string>).detail)) setQuickTask(null);
+    };
+    window.addEventListener("forge:navigate", onLeave);
     window.addEventListener("forge:open-task", onTask);
     window.addEventListener("forge:open-note", onNote);
     return () => {
+      window.removeEventListener("forge:navigate", onLeave);
       window.removeEventListener("forge:open-task", onTask);
       window.removeEventListener("forge:open-note", onNote);
     };
@@ -1639,9 +1675,7 @@ export function App() {
   const waiting = ps.filter((p) => p.status === "waiting");
   const paused = ps.filter((p) => p.status === "paused");
   const due = ps.filter((p) => p.deadline && p.signals.some((s) => s.kind === "due-soon" || s.kind === "overdue"));
-  const attention = ps.filter((p) => p.signals.some((s) => s.kind !== "due-soon")).length;
   const horizon = data?.limits.deadlineHorizonDays ?? 14;
-  const home = useHomeData(data, lang);
   const stats = homeStats(home);
 
   function renderWidget(id: WidgetId): ReactNode {
@@ -2018,6 +2052,7 @@ export function App() {
                       section={projectSection}
                       taskId={taskId}
                       notePath={notePath}
+                      intentRef={intentRef}
                       onSection={(s) => go("project", projectId, s)}
                       tick={data}
                       locale={locale}
@@ -2035,6 +2070,10 @@ export function App() {
                 ) : view === "notes" ? (
                   <motion.div key="notes" className="p-6 lg:p-8" {...swapMotion}>
                     <GlobalNotesPage tick={data} locale={locale} />
+                  </motion.div>
+                ) : view === "intents" ? (
+                  <motion.div key="intents" className="p-6 lg:p-8" {...swapMotion}>
+                    <AreaIntentsPage tick={data} locale={locale} />
                   </motion.div>
                 ) : view === "settings" ? (
                   <motion.div key="settings" className="p-6 lg:p-8" {...swapMotion}>

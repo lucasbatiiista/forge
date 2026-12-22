@@ -5,6 +5,21 @@
    Every feature is reachable through MCP: a new feature adds its tools here. Deleting is left out for now (a chat has
    no Undo). */
 
+import {
+  type Actor,
+  cancelIntent,
+  createIntent,
+  findIntent,
+  getIntent,
+  type IntentView,
+  intentHistory,
+  intentOfTask,
+  listIntents,
+  listIntentsAcross,
+  PROFILES,
+  reopenIntent,
+  TYPES,
+} from "../flow/intents.ts";
 import { readUserName } from "../profile/profile.ts";
 import { readActivity, readActivityAcross } from "../projects/activity.ts";
 import { ALL_AREAS, isLoose, looseId, looseIds, projectArea, readAreas, setProjectArea } from "../projects/areas.ts";
@@ -34,7 +49,7 @@ export type Tool = {
   description: string;
   inputSchema: Schema;
   annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean };
-  run: (home: string, args: Args) => unknown;
+  run: (home: string, args: Args, by: Actor) => unknown;
 };
 
 /* ---------- arguments ---------- */
@@ -169,6 +184,35 @@ function findTask(b: Board, tid: unknown): Task {
 }
 
 const noteName = (p: string) => (/\.md$/i.test(p) ? p : `${p}.md`);
+
+/* ---------- intents ---------- */
+
+const intentArg = s('Intent number or full name, e.g. "0012" or "0012-monthly-transactions" (from list_intents)');
+const intentProjectArg = s("Project id or name. Leave out when only one project has that intent.");
+
+function intentOf(home: string, args: Args): { project: string; ref: string } {
+  const ref = text(args, "intent", true)!;
+  return args.project === undefined ? findIntent(home, ref) : { project: scopeOf(home, args.project), ref };
+}
+
+const intentView = (home: string, i: IntentView) => ({
+  id: i.id,
+  name: i.ref,
+  project: i.project,
+  project_name: scopeName(home, i.project),
+  title: i.title,
+  status: i.status,
+  profile: i.profile,
+  type: i.type,
+  origin: i.origin,
+  stage: i.stage.id,
+  state: i.stage.state,
+  stage_available: i.stage.available,
+  waiting_for: i.stage.waitingFor,
+  needs_the_user: i.needsYou,
+  last_activity: i.last,
+  ...(i.invalid ? { invalid: i.invalid } : {}),
+});
 
 /* ---------- tools ---------- */
 
@@ -402,6 +446,7 @@ export const TOOLS: Tool[] = [
         project: id,
         project_name: scopeName(home, id),
         ...taskView(b, t, true),
+        intent: ((i) => (i ? intentView(home, i) : null))(intentOfTask(home, id, t.id)),
         comments: listComments(home, id, t.id).map((c) => ({
           id: c.id,
           author: c.author,
@@ -726,6 +771,120 @@ export const TOOLS: Tool[] = [
       if (isLoose(id)) throw new ProjectError("invalid", "a loose scope is not a project");
       updateProject(home, id, { headline: text(args, "headline", true), summary: text(args, "summary", true) });
       return { id, headline: args.headline };
+    },
+  },
+  {
+    name: "list_intents",
+    title: "List intents",
+    description:
+      "Intents of one project, or of every project that is not archived: title, workflow profile, origin, the current stage and its state, and whether it waits for the user. Those waiting come first. Canceled ones are left out unless asked for.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: s("Project id or name. Leave out for every project."),
+        include_canceled: { type: "boolean", description: "Include canceled intents (default false)" },
+      },
+    },
+    annotations: read,
+    run(home, args) {
+      const list =
+        args.project !== undefined
+          ? listIntents(home, scopeOf(home, args.project))
+          : listIntentsAcross(
+              home,
+              liveScopes(home).filter((id) => !isLoose(id)),
+            );
+      return list
+        .filter((i) => args.include_canceled === true || i.status === "active")
+        .map((i) => intentView(home, i));
+    },
+  },
+  {
+    name: "get_intent",
+    title: "Get an intent",
+    description:
+      "One intent in full: its origin, every stage with its state, the decisions taken (who, when, through what) and its history, newest first.",
+    inputSchema: {
+      type: "object",
+      properties: { intent: intentArg, project: intentProjectArg },
+      required: ["intent"],
+    },
+    annotations: read,
+    run(home, args) {
+      const { project, ref } = intentOf(home, args);
+      const i = getIntent(home, project, ref);
+      return {
+        ...intentView(home, i),
+        created: i.created,
+        stages: i.stages,
+        decisions: i.decisions,
+        history: intentHistory(home, project, ref).slice(0, 50),
+      };
+    },
+  },
+  {
+    name: "create_intent",
+    title: "Create an intent",
+    description:
+      "Start an intent from a Forge task (task) or an idea (what the user wants to solve). Only when the user asked for it. If the task already has an intent in progress, that one is returned (existing: true). Give profile and type only when the user already confirmed them in this conversation; otherwise leave both out and the triage stays open. The project needs a folder on this machine.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: s("Project id or name"),
+        task: s("Task id the intent starts from (from list_tasks)"),
+        title: s("Short title. Optional: without it, the task's title or the start of the idea is used"),
+        idea: s("What the user wants to solve, in their words (markdown); only without a task"),
+        profile: s("Workflow profile the user confirmed", { enum: [...PROFILES] }),
+        type: s("Kind of change the user confirmed", { enum: [...TYPES] }),
+      },
+      required: ["project"],
+    },
+    annotations: write,
+    run(home, args, by) {
+      const r = createIntent(
+        home,
+        scopeOf(home, args.project),
+        {
+          task: text(args, "task"),
+          title: text(args, "title"),
+          idea: text(args, "idea"),
+          profile: text(args, "profile"),
+          type: text(args, "type"),
+        },
+        by,
+      );
+      return { existing: r.existing, intent: intentView(home, r.intent) };
+    },
+  },
+  {
+    name: "cancel_intent",
+    title: "Cancel an intent",
+    description:
+      "Take an intent out of the active list, only when the user asked for it. It stays readable, its task is not changed, and reopen_intent brings it back to the same stage.",
+    inputSchema: {
+      type: "object",
+      properties: { intent: intentArg, project: intentProjectArg },
+      required: ["intent"],
+    },
+    annotations: write,
+    run(home, args, by) {
+      const { project, ref } = intentOf(home, args);
+      return intentView(home, cancelIntent(home, project, ref, by));
+    },
+  },
+  {
+    name: "reopen_intent",
+    title: "Reopen an intent",
+    description: "Bring a canceled intent back to the stage it was in.",
+    inputSchema: {
+      type: "object",
+      properties: { intent: intentArg, project: intentProjectArg },
+      required: ["intent"],
+    },
+    annotations: write,
+    run(home, args, by) {
+      const { project, ref } = intentOf(home, args);
+      return intentView(home, reopenIntent(home, project, ref, by));
     },
   },
   {

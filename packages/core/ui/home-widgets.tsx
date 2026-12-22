@@ -18,12 +18,14 @@ import {
   Plus,
   RefreshCw,
   Snowflake,
+  Zap,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import type { IntentView } from "../src/flow/types.ts";
 import { type ActivityEvent, beforeLog, describe } from "./activity";
 import { openNote } from "./notes";
 import {
@@ -95,6 +97,13 @@ export function useHomeData(tick: unknown, lang?: string) {
     loadNotes();
     loadActivity();
   }, [tick]);
+  const [intents, setIntents] = useState<IntentView[]>([]);
+  useEffect(() => {
+    fetch("/api/home/intents")
+      .then((r) => r.json())
+      .then((j) => j.ok && setIntents(j.data))
+      .catch(() => {});
+  }, [tick]);
   const actions = useActions(data, load);
 
   const loose = useLooseProjects();
@@ -155,6 +164,19 @@ export function useHomeData(tick: unknown, lang?: string) {
       tone: "warning" | "destructive";
     };
     const needs: Need[] = [];
+    /* intents waiting for the user come first: work is stopped until they answer */
+    for (const i of intents) {
+      const p = i.needsYou ? byId.get(i.project) : undefined;
+      if (!p) continue;
+      needs.push({
+        key: `${p.id}/intent/${i.ref}`,
+        p,
+        icon: <Zap />,
+        text: `${i.id} ${i.title} · ${t(i.stage.state === "blocked" ? "in.state.blocked" : `in.waits.${i.stage.waitingFor ?? "prd"}`)}`,
+        path: `/projects/${p.id}/intents/${i.ref}`,
+        tone: i.stage.state === "blocked" ? "destructive" : "warning",
+      });
+    }
     for (const p of live) {
       for (const s of p.signals) {
         if (s.kind === "cooling")
@@ -384,9 +406,15 @@ export function useHomeData(tick: unknown, lang?: string) {
       recentNotes,
       noteCounts,
     };
-  }, [data, tasks, notes, activity, lang, loose]);
+  }, [data, intents, tasks, notes, activity, lang, loose]);
 
-  return { data, d: derived, actions, reloadNotes: loadNotes };
+  return {
+    data,
+    d: derived,
+    actions,
+    reloadNotes: loadNotes,
+    waitingIntents: intents.filter((i) => i.needsYou).length,
+  };
 }
 
 type Home = ReturnType<typeof useHomeData>;

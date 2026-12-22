@@ -67,6 +67,7 @@ import { type ProjectSection, SignalBadge } from "./App";
 import { ALL_AREAS, AreaSelect, areaName, isLoose, looseId, useAreas } from "./areas";
 import { CropDialog, cropToWebp } from "./crop";
 import { RootCrumbs } from "./crumbs";
+import { IntentPage, IntentsView } from "./intents";
 import { NotesView } from "./notes";
 import { type Draft, ProjectOverview } from "./overview";
 import { DESCRIPTION_SHORT, ProjectSettings } from "./project-settings";
@@ -1401,6 +1402,7 @@ export function ProjectPage({
   section,
   taskId,
   notePath,
+  intentRef,
   onSection,
   tick,
   locale,
@@ -1410,6 +1412,7 @@ export function ProjectPage({
   section: ProjectSection;
   taskId?: string;
   notePath?: string;
+  intentRef?: string;
   onSection: (s: ProjectSection) => void;
   tick: unknown;
   locale: string;
@@ -1419,8 +1422,8 @@ export function ProjectPage({
   const actions = useActions(data, load);
   const p = data?.all.find((x) => x.id === id) ?? null;
   useEffect(() => {
-    if (p && !taskId) document.title = `${p.name} · Forge`;
-  }, [p?.name, tick, taskId]);
+    if (p && !taskId && !intentRef) document.title = `${p.name} · Forge`;
+  }, [p?.name, tick, taskId, intentRef]);
   /* the summary is never typed: the AI model writes it from the project's data and it is saved at once, with Undo */
   const saveDraft = async (d: Draft) => {
     const before = { headline: p!.headline, summary: p!.summary };
@@ -1474,6 +1477,20 @@ export function ProjectPage({
     );
   }
 
+  /* an intent has its own page too */
+  if (section === "intents" && intentRef)
+    return (
+      <IntentPage
+        projectId={p.id}
+        projectName={p.name}
+        intentRef={intentRef}
+        tick={tick}
+        locale={locale}
+        onProject={() => onSection("overview")}
+        onIntents={() => onSection("intents")}
+      />
+    );
+
   return (
     <div className="space-y-6">
       <nav className="text-muted-foreground flex items-center gap-1.5 text-sm">
@@ -1525,7 +1542,10 @@ export function ProjectPage({
         <SectionTab active={section === "notes"} onClick={() => onSection("notes")}>
           {t("nt.tab")}
         </SectionTab>
-        {(["knowledge", "factory", "sessions"] as const).map((k) => (
+        <SectionTab active={section === "intents"} onClick={() => onSection("intents")}>
+          {t("in.tab")}
+        </SectionTab>
+        {(["knowledge", "sessions"] as const).map((k) => (
           <span
             key={k}
             role="tab"
@@ -1589,6 +1609,8 @@ export function ProjectPage({
           <TasksView projectId={p.id} tick={tick} locale={locale} />
         ) : section === "notes" ? (
           <NotesView projectId={p.id} notePath={notePath} tick={tick} locale={locale} />
+        ) : section === "intents" ? (
+          <IntentsView projectId={p.id} tick={tick} locale={locale} />
         ) : (
           <>
             {p.signals.find((x) => x.kind === "invalid-pulse") && (

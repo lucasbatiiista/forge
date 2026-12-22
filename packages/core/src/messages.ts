@@ -15,6 +15,13 @@ Usage:
   forge mcp             the MCP server over stdio, started by an agent
   forge mcp install|uninstall|status [--json]
                         registers the MCP server with the agents found here
+  forge status [--project p] [--all] [--json]
+                        the software factory's intents and where each stands
+                        (--all: canceled ones too)
+  forge intent create --project p (--task id | --idea-file f | --title "…")
+                      [--profile p --type t] [--json]
+  forge intent show|cancel|reopen <intent> [--project p] [--json]
+                        an intent is its number (0012) or its full name
   forge --help          this help
   forge --version       version
 
@@ -23,6 +30,29 @@ FORGE_HOME overrides ~/.forge.`,
     "No projects yet in {home}/projects. Run `forge init` to create one (coming in Phase 0), or add a pulse.md by hand.",
   "err.unknownCommand": "unknown command: {cmd}",
   "err.unknownFlag": "unknown flag: {flag}",
+  "err.missingValue": "{flag} needs a value",
+  "err.intentRef": "say which intent: forge intent {cmd} <intent>",
+  "err.needsProject": "say which project: --project <id>",
+  "err.file": "cannot read {file}",
+  "intent.none": "no intents in progress",
+  "intent.created": "✔ intent {id} created: {title}",
+  "intent.existing": "· this task already has intent {id} in progress: {title}",
+  "intent.canceled": "canceled",
+  "intent.invalid": "cannot be read: {reason}",
+  "intent.notAvailable": "not available yet",
+  "stage.triage": "Triage",
+  "stage.interview": "Interview",
+  "stage.prd": "Requirements",
+  "stage.spec": "Spec",
+  "stage.construction": "Construction",
+  "stage.closing": "Closing",
+  "state.pending": "pending",
+  "state.running": "running",
+  "state.waiting": "waiting for you",
+  "state.changes": "changes requested",
+  "state.blocked": "blocked",
+  "state.done": "done",
+  "state.skipped": "skipped",
   "err.seeHelp": "run `forge --help`",
   "err.home": "cannot read the Forge home",
   "err.homeHint": "check FORGE_HOME or the permissions of ~/.forge",

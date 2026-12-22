@@ -52,13 +52,14 @@ import {
 } from "../src/flow/types.ts";
 import { type ActivityEvent, describe } from "./activity";
 import { navTo, RootCrumbs, Sep } from "./crumbs";
-import { AgentPanel, type Live, LiveAgent, Paused, useLiveAgent, Working } from "./intent-agent";
+import { AgentPanel, InTerminal, type Live, LiveAgent, Paused, useLiveAgent, Working } from "./intent-agent";
 import { Answers, Deliveries, KeepAsOne, Progress, Questions, Relations, SplitEditor } from "./intent-split";
 import { FolderForm } from "./project-settings";
 import { type Project, ProjectImage, useProjects } from "./projects";
 import { RichEditor } from "./rich-editor";
 import { applyFilter, NO_FILTER, NO_STATUS } from "./task-filter";
 import { api, type Board, CATEGORY_DOT, colName, dueLabel, isDone, openTask, type Task, taskPath } from "./tasks";
+import { openTerminal } from "./terminal";
 
 export const intentPath = (project: string, ref: string) => `/projects/${project}/intents/${ref}`;
 
@@ -822,7 +823,7 @@ export const agentOptions = (known: Agent[]) =>
     disabled: !a.installed,
     hint: a.installed ? undefined : t("ag.notInstalled"),
   }));
-type Opened = { opened: boolean; command: string; agent: string };
+export type Opened = { opened: boolean; command: string; agent: string };
 
 /* with `live`, the agent of that intent: choosing one is kept in it */
 export function useAgents(project: string | null, live?: Live | null) {
@@ -859,7 +860,7 @@ export function useAgents(project: string | null, live?: Live | null) {
 /* whether it can work with what is installed: inside the page, Forge gives it the server itself */
 const usableAgent = (a: Agent) => a.inside || a.registered !== false;
 
-export const openOn = (i: IntentView, agent: string): Promise<Opened> =>
+export const openOn = (i: { project: string; ref: string }, agent: string): Promise<Opened> =>
   api(`/api/projects/${i.project}/intents/${i.ref}/open`, "POST", { agent });
 
 /* what the last "open" answered, kept for the intent's page the user lands on after creating one */
@@ -920,7 +921,8 @@ export function OpenAgent({ intent, label, quiet }: { intent: IntentView; label:
       return;
     }
     try {
-      setOpened({ at: Date.now(), answer: await openOn(intent, agent.id) });
+      const answer = await openTerminal(intent, agent.id);
+      setOpened(answer && { at: Date.now(), answer });
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -1019,6 +1021,7 @@ function NextAction({
   /* a delivery of a divided intent comes with its suggestion: it can be confirmed without opening an agent */
   if (stage.id === "triage" && (stage.state === "waiting" || stage.state === "pending") && intent.proposal)
     return <Triage key={intent.proposal.at} intent={intent} onChanged={onChanged} />;
+  if (live?.view.terminal) return <InTerminal intent={intent} live={live} />;
   if (live && stage.state === "running" && live.view.state !== "none" && !live.view.busyElsewhere)
     return (
       <Paused live={live}>
@@ -1308,7 +1311,10 @@ async function createAndOpen(project: string, body: Record<string, unknown>, age
       const at = Date.now();
       if (agent.inside)
         await api(`/api/projects/${r.intent.project}/intents/${r.intent.ref}/agent`, "POST", { agent: agent.id });
-      else lastOpened = { of: `${r.intent.project}/${r.intent.ref}`, at, answer: await openOn(r.intent, agent.id) };
+      else {
+        const answer = await openTerminal(r.intent, agent.id);
+        if (answer) lastOpened = { of: `${r.intent.project}/${r.intent.ref}`, at, answer };
+      }
     } catch (e) {
       toast.error((e as Error).message);
     }

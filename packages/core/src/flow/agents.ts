@@ -11,6 +11,7 @@ import { expand, readSettings } from "../projects/settings.ts";
 import { currentEnv, type LaunchEnv } from "../ui-server/launch.ts";
 import { getIntent, type IntentView } from "./intents.ts";
 import { chosenFor, keepChoice, liveView, resumable, TERMINAL } from "./live.ts";
+import { endTerminalOf } from "./terminal.ts";
 
 /* ---------- the agents ---------- */
 
@@ -148,6 +149,9 @@ const cmdQuote = (s: string) => (/^[\w./:@=+\\-]+$/.test(s) ? s : `"${s}"`);
 
 const continueArgs = (i: IntentView, agent: string) => ["continue", i.ref, "--project", i.project, "--agent", agent];
 
+/* what a terminal runs, wherever it is */
+export const continueCommand = (i: IntentView, agent: string) => [...forgeCommand(), ...continueArgs(i, agent)];
+
 const customHome = () => (process.env.FORGE_HOME ? resolve(process.env.FORGE_HOME) : null);
 
 /* for a person to paste (C18): `forge` by name when that is this very program, otherwise its full path */
@@ -281,9 +285,11 @@ export async function openAgent(
     throw new ProjectError("invalid", "the agent is working on this intent inside Forge; stop it first");
   const cwd = folderOf(home, project);
   const agent = chooseAgent(home, project, wanted);
+  /* its own window takes the place of the one in the page */
+  endTerminalOf(home, project, i.ref);
   rememberAgent(home, project, agent.id);
   keepChoice(home, project, i.ref, agent.inside ? agent.id + TERMINAL : agent.id);
-  const argv = [...forgeCommand(), ...continueArgs(i, agent.id)];
+  const argv = continueCommand(i, agent.id);
   const answer = (opened: boolean): Opened => ({ opened, command: copyCommand(i, agent.id), agent: agent.id });
 
   const { launcher } = readMachine(home);

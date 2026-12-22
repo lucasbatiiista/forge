@@ -190,5 +190,17 @@ export type LiveView = {
   queued: string[]; // written while it works
   busyElsewhere: boolean; // another agent, in a terminal, is on it now
   usage: LiveUsage | null;
+  terminal: string | null; // the terminal open in the page (terminal.ts)
+  canTerminal: boolean; // this system can have one
   apiKey: boolean; // it answers with an API key, billed by use, and not with the user's plan
 };
+
+/* ---------- the terminal in the page (terminal.ts) ---------- */
+
+/* a page gets everything it wrote so far (each time it connects), then each piece; "taken": another page shows it now */
+export type TerminalEvent =
+  /* `first`: no page had it before, so what the agent asked the terminal when it started has no answer yet */
+  | { type: "all"; data: string; first: boolean }
+  | { type: "data"; data: string } // base64: a piece can cut a character in half
+  | { type: "end"; code: number | null; stopped: boolean }
+  | { type: "taken" };

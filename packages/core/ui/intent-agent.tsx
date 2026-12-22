@@ -19,9 +19,10 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import type { IntentView, LiveItem, LiveView } from "../src/flow/types.ts";
-import { agentOptions, Card, openOn, TERMINAL, useAgents, viaName } from "./intents";
+import { agentOptions, Card, TERMINAL, useAgents, viaName } from "./intents";
 import { RichEditor } from "./rich-editor";
 import { api } from "./tasks";
+import { openTerminal, titleInTerminal, useTerminalInView } from "./terminal";
 
 type Change = { type: "item"; item: LiveItem } | { type: "partial"; text: string } | { type: "view"; view: LiveView };
 export type Live = {
@@ -79,6 +80,7 @@ export function LiveAgent({ intent, children }: { intent: IntentView; children: 
       () => {},
     );
   }, [base, intent.last.at, intent.stage.state]);
+  useEffect(() => titleInTerminal(intent), [intent]);
   const start = useCallback(
     async (body: { agent?: string; message?: string } = {}) => {
       const send = (force: boolean) => api(base, "POST", { ...body, ...(force ? { force } : {}) });
@@ -166,6 +168,27 @@ export function Working({ live }: { live: Live }) {
   );
 }
 
+/* the agent is in the terminal of this page: where to follow it, and taking the intent back to the conversation */
+export function InTerminal({ intent, live }: { intent: IntentView; live: Live }) {
+  const id = live.view.chosen?.replace(TERMINAL, "") ?? "";
+  const inView = useTerminalInView(live.view.terminal);
+  const show = () => openTerminal(intent, id).catch((e) => toast.error((e as Error).message));
+  return (
+    <Card>
+      <div className="space-y-1">
+        <p className="text-sm font-medium">{t("ag.termTitle", { agent: viaName(id) })}</p>
+        <p className="text-muted-foreground text-sm">{t("ag.termHint")}</p>
+      </div>
+      {!inView && (
+        <Button onClick={show}>
+          <SquareTerminal />
+          {t("ag.termShow")}
+        </Button>
+      )}
+    </Card>
+  );
+}
+
 /* it ended without delivering: why, and going on */
 export function Paused({ live, children }: { live: Live; children?: ReactNode }) {
   const { state } = live.view;
@@ -240,7 +263,8 @@ function TerminalButton({ intent, agent, live }: { intent: IntentView; agent: Ag
   const open = async () => {
     setBusy(true);
     try {
-      const r = await openOn(intent, agent!.id);
+      const r = await openTerminal(intent, agent!.id);
+      if (!r) return;
       if (r.opened) toast.success(t("ag.opened", { agent: agent!.name }));
       else toast.warning(t("in.notOpened"), { description: r.command, duration: 20_000 });
     } catch (e) {
@@ -308,7 +332,7 @@ export function AgentPanel({ intent }: { intent: IntentView }) {
       aria-label={t("ag.title")}
       className="bg-card flex max-h-[min(32rem,calc(100dvh-3rem))] flex-col overflow-hidden rounded-xl lg:max-h-[min(32rem,calc(100dvh-20rem))] border shadow-xs"
     >
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b pr-3 pl-5">
+      <header className="flex h-12 shrink-0 items-center gap-2 pr-3 pl-5">
         {running ? (
           <Loader2 className="text-info size-4 shrink-0 animate-spin" />
         ) : (
@@ -342,7 +366,8 @@ export function AgentPanel({ intent }: { intent: IntentView }) {
           const el = e.currentTarget;
           follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
         }}
-        className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4"
+        /* what is said now is in the terminal */
+        className={cn("min-h-0 flex-1 space-y-3 overflow-y-auto border-t px-5 py-4", view.terminal && "hidden")}
       >
         {!items.length && !running && (
           <p className="text-muted-foreground text-sm">
@@ -374,13 +399,18 @@ export function AgentPanel({ intent }: { intent: IntentView }) {
       </div>
       {!closed && inTerminal && agent?.inside && (
         <footer className="text-muted-foreground flex shrink-0 items-center gap-3 border-t px-5 py-4 text-sm">
-          <span className="min-w-0 flex-1">{t("ag.isInTerminal", { agent: agent.name })}</span>
-          <Button size="sm" variant="outline" onClick={() => live.choose(agent.id)}>
-            {t("ag.backHere")}
+          {!view.terminal && <span className="min-w-0 flex-1">{t("ag.isInTerminal", { agent: agent.name })}</span>}
+          <Button
+            size="sm"
+            variant="outline"
+            className={cn(view.terminal && "flex-1")}
+            onClick={() => live.choose(agent.id)}
+          >
+            {t(view.terminal ? "ag.backToChat" : "ag.backHere")}
           </Button>
         </footer>
       )}
-      {!closed && agent && !agent.inside && items.length > 0 && (
+      {!closed && !view.terminal && agent && !agent.inside && items.length > 0 && (
         <footer className="text-muted-foreground shrink-0 border-t px-5 py-4 text-sm">
           {t("ag.goesOnIn", { agent: agent.name })}
         </footer>

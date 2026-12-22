@@ -25,6 +25,7 @@ paths:
 - Popovers carry `data-popover`; a modal's Esc closes an open popover first, not the modal.
 - **RichEditor** (`ui/rich-editor.tsx`): Tiptap with `@tiptap/markdown` (markdown in, `getMarkdown()` out). Toolbar (headings, bold, italic, strike, code, link, lists, checklist, quote, code block, table, divider, image where `onImage` is given), a floating bar on selected text, markdown shortcuts. `onChange` fires only on the user's edits; opening a text never rewrites it; trailing-whitespace-only changes are not saves. A read view and an edit view of the same text take different `key`s (Tiptap keeps `editable` from creation). Read-only checklists toggle through `onReadOnlyChecked`. Prose styles: `.forge-prose` in `ui/styles/globals.css`. `[[note]]` links need their own extension.
 - `ui/md.tsx` renders a small markdown subset (paragraphs, lists, bold, italic) as React elements, never raw HTML.
+- **Terminal panel** (`ui/terminal.tsx`, `TerminalDock` in `App.tsx` under `<main>`): xterm.js, loaded only in the browser; which one is shown is a small store kept in `sessionStorage`, opened with `openTerminal(intent, agent)`. Its colors come from the tokens turned into rgb and follow the theme. What is typed goes one request at a time, in order; nothing is sent while the kept output is replayed (the terminal would answer old questions again).
 - `InfoTip` for tooltips (portal, above the anchor); `ui/crop.tsx` for crops (`round` for people, `rect` for projects); `ui/crumbs.tsx` (`RootCrumbs`) for breadcrumbs.
 
 ## Design system

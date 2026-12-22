@@ -75,6 +75,7 @@ import { Avatar, type Profile, SettingsPage, useProfile } from "./profile";
 import { isGeneral, ProjectImage, ProjectPage, ProjectsPage } from "./projects";
 import { TaskModal } from "./task-page";
 import { openTask } from "./tasks";
+import { TerminalDock } from "./terminal";
 import { useUpdateNotice } from "./update";
 
 /* ---------- data, theme, language ---------- */
@@ -2042,7 +2043,7 @@ export function App() {
         />
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <main className="flex-1 overflow-y-auto">
+          <main className="min-h-0 flex-1 overflow-y-auto">
             <AreaFade>
               <AnimatePresence mode="wait" initial={false}>
                 {view === "project" && projectId ? (
@@ -2199,6 +2200,7 @@ export function App() {
               </AnimatePresence>
             </AreaFade>
           </main>
+          <TerminalDock />
         </div>
       </div>
       {/* global quick-view modals for tasks and notes, triggered from Home, Overview, Projects or Notes */}

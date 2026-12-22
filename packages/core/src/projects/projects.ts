@@ -21,7 +21,9 @@ export class ProjectError extends Error {
       | "tool-missing"
       | "not-logged-in"
       | "no-access"
-      | "unavailable",
+      | "unavailable"
+      /* this system cannot do it, and there is another way */
+      | "unsupported",
     message: string,
     public hint?: string, // what the user can run or open to solve it
   ) {

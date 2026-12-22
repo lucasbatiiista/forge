@@ -35,6 +35,15 @@ import {
 import { answerQuestions, readRounds } from "../flow/rounds.ts";
 import { decideOn, setRelations } from "../flow/split.ts";
 import {
+  endTerminalOf,
+  sizeTerminal,
+  startTerminal,
+  stopTerminal,
+  type TerminalInput,
+  typeInTerminal,
+  watchTerminal,
+} from "../flow/terminal.ts";
+import {
   connection,
   detectLocal,
   keychainAvailable,
@@ -146,6 +155,41 @@ const fromElsewhere = (req: Request) => {
 /* a page of another site whose name was pointed at this machine: its requests carry no Origin, but do carry its name */
 const strangeHost = (req: Request) =>
   !["127.0.0.1", "localhost"].includes(URL.parse(`http://${req.headers.get("host") ?? ""}`)?.hostname ?? "");
+/* server-sent events until the page leaves; `begin` sends what there is and returns how to stop listening */
+function eventStream(req: Request, begin: (send: (event: string, data: unknown) => void) => () => void): Response {
+  let end = () => {};
+  const stream = new ReadableStream({
+    start(controller) {
+      const enc = new TextEncoder();
+      const put = (text: string) => {
+        try {
+          controller.enqueue(enc.encode(text));
+        } catch {
+          end();
+        }
+      };
+      const off = begin((event, data) => put(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+      const beat = setInterval(() => put(": keep-alive\n\n"), 15_000);
+      end = () => {
+        off();
+        clearInterval(beat);
+        try {
+          controller.close();
+        } catch {}
+      };
+      req.signal.addEventListener("abort", () => end());
+    },
+    cancel: () => end(),
+  });
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache, no-transform",
+      "X-Accel-Buffering": "no",
+    },
+  });
+}
+
 const onlyForge = (what: string) =>
   Response.json(fail("forbidden", `Only the Forge page can ${what}.`), { status: 403 });
 
@@ -158,6 +202,7 @@ const PROJECT_STATUS = {
   "not-logged-in": 424,
   "no-access": 424,
   unavailable: 502,
+  unsupported: 501,
 } as const;
 const SYNC_STATUS = {
   "invalid-remote": 400,
@@ -676,49 +721,42 @@ export function startUi(home: string, port: number) {
         } catch {
           return Response.json(fail("not-found", "intent not found"), { status: 404 });
         }
-        let end = () => {};
-        const stream = new ReadableStream({
-          start(controller) {
-            const enc = new TextEncoder();
-            const send = (event: string, data: unknown) =>
-              controller.enqueue(enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
-            send("all", {
-              view: liveView(home, project, ref),
-              items: liveItems(home, project, ref),
-              partial: livePartial(home, project, ref),
-            });
-            const off = subscribe(home, project, ref, (c) => {
-              try {
-                send("change", c);
-              } catch {
-                end();
-              }
-            });
-            const beat = setInterval(() => {
-              try {
-                controller.enqueue(enc.encode(": keep-alive\n\n"));
-              } catch {
-                end();
-              }
-            }, 15_000);
-            end = () => {
-              off();
-              clearInterval(beat);
-              try {
-                controller.close();
-              } catch {}
-            };
-            req.signal.addEventListener("abort", () => end());
-          },
-          cancel: () => end(),
+        return eventStream(req, (send) => {
+          send("all", {
+            view: liveView(home, project, ref),
+            items: liveItems(home, project, ref),
+            partial: livePartial(home, project, ref),
+          });
+          return subscribe(home, project, ref, (c) => send("change", c));
         });
-        return new Response(stream, {
-          headers: {
-            "Content-Type": "text/event-stream",
-            "Cache-Control": "no-cache, no-transform",
-            "X-Accel-Buffering": "no",
-          },
-        });
+      },
+      /* the agent's own terminal inside the page (D215): opening it, what it shows, typing, its size, ending it */
+      "/api/projects/:id/intents/:intent/terminal": {
+        POST: async (req) => {
+          if (fromElsewhere(req) || strangeHost(req)) return onlyForge("open a terminal");
+          const body = (await req.json().catch(() => null)) as TerminalInput | null;
+          return projectCall(() => startTerminal(home, req.params.id, req.params.intent, body ?? {}));
+        },
+      },
+      "/api/projects/:id/intents/:intent/terminal/:term/events": (req) => {
+        if (fromElsewhere(req) || strangeHost(req)) return onlyForge("see it");
+        const { id, intent, term } = req.params;
+        try {
+          return eventStream(req, (send) => watchTerminal(home, id, intent, term, (e) => send(e.type, e)));
+        } catch {
+          return Response.json(fail("not-found", "that terminal is not open"), { status: 404 });
+        }
+      },
+      "/api/projects/:id/intents/:intent/terminal/:term/:act": {
+        POST: async (req) => {
+          if (fromElsewhere(req) || strangeHost(req)) return onlyForge("use a terminal");
+          const { id, intent, term, act } = req.params;
+          const b = (await req.json().catch(() => null)) as { data?: unknown; cols?: unknown; rows?: unknown } | null;
+          if (act === "input") return projectCall(() => typeInTerminal(home, id, intent, term, b?.data));
+          if (act === "size") return projectCall(() => sizeTerminal(home, id, intent, term, b?.cols, b?.rows));
+          if (act === "stop") return projectCall(() => stopTerminal(home, id, intent, term));
+          return Response.json(fail("not-found", "unknown action"), { status: 404 });
+        },
       },
       /* opens a terminal with the agent on the intent; answers with the command to copy too (C16, C18) */
       "/api/projects/:id/intents/:intent/open": {
@@ -734,6 +772,7 @@ export function startUi(home: string, port: number) {
           projectCall(() => {
             const i = cancelIntent(home, req.params.id, req.params.intent, UI);
             stopLive(home, i.project, i.ref);
+            endTerminalOf(home, i.project, i.ref);
             return i;
           }),
       },

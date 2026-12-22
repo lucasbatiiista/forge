@@ -10,6 +10,7 @@ import { ProjectError } from "../projects/projects.ts";
 import { expand, readSettings } from "../projects/settings.ts";
 import { chooseAgent, folderOf, installedAgents, lastAgent, messageFor, openable, rememberAgent } from "./agents.ts";
 import { getIntent, type IntentView, intentHistory } from "./intents.ts";
+import { canTerminal, endTerminalOf, stopAllTerminals, terminalOf } from "./terminal.ts";
 import { isStalled, type LiveItem, type LiveUsage, type LiveView } from "./types.ts";
 
 const MAX_TURNS = 3; // at once, across projects: plan limits assume one person's use
@@ -109,8 +110,7 @@ export function keepChoice(home: string, project: string, ref: string, id: strin
   const file = `${base(home, project, ref)}.agent`;
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, `${id}\n`, { mode: 0o600 });
-  const key = keyOf(home, project, ref);
-  if (listeners.has(key)) tell(key, { type: "view", view: liveView(home, project, ref) });
+  tellView(home, project, ref);
 }
 
 /* The user changes the agent of an intent, at any point: the next one goes on from the recorded state. One that was
@@ -124,6 +124,7 @@ export function chooseFor(home: string, project: string, wanted: unknown, choice
   const inside = agent.inside && choice === agent.id;
   const turn = turns.has(keyOf(home, project, i.ref));
   if (turn && !(inside && savedRun(home, project, i.ref)?.agent === agent.id)) stopLive(home, project, i.ref);
+  endTerminalOf(home, project, i.ref);
   keepChoice(home, project, i.ref, String(choice));
   if (inside && !turn) {
     /* what a terminal did until now is known: from here on it is this one's turn */
@@ -185,7 +186,7 @@ export type LiveChange =
 
 const turns = new Map<string, Turn>();
 const listeners = new Map<string, Set<(c: LiveChange) => void>>();
-const keyOf = (home: string, project: string, ref: string) => `${home}\n${project}/${ref}`;
+export const keyOf = (home: string, project: string, ref: string) => `${home}\n${project}/${ref}`;
 const tell = (key: string, c: LiveChange) => {
   for (const fn of listeners.get(key) ?? []) fn(c);
 };
@@ -280,7 +281,18 @@ export function liveView(home: string, project: string, wanted: unknown): LiveVi
     busyElsewhere: i.stage.state === "running" && !isStalled(i, Date.now()) && elsewhere(home, i),
     usage: s?.usage ?? null,
     apiKey: !!s?.apiKey,
+    terminal: terminalOf(home, project, i.ref),
+    canTerminal,
   };
+}
+export function tellView(home: string, project: string, ref: string) {
+  const key = keyOf(home, project, ref);
+  if (!listeners.has(key)) return;
+  try {
+    tell(key, { type: "view", view: liveView(home, project, ref) });
+  } catch {
+    /* the intent went away meanwhile */
+  }
 }
 export const liveItems = readItems;
 export const livePartial = (home: string, project: string, ref: string) =>
@@ -500,6 +512,8 @@ export function startLive(home: string, project: string, wanted: unknown, input:
   if (message !== undefined && (typeof message !== "string" || !message.trim() || message.length > MESSAGE_MAX))
     throw new ProjectError("invalid", `the message is a text of up to ${MESSAGE_MAX} characters`);
   const text = (message as string | undefined)?.trim() ?? null;
+  if (terminalOf(home, project, i.ref))
+    throw new ProjectError("invalid", "the agent is in the terminal of this page; go on here first");
   const turn = turns.get(keyOf(home, project, i.ref));
   if (turn) {
     if (text) turn.queue.push(text);
@@ -572,6 +586,7 @@ export function andGoOn(home: string, project: string, wanted: unknown, act: () 
 
 /* before the server ends or restarts */
 export function stopAllLive() {
+  stopAllTerminals();
   for (const t of turns.values()) {
     t.cut = true;
     t.proc.kill();
@@ -579,7 +594,7 @@ export function stopAllLive() {
 }
 /* a signal ends the process without its "exit" event, and the agents would go on alone */
 let watching = false;
-function endWithForge() {
+export function endWithForge() {
   if (watching) return;
   watching = true;
   process.on("exit", stopAllLive);

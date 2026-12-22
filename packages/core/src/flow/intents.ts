@@ -1,5 +1,6 @@
 /* Intents, the unit of the software factory (D195-D208): from an idea, a Forge task or an issue to an approved PRD.
      projects/<id>/work/<number>-<slug>/intent.yaml   the intent: origin, profile, the state of each stage, decisions
+                                       /issue.md      the issue it started from, as it was then
    These functions are the only writers: the API, the CLI and the MCP server call them. Forge stores, validates and
    says where an intent stands; the thinking is the agent's. */
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -11,6 +12,7 @@ import { readMachineName, readProjects } from "../projects/home.ts";
 import { isoNow, ProjectError, pulseFile, slugify } from "../projects/projects.ts";
 import { readSettings } from "../projects/settings.ts";
 import { readBoard } from "../projects/tasks.ts";
+import { fetchIssue, type IssueSnapshot, parseIssueLink, sameIssue } from "./issues.ts";
 import { withLock } from "./lock.ts";
 import {
   type Actor,
@@ -269,6 +271,25 @@ export function intentOfTask(home: string, project: string, task: string): Inten
   return mine.find((i) => i.status === "active") ?? mine[0] ?? null;
 }
 
+/* the active intent that started from this issue */
+export function intentOfIssue(home: string, project: string, url: string): IntentView | null {
+  return (
+    listIntents(home, project).find(
+      (i) =>
+        i.status === "active" &&
+        !i.invalid &&
+        (i.origin.kind === "github" || i.origin.kind === "gitlab") &&
+        sameIssue(i.origin.url, url),
+    ) ?? null
+  );
+}
+
+/* the issue as it was imported, with its header; null without one */
+export function readIssue(home: string, project: string, ref: unknown): string | null {
+  const file = join(workDir(home, project), folderOf(home, project, ref), "issue.md");
+  return existsSync(file) ? readFileSync(file, "utf8") : null;
+}
+
 /* the project's activity about this intent, newest first */
 export function intentHistory(home: string, project: string, ref: unknown): ScopedEvent[] {
   const folder = folderOf(home, project, ref);
@@ -310,7 +331,41 @@ export function titleFrom(idea: string): string {
   return `${cut.replace(/\s+\S*$/, "") || cut}…`;
 }
 
-export type CreateInput = { title?: unknown; idea?: unknown; task?: unknown; profile?: unknown; type?: unknown };
+export type CreateInput = {
+  title?: unknown;
+  idea?: unknown;
+  task?: unknown;
+  issue?: unknown;
+  profile?: unknown;
+  type?: unknown;
+};
+
+const needFolder = (home: string, project: string) => {
+  if (!readSettings(home, project).folder?.exists)
+    throw new ProjectError(
+      "invalid",
+      "this project has no folder on this machine, where the agent works; set it in the project's settings",
+    );
+};
+
+/* What the page, the CLI and the agents call: with an issue's link, the issue is read first, so a failure leaves no
+   intent behind (S36). The other origins need no waiting. */
+export async function startIntent(
+  home: string,
+  project: string,
+  input: CreateInput,
+  by: Actor,
+): Promise<{ intent: IntentView; existing: boolean }> {
+  if (input.issue === undefined || input.issue === null) return createIntent(home, project, input, by);
+  checkProject(home, project);
+  needFolder(home, project);
+  if (input.idea || input.task) throw new ProjectError("invalid", ONE_ORIGIN);
+  const link = parseIssueLink(input.issue);
+  const running = intentOfIssue(home, project, link.url);
+  if (running) return { intent: running, existing: true };
+  return createIntent(home, project, input, by, await fetchIssue(home, project, link));
+}
+const ONE_ORIGIN = "an intent has one origin: an idea, a task or an issue";
 
 /* Creates an intent, or returns the one already in progress for the task (C5). `profile` and `type` are given only when
    the dev already confirmed them in a conversation: the triage is then done (S12). */
@@ -319,13 +374,10 @@ export function createIntent(
   project: string,
   input: CreateInput,
   by: Actor,
+  issue?: IssueSnapshot,
 ): { intent: IntentView; existing: boolean } {
   checkProject(home, project);
-  if (!readSettings(home, project).folder?.exists)
-    throw new ProjectError(
-      "invalid",
-      "this project has no folder on this machine, where the agent works; set it in the project's settings",
-    );
+  needFolder(home, project);
   if ((input.profile === undefined) !== (input.type === undefined))
     throw new ProjectError("invalid", "profile and type go together");
   const profile = input.profile === undefined ? null : pick(input.profile, PROFILES, "profile");
@@ -333,8 +385,12 @@ export function createIntent(
 
   let origin: Origin;
   let title: string;
-  if (input.task !== undefined && input.task !== null) {
-    if (input.idea) throw new ProjectError("invalid", "an intent has one origin: a task or an idea");
+  if (issue) {
+    const { kind, url, number } = issue;
+    title = input.title ? oneLine(input.title, "the title", TITLE_MAX) : issue.title.slice(0, TITLE_MAX);
+    origin = { kind, url, number, title: issue.title, imported: isoNow() };
+  } else if (input.task !== undefined && input.task !== null) {
+    if (input.idea) throw new ProjectError("invalid", ONE_ORIGIN);
     const task = readBoard(home, project).tasks.find((x) => x.id === input.task);
     if (!task) throw new ProjectError("not-found", `no task "${String(input.task)}" in ${project}`);
     title = input.title ? oneLine(input.title, "the title", TITLE_MAX) : task.title.slice(0, TITLE_MAX);
@@ -352,6 +408,10 @@ export function createIntent(
     if (origin.kind === "task") {
       const running = intentOfTask(home, project, origin.task);
       if (running?.status === "active") return { intent: running, existing: true };
+    }
+    if (origin.kind === "github" || origin.kind === "gitlab") {
+      const running = intentOfIssue(home, project, origin.url);
+      if (running) return { intent: running, existing: true };
     }
     /* never reused: canceled intents stay in work/ (C3) */
     const last = Math.max(0, ...folders(home, project).map((f) => Number(DIR_RE.exec(f)![1])));
@@ -375,6 +435,7 @@ export function createIntent(
       last: at,
     };
     mkdirSync(join(workDir(home, project), folder), { recursive: true });
+    if (issue) writeFileSync(join(workDir(home, project), folder, "issue.md"), issue.text);
     writeIntent(home, project, folder, data);
     logActivity(home, project, {
       kind: "intent.created",
@@ -432,6 +493,11 @@ export function reopenIntent(home: string, project: string, ref: unknown, by: Ac
       const other = intentOfTask(home, project, it.origin.task);
       if (other?.status === "active" && other.ref !== folder)
         throw new ProjectError("exists", `its task already has another intent in progress: ${other.ref}`);
+    }
+    if (it.origin.kind === "github" || it.origin.kind === "gitlab") {
+      const other = intentOfIssue(home, project, it.origin.url);
+      if (other && other.ref !== folder)
+        throw new ProjectError("exists", `its issue already has another intent in progress: ${other.ref}`);
     }
     it.status = "active";
     return undefined;

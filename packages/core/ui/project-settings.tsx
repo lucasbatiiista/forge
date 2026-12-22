@@ -352,6 +352,65 @@ function BrowseButton({
   );
 }
 
+/* the project's folder on this machine, set where it is missed: choosing one in the file explorer saves it at once, a
+   typed path with Enter or the button */
+export function FolderForm({ project, onSaved }: { project: string; onSaved: () => void | Promise<void> }) {
+  const [path, setPath] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const save = async (folder: string) => {
+    if (!folder.trim() || busy) return;
+    setPath(folder);
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/projects/${project}/settings`, "PUT", { folder: folder.trim() });
+      toast.success(t("ps.folderSaved"));
+      await onSaved();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div>
+      <div className="flex flex-wrap gap-2">
+        <div className="relative min-w-0 flex-1 basis-40">
+          <FolderOpen className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+          <input
+            value={path}
+            onChange={(e) => {
+              setPath(e.target.value);
+              setError("");
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.ctrlKey || e.metaKey) return;
+              e.preventDefault();
+              void save(path);
+            }}
+            placeholder="~/projects/forge"
+            aria-label={t("ps.folder")}
+            aria-invalid={!!error}
+            spellCheck={false}
+            className={cn(inputCls, "h-9 pl-9 font-mono text-[0.8rem]")}
+          />
+        </div>
+        <BrowseButton start={path} title={t("ps.folder")} onPick={(p) => void save(p)} />
+        <Button type="button" disabled={!path.trim() || busy} onClick={() => void save(path)}>
+          {busy ? <Loader2 className="animate-spin" /> : <Check />}
+          {t("ps.useFolder")}
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="text-destructive mt-2 text-xs">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Repos({
   id,
   machine,

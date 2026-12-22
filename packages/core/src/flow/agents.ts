@@ -99,7 +99,7 @@ function folderOf(home: string, project: string): string {
 
 /* S29: the same for every agent. One line, no quotes: nothing in it depends on what a person typed. */
 export const messageFor = (i: IntentView) =>
-  `Work on Forge intent ${i.ref} of project ${i.project}. Call the next_step tool of the forge MCP server with intent ${i.ref} and project ${i.project}, and follow what it says. Answer in the language of the intent.`;
+  `Work on Forge intent ${i.ref} of project ${i.project}. Call the next_step tool of the forge MCP server with intent ${i.ref} and project ${i.project}, and follow what it says. Answer in the language of the intent${i.origin.kind === "github" || i.origin.kind === "gitlab" ? "'s project (its description), not the one of the issue" : ""}.`;
 
 export type AgentRun = { cmd: string[]; cwd: string; agent: AgentView };
 

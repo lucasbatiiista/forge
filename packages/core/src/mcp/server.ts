@@ -13,7 +13,7 @@ export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "202
 const INSTRUCTIONS = `Forge holds the user's projects (software or not), their tasks, comments, notes and activity, in ~/.forge.
 Start with overview or list_projects to learn the project ids; tools accept a project id or its name.
 Tasks and notes without a project live in loose scopes ("_general" for the first area; list_areas has the others).
-An intent is a piece of work on its way through the software factory, from an idea or a task; list_intents shows where each stands. To work on one, call next_step and follow it.
+When you speak Portuguese with the user, an intent is a “demanda”, its workflow profile a “perfil”, the PRD “requisitos”. An intent is a piece of work on its way through the software factory, from an idea, a task or a GitHub or GitLab issue; list_intents shows where each stands. To work on one, call next_step and follow it.
 Writes are saved at once, logged in the project's activity and shown live in the Forge UI. Deleting is not available here.`;
 
 type Message = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };

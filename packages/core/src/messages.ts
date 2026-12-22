@@ -18,11 +18,15 @@ Usage:
   forge status [--project p] [--all] [--json]
                         the software factory's intents and where each stands
                         (--all: canceled ones too)
-  forge intent create --project p (--task id | --idea-file f | --title "…")
+  forge issues --project p [--search text]
+                        open issues of its GitHub and GitLab repos
+  forge intent create --project p
+        (--task id | --issue link | --idea-file f | --title "…")
                       [--profile p --type t] [--json]
   forge intent show|cancel|reopen <intent> [--project p] [--json]
                         an intent is its number (0012) or its full name
-  forge start --project p (--task id | --idea-file f) [--agent a]
+  forge start --project p (--task id | --issue link | --idea-file f)
+        [--agent a]
                         creates the intent and opens the agent on it, here
   forge continue <intent> [--project p] [--agent a]
                         opens the agent (claude-code, opencode, antigravity;
@@ -42,6 +46,8 @@ FORGE_HOME overrides ~/.forge.`,
   "err.unknownFlag": "unknown flag: {flag}",
   "err.missingValue": "{flag} needs a value",
   "err.intentRef": "say which intent: forge intent {cmd} <intent>",
+  "issues.noRepos": "this project has no GitHub or GitLab repo; add them in the project's settings",
+  "issues.none": "no open issue",
   "err.needsProject": "say which project: --project <id>",
   "err.file": "cannot read {file}",
   "err.approveUsage": "use: forge approve <intent> triage --profile <profile> --type <type>",

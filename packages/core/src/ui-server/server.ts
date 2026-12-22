@@ -10,14 +10,16 @@ import { installedAgents, lastAgent, openAgent } from "../flow/agents.ts";
 import {
   type Actor,
   cancelIntent,
-  createIntent,
   decide,
   getIntent,
   intentHistory,
   listIntents,
   listIntentsAcross,
+  readIssue,
   reopenIntent,
+  startIntent,
 } from "../flow/intents.ts";
+import { issueToShow, listIssues } from "../flow/issues.ts";
 import {
   connection,
   detectLocal,
@@ -127,7 +129,16 @@ const fromElsewhere = (req: Request) => {
   return !!origin && !["127.0.0.1", "localhost"].includes(URL.parse(origin)?.hostname ?? "");
 };
 
-const PROJECT_STATUS = { "not-found": 404, invalid: 400, stale: 409, exists: 409 } as const;
+const PROJECT_STATUS = {
+  "not-found": 404,
+  invalid: 400,
+  stale: 409,
+  exists: 409,
+  "tool-missing": 424,
+  "not-logged-in": 424,
+  "no-access": 424,
+  unavailable: 502,
+} as const;
 const SYNC_STATUS = {
   "invalid-remote": 400,
   "already-on": 409,
@@ -149,12 +160,25 @@ async function syncCall(fn: () => Promise<unknown>): Promise<Response> {
   }
 }
 
+const refused = (e: unknown): Response => {
+  if (e instanceof ProjectError)
+    return Response.json(fail(e.code, e.message, e.hint), { status: PROJECT_STATUS[e.code] });
+  throw e;
+};
+
 function projectCall(fn: () => unknown): Response {
   try {
     return Response.json(ok(fn()));
   } catch (e) {
-    if (e instanceof ProjectError) return Response.json(fail(e.code, e.message), { status: PROJECT_STATUS[e.code] });
-    throw e;
+    return refused(e);
+  }
+}
+
+async function projectWait(fn: () => Promise<unknown>): Promise<Response> {
+  try {
+    return Response.json(ok(await fn()));
+  } catch (e) {
+    return refused(e);
   }
 }
 
@@ -535,7 +559,16 @@ export function startUi(home: string, port: number) {
         GET: (req) => projectCall(() => listIntents(home, req.params.id)),
         POST: async (req) => {
           const body = await req.json().catch(() => null);
-          return projectCall(() => createIntent(home, req.params.id, body && typeof body === "object" ? body : {}, UI));
+          if (body?.issue && fromElsewhere(req))
+            return Response.json(fail("forbidden", "Only the Forge page can import an issue."), { status: 403 });
+          return projectWait(() => startIntent(home, req.params.id, body && typeof body === "object" ? body : {}, UI));
+        },
+      },
+      /* the open issues of the project's repos, read with the user's gh or glab */
+      "/api/projects/:id/issues": {
+        GET: (req) => {
+          if (fromElsewhere(req)) return Response.json(fail("forbidden", "Only for the Forge page."), { status: 403 });
+          return projectWait(() => listIssues(home, req.params.id, new URL(req.url).searchParams.get("q")));
         },
       },
       "/api/projects/:id/intents/:intent": {
@@ -543,6 +576,7 @@ export function startUi(home: string, port: number) {
           projectCall(() => ({
             intent: getIntent(home, req.params.id, req.params.intent),
             history: intentHistory(home, req.params.id, req.params.intent),
+            issue: issueToShow(readIssue(home, req.params.id, req.params.intent)),
           })),
       },
       "/api/projects/:id/intents/:intent/decisions": {
@@ -567,13 +601,7 @@ export function startUi(home: string, port: number) {
           if (fromElsewhere(req))
             return Response.json(fail("forbidden", "Only the Forge page can open an agent."), { status: 403 });
           const body = (await req.json().catch(() => null)) as { agent?: unknown } | null;
-          try {
-            return Response.json(ok(await openAgent(home, req.params.id, req.params.intent, body?.agent)));
-          } catch (e) {
-            if (e instanceof ProjectError)
-              return Response.json(fail(e.code, e.message), { status: PROJECT_STATUS[e.code] });
-            throw e;
-          }
+          return projectWait(() => openAgent(home, req.params.id, req.params.intent, body?.agent));
         },
       },
       "/api/projects/:id/intents/:intent/cancel": {

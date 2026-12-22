@@ -12,8 +12,18 @@ import { STATUSES } from "./types.ts";
 
 export class ProjectError extends Error {
   constructor(
-    public code: "not-found" | "invalid" | "stale" | "exists",
+    public code:
+      | "not-found"
+      | "invalid"
+      | "stale"
+      | "exists"
+      /* another program or service Forge needs: gh, glab, GitHub, GitLab */
+      | "tool-missing"
+      | "not-logged-in"
+      | "no-access"
+      | "unavailable",
     message: string,
+    public hint?: string, // what the user can run or open to solve it
   ) {
     super(message);
   }

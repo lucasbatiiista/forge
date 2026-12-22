@@ -21,6 +21,24 @@ export type Origin =
   | { kind: "task"; task: string; title: string }
   | { kind: "github" | "gitlab"; url: string; number: number; title: string; imported: string };
 
+export type IssueSource = "github" | "gitlab";
+/* the open issues of one of the project's repos, or why they cannot be read */
+export type IssueItem = {
+  number: number;
+  title: string;
+  url: string;
+  labels: string[];
+  updated: string;
+  intent: string | null; // the active intent that started from it
+};
+export type IssueRepo = {
+  name: string;
+  kind: IssueSource;
+  repo: string; // host/owner/name
+  issues: IssueItem[];
+  error: { code: string; message: string; hint: string | null } | null;
+};
+
 export type StageRecord = { state: State; at: string | null; waiting_for?: WaitingFor; reason?: string };
 
 /* who is calling: "ui", "cli" or the agent's name from the MCP connection (S39) */

@@ -34,6 +34,16 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
+const LinkedImage = Image.extend({
+  renderHTML({ node }) {
+    const { src, alt } = node.attrs as { src?: string; alt?: string };
+    const text = alt || t("in.image");
+    return /^https?:\/\//.test(src ?? "")
+      ? ["a", { href: src, target: "_blank", rel: "noreferrer noopener", class: "mr-2" }, text]
+      : ["span", {}, text];
+  },
+});
+
 /* onImage: where pasted, dropped or picked images go (notes); it returns the address the editor shows */
 export type ImageUpload = (file: File) => Promise<string>;
 
@@ -53,6 +63,7 @@ export function RichEditor({
   header,
   onSubmit,
   onImage,
+  imagesAsLinks,
 }: {
   value: string;
   onChange?: (md: string) => void;
@@ -65,6 +76,7 @@ export function RichEditor({
   header?: ReactNode;
   onSubmit?: () => void;
   onImage?: ImageUpload;
+  imagesAsLinks?: boolean; // text from other people: nothing it names is loaded
 }) {
   const upload = useRef(onImage);
   upload.current = onImage;
@@ -104,7 +116,7 @@ export function RichEditor({
         },
       }),
       TableKit,
-      Image.configure({ inline: false, allowBase64: false }),
+      (imagesAsLinks ? LinkedImage : Image).configure({ inline: false, allowBase64: false }),
       Placeholder.configure({ placeholder: placeholder ?? "" }),
       Markdown,
     ],

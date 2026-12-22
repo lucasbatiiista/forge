@@ -34,7 +34,7 @@ Known work not done yet. Add items here instead of doing them on the side; remov
 
 ## Features
 
-- Software factory, the rest of milestone 1: GitHub and GitLab issues, the interview, splitting a large idea into parent and child intents with dependencies (D210), the PRD (versions, approval), the PRD in a repo (with it, numbering also looks at the intents already in that repo).
+- Software factory, the rest of milestone 1: the interview, splitting a large idea into parent and child intents with dependencies (D210), the PRD (versions, approval), the PRD in a repo (with it, numbering also looks at the intents already in that repo).
 - Areas: migrate the global `[limits]` into each area and drop `limits` from `/api/profile`.
 - Notes: `[[note]]` links and backlinks; clean up images no note links any more in `notes/.attachments/`.
 - Sync: the cross-machine claim.

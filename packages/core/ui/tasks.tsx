@@ -233,7 +233,8 @@ export async function api(url: string, method = "GET", body?: unknown) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const env = await r.json();
-  if (!env.ok) throw new Error(why(env.error?.message ?? ""));
+  if (!env.ok)
+    throw Object.assign(new Error(why(env.error?.message ?? "")), { code: env.error?.code, hint: env.error?.hint });
   return env.data;
 }
 function why(m: string): string {

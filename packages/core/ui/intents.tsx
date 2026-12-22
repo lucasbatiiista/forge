@@ -10,6 +10,7 @@ import {
   Check,
   ChevronDown,
   CircleDashed,
+  CircleDot,
   Copy,
   FolderCog,
   History,
@@ -33,8 +34,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { issueLink } from "../src/flow/issue-link.ts";
 import {
   type IntentView,
+  type IssueRepo,
   isStalled,
   PROFILES,
   type Profile,
@@ -45,6 +48,7 @@ import {
 } from "../src/flow/types.ts";
 import { type ActivityEvent, describe } from "./activity";
 import { navTo, RootCrumbs, Sep } from "./crumbs";
+import { FolderForm } from "./project-settings";
 import { type Project, ProjectImage, useProjects } from "./projects";
 import { RichEditor } from "./rich-editor";
 import { applyFilter, NO_FILTER, NO_STATUS } from "./task-filter";
@@ -136,9 +140,11 @@ function StateBadge({ intent }: { intent: IntentView }) {
 
 const profileText = (i: IntentView) => (i.profile ? t(`in.profile.${i.profile}`) : t("in.noProfile"));
 
+const ORIGIN_ICON = { idea: Lightbulb, task: ListChecks, github: CircleDot, gitlab: CircleDot } as const;
+
 function OriginText({ intent }: { intent: IntentView }) {
   const o = intent.origin;
-  const Icon = o.kind === "task" ? ListChecks : Lightbulb;
+  const Icon = ORIGIN_ICON[o.kind];
   return (
     <span className="inline-flex min-w-0 items-center gap-1 [&>svg]:size-3 [&>svg]:shrink-0">
       <Icon />
@@ -297,7 +303,7 @@ export function IntentPage({
   onProject: () => void;
   onIntents: () => void;
 }) {
-  const { data, load } = useLive<{ intent: IntentView; history: ActivityEvent[] }>(
+  const { data, load } = useLive<{ intent: IntentView; history: ActivityEvent[]; issue: string | null }>(
     `/api/projects/${projectId}/intents/${intentRef}`,
     tick,
   );
@@ -364,7 +370,7 @@ export function IntentPage({
           ) : (
             <>
               <NextAction key={intent.ref} intent={intent} locale={locale} onChanged={load} />
-              <OriginCard intent={intent} />
+              <OriginCard intent={intent} issue={data.issue} locale={locale} />
             </>
           )}
           <Block title={t("in.history")} icon={<History />}>
@@ -390,12 +396,13 @@ function Block({ title, icon, children }: { title: string; icon: ReactNode; chil
 }
 
 /* where it came from: the task (while it exists) or the idea as it was written */
-function OriginCard({ intent }: { intent: IntentView }) {
+function OriginCard({ intent, issue, locale }: { intent: IntentView; issue: string | null; locale: string }) {
   const o = intent.origin;
+  const Icon = ORIGIN_ICON[o.kind];
   const board = useLive<Board>(o.kind === "task" ? `/api/projects/${intent.project}/tasks` : null, intent.ref).data;
   const task = o.kind === "task" ? board?.tasks.find((x) => x.id === o.task) : undefined;
   return (
-    <Block title={t("in.startedFrom")} icon={o.kind === "task" ? <ListChecks /> : <Lightbulb />}>
+    <Block title={t("in.startedFrom")} icon={<Icon />}>
       <div className="bg-card rounded-xl border px-4 py-3.5 text-sm shadow-xs">
         {o.kind === "task" ? (
           <>
@@ -423,12 +430,42 @@ function OriginCard({ intent }: { intent: IntentView }) {
             <p className="text-muted-foreground">{t("in.ideaEmpty")}</p>
           )
         ) : (
-          <a href={o.url} target="_blank" rel="noreferrer" className="hover:text-primary font-medium">
-            #{o.number} {o.title}
-          </a>
+          <>
+            <a
+              href={o.url}
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-primary font-medium underline-offset-2 hover:underline"
+            >
+              #{o.number} {o.title}
+            </a>
+            <p className="text-muted-foreground mt-0.5 text-xs">
+              {t(`in.origin.${o.kind}`)} · {t("in.importedAt", { when: ago(o.imported, locale) })}
+            </p>
+            {issue && <IssueText text={issue} />}
+          </>
         )}
       </div>
     </Block>
+  );
+}
+
+/* the imported text; a long one opens on demand */
+function IssueText({ text }: { text: string }) {
+  const long = text.length > 1200;
+  const [open, setOpen] = useState(!long);
+  return (
+    <div className="mt-3 border-t pt-3">
+      <div className={cn("relative", !open && "max-h-60 overflow-hidden")}>
+        <RichEditor readOnly imagesAsLinks value={text} onChange={() => {}} />
+        {!open && <div className="from-card absolute inset-x-0 bottom-0 h-16 bg-linear-to-t to-transparent" />}
+      </div>
+      {long && (
+        <Button size="sm" variant="ghost" className="mt-2 -ml-2" onClick={() => setOpen(!open)}>
+          {t(open ? "in.showLess" : "in.showAll")}
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -635,13 +672,13 @@ function NoServer({ agent }: { agent: Agent }) {
    the agent answers: a terminal that opened does not mean the agent started. */
 function OpenAgent({ intent, label, quiet }: { intent: IntentView; label: string; quiet?: boolean }) {
   const { agents, agent, pick, loaded } = useAgents(intent.project);
-  const folder = useFolder(intent.project);
+  const [folder, readFolder] = useFolder(intent.project);
   const [busy, setBusy] = useState(false);
   const [opened, setOpened] = useState<{ answer: Opened; at: number } | null>(() =>
     lastOpened?.of === `${intent.project}/${intent.ref}` ? lastOpened : null,
   );
   if (!loaded || folder === null) return <div className="h-9" />;
-  if (!folder) return <NoFolder project={intent.project} />;
+  if (!folder) return <NoFolder project={intent.project} onSaved={readFolder} />;
   if (!agents.length) return <p className="text-muted-foreground text-sm">{t("in.noAgents")}</p>;
   const open = async () => {
     if (!agent) return;
@@ -880,30 +917,42 @@ function arrive(r: { intent: IntentView; existing: boolean }) {
   navTo(intentPath(r.intent.project, r.intent.ref));
 }
 
-/* the project's folder on this machine, where the agent works: null while loading */
-function useFolder(project: string | null): boolean | null {
-  const { data } = useLive<{ folder: { exists: boolean } | null }>(
+/* whether the project has a folder on this machine, where the agent works (null while loading), and how to look again */
+function useFolder(project: string | null): [boolean | null, () => Promise<void>] {
+  const { data, load } = useLive<{ folder: { exists: boolean } | null }>(
     project ? `/api/projects/${project}/settings` : null,
     project,
   );
-  return data === undefined ? null : !!data?.folder?.exists;
+  return [data === undefined ? null : !!data?.folder?.exists, load];
 }
 
-function NoFolder({ project, before }: { project: string; before?: () => void }) {
+/* set right here, so nothing already written is lost on a trip to the settings */
+function NoFolder({
+  project,
+  onSaved,
+  onCancel,
+}: {
+  project: string;
+  onSaved: () => void | Promise<void>;
+  onCancel?: () => void; // in a narrow column: no frame, and a way back
+}) {
   return (
-    <div className="border-warning/40 bg-warning/10 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 text-sm">
-      <FolderCog className="text-warning size-4 shrink-0" />
-      <p className="min-w-0 flex-1 basis-56">{t("in.noFolder")}</p>
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() => {
-          before?.();
-          navTo(`/projects/${project}/settings`);
-        }}
-      >
-        {t("in.setFolder")}
-      </Button>
+    <div
+      className={cn(
+        "space-y-3 text-sm",
+        onCancel ? "pt-1" : "border-warning/40 bg-warning/10 rounded-xl border px-4 py-3",
+      )}
+    >
+      <p className="flex items-start gap-3">
+        <FolderCog className="text-warning mt-0.5 size-4 shrink-0" />
+        {t("in.noFolder")}
+      </p>
+      <FolderForm project={project} onSaved={onSaved} />
+      {onCancel && (
+        <Button size="sm" variant="ghost" onClick={onCancel}>
+          {t("tc.cancel")}
+        </Button>
+      )}
     </div>
   );
 }
@@ -1021,13 +1070,175 @@ function TaskPicker({
   );
 }
 
+type Refusal = { code?: string; message: string; hint?: string | null };
+
+/* why gh or glab could not read, in the page's language, with what to run (C8) */
+function Refused({ why, host }: { why: Refusal; host?: string }) {
+  const known = ["tool-missing", "not-logged-in", "no-access", "unavailable", "invalid"].includes(why.code ?? "");
+  const tool = /^glab |gitlab\.com\/gitlab-org\/cli/.test(why.hint ?? "") ? "glab" : "gh";
+  return (
+    <div className="border-warning/40 bg-warning/10 space-y-2 rounded-xl border px-4 py-3">
+      <p className="text-sm">{known ? t(`in.issue.${why.code}`, { tool, host: host ?? "" }) : why.message}</p>
+      {known &&
+        why.hint &&
+        (why.code === "tool-missing" ? (
+          <a
+            href={why.hint}
+            target="_blank"
+            rel="noreferrer"
+            className="text-primary text-sm underline-offset-2 hover:underline"
+          >
+            {why.hint}
+          </a>
+        ) : (
+          <CommandLine command={why.hint} />
+        ))}
+    </div>
+  );
+}
+
+const isLink = (s: string) => /^https:\/\/\S+$/.test(s.trim());
+
+/* a pasted link, or one of the open issues of the project's repos; typing filters in GitHub and GitLab themselves */
+function IssuePicker({
+  project,
+  value,
+  onChange,
+  locale,
+}: {
+  project: string;
+  value: string;
+  onChange: (url: string) => void;
+  locale: string;
+}) {
+  const [text, setText] = useState("");
+  const [query, setQuery] = useState("");
+  const link = isLink(text);
+  useEffect(() => {
+    if (link) return;
+    const id = setTimeout(() => setQuery(text.trim()), 350);
+    return () => clearTimeout(id);
+  }, [text, link]);
+  const url = `/api/projects/${project}/issues?q=${encodeURIComponent(query)}`;
+  const [answer, setAnswer] = useState<{ url: string; repos: IssueRepo[] | null; why?: Refusal } | null>(null);
+  const [again, setAgain] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `again` reads the same address once more
+  useEffect(() => {
+    let live = true;
+    api(url).then(
+      (repos) => live && setAnswer({ url, repos }),
+      (e) => live && setAnswer({ url, repos: null, why: e as Refusal }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [url, again]);
+  const busy = !link && answer?.url !== url;
+  const repos = answer?.repos ?? [];
+  const failed = repos.filter((r) => r.error);
+  const some = repos.some((r) => r.issues.length);
+  return (
+    <div>
+      <span className="mb-1.5 block text-sm font-medium">{t("in.issue")}</span>
+      <div className="overflow-hidden rounded-xl border">
+        <div className="flex items-center gap-2 border-b px-3">
+          {busy ? (
+            <Loader2 className="text-muted-foreground size-4 shrink-0 animate-spin" />
+          ) : (
+            <Search className="text-muted-foreground size-4 shrink-0" />
+          )}
+          <input
+            autoFocus
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              onChange(issueLink(e.target.value)?.url ?? "");
+            }}
+            placeholder={t("in.searchIssues")}
+            aria-label={t("in.searchIssues")}
+            spellCheck={false}
+            className="placeholder:text-muted-foreground h-10 w-full bg-transparent text-sm outline-none"
+          />
+        </div>
+        <div role="radiogroup" aria-label={t("in.issue")} className="max-h-72 min-h-24 overflow-y-auto p-1.5">
+          {link ? (
+            <p className={cn("px-2.5 py-3 text-sm", issueLink(text) ? "text-muted-foreground" : "text-warning")}>
+              {t(issueLink(text) ? "in.issueLink" : "in.issue.invalid")}
+            </p>
+          ) : !answer ? (
+            <p className="text-muted-foreground px-2.5 py-3 text-sm">{t("in.loadingIssues")}</p>
+          ) : (
+            <>
+              {answer.why && <Refused why={answer.why} />}
+              {!answer.why && !repos.length && (
+                <p className="text-muted-foreground px-2.5 py-3 text-sm">{t("in.noIssueRepos")}</p>
+              )}
+              {repos.length > failed.length && !some && (
+                <p className="text-muted-foreground px-2.5 py-3 text-sm">
+                  {t(query ? "in.noIssueMatch" : "in.noIssues")}
+                </p>
+              )}
+              {repos.map(
+                (r) =>
+                  r.issues.length > 0 && (
+                    <div key={r.repo} className="not-first:mt-2">
+                      <p className="text-muted-foreground px-2.5 py-1.5 text-xs font-medium">{r.repo}</p>
+                      {r.issues.map((x) => (
+                        <label
+                          key={x.url}
+                          className={cn(
+                            "has-focus-visible:ring-ring/40 flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition-colors has-focus-visible:ring-2",
+                            value === x.url ? "bg-primary/10" : "hover:bg-muted/60",
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name="intent-issue"
+                            checked={value === x.url}
+                            onChange={() => onChange(x.url)}
+                            className="accent-primary size-4 shrink-0 cursor-pointer outline-none"
+                          />
+                          <span className="text-muted-foreground shrink-0 tabular-nums">#{x.number}</span>
+                          <span className="min-w-0 flex-1 truncate" title={x.title}>
+                            {x.title}
+                          </span>
+                          {x.intent && (
+                            <span className="text-info shrink-0 text-xs">{t("in.intentN", { id: x.intent })}</span>
+                          )}
+                          <span className="text-muted-foreground shrink-0 text-xs">{ago(x.updated, locale)}</span>
+                        </label>
+                      ))}
+                    </div>
+                  ),
+              )}
+              {failed.map((r) => (
+                <div key={r.repo} className="p-1.5">
+                  <p className="text-muted-foreground mb-1.5 text-xs font-medium">{r.repo}</p>
+                  <Refused why={r.error!} host={r.repo.split("/")[0]} />
+                  <Button size="sm" variant="ghost" className="mt-1" onClick={() => setAgain(again + 1)}>
+                    <RotateCcw />
+                    {t("in.tryAgain")}
+                  </Button>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      </div>
+      <p className="text-muted-foreground mt-2 text-xs">{t("in.issueNote")}</p>
+    </div>
+  );
+}
+
 function NewIntentModal({ projectId, projects, locale, onClose }: NewIntentProps) {
   const [project, setProject] = useState(projectId ?? (projects?.length === 1 ? projects[0]!.id : ""));
-  const [from, setFrom] = useState<"idea" | "task">("idea");
+  const [from, setFrom] = useState<"idea" | "task" | "issue">("idea");
   const [task, setTask] = useState("");
+  const [issue, setIssue] = useState("");
+  const [why, setWhy] = useState<Refusal | null>(null);
   const [idea, setIdea] = useState("");
   const [busy, setBusy] = useState(false);
-  const folder = useFolder(project || null);
+  const [folder, readFolder] = useFolder(project || null);
   const board = useLive<Board>(project ? `/api/projects/${project}/tasks` : null, project).data;
   const { agents, agent, pick, loaded } = useAgents(project || null);
   const [only, setOnly] = useState(false);
@@ -1036,19 +1247,25 @@ function NewIntentModal({ projectId, projects, locale, onClose }: NewIntentProps
     !!project &&
     loaded &&
     folder === true &&
-    (from === "task" ? !!task : !!idea.trim()) &&
+    (from === "task" ? !!task : from === "issue" ? !!issue : !!idea.trim()) &&
     (!askAgent || only || !!agent);
 
   const create = async () => {
     if (!ready || busy) return;
     setBusy(true);
+    setWhy(null);
     try {
       const usable = !only && agent && agent.registered !== false ? agent.id : null;
-      const r = await createAndOpen(project, from === "task" ? { task } : { idea }, usable);
+      const r = await createAndOpen(
+        project,
+        from === "task" ? { task } : from === "issue" ? { issue } : { idea },
+        usable,
+      );
       onClose();
       arrive(r);
     } catch (e) {
-      toast.error((e as Error).message);
+      if (from === "issue") setWhy(e as Refusal);
+      else toast.error((e as Error).message);
       setBusy(false);
     }
   };
@@ -1103,6 +1320,8 @@ function NewIntentModal({ projectId, projects, locale, onClose }: NewIntentProps
                 onChange={(v) => {
                   setProject(v);
                   setTask("");
+                  setIssue("");
+                  setWhy(null);
                 }}
                 ariaLabel={t("in.project")}
                 placeholder={t("in.pickProject")}
@@ -1121,21 +1340,24 @@ function NewIntentModal({ projectId, projects, locale, onClose }: NewIntentProps
               {!project && <p className="text-muted-foreground mt-2 text-xs">{t("in.projectFirst")}</p>}
             </div>
           )}
-          {project && folder === false && <NoFolder project={project} before={onClose} />}
+          {project && folder === false && <NoFolder key={project} project={project} onSaved={readFolder} />}
           {project && (
             <>
               <div>
                 <span className={label}>{t("in.startFrom")}</span>
-                <div role="radiogroup" aria-label={t("in.startFrom")} className="grid gap-3 sm:grid-cols-2">
-                  {(["idea", "task"] as const).map((k) => {
-                    const Icon = k === "task" ? ListChecks : Lightbulb;
+                <div role="radiogroup" aria-label={t("in.startFrom")} className="grid gap-3 sm:grid-cols-3">
+                  {(["idea", "task", "issue"] as const).map((k) => {
+                    const Icon = k === "issue" ? CircleDot : ORIGIN_ICON[k];
                     return (
                       <button
                         key={k}
                         type="button"
                         role="radio"
                         aria-checked={from === k}
-                        onClick={() => setFrom(k)}
+                        onClick={() => {
+                          setFrom(k);
+                          setWhy(null);
+                        }}
                         className={cn(
                           "flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-left transition-colors [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0",
                           from === k ? "border-primary bg-primary/5" : "hover:bg-muted/50",
@@ -1160,12 +1382,24 @@ function NewIntentModal({ projectId, projects, locale, onClose }: NewIntentProps
                   onChange={setTask}
                   locale={locale}
                 />
+              ) : from === "issue" ? (
+                <IssuePicker
+                  key={project}
+                  project={project}
+                  value={issue}
+                  onChange={(v) => {
+                    setIssue(v);
+                    setWhy(null);
+                  }}
+                  locale={locale}
+                />
               ) : (
                 <div>
                   <span className={label}>{t("in.idea")}</span>
                   <RichEditor autoFocus value={idea} onChange={setIdea} placeholder={t("in.ideaPh")} />
                 </div>
               )}
+              {why && <Refused why={why} host={issueLink(issue)?.host} />}
               {askAgent && (
                 <div>
                   <span className={label}>{t("in.agent")}</span>
@@ -1198,7 +1432,7 @@ function NewIntentModal({ projectId, projects, locale, onClose }: NewIntentProps
             {t("tc.cancel")}
           </Button>
           <Button onClick={create} disabled={busy || !ready}>
-            <Zap />
+            {busy ? <Loader2 className="animate-spin" /> : <Zap />}
             {t(askAgent && !only && agent?.registered !== false ? "in.startAndOpen" : "in.start")}
           </Button>
         </footer>
@@ -1213,18 +1447,14 @@ function NewIntentModal({ projectId, projects, locale, onClose }: NewIntentProps
 export function TaskIntent({ projectId, taskId, tick }: { projectId: string; taskId: string; tick: unknown }) {
   const loose = projectId.startsWith("_");
   const { data } = useLive<IntentView[]>(loose ? null : `/api/projects/${projectId}/intents`, tick);
-  const folder = useFolder(loose ? null : projectId);
+  const [folder, readFolder] = useFolder(loose ? null : projectId);
+  const [waiting, setWaiting] = useState<{ agent: string | null } | null>(null); // for the folder
   const [busy, setBusy] = useState(false);
   const mine = data?.filter((i) => i.origin.kind === "task" && i.origin.task === taskId) ?? [];
   const intent = mine.find((i) => i.status === "active");
   const { agents, agent, loaded } = useAgents(loose ? null : projectId);
   const start = async (id: string | null) => {
-    if (folder === false) {
-      toast.warning(t("in.noFolder"), {
-        action: { label: t("in.setFolder"), onClick: () => navTo(`/projects/${projectId}/settings`) },
-      });
-      return;
-    }
+    setWaiting(null);
     setBusy(true);
     try {
       arrive(await createAndOpen(projectId, { task: taskId }, id));
@@ -1236,11 +1466,26 @@ export function TaskIntent({ projectId, taskId, tick }: { projectId: string; tas
   };
   if (loose) return <p className="text-muted-foreground px-0 pt-1.5 text-xs">{t("in.looseTask")}</p>;
   if (!data) return null;
+  if (!intent && waiting)
+    return (
+      <NoFolder
+        project={projectId}
+        onCancel={() => setWaiting(null)}
+        onSaved={async () => {
+          await readFolder();
+          await start(waiting.agent);
+        }}
+      />
+    );
   if (!intent)
     return (
       <Select
         value=""
-        onChange={(v) => void start(v === ONLY_CREATE ? null : v)}
+        onChange={(v) => {
+          const id = v === ONLY_CREATE ? null : v;
+          if (folder === false) setWaiting({ agent: id });
+          else void start(id);
+        }}
         ariaLabel={t("in.startIntent")}
         menuWidth={300}
         options={[

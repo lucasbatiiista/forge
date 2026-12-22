@@ -9,7 +9,6 @@ import { agentRun } from "./agents.ts";
 import {
   type Actor,
   cancelIntent,
-  createIntent,
   decide,
   findIntent,
   getIntent,
@@ -20,7 +19,9 @@ import {
   listIntentsAcross,
   proposeProfile,
   reopenIntent,
+  startIntent,
 } from "./intents.ts";
+import { listIssues } from "./issues.ts";
 import { nextStep } from "./next.ts";
 
 const CLI: Actor = { via: "cli" };
@@ -61,10 +62,21 @@ function run(json: boolean, fn: () => void) {
   try {
     fn();
   } catch (e) {
-    if (!(e instanceof ProjectError)) throw e;
-    const code = e.code.toUpperCase().replace("-", "_");
-    stop(json, e.code === "not-found" ? EXIT.usage : EXIT.gate, code, e.message);
+    refuse(json, e);
   }
+}
+async function runWait(json: boolean, fn: () => Promise<unknown>) {
+  try {
+    await fn();
+  } catch (e) {
+    refuse(json, e);
+  }
+}
+const ENV_CODES = ["tool-missing", "not-logged-in", "no-access", "unavailable"];
+function refuse(json: boolean, e: unknown): never {
+  if (!(e instanceof ProjectError)) throw e;
+  const exit = e.code === "not-found" ? EXIT.usage : ENV_CODES.includes(e.code) ? EXIT.env : EXIT.gate;
+  stop(json, exit, e.code.toUpperCase().replaceAll("-", "_"), e.message);
 }
 
 const stageLine = (i: IntentView) =>
@@ -109,13 +121,22 @@ function create(home: string, json: boolean, flags: Record<string, string>) {
     } catch {
       stop(json, EXIT.usage, "FILE_UNREADABLE", t("err.file", { file: flags["idea-file"] }));
     }
-  const { title, task, profile, type } = flags;
-  return createIntent(home, flags.project, { title, task, idea, profile, type }, CLI);
+  const { title, task, issue, profile, type } = flags;
+  return startIntent(home, flags.project, { title, task, issue, idea, profile, type }, CLI);
 }
 
-export function intent(args: string[]) {
+export async function intent(args: string[]) {
   const [sub, ...more] = args;
-  const { json, flags, rest } = parse(more, ["project", "title", "task", "idea-file", "profile", "type", "reason"]);
+  const { json, flags, rest } = parse(more, [
+    "project",
+    "title",
+    "task",
+    "issue",
+    "idea-file",
+    "profile",
+    "type",
+    "reason",
+  ]);
   const home = forgeHome();
   const target = () => {
     const ref = rest[0];
@@ -125,8 +146,8 @@ export function intent(args: string[]) {
   const show = (i: IntentView) => (json ? print(JSON.stringify(ok({ intent: i }))) : print(line(i)));
   switch (sub) {
     case "create":
-      return run(json, () => {
-        const r = create(home, json, flags);
+      return runWait(json, async () => {
+        const r = await create(home, json, flags);
         if (json) return print(JSON.stringify(ok(r)));
         print(t(r.existing ? "intent.existing" : "intent.created", { id: r.intent.id, title: r.intent.title }));
       });
@@ -218,14 +239,33 @@ export async function resume(args: string[]) {
   await runAgent(home, at.project, at.ref, flags.agent);
 }
 
+/* `forge issues --project p [--search q]`: the open issues of the project's repos */
+export async function issues(args: string[]) {
+  const { json, flags, rest } = parse(args, ["project", "search"]);
+  if (rest.length) stop(json, EXIT.usage, "UNKNOWN_ARGUMENT", t("err.unknownCommand", { cmd: `issues ${rest[0]}` }));
+  const { project, search } = flags;
+  if (!project) stop(json, EXIT.usage, "MISSING_PROJECT", t("err.needsProject"));
+  await runWait(json, async () => {
+    const repos = await listIssues(forgeHome(), project, search);
+    if (json) return print(JSON.stringify(ok({ repos })));
+    if (!repos.length) return print(t("issues.noRepos"));
+    for (const r of repos) {
+      print(r.repo);
+      if (r.error) print(`  ${r.error.message}`);
+      else if (!r.issues.length) print(`  ${t("issues.none")}`);
+      for (const i of r.issues) print(`  #${i.number}  ${i.title}${i.intent ? `  (${i.intent})` : ""}\n      ${i.url}`);
+    }
+  });
+}
+
 /* `forge start --project p (--task id | --idea-file f)`: creates the intent (or finds the task's) and opens the agent */
 export async function start(args: string[]) {
-  const { json, flags, rest } = parse(args, ["project", "task", "idea-file", "title", "agent"]);
+  const { json, flags, rest } = parse(args, ["project", "task", "issue", "idea-file", "title", "agent"]);
   if (rest.length) stop(json, EXIT.usage, "UNKNOWN_ARGUMENT", t("err.unknownCommand", { cmd: `start ${rest[0]}` }));
   const home = forgeHome();
   let made: IntentView | null = null;
-  run(json, () => {
-    const r = create(home, json, flags);
+  await runWait(json, async () => {
+    const r = await create(home, json, flags);
     print(t(r.existing ? "intent.existing" : "intent.created", { id: r.intent.id, title: r.intent.title }));
     made = r.intent;
   });

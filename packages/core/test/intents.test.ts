@@ -199,11 +199,12 @@ describe("core", () => {
     /* the interview does not run in this version: it is said, and not marked as running */
     const after = nextStep(home, "finannze", i.ref, agent);
     expect(after).toMatchObject({ action: "stop", intent: { stage: { id: "interview", state: "pending" } } });
-    expect(intentHistory(home, "finannze", i.ref).map((e) => `${e.kind} ${e.to ?? ""}`.trim())).toEqual([
-      "intent.profile feature · feat",
-      "intent.proposed express · feat",
-      "intent.created",
-    ]);
+    /* three entries, whatever the time between them; sorted, because a machine's clock can step back */
+    expect(
+      intentHistory(home, "finannze", i.ref)
+        .map((e) => `${e.kind} ${e.to ?? ""}`.trim())
+        .sort(),
+    ).toEqual(["intent.created", "intent.profile feature · feat", "intent.proposed express · feat"]);
   });
 
   test("another profile is recorded and stops there", () => {

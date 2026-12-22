@@ -20,13 +20,17 @@ import {
   Plus,
   RefreshCw,
   Sparkles,
+  Zap,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { type IntentView, standing } from "../src/flow/types.ts";
 import { type ActivityData, beforeLog, describe, useActivity } from "./activity";
+import { STANDINGS } from "./intent-split";
+import { NewIntent, RowLink, RowTitle, StateBadge, ago as since, useLive } from "./intents";
 import { Markdown } from "./md";
 import { noteUrl, openNote } from "./notes";
 import {
@@ -59,7 +63,7 @@ type Settings = {
   folder: { path: string; exists: boolean } | null;
   sync: "full" | "index" | "none";
 };
-type Section = "overview" | "tasks" | "notes" | "settings";
+type Section = "overview" | "tasks" | "notes" | "intents" | "settings";
 type NoteEntry = { path: string; kind: "note" | "folder"; mtime: number };
 
 const card = "bg-card rounded-2xl border shadow-xs";
@@ -119,10 +123,8 @@ export function ProjectOverview({
   }, [p.id, tick]);
 
   const doneIds = new Set(board?.columns.filter(isDone).map((c) => c.id));
-  const doingIds = new Set(board?.columns.filter((c) => c.category === "doing").map((c) => c.id));
   const tasks = board?.tasks ?? [];
   const open = tasks.filter((x) => !doneIds.has(x.column));
-  const inProgress = tasks.filter((x) => doingIds.has(x.column));
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const soonLimit = today.getTime() + 7 * 86_400_000;
@@ -137,34 +139,7 @@ export function ProjectOverview({
       <div className="space-y-6">
         <Resume p={p} locale={locale} onDraft={onDraft} />
 
-        <Panel
-          title={t("ov.inProgress")}
-          icon={<RefreshCw />}
-          action={
-            board &&
-            board.columns.length > 0 && <LinkBtn onClick={() => onSection("tasks")}>{t("ov.seeBoard")}</LinkBtn>
-          }
-        >
-          {!board ? null : inProgress.length === 0 ? (
-            <Empty>
-              {open.length ? t("ov.noneInProgress", { n: open.length }) : t("ov.noTasks")}{" "}
-              <LinkBtn onClick={() => onSection("tasks")}>{open.length ? t("ov.pickOne") : t("ov.addTasks")}</LinkBtn>
-            </Empty>
-          ) : (
-            <ul className="divide-y">
-              {inProgress.slice(0, 6).map((x) => (
-                <TaskRow
-                  key={x.id}
-                  projectId={p.id}
-                  task={x}
-                  locale={locale}
-                  status={col(x.column) ? colName(col(x.column)!) : ""}
-                  dot={col(x.column) ? CATEGORY_DOT[col(x.column)!.category] : ""}
-                />
-              ))}
-            </ul>
-          )}
-        </Panel>
+        <InProgress projectId={p.id} tick={tick} locale={locale} onAll={() => onSection("intents")} />
 
         {(late.length > 0 || soon.length > 0) && (
           <Panel title={t("ov.deadlines")} icon={<CalendarClock />}>
@@ -192,6 +167,62 @@ export function ProjectOverview({
         <NotesCard projectId={p.id} notes={notes} locale={locale} onOpen={() => onSection("notes")} />
       </aside>
     </div>
+  );
+}
+
+/* The intents already on their way, what waits for the user first. A divided one is not listed: its own are the work. */
+function InProgress({
+  projectId,
+  tick,
+  locale,
+  onAll,
+}: {
+  projectId: string;
+  tick: unknown;
+  locale: string;
+  onAll: () => void;
+}) {
+  const { data } = useLive<IntentView[]>(`/api/projects/${projectId}/intents`, tick);
+  const [creating, setCreating] = useState(false);
+  const left = (data ?? []).filter((i) => i.status === "active" && !i.children && standing(i) !== "done");
+  const begun = left
+    .filter((i) => i.invalid || i.stages.some((s) => s.state !== "pending"))
+    .sort(
+      (a, b) =>
+        STANDINGS.indexOf(standing(a)) - STANDINGS.indexOf(standing(b)) ||
+        Date.parse(b.last.at) - Date.parse(a.last.at),
+    );
+  return (
+    <Panel
+      title={t("ov.inProgress")}
+      icon={<Zap />}
+      action={!!left.length && <LinkBtn onClick={onAll}>{t("ov.seeIntents", { n: left.length })}</LinkBtn>}
+    >
+      {!data ? null : !begun.length ? (
+        <Empty>
+          {left.length ? t("ov.noneInProgress", { n: left.length }) : t("ov.noIntents")}{" "}
+          {!left.length && <LinkBtn onClick={() => setCreating(true)}>{t("in.startIntent")}</LinkBtn>}
+        </Empty>
+      ) : (
+        <ul className="divide-y">
+          {begun.slice(0, 6).map((i) => (
+            <li key={i.ref}>
+              <RowLink intent={i} className="flex-wrap gap-x-4 gap-y-1 px-5 py-2.5">
+                <span className="min-w-0 flex-1 basis-60">
+                  <RowTitle intent={i} className="font-medium" />
+                  <span className="text-muted-foreground mt-0.5 block truncate text-xs">
+                    {i.parent && `${i.parent.title} · `}
+                    {since(i.last.at, locale)}
+                  </span>
+                </span>
+                <StateBadge intent={i} quiet />
+              </RowLink>
+            </li>
+          ))}
+        </ul>
+      )}
+      <NewIntent open={creating} projectId={projectId} locale={locale} onClose={() => setCreating(false)} />
+    </Panel>
   );
 }
 

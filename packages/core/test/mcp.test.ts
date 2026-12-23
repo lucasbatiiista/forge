@@ -16,9 +16,9 @@ const lines: string[] = [];
 let nextId = 1;
 
 async function readLine(): Promise<string> {
-  const deadline = Date.now() + 10_000;
+  const deadline = performance.now() + 10_000; // not the wall clock, which can jump
   while (!lines.length) {
-    if (Date.now() > deadline) throw new Error("no reply from forge mcp");
+    if (performance.now() > deadline) throw new Error("no reply from forge mcp");
     await Bun.sleep(5);
   }
   return lines.shift()!;

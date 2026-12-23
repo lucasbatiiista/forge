@@ -378,10 +378,10 @@ function begin(home: string, i: IntentView, agent: string, text: string | null, 
   let later: ReturnType<typeof setTimeout> | undefined;
   const partial = () => {
     clearTimeout(later);
-    const wait = told + PARTIAL_MS - Date.now();
+    const wait = told + PARTIAL_MS - performance.now();
     if (wait > 0) later = setTimeout(partial, wait);
     else {
-      told = Date.now();
+      told = performance.now();
       tell(key, { type: "partial", text: turn.partial });
     }
   };

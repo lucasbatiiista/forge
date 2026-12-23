@@ -28,13 +28,16 @@ export function claudeTurn(input: TurnInput, denied: string[], on: TurnEvents): 
     ...["--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages"],
     /* no settings, hooks or commands that a project's implementation folder may bring, and no file outside the folders given */
     "--restricted",
-    ...["--tools", once ? "" : READ_TOOLS.join(",")],
+    ...["--tools", once && !once.reads ? "" : READ_TOOLS.join(",")],
     ...["--permission-mode", "manual", "--permission-prompts", "none"],
     ...["--allowedTools", forge(input.tools)],
     ...(denied.length ? ["--disallowedTools", forge(denied)] : []),
     ...["--strict-mcp-config", "--mcp-config", JSON.stringify(mcp)],
     ...(once
-      ? ["--system-prompt", once.system, "--no-session-persistence", "--effort", "low"] // a short text, not a long job
+      ? [
+          ...["--system-prompt", once.system, "--no-session-persistence"],
+          ...(once.reads ? [] : ["--effort", "low"]), // a short text, not a long job
+        ]
       : ["--append-system-prompt", AGENT.page]),
     ...input.folders.flatMap((p) => ["--add-dir", p]),
     ...(session ? ["--resume", session] : []),

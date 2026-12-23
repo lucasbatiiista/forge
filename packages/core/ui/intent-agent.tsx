@@ -144,6 +144,7 @@ function actionText(x: LiveItem): string {
     "submit_prd",
     "read_prd",
     "record_decision",
+    "answer_findings",
   ];
   if (known.includes(x.tool ?? "")) return t(`ag.tool.${x.tool}`, { what: x.text });
   return t("ag.tool.other", { what: (x.tool ?? "").replaceAll("_", " ") });
@@ -161,14 +162,16 @@ function StopButton({ live, small }: { live: Live; small?: boolean }) {
 
 /* in place of the stage's action while the agent is on it */
 export function Working({ live }: { live: Live }) {
-  const { activity } = live.view;
+  const { activity, review } = live.view;
   return (
     <Card>
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1 basis-56" aria-live="polite">
           <p className="flex items-center gap-2 text-sm font-medium">
             <Loader2 className="text-info size-4 shrink-0 animate-spin" />
-            {t("in.working", { agent: viaName(live.view.agent ?? "") })}
+            {review
+              ? t(review.phase === "running" ? "rv.running" : "rv.answering", { agent: viaName(review.agent) })
+              : t("in.working", { agent: viaName(live.view.agent ?? "") })}
           </p>
           <p className="text-muted-foreground mt-1 truncate text-sm">
             {activity ? actionText(activity) : t("ag.startingUp")}
@@ -212,6 +215,14 @@ const whyFailed = (detail: string, agent: string | null) =>
     : detail === "acted-alone"
       ? t("ag.actedAlone", { agent: viaName(agent ?? "") })
       : detail;
+
+function noteText(x: LiveItem, agent: string | null): string {
+  if (x.text === "reviewed" || x.text === "review-clean") {
+    const [by = "", n = "0"] = (x.detail ?? "").split(" ");
+    return t(`ag.note.${x.text}${n === "1" ? "-one" : ""}`, { agent: viaName(by), n });
+  }
+  return `${t(`ag.note.${x.text}`)}${x.detail ? ` ${whyFailed(x.detail, agent)}` : ""}`;
+}
 
 /* it ended without delivering: why, and going on */
 export function Paused({ live, children }: { live: Live; children?: ReactNode }) {
@@ -410,8 +421,7 @@ export function AgentPanel({ intent }: { intent: IntentView }) {
               key={x.id}
               className={cn("text-xs break-words", x.text === "failed" ? "text-destructive" : "text-muted-foreground")}
             >
-              {t(`ag.note.${x.text}`)}
-              {x.detail ? ` ${whyFailed(x.detail, view.agent)}` : ""}
+              {noteText(x, view.agent)}
             </p>
           );
         })}

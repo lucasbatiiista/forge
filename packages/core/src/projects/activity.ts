@@ -59,6 +59,7 @@ export type ActivityKind =
   | "intent.interviewed" // the interview is over
   | "intent.level" // how much of the technical decisions goes through the user
   | "intent.submitted" // a version of the requirements, the Spec or the work plan
+  | "intent.reviewed" // by another agent; `to`: how many findings
   | "intent.approved"
   | "intent.changes" // asked for on them
   | "intent.split_proposed"

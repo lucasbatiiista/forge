@@ -28,11 +28,14 @@ import {
   livePartial,
   liveView,
   startLive,
+  startReview,
   stopAllLive,
   stopLive,
   subscribe,
 } from "../flow/live.ts";
 import { readCriteria, readDoc, submitDoc } from "../flow/prd.ts";
+import { readReviewPrefs, writeReviewPrefs } from "../flow/review-settings.ts";
+import { reviewsVersion } from "../flow/reviews.ts";
 import { answerQuestions, readInterview } from "../flow/rounds.ts";
 import { decideOn, setRelations } from "../flow/split.ts";
 import {
@@ -643,6 +646,16 @@ export function startUi(home: string, port: number) {
           );
         },
       },
+      "/api/intents/review": {
+        GET: () => Response.json(ok({ review: readReviewPrefs(home), agents: answeringAgents() })),
+        PUT: async (req) => {
+          const body = await req.json().catch(() => null);
+          return projectCall(() => ({
+            review: writeReviewPrefs(home, body, usableAgents()),
+            agents: answeringAgents(),
+          }));
+        },
+      },
       "/api/summary/prefs": {
         GET: () => Response.json(ok({ ttlMinutes: readSummaryTtl(home), range: TTL_RANGE })),
         PUT: async (req) => {
@@ -813,6 +826,14 @@ export function startUi(home: string, port: number) {
           fromElsewhere(req) || strangeHost(req)
             ? onlyForge("stop an agent")
             : projectCall(() => stopLive(home, req.params.id, req.params.intent)),
+      },
+      /* another agent reads the document that waits for the user; stopping it is the same as stopping the agent */
+      "/api/projects/:id/intents/:intent/review": {
+        POST: async (req) => {
+          if (fromElsewhere(req) || strangeHost(req)) return onlyForge("start an agent");
+          const body = (await req.json().catch(() => null)) as { document?: unknown } | null;
+          return projectCall(() => startReview(home, req.params.id, req.params.intent, body?.document));
+        },
       },
       /* its conversation: everything so far, then each change. A page that reconnects gets everything again. */
       "/api/projects/:id/intents/:intent/agent/events": (req) => {
@@ -1092,7 +1113,9 @@ export function startUi(home: string, port: number) {
         GET: (req) => projectCall(() => readSettings(home, req.params.id)),
         PUT: async (req) => {
           const body = await req.json().catch(() => null);
-          return projectCall(() => writeSettings(home, req.params.id, body && typeof body === "object" ? body : {}));
+          return projectCall(() =>
+            writeSettings(home, req.params.id, body && typeof body === "object" ? body : {}, usableAgents()),
+          );
         },
       },
       /* the system's folder dialog, for the page's "Browse" buttons; it answers when the user closes it */
@@ -1203,7 +1226,7 @@ export function startUi(home: string, port: number) {
             let beat = 0;
             const tick = () => {
               try {
-                const sig = `${homeSignature(home)} s:${summaryVersion()}`;
+                const sig = `${homeSignature(home)} s:${summaryVersion()} r:${reviewsVersion()}`;
                 const today = new Date().toDateString();
                 if (sig !== last || today !== day) {
                   last = sig;

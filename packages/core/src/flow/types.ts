@@ -143,6 +143,49 @@ export type Missing = { why: "repo" | "commit"; machine: string };
 /* the documents in one of the project's repos: its key (host/owner/name), the intent's branch and the folder */
 export type DocLocation = { repo: string; branch: string; path: string };
 
+/* ---------- the review by another agent ---------- */
+
+/* `outcome`: what the agent that wrote the document did with it; `version`: the one with the correction */
+export type Finding = {
+  id: string; // F1, F2… in its review
+  section: number;
+  serious: boolean;
+  problem: string;
+  evidence: string;
+  suggestion: string;
+  outcome?: { state: "fixed" | "kept"; note: string; at: string; version?: number };
+};
+/* `requirements`: for a Spec, the version of the requirements it was made from */
+export type Review = {
+  doc: DocKind;
+  version: number; // that it read
+  requirements?: number;
+  agent: string;
+  at: string; // when it ended
+  seconds: number;
+  machine: string;
+  findings: Finding[];
+};
+/* due: to be done before the user reads it · answering: the agent that wrote it deals with what was found */
+export type ReviewView = {
+  state: "none" | "due" | "running" | "answering" | "failed" | "stopped" | "done";
+  agent: string | null; // the one at work, or that failed
+  since: string | null;
+  failure: string | null;
+  last: Review | null;
+  count: number;
+  open: number; // findings of the last with no outcome, while the document can still change
+};
+
+/* the settings: for every project, and what a project has of its own (null: as in the general ones) */
+export type ReviewPrefs = { spec: boolean; requirements: boolean; agent: string };
+export type ReviewOwn = { [K in keyof ReviewPrefs]: ReviewPrefs[K] | null };
+export const SAME_AGENT = "intent"; // the one working on the intent, with a conversation of its own
+export const REVIEW_DEFAULT: ReviewPrefs = { spec: true, requirements: false, agent: SAME_AGENT };
+
+/* who signs a write: the page and the terminal are the user's own hands */
+export const isAgent = (via: string) => via !== "ui" && via !== "cli";
+
 export type DocRead = {
   version: number;
   latest: number;
@@ -206,6 +249,7 @@ export type DocView = {
   request: Decision | null; // the changes asked for on the latest, until a new version comes
   location: (DocLocation & { name: string }) | null; // in a repo; null in ~/.forge
   missing: Missing | null; // their text cannot be read on this machine
+  review: ReviewView;
 };
 
 export type IntentView = {
@@ -255,12 +299,17 @@ export const unmet = (i: IntentView): Related[] => (i.released ? [] : i.dependsO
 export const waitsBeforeSpec = (i: IntentView): boolean =>
   i.held && i.stage.id === "spec" && i.stage.state === "pending" && !i.spec;
 
+/* agents have the document that waits for the user: another one reads it, or the one that wrote it corrects it */
+export const inReview = (d: DocView | null) => d?.review.state === "running" || d?.review.state === "answering";
+export const reviewing = (i: IntentView): boolean =>
+  (i.stage.waitingFor === "prd" && inReview(i.requirements)) || (i.stage.waitingFor === "spec" && inReview(i.spec));
+
 /* where an intent stands for the user, in the lists and on Home */
 export type Standing = "done" | "waiting" | "running" | "ready" | "later";
 export const standing = (i: IntentView): Standing => {
   if (i.stages.some((s) => s.id === "closing" && s.state === "done")) return "done";
   if (i.needsYou) return "waiting";
-  if (i.stage.state === "running") return "running";
+  if (i.stage.state === "running" || reviewing(i)) return "running";
   /* changes asked for are work for the agent, as much as a stage not started */
   const ready = i.stage.state === "pending" || i.stage.state === "changes";
   return i.stage.available && ready && !unmet(i).length ? "ready" : "later";
@@ -290,6 +339,8 @@ export type LiveView = {
   usage: LiveUsage | null;
   terminal: string | null; // the terminal open in the page (terminal.ts)
   canTerminal: boolean; // this system can have one
+  /* the agent at work is another one reviewing a document, or the intent's own dealing with what that one found */
+  review: { doc: DocKind; agent: string; phase: "running" | "answering" } | null;
   apiKey: boolean; // it answers with an API key, billed by use, and not with the user's plan
 };
 

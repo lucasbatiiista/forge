@@ -24,6 +24,7 @@ import {
   waitsBeforeSpec,
   workDir,
 } from "./intents.ts";
+import { openFindings } from "./reviews.ts";
 import type { Fact, IntentFile, Question, Round, StageId } from "./types.ts";
 
 const QUESTIONS_MAX = 12;
@@ -160,14 +161,18 @@ export function askQuestions(home: string, project: string, ref: unknown, questi
     };
   });
   const r = change(home, project, ref, by, (it, folder) => {
-    const reopens = writing(it);
+    const reopens =
+      writing(it) ||
+      (stageOf(it).waitingFor === "prd" && !!openFindings(getIntent(home, project, folder), "prd").length);
     const stage = reopens ? "interview" : asking(it);
     if (!stage) throw new ProjectError("invalid", "this intent is not at a stage that asks questions; call next_step");
     const all = read(home, project, folder);
-    if (it.stages[stage]?.state === "waiting")
+    /* a finding of the review can be a choice of the user's: asked before they read the document */
+    const found = openFindings(getIntent(home, project, folder), stage === "spec" ? "spec" : "prd").length > 0;
+    if (it.stages[stage]?.state === "waiting" && !(found && it.stages[stage]?.waiting_for === "spec"))
       throw new ProjectError("invalid", "the intent already waits for the user; call next_step to see for what");
     if (stage === "spec") {
-      if (it.stages.spec?.state !== "running")
+      if (it.stages.spec?.state !== "running" && !found)
         throw new ProjectError("invalid", "this intent is not at its Spec yet; call next_step");
       if (it.participation?.level === "auto")
         throw new ProjectError(

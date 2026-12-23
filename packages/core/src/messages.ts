@@ -58,6 +58,14 @@ Usage:
   forge approve <intent> level --level all|impact|auto
   forge changes <intent> prd|spec|plan --version n --file f
                         approves that version, or says what to change in it
+  forge review run|show <intent> [spec|requirements]
+                        has another agent read the document before you do, or
+                        shows what it found and what became of it
+  forge review settings [--project p] [--spec on|off] [--requirements on|off]
+                        [--agent a]
+                        which documents are reviewed by themselves, for all the
+                        projects or one (general: as in all the others), and by
+                        which agent (intent: the one working on the intent)
   forge intent relate <intent> [--depends-on i,j|none] [--order n|none]
                       [--parent i|none] [--release|--hold]
                         what it needs ready, and going on without waiting
@@ -73,6 +81,7 @@ Usage:
   forge intent split <intent> --file f
   forge prd submit <intent> --file f --base n [--note "…"]
   forge spec submit <intent> --file f --base n --requirements n [--note "…"]
+  forge review answer <intent> --file f
   forge plan submit <intent> --file f --base n --spec n [--note "…"]
                         for an agent: what to do now, and what it delivers
   forge --help          this help
@@ -103,6 +112,17 @@ FORGE_HOME overrides ~/.forge.`,
     "use: forge approve <intent> triage --profile <profile> --type <type> (or --split), or forge approve <intent> split --version <n> (or --one), forge approve <intent> prd|spec|plan --version <n> (plan: --file <file> with the list as you want it), or forge approve <intent> level --level <all|impact|auto>",
   "err.specUsage":
     "use: forge spec show <intent> [--version <n>] [--compare <n>], or forge spec submit <intent> --file <file> --base <n> --requirements <n>",
+  "err.reviewUsage":
+    "use: forge review run|show <intent> [spec|requirements], forge review answer <intent> --file <file>, or forge review settings [--project <id>] [--spec on|off|general] [--requirements on|off|general] [--agent <agent>|intent|general]",
+  "review.running": "{agent} is reviewing it; this takes a minute or two",
+  "review.none": "no review yet",
+  "review.by": "{agent} · version {version} · findings: {n} · {seconds} s",
+  "review.failed": "the last review did not finish: {why}",
+  "review.fixed": "fixed",
+  "review.kept": "kept as it was",
+  "review.on": "on",
+  "review.off": "off",
+  "review.settings": "review by another agent: Spec {spec}, requirements {requirements}; agent: {agent}",
   "err.planUsage": "use: forge plan show <intent>, or forge plan submit <intent> --file <file> --base <n> --spec <n>",
   "err.prdUsage":
     "use: forge prd show <intent> [--version <n>] [--compare <n>], or forge prd submit <intent> --file <file> --base <n>",

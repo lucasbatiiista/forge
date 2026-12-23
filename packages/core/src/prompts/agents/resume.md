@@ -3,3 +3,6 @@ Call next_step for intent {{intent}} of project {{project}} and go on. Another a
 
 ## decided
 The user decided or answered in the Forge page. {{go_on}}
+
+## reviewed
+Another agent reviewed the document you sent and has something to say about it. {{go_on}}

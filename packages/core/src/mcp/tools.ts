@@ -33,8 +33,12 @@ import { nextStep } from "../flow/next.ts";
 import { proposePlan } from "../flow/plan.ts";
 import { readCriteria, readDoc, submitDoc } from "../flow/prd.ts";
 import { problemText } from "../flow/prd-text.ts";
+import { reviewSome } from "../flow/review-run.ts";
+import { readReviewPrefs, reviewPrefsOf, writeReviewPrefs } from "../flow/review-settings.ts";
+import { answerFindings, docOf } from "../flow/reviews.ts";
 import { answerQuestions, askQuestions, closeInterview, readInterview, recordFacts } from "../flow/rounds.ts";
 import { decideOn, proposeSplit, setRelations } from "../flow/split.ts";
+import { type ReviewPrefs, type ReviewView, SAME_AGENT } from "../flow/types.ts";
 import { answeringAgents, usableAgents } from "../llm/agent.ts";
 import { PROVIDERS, readLlm, writeLlm } from "../llm/llm.ts";
 import { readUserName } from "../profile/profile.ts";
@@ -249,6 +253,9 @@ const splitItems = {
 const documentView = (d: DocView) => ({
   version: d.version,
   approved: !!d.approved,
+  ...(d.review.state === "none"
+    ? {}
+    : { review: { state: d.review.state, findings: d.review.last?.findings.length, open: d.review.open } }),
   ...(d.location ? { in_repo: d.location } : {}),
   ...(d.missing ? { not_on_this_machine: d.missing } : {}),
 });
@@ -307,7 +314,19 @@ const intentView = (home: string, i: IntentView) => ({
   ...(i.invalid ? { invalid: i.invalid } : {}),
 });
 
-const intentSettings = (s: Settings) => ({
+const reviewShown = (r: ReviewView | undefined) =>
+  r && r.state !== "none"
+    ? { state: r.state, by: r.agent ?? r.last?.agent, ...(r.failure ? { failure: r.failure } : {}), result: r.last }
+    : null;
+
+const reviewSettings = (p: ReviewPrefs) => ({
+  review_spec: p.spec,
+  review_requirements: p.requirements,
+  review_agent: p.agent,
+});
+const intentSettings = (home: string, id: string, s: Settings) => ({
+  ...reviewSettings(reviewPrefsOf(home, id)),
+  own_review_settings: s.review,
   requirements_in: s.documents ? "repo" : "forge",
   ...(s.documents ?? {}),
   repos: s.repos.map((r) => ({ name: r.name, repo: r.key, cloned_here: r.found })),
@@ -320,6 +339,9 @@ const shownDocument = (r: DocRead) => ({
   problems: r.problems.map(problemText),
   changes: r.changes?.filter((c) => c.kind !== "same").map((c) => `${c.kind === "gone" ? "-" : "+"} ${c.text}`),
 });
+
+/* some clients give up on a call after a minute */
+const REVIEW_WAIT_MS = 45_000;
 
 /* ---------- tools ---------- */
 
@@ -1489,7 +1511,8 @@ export const TOOLS: Tool[] = [
     annotations: read,
     run(home, args) {
       const { project, ref } = intentOf(home, args);
-      return shownDocument(readDoc(home, project, ref, "prd", { version: args.version, compare: args.compare }));
+      const doc = shownDocument(readDoc(home, project, ref, "prd", { version: args.version, compare: args.compare }));
+      return { ...doc, review: reviewShown(getIntent(home, project, ref).requirements?.review) };
     },
   },
   {
@@ -1534,7 +1557,65 @@ export const TOOLS: Tool[] = [
     annotations: read,
     run(home, args) {
       const { project, ref } = intentOf(home, args);
-      return shownDocument(readDoc(home, project, ref, "spec", { version: args.version, compare: args.compare }));
+      const doc = shownDocument(readDoc(home, project, ref, "spec", { version: args.version, compare: args.compare }));
+      return { ...doc, review: reviewShown(getIntent(home, project, ref).spec?.review) };
+    },
+  },
+  {
+    name: "review_document",
+    title: "Have another agent review a document",
+    description:
+      "Before the user reads the requirements or the Spec that waits for their approval, another agent (the one in Forge's settings, by default the same program in a conversation of its own) checks it against the project and the user's answers. Call it when next_step says so or the user asks; it spends the user's subscription. It takes a minute or two: while state is running, call it again with the same arguments to go on waiting. Then call next_step.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        intent: intentArg,
+        project: intentProjectArg,
+        document: s("Which document", { enum: ["requirements", "spec"] }),
+      },
+      required: ["intent", "document"],
+    },
+    annotations: write,
+    async run(home, args, by) {
+      const { project, ref } = intentOf(home, args);
+      if (args.document !== "requirements" && args.document !== "spec")
+        throw new ProjectError("invalid", "document is requirements or spec");
+      const kind = args.document === "spec" ? "spec" : "prd";
+      return reviewShown(await reviewSome(home, project, ref, kind, by.via, REVIEW_WAIT_MS));
+    },
+  },
+  {
+    name: "answer_findings",
+    title: "Say what became of a review's findings",
+    description:
+      "After another agent reviewed the requirements or the Spec: for each finding, whether the document was corrected (send the new version first) or stays as it was, and why. The user reads it beside the finding.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        intent: intentArg,
+        project: intentProjectArg,
+        findings: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              id: s("The finding, e.g. F1"),
+              outcome: s("What was done", { enum: ["fixed", "kept"] }),
+              note: s("What changed, or why it stays, in one or two sentences for the user, in their language"),
+            },
+            required: ["id", "outcome", "note"],
+          },
+        },
+      },
+      required: ["intent", "findings"],
+    },
+    annotations: write,
+    run(home, args) {
+      const { project, ref } = intentOf(home, args);
+      const i = getIntent(home, project, ref);
+      const kind = i.spec?.review.open ? "spec" : "prd";
+      answerFindings(home, i, { findings: args.findings });
+      return reviewShown(docOf(getIntent(home, project, ref), kind)?.review);
     },
   },
   {
@@ -1616,33 +1697,55 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "get_intent_settings",
-    title: "Intent settings of a project",
+    title: "Intent settings",
     description:
-      "Where the requirements of the project's next intents are kept: in Forge, or in one of its repos (each version a commit on the intent's own branch), with the repos it can be and the one to suggest.",
-    inputSchema: { type: "object", properties: { project: projectArg }, required: ["project"] },
+      "Which documents another agent reviews before the user reads them, and which agent does it. With a project, what holds for it (own_review_settings: what it has of its own; null follows the general setting) and where the requirements of its next intents are kept: in Forge, or in one of its repos (each version a commit on the intent's own branch), with the repos it can be and the one to suggest. Without a project, the general settings.",
+    inputSchema: { type: "object", properties: { project: projectArg } },
     annotations: read,
-    run: (home, args) => intentSettings(readSettings(home, scopeOf(home, args.project))),
+    run(home, args) {
+      if (args.project === undefined) return reviewSettings(readReviewPrefs(home));
+      const id = scopeOf(home, args.project);
+      return intentSettings(home, id, readSettings(home, id));
+    },
   },
   {
     name: "set_intent_settings",
-    title: "Change the intent settings of a project",
+    title: "Change the intent settings",
     description:
-      "Choose where the requirements of the project's next intents are kept; those that already have a version stay where they are. Only when the user asked for it.",
+      "Change only what is given, and only when the user asked for it. The review of documents by another agent, for one project or, without a project, for every one; and, for a project, where the requirements of its next intents are kept (those that already have a version stay where they are).",
     inputSchema: {
       type: "object",
       properties: {
         project: projectArg,
+        review_spec: {
+          type: ["boolean", "null"],
+          description: "Another agent reviews the Spec before the user; null: as the general setting says",
+        },
+        review_requirements: { type: ["boolean", "null"], description: "The same, for the requirements" },
+        review_agent: {
+          type: ["string", "null"],
+          description: `Who reviews: "${SAME_AGENT}" for the agent working on the intent, or the id of an installed one (get_ai_model lists them); null: as the general setting says`,
+        },
         repo: { type: ["string", "null"], description: "One of the project's repos, by name or key; null for Forge" },
         path: s(`The folder of each intent in the repo, with {id} and optionally {slug}; ${DOCUMENTS_PATH} by default`),
       },
-      required: ["project", "repo"],
     },
     annotations: { ...write, idempotentHint: true },
     run(home, args) {
+      const { review_spec: spec, review_requirements: requirements, review_agent: agent, repo, path } = args;
+      const review = { spec, requirements, agent };
+      const reviews = Object.values(review).some((v) => v !== undefined);
+      if (!reviews && repo === undefined) throw new ProjectError("invalid", "say what to change");
+      if (args.project === undefined) {
+        if (repo !== undefined) throw new ProjectError("invalid", "repo is a setting of a project: say which");
+        return reviewSettings(writeReviewPrefs(home, review, usableAgents()));
+      }
       const id = scopeOf(home, args.project);
-      if (args.repo === undefined) throw new ProjectError("invalid", "repo is required; null for Forge");
-      const documents = args.repo === null ? null : { repo: args.repo, path: args.path };
-      return intentSettings(writeSettings(home, id, { documents }));
+      const input = {
+        ...(repo === undefined ? {} : { documents: repo === null ? null : { repo, path } }),
+        ...(reviews ? { review } : {}),
+      };
+      return intentSettings(home, id, writeSettings(home, id, input, usableAgents()));
     },
   },
   {

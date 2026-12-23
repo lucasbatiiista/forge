@@ -15,8 +15,10 @@ import {
   type DocRead,
   type DocView,
   type IntentView,
+  inReview,
   OUTSIDE,
 } from "../src/flow/types.ts";
+import { DocumentReview } from "./intent-review";
 import { base, type Changed, field, useWrite } from "./intent-split";
 import { ago, InChat, PANEL, useLive, viaName } from "./intents";
 import { RichEditor } from "./rich-editor";
@@ -75,17 +77,20 @@ export function IntentDocument({
   }
   const latest = version === doc.version;
   const waiting = intent.stage.waitingFor === kind;
-  const canAct = latest && intent.status === "active" && (waiting || !!doc.approved) && !doc.missing;
+  const inHands = inReview(doc); // of the agents: the text is about to change
+  const canAct = latest && !inHands && intent.status === "active" && (waiting || !!doc.approved) && !doc.missing;
   const made = doc.versions.find((v) => v.version === version);
   const asked = askedIn(intent, kind, version);
   const answered = before ? askedIn(intent, kind, before) : undefined;
   return (
-    <section className={cn(PANEL, waiting && "border-warning/50")}>
+    <section className={cn(PANEL, waiting && !inHands && "border-warning/50")}>
       <header className="space-y-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
           <div className="min-w-0 flex-1 basis-64">
             {title && <h2 className="text-base font-semibold">{t(`in.stage.${kind}`)}</h2>}
-            {waiting && !doc.missing && <p className="text-muted-foreground mt-1 text-sm">{say(kind, "hint")}</p>}
+            {waiting && !inHands && !doc.missing && (
+              <p className="text-muted-foreground mt-1 text-sm">{say(kind, "hint")}</p>
+            )}
             {doc.approved && latest && (
               <p className="flex items-center gap-2 text-sm">
                 <Check className="text-success size-4 shrink-0" />
@@ -158,6 +163,9 @@ export function IntentDocument({
           </dl>
         )}
       </header>
+      {!act && !doc.missing && (
+        <DocumentReview intent={intent} kind={kind} review={doc.review} locale={locale} onChanged={onChanged} />
+      )}
       {doc.missing && (
         <div className="border-t px-5 py-6">
           <MissingText intent={intent} doc={doc} />

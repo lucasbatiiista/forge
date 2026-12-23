@@ -32,7 +32,7 @@ type Reply = { result?: any; error?: { code: number; message: string } };
 
 export function acpTurn(input: TurnInput, on: TurnEvents): Driver {
   const { home, cwd, session, once } = input;
-  const how = fill(once ? AGENT.oneAnswer : AGENT.pageAntigravity, { server: PAGE_SERVER });
+  const how = fill(once && !once.reads ? AGENT.oneAnswer : AGENT.pageAntigravity, { server: PAGE_SERVER });
   const proc = Bun.spawn([Bun.which("agy", { PATH: process.env.PATH ?? "" }) ?? "agy", "acp"], {
     cwd,
     env: agentEnv(),

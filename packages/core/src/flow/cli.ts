@@ -150,6 +150,8 @@ function dataFrom(json: boolean, file: string | undefined): unknown {
 }
 const fieldOf = (data: unknown, name: string) => (Array.isArray(data) ? data : isObject(data) ? data[name] : undefined);
 
+export const listFrom = (json: boolean, file: string | undefined, name: string) => fieldOf(dataFrom(json, file), name);
+
 /* `forge intent create` and `forge start`: the same options */
 function create(home: string, json: boolean, flags: Record<string, string>) {
   if (!flags.project) stop(json, EXIT.usage, "MISSING_PROJECT", t("err.needsProject"));

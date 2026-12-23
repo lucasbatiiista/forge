@@ -1,0 +1,1 @@
+The document was sent. Forge now has it reviewed by another agent before the user reads it, and calls you back if that agent finds something. End your turn here with one short sentence that says so. Do not say that the document is ready.

@@ -6,7 +6,7 @@ import { ArrowRight, FileText, ListChecks, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { IntentView } from "../src/flow/types.ts";
-import { standing } from "../src/flow/types.ts";
+import { reviewing, standing } from "../src/flow/types.ts";
 import { plainLine, type Resume, resumeOf } from "../src/profile/resume.ts";
 import type { useHomeData } from "./home-widgets";
 import { ago, intentPath } from "./intents";
@@ -52,7 +52,11 @@ function about(item: Item): { key: string; title: string; where: string; action:
     key: `${project}/intent/${intent.ref}`,
     title: intent.title,
     where: `${t(`in.stage.${id}`)} · ${
-      waits ? t(`in.waits.${waitingFor}`) : item.standing === "ready" ? t("wl.ready") : t(`in.state.${state}`)
+      waits
+        ? t(`in.waits.${waitingFor}`)
+        : item.standing === "ready"
+          ? t("wl.ready")
+          : t(reviewing(intent) ? "in.state.reviewing" : `in.state.${state}`)
     }`,
     action: waits ? t(`wl.do.${waitingFor}`) : item.standing === "running" ? t("wl.do.follow") : t("wl.do.intent"),
     open: () => go(intentPath(project, intent.ref)),

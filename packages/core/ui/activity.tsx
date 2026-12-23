@@ -25,6 +25,7 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  ScanSearch,
   Search,
   Settings2,
   SlidersHorizontal,
@@ -513,6 +514,7 @@ export function describe(
     case "intent.interviewed":
     case "intent.level":
     case "intent.submitted":
+    case "intent.reviewed":
     case "intent.approved":
     case "intent.changes":
     case "intent.split_proposed":
@@ -538,6 +540,7 @@ export function describe(
             "intent.interviewed": Check,
             "intent.level": SlidersHorizontal,
             "intent.submitted": r.doc === "plan" ? ListChecks : FileText,
+            "intent.reviewed": ScanSearch,
             "intent.approved": Check,
             "intent.changes": MessageSquareWarning,
             "intent.split_proposed": Lightbulb,
@@ -583,6 +586,7 @@ const OWN = new Set([
   "facts",
   "interviewed",
   "submitted",
+  "reviewed",
   "approved",
   "changes",
   "split_proposed",

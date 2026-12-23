@@ -2,12 +2,15 @@
    - projects/<id>/project.yaml  description and repos (by remote), syncs with the project;
    - projects/<id>/config.yaml   sync level (full | index | none), per project, never global; where the requirements of
                                  its intents go (intents.documents), when not in ~/.forge; how long its summary holds
-                                 (summary.ttl_minutes), when not as the general setting says;
+                                 (summary.ttl_minutes) and which documents another agent reviews (intents.review),
+                                 when not as the general settings say;
    - local/machine.toml          this machine's folder for the project and where each repo is cloned (never syncs).
    Other keys in these files are kept as they are. */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, join, resolve } from "node:path";
+import { reviewIn, reviewWith, setOnly } from "../flow/review-settings.ts";
+import type { ReviewOwn } from "../flow/types.ts";
 import { writeTomlSection } from "../profile/profile.ts";
 import { logActivity } from "./activity.ts";
 import { DOCUMENTS_PATH, type Documents } from "./documents.ts";
@@ -26,6 +29,7 @@ export type Settings = {
   sync: SyncLevel;
   documents: Documents | null; // where new intents keep their requirements; null: in ~/.forge
   summaryTtl: number | null; // minutes; null: the general setting
+  review: ReviewOwn; // of the intents' documents by another agent; null: the general setting
 };
 
 const DESCRIPTION_MAX = 500;
@@ -124,6 +128,7 @@ export function readSettings(home: string, id: string): Settings {
     sync,
     documents: documentsIn(config),
     summaryTtl: ttlIn(section(config.summary)),
+    review: reviewIn(section(config.intents).review),
   };
 }
 
@@ -169,10 +174,16 @@ export type SettingsInput = {
   sync?: unknown;
   documents?: unknown;
   summaryTtl?: unknown;
+  review?: unknown;
 };
 
 /* Validate everything first, then write; a refused input writes nothing. */
-export function writeSettings(home: string, id: string, input: SettingsInput): Settings {
+export function writeSettings(
+  home: string,
+  id: string,
+  input: SettingsInput,
+  agents: string[] = [], // that can review
+): Settings {
   const dir = projectDir(home, id);
   const plan: (() => void)[] = [];
 
@@ -247,6 +258,22 @@ export function writeSettings(home: string, id: string, input: SettingsInput): S
       const intents = section(data.intents);
       if (where) intents.documents = where;
       else delete intents.documents;
+      if (Object.keys(intents).length) data.intents = intents;
+      else delete data.intents;
+      if (Object.keys(data).length || existsSync(file)) writeYaml(file, data);
+    });
+  }
+
+  if (input.review !== undefined) {
+    const review = setOnly(
+      reviewWith(current.review, input.review ?? { spec: null, requirements: null, agent: null }, agents),
+    );
+    plan.push(() => {
+      const file = join(dir, "config.yaml");
+      const data = readYaml(file);
+      const intents = section(data.intents);
+      if (Object.keys(review).length) intents.review = review;
+      else delete intents.review;
       if (Object.keys(intents).length) data.intents = intents;
       else delete data.intents;
       if (Object.keys(data).length || existsSync(file)) writeYaml(file, data);

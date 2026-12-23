@@ -119,12 +119,32 @@ describe("where the requirements go", () => {
       repos: [{ name: "app-docs", repo: key, cloned_here: false }],
       suggested: key,
     });
-    expect((await call("set_intent_settings", { project })).text).toContain("repo is required");
+    expect((await call("set_intent_settings", { project })).text).toContain("say what to change");
+    expect((await call("set_intent_settings", { repo: "app-docs" })).text).toContain("say which");
     expect((await call("set_intent_settings", { project, repo: "app-docs", path: "docs" })).text).toContain("{id}");
     expect((await call("set_intent_settings", { project, repo: "app-docs" })).data).toMatchObject({
       requirements_in: "repo",
       repo: key,
       path: "docs/intents/{id}-{slug}",
+    });
+    /* the review by another agent: general, and of the project; the documents stay where they are */
+    expect((await call("get_intent_settings")).data).toEqual({
+      review_spec: true,
+      review_requirements: false,
+      review_agent: "intent",
+    });
+    expect((await call("set_intent_settings", { review_requirements: true })).data.review_requirements).toBe(true);
+    expect((await call("set_intent_settings", { project, review_spec: false })).data).toMatchObject({
+      review_spec: false,
+      review_requirements: true,
+      own_review_settings: { spec: false, requirements: null, agent: null },
+      requirements_in: "repo",
+    });
+    expect((await call("set_intent_settings", { project, review_agent: "nope" })).text).toContain("reviewing agent");
+    await call("set_intent_settings", { review_requirements: null });
+    expect((await call("set_intent_settings", { project, review_spec: null })).data).toMatchObject({
+      review_spec: true,
+      review_requirements: false,
     });
     expect((await call("set_intent_settings", { project, repo: null })).data.requirements_in).toBe("forge");
     writeSettings(home, project, { repos: [] });
@@ -424,6 +444,10 @@ describe("intents", () => {
       spec: { version: 1, approved: false, from_requirements: 2 },
     });
     expect((await call("read_spec", at)).data).toMatchObject({ version: 1, versions: [{ requirements: 2 }] });
+    /* another agent would read it first; the user can decide without that */
+    expect((await call("next_step", at)).data).toMatchObject({ action: "work", deliver: { tool: "review_document" } });
+    expect((await call("review_document", { ...at, document: "plan" })).text).toContain("requirements or spec");
+    expect((await call("answer_findings", { ...at, findings: [] })).text).toContain("no finding");
     await call("record_decision", { ...at, what: "spec", version: 1 });
     expect((await call("next_step", at)).data).toMatchObject({
       deliver: { tool: "propose_plan" },

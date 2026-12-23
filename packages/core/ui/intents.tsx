@@ -49,6 +49,7 @@ import {
   PROFILES,
   type Profile,
   type Round,
+  reviewing,
   type StageId,
   type State,
   TYPES,
@@ -159,7 +160,9 @@ export function useLive<T>(
 export function StateBadge({ intent, quiet }: { intent: IntentView; quiet?: boolean }) {
   if (intent.invalid) return <Badge variant="destructive">{t("in.invalid")}</Badge>;
   if (intent.status === "canceled") return <Badge variant="secondary">{t("in.canceled")}</Badge>;
-  const { state, id, available } = intent.stage;
+  const { id, available } = intent.stage;
+  const inReview = reviewing(intent);
+  const state = inReview ? "running" : intent.stage.state;
   if (intent.children)
     return (
       <Badge variant="outline" className="shrink-0">
@@ -176,7 +179,8 @@ export function StateBadge({ intent, quiet }: { intent: IntentView; quiet?: bool
       )}
     >
       <Icon />
-      {t(`in.stage.${id}`)} · {available ? t(`in.state.${state}`) : t("in.notAvailable")}
+      {t(`in.stage.${id}`)} ·{" "}
+      {available ? t(inReview ? "in.state.reviewing" : `in.state.${state}`) : t("in.notAvailable")}
     </span>
   );
 }
@@ -774,7 +778,7 @@ function LongText({ text, imagesAsLinks }: { text: string; imagesAsLinks?: boole
   return (
     <div>
       <div className={cn("relative", !open && "max-h-60 overflow-hidden")}>
-        <RichEditor readOnly imagesAsLinks={imagesAsLinks} value={text} onChange={() => {}} />
+        <RichEditor readOnly compact imagesAsLinks={imagesAsLinks} value={text} onChange={() => {}} />
         {!open && <div className="from-card absolute inset-x-0 bottom-0 h-16 bg-linear-to-t to-transparent" />}
       </div>
       {long && (
@@ -1081,7 +1085,7 @@ function NextAction({
     );
   if (waitsBeforeSpec(intent)) return <WaitsForOthers intent={intent} onChanged={onChanged} />;
   if (stage.waitingFor === "level") return <LevelQuestion intent={intent} onChanged={onChanged} />;
-  if (live?.running && !stage.waitingFor) return <Working live={live} />;
+  if (live?.running && (!stage.waitingFor || live.view.review)) return <Working live={live} />;
   if (stage.waitingFor === "answers")
     return <Questions key={rounds.length} intent={intent} rounds={rounds} onChanged={onChanged} />;
   if (stage.waitingFor === "prd" || stage.waitingFor === "spec" || stage.waitingFor === "plan") return null; // below

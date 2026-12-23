@@ -28,9 +28,11 @@ import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import type { ReviewOwn } from "../src/flow/types.ts";
 import { DOCUMENTS_PATH, type Documents, fillPath, suggestedRepo } from "../src/projects/documents.ts";
 import { AreaSelect, areaName, refreshAreas, useAreas } from "./areas";
 import { Field, inputCls, SaveBar, Section } from "./profile";
+import { ProjectReviewSettings } from "./review-settings";
 import { ProjectSummarySettings } from "./summary";
 import { type Board, CATEGORIES, CATEGORY_DOT, type Category, type Column, colName } from "./tasks";
 
@@ -43,6 +45,7 @@ type Settings = {
   sync: Sync;
   documents: Documents | null;
   summaryTtl: number | null;
+  review: ReviewOwn;
 };
 type Detected = { name: string; remote: string; key: string; path: string };
 
@@ -189,6 +192,11 @@ export function ProjectSettings({
           onSave={(documents) => save({ documents })}
         />
       )}
+      <ProjectReviewSettings
+        key={`r-${JSON.stringify(s.review)}`}
+        own={s.review}
+        onSave={(review) => save({ review })}
+      />
       <Statuses id={id} />
       <ProjectSummarySettings
         key={`t-${s.summaryTtl}`}

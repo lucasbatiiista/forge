@@ -69,7 +69,8 @@ beforeEach(() => {
   rmSync(root, { recursive: true, force: true });
   cpSync(join(import.meta.dir, "fixtures", "home"), home, { recursive: true });
   mkdirSync(folder, { recursive: true });
-  writeSettings(home, P, { folder });
+  /* the review has tests of its own */
+  writeSettings(home, P, { folder, review: { spec: false } });
 });
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 

@@ -2,6 +2,9 @@
    sign-in, in its structured mode, and the page draws the conversation. Forge never reads the agent's credentials. Each
    program has its driver (turn-claude.ts, turn-acp.ts); what is common to them is here.
 
+   A review by another agent (review-run.ts) is a turn too: Stop, the queue and the limit hold for it, and what it finds
+   goes to the agent of the conversation, which deals with it before the user reads the document.
+
    One process per turn, always resuming the same session: nothing stays running between turns, and a restart of Forge
    loses at most the turn in progress. The conversation stays in local/agents/, which never syncs. */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -11,12 +14,22 @@ import { expand, readSettings } from "../projects/settings.ts";
 import { AGENT, fill } from "../prompts/prompts.ts";
 import { chooseAgent, folderOf, installedAgents, lastAgent, messageFor, openable, rememberAgent } from "./agents.ts";
 import { getIntent, type IntentView, intentHistory } from "./intents.ts";
+import { prepareReview } from "./review-run.ts";
+import { clearMark, docOf, leftReviews, openFindings, setMark } from "./reviews.ts";
 import { canTerminal, endTerminalOf, stopAllTerminals, terminalOf } from "./terminal.ts";
 import { type Driver, PAGE_SERVER, type TurnEvents } from "./turn.ts";
 import { acpTurn } from "./turn-acp.ts";
 import { claudeTurn } from "./turn-claude.ts";
 import { codexTurn } from "./turn-codex.ts";
-import { isStalled, type LiveItem, type LiveUsage, type LiveView, waitsBeforeSpec } from "./types.ts";
+import {
+  type DocKind,
+  isAgent,
+  isStalled,
+  type LiveItem,
+  type LiveUsage,
+  type LiveView,
+  waitsBeforeSpec,
+} from "./types.ts";
 
 const MAX_TURNS = 3; // at once, across projects: plan limits assume one person's use
 const MESSAGE_MAX = 20_000;
@@ -48,6 +61,7 @@ const FORGE_TOOLS = [
   "submit_spec",
   "read_spec",
   "propose_plan",
+  "answer_findings",
 ];
 /* only in a turn the user started by writing: an agent going on by itself cannot answer or approve in their place */
 const USER_TOOLS = [
@@ -192,7 +206,21 @@ type Turn = {
   queue: string[];
   cut: boolean; // Forge is ending: the turn stays as it is, to go on later
   again: boolean; // the user decided something meanwhile: go on when this turn ends
+  review: LiveView["review"];
 };
+/* the version each document was at when the agent took it: one sent since then may have a review to come */
+type Since = Partial<Record<DocKind, number>>;
+const versionsOf = (i: IntentView): Since => ({ prd: i.requirements?.version, spec: i.spec?.version });
+const freshTurn = (review: Turn["review"] = null): Turn => ({
+  driver: null,
+  partial: "",
+  activity: null,
+  stopping: false,
+  cut: false,
+  queue: [],
+  again: false,
+  review,
+});
 export type LiveChange =
   { type: "item"; item: LiveItem } | { type: "partial"; text: string } | { type: "view"; view: LiveView };
 
@@ -214,7 +242,7 @@ export function subscribe(home: string, project: string, ref: string, fn: (c: Li
 }
 
 /* a turn of a Forge that is gone may still be finishing: two at once would write over each other */
-function endLeftover(s: Saved | null) {
+function endLeftover(s: Pick<Saved, "state" | "pid"> | null) {
   if (s?.state !== "running" || !s.pid || process.platform === "win32") return;
   const ps = Bun.spawnSync(["ps", "-p", String(s.pid), "-o", "command="], { stderr: "ignore" });
   /* the number may belong to another program by now */
@@ -226,10 +254,9 @@ function endLeftover(s: Saved | null) {
   }
 }
 
-const isAgent = (via: string) => via !== "ui" && via !== "cli";
-
 /* When a server starts: what one that is gone left running. A reload in development keeps the same process number. */
 export function endLeftovers(home: string) {
+  for (const child of leftReviews(home)) endLeftover({ state: "running", pid: child });
   const root = join(home, "local", "agents");
   if (!existsSync(root)) return;
   for (const file of new Bun.Glob("*/*.json").scanSync({ cwd: root })) {
@@ -269,6 +296,12 @@ function elsewhere(home: string, i: IntentView): boolean {
   return others.some((a) => Date.parse(a.at) > last + CUT_MS);
 }
 
+/* the agent asking is the one Forge runs in the page now, and not one in a terminal */
+export function inPage(home: string, i: IntentView, via: string): boolean {
+  const s = savedRun(home, i.project, i.ref);
+  return s?.state === "running" && s.agent === via && !!s.server && isAlive(s.server);
+}
+
 export function liveView(home: string, project: string, wanted: unknown): LiveView {
   const i = getIntent(home, project, wanted);
   const turn = turns.get(keyOf(home, project, i.ref));
@@ -295,6 +328,7 @@ export function liveView(home: string, project: string, wanted: unknown): LiveVi
     apiKey: !!s?.apiKey,
     terminal: terminalOf(home, project, i.ref),
     canTerminal,
+    review: turn?.review ?? null,
   };
 }
 export function tellView(home: string, project: string, ref: string) {
@@ -329,16 +363,37 @@ function drive(
   return claudeTurn(input, byUser ? [] : USER_TOOLS, on);
 }
 
+/* one more line of the conversation */
+function add(home: string, project: string, ref: string, x: Omit<LiveItem, "id" | "at">): LiveItem {
+  const id = (readItems(home, project, ref).at(-1)?.id ?? 0) + 1;
+  const item: LiveItem = { id, at: new Date().toISOString(), ...x };
+  const file = `${base(home, project, ref)}.jsonl`;
+  mkdirSync(dirname(file), { recursive: true });
+  appendFileSync(file, `${JSON.stringify(item)}\n`, { mode: 0o600 });
+  tell(keyOf(home, project, ref), { type: "item", item });
+  return item;
+}
+
+type More = {
+  fresh?: boolean; // once more, in a new session
+  since?: Since;
+  answering?: DocKind; // what the review found in it
+};
+
 /* one turn, from the message to the answer */
-function begin(home: string, i: IntentView, agent: string, text: string | null, byUser: boolean, fresh = false) {
+function begin(home: string, i: IntentView, agent: string, text: string | null, byUser: boolean, more: More = {}) {
+  const { fresh = false, since = versionsOf(i), answering } = more;
   const { project, ref } = i;
   const key = keyOf(home, project, ref);
   const before = savedRun(home, project, ref);
   const session = !fresh && before?.agent === agent ? before.session : null;
   const step = fill(AGENT.resume["go-on"], { intent: ref, project });
+  const wrote = text ? `\n\n${fill(AGENT.start["also-wrote"], { text })}` : "";
   const message = session
-    ? (text ?? (byUser ? step : fill(AGENT.resume.decided, { go_on: step })))
-    : `${messageFor(i, agent === "claude-code" ? "forge" : PAGE_SERVER)}${text ? `\n\n${fill(AGENT.start["also-wrote"], { text })}` : ""}`;
+    ? answering
+      ? `${fill(AGENT.resume.reviewed, { go_on: step })}${wrote}`
+      : (text ?? (byUser ? step : fill(AGENT.resume.decided, { go_on: step })))
+    : `${messageFor(i, agent === "claude-code" ? "forge" : PAGE_SERVER)}${wrote}`;
 
   const saved: Saved = { ...before, agent, session, state: "running", ended: before?.ended ?? null };
   /* how the other one was paid for says nothing of this one */
@@ -348,31 +403,10 @@ function begin(home: string, i: IntentView, agent: string, text: string | null, 
   }
   endLeftover(before);
   endWithForge();
-  const turn: Turn = {
-    driver: null,
-    partial: "",
-    activity: null,
-    stopping: false,
-    cut: false,
-    queue: [],
-    again: false,
-  };
+  const turn = freshTurn(answering ? { doc: answering, agent, phase: "answering" } : null);
   turns.set(key, turn);
-  let next = (readItems(home, project, ref).at(-1)?.id ?? 0) + 1;
-  const add = (x: Omit<LiveItem, "id" | "at">) => {
-    const item: LiveItem = { id: next++, at: new Date().toISOString(), ...x };
-    appendFileSync(`${base(home, project, ref)}.jsonl`, `${JSON.stringify(item)}\n`, { mode: 0o600 });
-    tell(key, { type: "item", item });
-    return item;
-  };
-  const show = () => {
-    try {
-      tell(key, { type: "view", view: liveView(home, project, ref) });
-    } catch {
-      /* the intent went away meanwhile */
-    }
-  };
-  if (text && !fresh) add({ kind: "user", text });
+  const show = () => tellView(home, project, ref);
+  if (text && !fresh) add(home, project, ref, { kind: "user", text });
 
   let told = 0;
   let later: ReturnType<typeof setTimeout> | undefined;
@@ -403,7 +437,7 @@ function begin(home: string, i: IntentView, agent: string, text: string | null, 
       partial();
     },
     item: (x) => {
-      const item = add(x);
+      const item = add(home, project, ref, x);
       if (x.kind === "text") {
         clearTimeout(later);
         turn.partial = "";
@@ -426,6 +460,11 @@ function begin(home: string, i: IntentView, agent: string, text: string | null, 
   saved.server = process.pid;
   saved.seen = agentActs(home, i).map((a) => a.key);
   save(home, project, ref, saved);
+  if (answering) {
+    const { version } = docOf(i, answering)!;
+    const at = new Date().toISOString();
+    setMark(home, project, ref, { doc: answering, version, state: "answering", agent, at, pid: process.pid });
+  }
   show();
 
   void (async () => {
@@ -433,10 +472,11 @@ function begin(home: string, i: IntentView, agent: string, text: string | null, 
     clearTimeout(later);
     turns.delete(key);
     if (turn.cut) return show();
+    if (answering) clearMark(home, project, ref);
     /* the agent no longer has that session: once more from the start, since next_step rebuilds the context */
     if (lost && !turn.stopping) {
       save(home, project, ref, { ...saved, session: null, state: "failed" });
-      const again = begin(home, i, agent, text, byUser, true);
+      const again = begin(home, i, agent, text, byUser, { fresh: true, since, answering });
       again.queue = turn.queue;
       again.again = turn.again;
       return;
@@ -446,21 +486,92 @@ function begin(home: string, i: IntentView, agent: string, text: string | null, 
     const now = getIntent(home, project, ref);
     saved.seen = agentActs(home, now).map((a) => a.key);
     save(home, project, ref, saved);
-    if (turn.stopping) add({ kind: "note", text: "stopped" });
-    else if (failure !== null) add({ kind: "note", text: "failed", detail: failure.slice(0, 600) });
-    /* what the user wrote while it worked, then what they decided */
+    if (turn.stopping) add(home, project, ref, { kind: "note", text: "stopped" });
+    else if (failure !== null) add(home, project, ref, { kind: "note", text: "failed", detail: failure.slice(0, 600) });
+    const sent = (["prd", "spec"] as const).find(
+      (k) => docOf(now, k)?.review.state === "due" && docOf(now, k)!.version !== since[k],
+    );
+    /* what the user wrote while it worked, then the review of what it sent, then what they decided */
     if (now.status !== "active") show();
-    else if (turn.queue.length) begin(home, now, agent, turn.queue.join("\n\n"), true);
+    else if (turn.queue.length) begin(home, now, agent, turn.queue.join("\n\n"), true, { since });
+    else if (sent && saved.state === "idle") beginReview(home, now, sent);
     else if (turn.again && saved.state === "idle" && toDo(now)) begin(home, now, agent, null, false);
     else show();
   })().catch((e) => {
     turns.delete(key);
+    if (answering) clearMark(home, project, ref);
     save(home, project, ref, { ...saved, state: "failed", ended: new Date().toISOString() });
-    add({ kind: "note", text: "failed", detail: String((e as Error).message) });
+    add(home, project, ref, { kind: "note", text: "failed", detail: String((e as Error).message) });
     show();
   });
 
   return turn;
+}
+
+/* Another agent reads the document, and the one of the conversation deals with what it found: by itself once for each
+   document, and whenever the user asks. */
+function beginReview(home: string, i: IntentView, kind: DocKind) {
+  const { project, ref } = i;
+  const key = keyOf(home, project, ref);
+  const known = !elsewhere(home, i);
+  const { run, agent } = prepareReview(home, project, ref, kind);
+  endWithForge();
+  const turn = freshTurn({ doc: kind, agent, phase: "running" });
+  turns.set(key, turn);
+  const show = () => tellView(home, project, ref);
+  show();
+  void (async () => {
+    const failure = await run({
+      started: (d) => {
+        turn.driver = d;
+        if (turn.stopping) d.stop();
+      },
+      act: (x) => {
+        turn.activity = { id: 0, at: new Date().toISOString(), ...x };
+        show();
+      },
+      stopped: () => turn.stopping,
+    }).then(
+      () => null,
+      (e: Error) => e,
+    );
+    turns.delete(key);
+    if (turn.cut) return;
+    const now = getIntent(home, project, ref);
+    const found = openFindings(now, kind).length;
+    if (turn.stopping) add(home, project, ref, { kind: "note", text: "review-stopped" });
+    else if (failure) add(home, project, ref, { kind: "note", text: "review-failed" });
+    else {
+      const n = docOf(now, kind)!.review.last!.findings.length;
+      add(home, project, ref, { kind: "note", text: n ? "reviewed" : "review-clean", detail: `${agent} ${n}` });
+      /* what the reviewer did is ours: it must not look like someone in a terminal */
+      const s = savedRun(home, project, ref);
+      if (s && known) save(home, project, ref, { ...s, seen: agentActs(home, now).map((a) => a.key) });
+    }
+    const chosen = chosenFor(home, project, ref);
+    const writer = chosen ? insideOf(chosen) : insideAgent(home, project);
+    const said = turn.queue.length ? turn.queue.join("\n\n") : null;
+    if (now.status !== "active" || !writer) show();
+    else if (found && now.stage.waitingFor === kind && !turn.stopping)
+      begin(home, now, writer, said, !!said, { answering: kind });
+    else if (said) begin(home, now, writer, said, true);
+    else if (turn.again && toDo(now)) begin(home, now, writer, null, false);
+    else show();
+  })().catch(() => {
+    turns.delete(key);
+    show();
+  });
+}
+
+/* the user asks for a review on the page, the first or one more */
+export function startReview(home: string, project: string, wanted: unknown, kind: unknown): LiveView {
+  if (kind !== "prd" && kind !== "spec") throw new ProjectError("invalid", "review the requirements or the Spec");
+  const i = getIntent(home, project, wanted);
+  if (turns.has(keyOf(home, project, i.ref))) throw new ProjectError("exists", "the agent is working on this intent");
+  if (turns.size >= MAX_TURNS)
+    throw new ProjectError("invalid", `${MAX_TURNS} agents are already working; wait for one or stop it`);
+  beginReview(home, i, kind);
+  return liveView(home, project, i.ref);
 }
 
 /* the stage has work for an agent, and nothing waits for the user */

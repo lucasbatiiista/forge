@@ -162,7 +162,7 @@ export function codexTurn(input: TurnInput, on: TurnEvents): Driver {
       cwd,
       sandbox: "read-only",
       approvalPolicy: "never",
-      developerInstructions: `${once?.system ?? AGENT.page}\n${fill(once ? AGENT.oneAnswer : AGENT.pageCodex, { server: PAGE_SERVER })}`,
+      developerInstructions: `${once?.system ?? AGENT.page}\n${fill(once && !once.reads ? AGENT.oneAnswer : AGENT.pageCodex, { server: PAGE_SERVER })}`,
       ...(once ? { ephemeral: true } : {}), // not in the user's list of conversations
       config: { ...OFF, mcp_servers: servers },
     });
@@ -177,7 +177,7 @@ export function codexTurn(input: TurnInput, on: TurnEvents): Driver {
     const started = await call("turn/start", {
       threadId: id,
       input: [{ type: "text", text: input.message, text_elements: [] }],
-      ...(once ? { effort: "low" } : {}), // a short text, not a long job
+      ...(once && !once.reads ? { effort: "low" } : {}), // a short text, not a long job
     });
     if (started.error) return failed(started.error);
     turn = started.result.turn.id;

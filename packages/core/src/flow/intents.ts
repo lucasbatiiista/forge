@@ -3,6 +3,7 @@
                                        /issue.md      the issue it started from, as it was then
                                        /prd.md        its requirements (prd.ts)
                                        /spec.md       its Spec (prd.ts); the work plan is in intent.yaml (plan.ts)
+                                       /reviews.yaml  what another agent found in them (reviews.ts)
    These functions are the only writers: the API, the CLI and the MCP server call them. Forge stores, validates and
    says where an intent stands; the thinking is the agent's. */
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -27,6 +28,7 @@ import {
   type Repos,
   reposOf,
 } from "./repo-docs.ts";
+import { withReviews } from "./reviews.ts";
 import {
   type Actor,
   AVAILABLE,
@@ -279,6 +281,8 @@ function docView(it: IntentFile, kind: DocKind, doc: Doc, repos: Repos): DocView
     request: ofLast?.verdict === "changes" ? ofLast : null,
     location: it.location ? { ...it.location, name: repos.name(it.location.repo) } : null,
     missing: doc.missing ? { why: doc.missing, machine: last.machine } : null,
+    /* filled in by withReviews, which knows what goes on now */
+    review: { state: "none", agent: null, since: null, failure: null, last: null, count: 0, open: 0 },
   };
 }
 
@@ -416,7 +420,7 @@ function invalidView(project: string, folder: string, reason: string): IntentVie
 function load(home: string, project: string, folder: string, repos: Repos): IntentView {
   try {
     const { it, docs } = readIntent(home, project, folder, repos);
-    return view(project, folder, it, docs, repos);
+    return withReviews(home, view(project, folder, it, docs, repos));
   } catch (e) {
     return invalidView(project, folder, (e as Error).message);
   }

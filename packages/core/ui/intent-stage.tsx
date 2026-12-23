@@ -6,7 +6,15 @@ import { ArrowRight } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { Criterion, Fact, IntentView, Round, StageId, StageView } from "../src/flow/types.ts";
+import {
+  type Criterion,
+  type Fact,
+  type IntentView,
+  type Round,
+  reviewing,
+  type StageId,
+  type StageView,
+} from "../src/flow/types.ts";
 import { IntentDocument } from "./intent-document";
 import { Answers, Facts } from "./intent-interview";
 import { WorkPlan } from "./intent-plan";
@@ -62,11 +70,15 @@ export function Stages({
     <nav aria-label={t("in.stages")} className="@container">
       <ol className={cn("flex", few && "max-w-md")}>
         {stages.map((s, i) => {
-          const Icon = STATE_ICON[s.state];
+          /* while agents have the document, it is not the user's turn */
+          const at = s.id === stage.id && reviewing(intent) ? "running" : s.state;
+          const Icon = STATE_ICON[at];
           const last = i === stages.length - 1;
           const current = intent.status === "active" && s.id === stage.id;
           const on = s.id === shown.id;
-          const state = t(s.available ? `in.state.${s.state}` : "in.notAvailable");
+          const state = t(
+            at !== s.state ? "in.state.reviewing" : s.available ? `in.state.${s.state}` : "in.notAvailable",
+          );
           return (
             <li key={s.id} className={cn("min-w-0", last ? "flex-none" : "flex-1")}>
               <button
@@ -82,7 +94,7 @@ export function Stages({
                   <span
                     className={cn(
                       "bg-card grid size-7 shrink-0 place-items-center rounded-full border transition-shadow [&>svg]:size-3.5",
-                      STATE_CLS[s.state],
+                      STATE_CLS[at],
                       !s.available && "border-dashed",
                       !s.available && !current && "opacity-60",
                       current && s.state === "pending" && "border-primary text-primary",
@@ -114,7 +126,7 @@ export function Stages({
                 <span
                   className={cn(
                     "block text-xs whitespace-nowrap",
-                    s.available && s.state === "waiting" ? "text-warning" : "text-muted-foreground",
+                    s.available && at === "waiting" ? "text-warning" : "text-muted-foreground",
                     !on && !current && "sr-only",
                     !on && !few && "@max-[30rem]:sr-only",
                   )}

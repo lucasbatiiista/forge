@@ -12,18 +12,22 @@ import {
   liveView,
   savedRun,
   startLive,
+  startReview,
   stopAllLive,
   stopLive,
   subscribe,
 } from "../src/flow/live.ts";
 import { nextStep } from "../src/flow/next.ts";
 import { submitDoc } from "../src/flow/prd.ts";
+import { reviewSome } from "../src/flow/review-run.ts";
+import { writeReviewPrefs } from "../src/flow/review-settings.ts";
+import { answerFindings } from "../src/flow/reviews.ts";
 import { answerQuestions, askQuestions, closeInterview } from "../src/flow/rounds.ts";
 import { decideOn } from "../src/flow/split.ts";
 import type { LiveItem } from "../src/flow/types.ts";
 import { writeSettings } from "../src/projects/settings.ts";
 import { startUi } from "../src/ui-server/server.ts";
-import { PRD } from "./prd-sample.ts";
+import { PRD, SPEC } from "./prd-sample.ts";
 
 const root = mkdtempSync(join(tmpdir(), "forge-live-"));
 const home = join(root, "home");
@@ -61,6 +65,14 @@ async function play(text) {
     return;
   }
   say({ type: "system", subtype: "init", apiKeySource: text.includes("KEY") ? "ANTHROPIC_API_KEY" : "none" });
+  /* another agent reviewing a document: what it finds is in the file beside this one */
+  if (args.includes("--system-prompt")) {
+    const found = await Bun.file(${JSON.stringify(join(root, "found.json"))}).text().catch(() => "no answer");
+    say({ type: "assistant", message: { content: [{ type: "tool_use", name: "Read", input: { file_path: process.cwd() + "/a/b.md" } }] } });
+    if (found === "SLOW") { await stopped; return say({ type: "result", subtype: "success", is_error: false, result: "" }); }
+    say({ type: "assistant", message: { content: [{ type: "text", text: found }] } });
+    return say({ type: "result", subtype: "success", is_error: false, result: found });
+  }
   if (text.includes("CRASH")) { console.error("boom"); process.exit(3); }
   console.log("not json");
   say({ type: "assistant", message: { content: [{ type: "tool_use", name: "Read", input: { file_path: process.cwd() + "/a/b.md" } }] } });
@@ -398,6 +410,188 @@ describe("going on by itself", () => {
     expect(seen()).toHaveLength(1);
     startLive(home, P, other, { force: true });
     await rest(other);
+  });
+});
+
+describe("the review by another agent", () => {
+  const found = (text: string) => writeFileSync(join(root, "found.json"), text);
+  const finding = {
+    section: 5,
+    serious: true,
+    problem: "It loses the pins",
+    evidence: "a.ts:1",
+    suggestion: "Keep them",
+  };
+  const review = (ref: string) => getIntent(home, P, ref).spec!.review;
+  const send = (ref: string, text = SPEC, base = 0) =>
+    submitDoc(home, P, ref, "spec", { text, base, requirements: 1 }, agent);
+  const approve = (ref: string, version: number) =>
+    andGoOn(home, P, ref, () => decideOn(home, P, ref, { what: "spec", version }, ui));
+  /* until the last of the turns that follow one another */
+  const settled = async (ref: string) => {
+    for (let n = 0; n < 60; n++) {
+      await rest(ref);
+      await Bun.sleep(15);
+      if (!["running", "stopping"].includes(liveView(home, P, ref).state)) return;
+    }
+  };
+  /* an agent in the page that is about to write the Spec */
+  async function writing(message = "WAIT"): Promise<string> {
+    const ref = createIntent(home, P, { idea: "See the month", profile: "feature", type: "feat" }, ui).intent.ref;
+    startStage(home, P, ref, agent);
+    closeInterview(home, P, ref, agent);
+    startStage(home, P, ref, agent);
+    submitDoc(home, P, ref, "prd", { text: PRD, base: 0 }, agent);
+    decideOn(home, P, ref, { what: "prd", version: 1 }, ui);
+    decideOn(home, P, ref, { what: "level", level: "all" }, ui);
+    chooseFor(home, P, ref, "claude-code");
+    startLive(home, P, ref, { message });
+    startStage(home, P, ref, agent);
+    return ref;
+  }
+
+  test("starts by itself, reads only, and with nothing found the document goes to the user, who goes on as always", async () => {
+    found('{"findings": []}');
+    const ref = await writing();
+    send(ref);
+    expect(review(ref).state).toBe("due");
+    expect(nextStep(home, P, ref, agent)).toMatchObject({ action: "stop" });
+    await settled(ref);
+    expect(seen()).toHaveLength(2);
+    const { args, text } = seen()[1]!;
+    expect(after(args, "--tools")).toBe("Read,Glob,Grep");
+    expect(after(args, "--allowedTools")).not.toContain("submit_spec");
+    expect(args).toContain("--no-session-persistence");
+    expect(args).not.toContain("--effort");
+    expect(text).toContain("## The approved requirements");
+    expect(review(ref)).toMatchObject({
+      state: "done",
+      open: 0,
+      last: { version: 1, agent: "claude-code", findings: [] },
+    });
+    expect(getIntent(home, P, ref)).toMatchObject({ needsYou: true, stage: { waitingFor: "spec" } });
+    expect(texts(ref, "note")).toEqual(["review-clean"]);
+    expect(nextStep(home, P, ref, agent).action).toBe("ask_the_user");
+    /* what the reviewer did does not look like someone in a terminal */
+    approve(ref, 1);
+    expect(liveView(home, P, ref).state).toBe("running");
+    await settled(ref);
+    expect(seen()).toHaveLength(3);
+  });
+
+  test("what it finds goes to who wrote it, once, and the user sees what became of it", async () => {
+    found(
+      JSON.stringify({ findings: [finding, { ...finding, problem: "Too slow", serious: false }, { problem: "" }] }),
+    );
+    const ref = await writing();
+    send(ref);
+    while (review(ref).state !== "answering") await Bun.sleep(5);
+    expect(getIntent(home, P, ref).needsYou).toBe(false);
+    expect(liveView(home, P, ref).review).toMatchObject({ doc: "spec", phase: "answering" });
+    expect(() => approve(ref, 1)).toThrow("dealing with");
+    const step = nextStep(home, P, ref, agent);
+    expect(step).toMatchObject({
+      action: "work",
+      deliver: { tool: "submit_spec" },
+      or: { tool: "ask_questions" },
+      also: { tool: "answer_findings" },
+      read: { findings: [{ id: "F1" }, { id: "F2" }], current: { version: 1 } },
+    });
+    const answer = (findings: unknown) => answerFindings(home, getIntent(home, P, ref), { findings });
+    expect(() => answer([{ id: "F1", outcome: "fixed", note: "x" }])).toThrow("corrected version");
+    send(ref, SPEC.replace("One more page.", "On the home."), 1);
+    answer([{ id: "F1", outcome: "fixed", note: "Kept in the file" }]);
+    expect(() => answer([{ id: "F2", outcome: "kept" }])).toThrow("why not");
+    answer([{ id: "F2", outcome: "kept", note: "It is not slow" }]);
+    await settled(ref);
+    expect(seen()).toHaveLength(3);
+    expect(seen()[2]!.text).toContain("Another agent reviewed");
+    expect(review(ref)).toMatchObject({
+      state: "done",
+      open: 0,
+      count: 1,
+      last: { findings: [{ outcome: { state: "fixed", version: 2 } }, { outcome: { state: "kept" } }] },
+    });
+    expect(getIntent(home, P, ref).needsYou).toBe(true);
+    /* again only when the user asks */
+    found('{"findings": []}');
+    startReview(home, P, ref, "spec");
+    await settled(ref);
+    expect(review(ref)).toMatchObject({ count: 2, last: { version: 2, findings: [] } });
+    approve(ref, 2);
+    await settled(ref);
+  });
+
+  test("a finding can become a question, and the answer brings the document back to it", async () => {
+    found(JSON.stringify({ findings: [finding] }));
+    const ref = await writing();
+    send(ref);
+    while (review(ref).state !== "answering") await Bun.sleep(5);
+    askQuestions(home, P, ref, [{ text: "Where?", recommended: "In the file" }], agent);
+    expect(getIntent(home, P, ref).stage).toMatchObject({ id: "spec", waitingFor: "answers" });
+    await settled(ref);
+    andGoOn(home, P, ref, () => answerQuestions(home, P, ref, { all_recommended: true }, ui));
+    expect(nextStep(home, P, ref, agent)).toMatchObject({
+      action: "work",
+      read: { findings: [{ id: "F1" }] },
+      also: { tool: "answer_findings" },
+    });
+    await settled(ref);
+  });
+
+  test("one that fails, or that the user stops, leaves the document to be approved", async () => {
+    const ref = await writing();
+    send(ref);
+    await settled(ref);
+    expect(review(ref)).toMatchObject({ state: "failed", failure: "bad-answer", last: null });
+    expect(nextStep(home, P, ref, agent).action).toBe("ask_the_user");
+    found("SLOW");
+    startReview(home, P, ref, "spec");
+    await Bun.sleep(200);
+    expect(review(ref).state).toBe("running");
+    expect(getIntent(home, P, ref).needsYou).toBe(false);
+    expect(liveView(home, P, ref)).toMatchObject({ state: "running", review: { phase: "running" } });
+    expect(() => startReview(home, P, ref, "spec")).toThrow("working");
+    expect(() => approve(ref, 1)).toThrow("reviewing");
+    stopLive(home, P, ref);
+    await settled(ref);
+    expect(review(ref).state).toBe("stopped");
+    approve(ref, 1);
+    expect(getIntent(home, P, ref).stage.id).toBe("plan");
+    await settled(ref);
+  });
+
+  test("off for the project, off for all, or written by the user: none", async () => {
+    writeSettings(home, P, { review: { spec: false } });
+    const ref = await writing();
+    send(ref);
+    expect(review(ref).state).toBe("none");
+    writeSettings(home, P, { review: { spec: null } });
+    expect(review(ref).state).toBe("due");
+    writeReviewPrefs(home, { spec: false }, []);
+    expect(review(ref).state).toBe("none");
+    writeSettings(home, P, { review: { spec: true } });
+    expect(review(ref).state).toBe("due");
+    submitDoc(home, P, ref, "spec", { text: SPEC.replace("One more page.", "Mine."), base: 1, requirements: 1 }, ui);
+    expect(review(ref).state).toBe("none");
+    await settled(ref);
+    expect(seen()).toHaveLength(1);
+  });
+
+  test("in a terminal the agent is told to ask for it, and waits for the answer", async () => {
+    found(JSON.stringify({ findings: [finding] }));
+    const ref = await writing("hi");
+    await settled(ref);
+    send(ref);
+    expect(nextStep(home, P, ref, agent)).toMatchObject({
+      action: "work",
+      deliver: { tool: "review_document", fields: { document: "spec" } },
+    });
+    expect(await reviewSome(home, P, ref, "spec", "claude-code", 5_000)).toMatchObject({ state: "done", open: 1 });
+    expect(nextStep(home, P, ref, agent).also?.tool).toBe("answer_findings");
+    /* the user can decide without waiting for the answers */
+    decideOn(home, P, ref, { what: "spec", version: 1 }, ui);
+    expect(review(ref).open).toBe(0);
   });
 });
 

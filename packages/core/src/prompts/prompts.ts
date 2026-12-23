@@ -21,6 +21,10 @@ import profiles from "./intents/profiles.md" with { type: "text" };
 import requirements from "./intents/requirements.md" with { type: "text" };
 import requirementsApproval from "./intents/requirements-approval.md" with { type: "text" };
 import requirementsRevision from "./intents/requirements-revision.md" with { type: "text" };
+import reviewDue from "./intents/review-due.md" with { type: "text" };
+import reviewDuePage from "./intents/review-due-page.md" with { type: "text" };
+import reviewFindings from "./intents/review-findings.md" with { type: "text" };
+import reviewOpen from "./intents/review-open.md" with { type: "text" };
 import spec from "./intents/spec.md" with { type: "text" };
 import specApproval from "./intents/spec-approval.md" with { type: "text" };
 import specRevision from "./intents/spec-revision.md" with { type: "text" };
@@ -38,6 +42,10 @@ import workPlanApproval from "./intents/work-plan-approval.md" with { type: "tex
 import workPlanRevision from "./intents/work-plan-revision.md" with { type: "text" };
 import jsonOnly from "./json-only.md" with { type: "text" };
 import mcpServer from "./mcp-server.md" with { type: "text" };
+import reviewAnswer from "./review/answer.md" with { type: "text" };
+import reviewMaterial from "./review/material.md" with { type: "text" };
+import reviewRequirements from "./review/requirements.md" with { type: "text" };
+import reviewSpec from "./review/spec.md" with { type: "text" };
 import summary from "./summary.md" with { type: "text" };
 
 /* the texts of a file with several */
@@ -69,6 +77,10 @@ export const INTENT = {
   requirementsApproval: requirementsApproval.trim(),
   requirementsRevision: requirementsRevision.trim(),
   requirements: requirements.trim(),
+  reviewDue: reviewDue.trim(),
+  reviewDuePage: reviewDuePage.trim(),
+  reviewFindings: reviewFindings.trim(),
+  reviewOpen: reviewOpen.trim(),
   specApproval: specApproval.trim(),
   specRevision: specRevision.trim(),
   spec: spec.trim(),
@@ -96,6 +108,13 @@ export const AGENT = {
   resume: parts(resume),
   start: parts(start),
   terminal: terminal.trim(),
+};
+
+/* another agent reads a document before the user does (src/flow/review-run.ts) */
+export const REVIEW = {
+  requirements: `${reviewRequirements.trim()}\n\n${reviewAnswer.trim()}`,
+  spec: `${reviewSpec.trim()}\n\n${reviewAnswer.trim()}`,
+  material: reviewMaterial.trim(),
 };
 
 export const JSON_ONLY = jsonOnly.trim(); // asked again, when a model answered in prose

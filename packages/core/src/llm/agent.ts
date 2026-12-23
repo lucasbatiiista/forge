@@ -1,11 +1,12 @@
 /* One answer from the user's own agent, with their subscription, in place of an API key or a local model (D221). The
    same drivers as the conversations inside the page (flow/turn*.ts), but nothing is kept: its own instructions, only the
-   tools of the MCP server it is given, no project folder and no session to go back to. */
+   tools of the MCP server it is given, and no session to go back to. No project folder either, except for a job on one
+   (AgentJob), which only reads it. */
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { knownAgents } from "../flow/agents.ts";
 import { endWithForge } from "../flow/live.ts";
-import { type Driver, NOT_SIGNED_IN, type TurnEvents, type TurnInput } from "../flow/turn.ts";
+import { type Driver, type NewItem, NOT_SIGNED_IN, type TurnEvents, type TurnInput } from "../flow/turn.ts";
 import { acpTurn } from "../flow/turn-acp.ts";
 import { claudeTurn } from "../flow/turn-claude.ts";
 import { codexTurn } from "../flow/turn-codex.ts";
@@ -22,6 +23,14 @@ export const usableAgents = () =>
     .filter((a) => a.installed)
     .map((a) => a.id);
 
+/* a job on a project's files: where it runs, and who follows it */
+export type AgentJob = {
+  project: string;
+  cwd: string;
+  folders: string[];
+  started: (d: Driver) => void;
+  act: (x: NewItem) => void;
+};
 export type AgentServer = { args: string[]; tools: string[] }; // `forge mcp <args>`, and what it offers
 
 const running = new Set<Driver>();
@@ -36,22 +45,23 @@ export async function agentAnswer(
   agent: string,
   ask: { system: string; user: string; server: AgentServer },
   timeoutMs = 240_000,
+  job?: AgentJob,
 ): Promise<{ text: string; used: string[] }> {
   const a = answeringAgents().find((x) => x.id === agent);
   if (!a?.installed) throw new LlmError("not-installed", `${a?.name ?? agent} is not installed on this machine`);
   /* a folder of its own: what a project's folder tells an agent is not for this */
-  const cwd = join(home, "local", "agent");
-  mkdirSync(cwd, { recursive: true });
+  const cwd = job?.cwd ?? join(home, "local", "agent");
+  if (!job) mkdirSync(cwd, { recursive: true });
   const { server } = ask;
   const input: TurnInput = {
     home,
-    project: "",
+    project: job?.project ?? "",
     cwd,
-    folders: [],
+    folders: job?.folders ?? [],
     session: null,
     message: ask.user,
     tools: server.tools,
-    once: { system: ask.system, server: server.args },
+    once: { system: ask.system, server: server.args, reads: !!job },
   };
   let text = "";
   const used: string[] = [];
@@ -61,6 +71,7 @@ export async function agentAnswer(
     usage: () => {},
     partial: () => {},
     item: (x) => {
+      if (x.kind === "tool") job?.act(x);
       if (x.kind === "text") text = x.text;
       else if (x.kind === "tool" && x.tool && server.tools.includes(x.tool)) used.push(x.tool);
     },
@@ -73,6 +84,7 @@ export async function agentAnswer(
   const start = agent === "antigravity" ? acpTurn : agent === "codex" ? codexTurn : null;
   const driver = start ? start(input, on) : claudeTurn(input, [], on);
   running.add(driver);
+  job?.started(driver);
   let late = false;
   const timer = setTimeout(() => {
     late = true;

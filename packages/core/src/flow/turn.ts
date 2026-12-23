@@ -13,8 +13,9 @@ export type TurnInput = {
   session: string | null; // to go on with
   message: string;
   tools: string[]; // Forge's tools for this turn, and no other
-  /* one answer and nothing kept (llm/agent.ts): its own instructions, and the arguments of its own MCP server */
-  once?: { system: string; server: string[] };
+  /* one answer and nothing kept (llm/agent.ts): its own instructions, and the arguments of its own MCP server. `reads`:
+     a job that takes the project's files, and not a short text */
+  once?: { system: string; server: string[]; reads?: boolean };
 };
 export type TurnEvents = {
   session: (id: string) => void;

@@ -19,12 +19,13 @@ import {
   unreadable,
   waitsBeforeSpec,
 } from "./intents.ts";
-import { talkBefore } from "./live.ts";
+import { inPage, talkBefore } from "./live.ts";
 import { readCriteria, readDoc } from "./prd.ts";
 import { problemText } from "./prd-text.ts";
 import { missingText } from "./repo-docs.ts";
+import { docOf, openFindings } from "./reviews.ts";
 import { openIn, readInterview, readRounds } from "./rounds.ts";
-import type { DocRead, Fact, Question, Round, StageId } from "./types.ts";
+import type { DocKind, DocRead, Fact, Question, Round, StageId } from "./types.ts";
 
 export type NextStep = {
   intent: IntentView;
@@ -148,6 +149,77 @@ const FACT_DELIVERY = (i: IntentView): Delivery => ({
   },
 });
 
+const OPEN_FINDINGS = (i: IntentView, kind: DocKind) =>
+  openFindings(i, kind).map(({ id, section, serious, problem, evidence, suggestion }) => ({
+    id,
+    section,
+    serious,
+    problem,
+    evidence,
+    suggestion,
+  }));
+const withFindings = (text: string, findings: unknown[]) => joined(text, findings.length ? INTENT.reviewOpen : null);
+const FINDINGS_DELIVERY = (i: IntentView): Delivery => ({
+  tool: "answer_findings",
+  cli: `forge review answer ${i.ref} --project ${i.project} --file <file>`,
+  fields: { findings: "list of { id, outcome: fixed | kept, note: what changed, or why it stays }" },
+});
+
+/* the document waits for the user, and another agent comes before them: to read it, or because it found something */
+function reviewStep(home: string, i: IntentView, kind: DocKind, by: Actor): NextStep | null {
+  const { review, version } = docOf(i, kind)!;
+  if (review.state === "due" || review.state === "running") {
+    if (inPage(home, i, by.via)) return { intent: i, action: "stop", instructions: INTENT.reviewDuePage };
+    const document = kind === "prd" ? "requirements" : "spec";
+    return {
+      intent: i,
+      action: "work",
+      instructions: fill(INTENT.reviewDue, { version }),
+      deliver: {
+        tool: "review_document",
+        cli: `forge review run ${i.ref} ${document} --project ${i.project}`,
+        fields: { document },
+      },
+    };
+  }
+  if (!review.open) return null;
+  const step = (kind === "prd" ? prdWork : specWork)(home, i);
+  return {
+    ...step,
+    instructions: fill(INTENT.reviewFindings, { version: review.last!.version }),
+    also: FINDINGS_DELIVERY(i),
+  };
+}
+
+/* what a document has to respect, for the agent that reviews it */
+export function reviewMaterial(home: string, i: IntentView, kind: DocKind): string {
+  const { rounds, facts } = readInterview(home, i.project, i.ref);
+  const parts: [string, unknown][] = [];
+  if (kind === "spec") {
+    parts.push(["The approved requirements", readDoc(home, i.project, i.ref, "prd").text]);
+    parts.push([
+      "How much the user takes part in the technical choices",
+      INTENT.participationLevels[i.participation ?? "all"],
+    ]);
+    const mine = technical(rounds);
+    parts.push(["What the user answered on the technical choices", answersIn(mine.flatMap((r) => r.questions))]);
+    parts.push(["What the user added on their own", commentsIn(rounds).user_comments]);
+    parts.push(["What the user answered on the product", answersIn(product(rounds).flatMap((r) => r.questions))]);
+  } else {
+    parts.push(["Where it started", originOf(home, i)]);
+    parts.push(["What the user answered", answersIn(product(rounds).flatMap((r) => r.questions))]);
+    parts.push(["What the user added on their own", commentsIn(product(rounds)).user_comments]);
+  }
+  const asked = i.decisions.filter((d) => d.what === kind && d.verdict === "changes").map((d) => d.comment);
+  parts.push(["Changes the user asked for in earlier versions", asked]);
+  parts.push(["Facts found", factsIn(kind === "spec" ? facts : product(facts))]);
+  if (i.parent) parts.push(["The larger intent it is a part of", parentFor(home, i)]);
+  return parts
+    .filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length))
+    .map(([title, v]) => `## ${title}\n\n${typeof v === "string" ? v.trim() : JSON.stringify(v, null, 2)}`)
+    .join("\n\n");
+}
+
 function prdStep(home: string, i: IntentView): NextStep {
   const doc = i.requirements;
   if (i.stage.waitingFor === "prd" && doc)
@@ -170,16 +242,23 @@ function prdStep(home: string, i: IntentView): NextStep {
         },
       },
     };
+  return prdWork(home, i);
+}
+
+function prdWork(home: string, i: IntentView): NextStep {
+  const doc = i.requirements;
   const { rounds: all, facts } = readInterview(home, i.project, i.ref);
   const rounds = product(all);
   const current = doc && readDoc(home, i.project, i.ref, "prd");
+  const findings = OPEN_FINDINGS(i, "prd");
   return {
     intent: i,
     action: "work",
-    instructions: joined(INTENT.requirements, current && INTENT.requirementsRevision),
+    instructions: withFindings(joined(INTENT.requirements, current && INTENT.requirementsRevision), findings),
     read: {
       ...(doc?.request ? { asked_for: { version: doc.request.version, comment: doc.request.comment } } : {}),
       ...(current ? { current: { version: current.version, text: current.text } } : {}),
+      ...(findings.length ? { findings } : {}),
       answers: answersIn(rounds.flatMap((r) => r.questions)),
       ...commentsIn(rounds),
       facts: factsIn(product(facts)),
@@ -198,6 +277,7 @@ function prdStep(home: string, i: IntentView): NextStep {
       },
     },
     or: ASK_DELIVERY(i),
+    ...(findings.length ? { also: FINDINGS_DELIVERY(i) } : {}),
   };
 }
 
@@ -250,6 +330,12 @@ function specStep(home: string, i: IntentView): NextStep {
       },
     };
   }
+  return specWork(home, i);
+}
+
+function specWork(home: string, i: IntentView): NextStep {
+  const doc = i.spec;
+  const findings = OPEN_FINDINGS(i, "spec");
   const { rounds, facts } = readInterview(home, i.project, i.ref);
   const mine = technical(rounds);
   const requirements = readDoc(home, i.project, i.ref, "prd");
@@ -260,13 +346,14 @@ function specStep(home: string, i: IntentView): NextStep {
   return {
     intent: i,
     action: "work",
-    instructions: joined(INTENT.spec, current && INTENT.specRevision),
+    instructions: withFindings(joined(INTENT.spec, current && INTENT.specRevision), findings),
     read: {
       participation: INTENT.participationLevels[level],
       ...(doc?.request ? { asked_for: { version: doc.request.version, comment: doc.request.comment } } : {}),
       requirements: { version: requirements.version, text: requirements.text },
       ...(changes ? { requirements_changes: { from_version: from, lines: changes } } : {}),
       ...(current ? { current: { version: current.version, text: current.text } } : {}),
+      ...(findings.length ? { findings } : {}),
       answers: answersIn(mine.flatMap((r) => r.questions)),
       ...commentsIn(mine),
       product_answers: answersIn(product(rounds).flatMap((r) => r.questions)),
@@ -287,7 +374,7 @@ function specStep(home: string, i: IntentView): NextStep {
       },
     },
     ...(level === "auto" ? {} : { or: ASK_DELIVERY(i) }),
-    also: FACT_DELIVERY(i),
+    also: findings.length ? FINDINGS_DELIVERY(i) : FACT_DELIVERY(i),
   };
 }
 
@@ -503,6 +590,9 @@ function stepOf(home: string, project: string, ref: unknown, by: Actor): NextSte
       }),
     };
   }
+  const doc = stage.waitingFor === "prd" || stage.waitingFor === "spec" ? stage.waitingFor : null;
+  const review = doc && reviewStep(home, i, doc, by);
+  if (review) return review;
   if (stage.id === "spec" && (stage.state === "running" || stage.waitingFor === "spec")) return specStep(home, i);
   if (stage.id === "plan" && (stage.state === "running" || stage.waitingFor === "plan")) return planStep(home, i);
   if (stage.id === "prd" && (stage.state === "running" || stage.waitingFor === "prd")) return prdStep(home, i);

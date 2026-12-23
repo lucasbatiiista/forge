@@ -44,7 +44,8 @@ import {
   reposOf,
   textAt,
 } from "./repo-docs.ts";
-import { type Criterion, type DocKind, type DocRead, type DocVersion, OUTSIDE } from "./types.ts";
+import { needNoReview } from "./reviews.ts";
+import { type Criterion, type DocKind, type DocRead, type DocVersion, isAgent, OUTSIDE } from "./types.ts";
 
 const TEXT_MAX = 100_000;
 const NOTE_MAX = 600;
@@ -237,6 +238,7 @@ export function submitDoc(
   let version = 0;
   const r = change(home, project, ref, by, (it, folder, docs) => {
     active(it);
+    if (!isAgent(by.via)) needNoReview(home, project, folder, kind);
     needTexts(home, project, it, docs, needed(kind));
     const state = it.stages[kind]?.state ?? "pending";
     const now = stageOf(it).id;
@@ -309,6 +311,7 @@ export function decideDoc(
     throw new ProjectError("invalid", `the comment takes up to ${COMMENT_MAX} characters`);
   const r = change(home, project, ref, by, (it, folder, docs) => {
     active(it);
+    needNoReview(home, project, folder, kind);
     needTexts(home, project, it, docs, needed(kind));
     const { outside } = docs[kind];
     const stage = it.stages[kind];

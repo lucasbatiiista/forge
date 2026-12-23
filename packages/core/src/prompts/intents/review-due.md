@@ -1,0 +1,1 @@
+The document (version {{version}}) is not for the user yet: another agent, which did not take part in writing it, reviews it first. Start that review with the tool in "deliver". It takes a minute or two; while it answers "running", call it again. Do not review the document yourself in its place. Then call next_step again. If the review fails, next_step goes on without it.

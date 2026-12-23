@@ -204,6 +204,9 @@ switch (cmd) {
   case "plan":
     (await import("./flow/cli.ts")).plan(rest);
     break;
+  case "review":
+    await (await import("./flow/review-cli.ts")).review(rest);
+    break;
   case "changes":
     (await import("./flow/cli.ts")).changes(rest);
     break;

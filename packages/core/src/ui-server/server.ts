@@ -89,7 +89,7 @@ import {
   writeCurrentArea,
 } from "../projects/areas.ts";
 import { addComment, deleteComment, editComment, listComments } from "../projects/comments.ts";
-import { listCode, listPlaces, placeFile, placePaths } from "../projects/explorer.ts";
+import { listCode, listPlaces, onDisk, placeFile, placePaths } from "../projects/explorer.ts";
 import {
   addFile,
   addFolder,
@@ -109,8 +109,10 @@ import {
   createFolder,
   createNote,
   deleteNote,
+  filesShown,
   listNotes,
   moveNote,
+  nameOldNotes,
   noteImageFile,
   readNote,
   recentNotes,
@@ -167,6 +169,7 @@ import {
   updateStatus,
   writeUpdatePrefs,
 } from "../update/update.ts";
+import { fileManager, reveal } from "./launch.ts";
 import { canPick, pickFolder } from "./pick-folder.ts";
 import { staticHandler } from "./static.ts";
 
@@ -288,8 +291,21 @@ const UI: Actor = { via: "ui" };
 
 export function startUi(home: string, port: number) {
   endLeftovers(home);
-  nameOldTasks(home, [...looseIds(home), ...readProjects(home).map((p) => p.id)]);
+  const scopes = [...looseIds(home), ...readProjects(home).map((p) => p.id)];
+  nameOldTasks(home, scopes);
+  nameOldNotes(home, scopes);
   const page = staticHandler();
+  const filesPage = (id: string) => {
+    const kept = listFiles(home, id);
+    const shown = filesShown(home, id);
+    return {
+      ...kept,
+      entries: kept.entries.map((e) => (shown.has(e.path) ? { ...e, shownIn: shown.get(e.path) } : e)),
+      places: listPlaces(home, id),
+      roots: placePaths(home, id),
+      manager: fileManager(),
+    };
+  };
   const stopAutoSync = startAutoSync(home);
   let restartPending = false;
   const json = () => ok(loadHome(home));
@@ -874,10 +890,7 @@ export function startUi(home: string, port: number) {
         GET: () =>
           projectCall(() =>
             Object.fromEntries(
-              [...looseIds(home), ...readProjects(home).map((p) => p.id)].map((id) => [
-                id,
-                { ...listFiles(home, id), places: listPlaces(home, id), roots: placePaths(home, id) },
-              ]),
+              [...looseIds(home), ...readProjects(home).map((p) => p.id)].map((id) => [id, filesPage(id)]),
             ),
           ),
       },
@@ -890,12 +903,7 @@ export function startUi(home: string, port: number) {
       },
       /* a project's own files (src/projects/files.ts), and the rest of its folder (explorer.ts) */
       "/api/projects/:id/files": {
-        GET: (req) =>
-          projectCall(() => ({
-            ...listFiles(home, req.params.id),
-            places: listPlaces(home, req.params.id),
-            roots: placePaths(home, req.params.id),
-          })),
+        GET: (req) => projectCall(() => filesPage(req.params.id)),
         /* the file's raw bytes; its name and folder in the address */
         POST: async (req) => {
           if (fromElsewhere(req)) return onlyForge("add files");
@@ -917,6 +925,18 @@ export function startUi(home: string, port: number) {
       /* one folder of the implementation folder */
       "/api/projects/:id/files/code": {
         GET: (req) => projectCall(() => listCode(home, req.params.id, new URL(req.url).searchParams.get("dir"))),
+      },
+      /* in the system's file manager */
+      "/api/projects/:id/files/reveal": {
+        POST: async (req) => {
+          if (fromElsewhere(req)) return onlyForge("open folders");
+          const b = (await req.json().catch(() => null)) as { path?: unknown } | null;
+          return projectCall(() => {
+            const { at, folder } = onDisk(home, req.params.id, typeof b?.path === "string" ? b.path : "");
+            reveal(at, folder);
+            return { path: at };
+          });
+        },
       },
       "/api/projects/:id/files/raw": {
         GET: (req) => {
@@ -1012,10 +1032,9 @@ export function startUi(home: string, port: number) {
         },
         GET: (req) => {
           try {
-            const { file, type } = noteImageFile(home, req.params.id, new URL(req.url).searchParams.get("name"));
-            return new Response(Bun.file(file), {
-              headers: { "Content-Type": type, "Cache-Control": "private, max-age=31536000, immutable" },
-            });
+            const { file } = noteImageFile(home, req.params.id, new URL(req.url).searchParams.get("name"));
+            /* not kept for good: a deleted image's name can be another's */
+            return serveFile(file, { range: null, download: false, lasting: false });
           } catch (e) {
             if (e instanceof ProjectError)
               return Response.json(fail(e.code, e.message), { status: PROJECT_STATUS[e.code] });

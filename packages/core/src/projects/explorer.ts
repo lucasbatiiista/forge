@@ -6,15 +6,23 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "
 import { basename, dirname, join, sep } from "node:path";
 import { listIntents, workDir } from "../flow/intents.ts";
 import { isLoose, looseRoot } from "./areas.ts";
-import { type FileEntry, filesDir, walk } from "./files.ts";
-import { commentOwners, idOf, TASK_RE } from "./names.ts";
-import { noteImages } from "./notes.ts";
+import { type FileEntry, filesDir, keptAt, walk } from "./files.ts";
+import { COMMENT_RE, commentOwners, idOf, TASK_RE } from "./names.ts";
+import { listNotes, noteImages } from "./notes.ts";
 import { ProjectError } from "./projects.ts";
 import { expand, readSettings, tilde } from "./settings.ts";
+import { readBoard } from "./tasks.ts";
+import { taskLabel } from "./title.ts";
 
-/* title: what an intent is called, when its folder's name does not say; note: the note that shows this image; task: the
+/* title: what it is called in Forge, when the file is called after it (names.ts); shownIn: the title of a note that shows it; note: the note that shows this image; task: the
    task it is, or is a comment of */
-export type PlaceEntry = FileEntry & { title?: string; note?: string; task?: string };
+export type PlaceEntry = FileEntry & {
+  title?: string;
+  note?: string;
+  shownIn?: string;
+  task?: string;
+  comment?: string;
+};
 const DIR_MAX = 2000;
 const HIDDEN = new Set([".git", "node_modules", ".DS_Store"]);
 
@@ -73,12 +81,28 @@ export function listPlaces(home: string, id: string): PlaceEntry[] {
     const inside = place === ":root" ? atTop(root) : walk(root);
     const images = place === ":notes" ? noteImages(home, id) : [];
     if (!inside.length && !images.length) continue;
-    const about = place === ":tasks" ? tasksOf(root) : place === ":intents" ? titlesOf(home, id) : null;
+    const titled = new Map(
+      place === ":notes"
+        ? listNotes(home, id).entries.flatMap((n) => (n.title ? [[n.path, n.title] as const] : []))
+        : [],
+    );
+    const about =
+      place === ":tasks"
+        ? tasksOf(home, id, root)
+        : place === ":intents"
+          ? titlesOf(home, id)
+          : (path: string) => (titled.has(path) ? { title: titled.get(path)! } : {});
     if (place !== ":root") out.push(top(place));
-    for (const { local: _, ...e } of inside) out.push({ ...e, path: `${place}/${e.path}`, ...about?.(e.path) });
+    for (const { local: _, ...e } of inside) out.push({ ...e, path: `${place}/${e.path}`, ...about(e.path) });
     if (images.length) out.push(top(":notes/.attachments"));
     for (const { name, size, mtime, note } of images)
-      out.push({ path: `:notes/.attachments/${name}`, kind: "file", size, mtime, ...(note ? { note } : {}) });
+      out.push({
+        path: `:notes/.attachments/${name}`,
+        kind: "file",
+        size,
+        mtime,
+        ...(note ? { note, shownIn: titled.get(note) } : {}),
+      });
   }
   if (codeRoots(home, id).size) out.push(top(":code"));
   return out;
@@ -89,15 +113,24 @@ function titlesOf(home: string, id: string) {
   return (path: string) => (all.has(path) ? { title: all.get(path)! } : {});
 }
 
-/* which task each file of `tasks/` is, or is about */
-function tasksOf(root: string) {
+/* which task each file of `tasks/` is, or is about, with its title */
+function tasksOf(home: string, id: string, root: string) {
+  const labels = new Map(readBoard(home, id).tasks.map((x) => [x.id, taskLabel(x, 120)]));
+  const named = (task: string) => ({ task, ...(labels.get(task) ? { title: labels.get(task)! } : {}) });
   const folders = new Map([...commentOwners(root)].flatMap(([task, dirs]) => dirs.map((d) => [d, task] as const)));
-  return (path: string): { task?: string } => {
-    const [first, folder] = path.split("/");
-    if (first === "comments") return folder && folders.has(folder) ? { task: folders.get(folder)! } : {};
+  return (path: string): { task?: string; title?: string; comment?: string } => {
+    const [first, folder, comment] = path.split("/");
+    if (first === "comments") {
+      const task = folder && folders.get(folder);
+      if (!task) return {};
+      if (!comment) return named(task);
+      const text = readFileSync(join(root, path), "utf8");
+      const id = idOf(comment, text, COMMENT_RE);
+      return { task, ...(id ? { comment: id } : {}) };
+    }
     if (folder || !path.endsWith(".md")) return {};
     const task = idOf(path, readFileSync(join(root, path), "utf8"), TASK_RE);
-    return task ? { task } : {};
+    return task ? named(task) : {};
   };
 }
 
@@ -132,8 +165,8 @@ export function listCode(home: string, id: string, dir: unknown): { entries: Pla
   return { entries };
 }
 
-/* the file behind a path that starts with ":" */
-export function placeFile(home: string, id: string, path: string): string {
+/* the file or folder behind a path that starts with ":" */
+function placeAt(home: string, id: string, path: string): string {
   const [place, ...parts] = path.split("/");
   let at: string;
   if (place === ":code") at = codeAt(home, id, path);
@@ -141,12 +174,35 @@ export function placeFile(home: string, id: string, path: string): string {
     const root = roots(home, id)[place!];
     const hidden = (p: string, i: number) =>
       p.startsWith(".") && !(i === 0 && place === ":notes" && p === ".attachments");
-    if (!root || !parts.length || parts.some((p, i) => !p || hidden(p, i)))
-      throw new ProjectError("not-found", `no file "${path}"`);
+    if (!root || parts.some((p, i) => !p || hidden(p, i))) throw new ProjectError("not-found", `no file "${path}"`);
     at = join(root, ...parts);
     if (existsSync(at) && realpathSync(at) !== join(realpathSync(root), ...parts))
       throw new ProjectError("not-found", `no file "${path}"`);
   }
+  return at;
+}
+export function placeFile(home: string, id: string, path: string): string {
+  const at = placeAt(home, id, path);
   if (!lstatSync(at, { throwIfNoEntry: false })?.isFile()) throw new ProjectError("not-found", `no file "${path}"`);
   return at;
+}
+
+/* what the page shows at `path`, on the disk, to open it outside Forge: "" is the project's folder, ":files" the one for
+   its files. A place with nothing yet may have no folder: then it is the project's */
+export function onDisk(home: string, id: string, path: string): { at: string; folder: boolean } {
+  const kept = filesDir(home, id);
+  const orOwn = (p: string) => (existsSync(p) ? p : dirname(kept));
+  const at =
+    path === ""
+      ? dirname(kept)
+      : path === ":files"
+        ? orOwn(kept)
+        : path.startsWith(":")
+          ? path.includes("/") || path === ":code"
+            ? placeAt(home, id, path)
+            : orOwn(placeAt(home, id, path))
+          : keptAt(home, id, path);
+  const s = at ? lstatSync(at, { throwIfNoEntry: false }) : undefined;
+  if (!at || !(s?.isFile() || s?.isDirectory())) throw new ProjectError("not-found", `no "${path}"`);
+  return { at, folder: s.isDirectory() };
 }

@@ -44,8 +44,10 @@ const LinkedImage = Image.extend({
   },
 });
 
-/* onImage: where pasted, dropped or picked images go (notes); it returns the address the editor shows */
+/* onImage: where pasted and dropped images go (notes); it returns the address the editor shows. onPick: the images the
+   user chooses with the button of the bar */
 export type ImageUpload = (file: File) => Promise<string>;
+export type ImagePick = () => Promise<{ src: string; alt: string }[]>;
 
 /* readOnly: shows the text formatted, without the toolbar; ticking a checklist item still works and calls onChange
    (the task page saves it at once). onSubmit: Ctrl/Cmd+Enter (comments). */
@@ -63,6 +65,7 @@ export function RichEditor({
   header,
   onSubmit,
   onImage,
+  onPick,
   imagesAsLinks,
   onEdit,
 }: {
@@ -77,6 +80,7 @@ export function RichEditor({
   header?: ReactNode;
   onSubmit?: () => void;
   onImage?: ImageUpload;
+  onPick?: ImagePick;
   onEdit?: (at: number | true) => void; // readOnly: a click on the text, and where in it
   imagesAsLinks?: boolean; // text from other people: nothing it names is loaded
 }) {
@@ -189,7 +193,7 @@ export function RichEditor({
       <div className={cn("flex min-h-0 flex-col", className)}>
         {editor && (
           <div className="[&>div]:bg-muted/20 shrink-0 [&>div]:px-3 [&>div]:py-1.5">
-            <Toolbar editor={editor} onImage={onImage} />
+            <Toolbar editor={editor} onPick={onPick} />
           </div>
         )}
         {editor && <SelectionMenu editor={editor} />}
@@ -217,11 +221,7 @@ export function RichEditor({
       )}
     >
       {editor &&
-        (compact ? (
-          <CompactToolbar editor={editor} onImage={onImage} />
-        ) : (
-          <Toolbar editor={editor} onImage={onImage} />
-        ))}
+        (compact ? <CompactToolbar editor={editor} onPick={onPick} /> : <Toolbar editor={editor} onPick={onPick} />)}
       {editor && <SelectionMenu editor={editor} />}
       <EditorContent editor={editor} />
     </div>
@@ -266,7 +266,7 @@ function Btn({
 const Sep = () => <span className="bg-border mx-1 h-4 w-px" />;
 
 /* comments: the toolbar shows only while you write */
-function CompactToolbar({ editor, onImage }: { editor: Editor; onImage?: ImageUpload }) {
+function CompactToolbar({ editor, onPick }: { editor: Editor; onPick?: ImagePick }) {
   const show = useEditorState({ editor, selector: ({ editor: e }) => e.isFocused || !e.isEmpty });
   return (
     <AnimatePresence initial={false}>
@@ -278,15 +278,14 @@ function CompactToolbar({ editor, onImage }: { editor: Editor; onImage?: ImageUp
           transition={{ duration: 0.15 }}
           className="overflow-hidden"
         >
-          <Toolbar editor={editor} onImage={onImage} />
+          <Toolbar editor={editor} onPick={onPick} />
         </motion.div>
       )}
     </AnimatePresence>
   );
 }
 
-function Toolbar({ editor, onImage }: { editor: Editor; onImage?: ImageUpload }) {
-  const pick = useRef<HTMLInputElement>(null);
+function Toolbar({ editor, onPick }: { editor: Editor; onPick?: ImagePick }) {
   const bar = useRef<HTMLDivElement>(null);
   /* out of the Tab order, the tools are one shortcut away from the text: Alt+F10, then the arrows */
   useEffect(() => {
@@ -386,24 +385,16 @@ function Toolbar({ editor, onImage }: { editor: Editor; onImage?: ImageUpload })
       <Btn label={t("ed.rule")} on={() => c().setHorizontalRule().run()}>
         <Minus />
       </Btn>
-      {onImage && (
-        <>
-          <Btn label={t("ed.image")} on={() => pick.current?.click()}>
-            <ImagePlus />
-          </Btn>
-          <input
-            ref={pick}
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
-            multiple
-            hidden
-            onChange={(e) => {
-              const files = imageFiles(e.target.files);
-              e.target.value = "";
-              if (files.length) insertImages(editor, files, editor.state.selection.from, onImage);
-            }}
-          />
-        </>
+      {onPick && (
+        <Btn
+          label={t("ed.image")}
+          on={() => {
+            const at = editor.state.selection.from;
+            void onPick().then((images) => images.reduce((pos, i) => placeImage(editor, pos, i), at));
+          }}
+        >
+          <ImagePlus />
+        </Btn>
       )}
     </div>
   );
@@ -507,21 +498,24 @@ function SelectionMenu({ editor }: { editor: Editor }) {
 const imageFiles = (list: FileList | null | undefined): File[] =>
   [...(list ?? [])].filter((f) => /^image\/(png|jpeg|webp|gif)$/.test(f.type));
 
+export const altOf = (name: string) =>
+  name
+    .replace(/\.[a-z0-9]+$/i, "")
+    .replace(/[-_[\]]+/g, " ")
+    .trim();
+/* returns where the next one goes */
+function placeImage(editor: Editor, at: number, attrs: { src: string; alt: string }): number {
+  editor.chain().focus().insertContentAt(Math.min(at, editor.state.doc.content.size), { type: "image", attrs }).run();
+  return editor.state.selection.to;
+}
+
 async function insertImages(editor: Editor, files: File[], at: number, upload: ImageUpload) {
   let pos = at;
   for (const file of files) {
     try {
       const src = await upload(file);
-      const alt = file.name
-        .replace(/\.[a-z0-9]+$/i, "")
-        .replace(/[-_]+/g, " ")
-        .trim();
-      editor
-        .chain()
-        .focus()
-        .insertContentAt(Math.min(pos, editor.state.doc.content.size), { type: "image", attrs: { src, alt } })
-        .run();
-      pos = editor.state.selection.to;
+      const alt = altOf(file.name);
+      pos = placeImage(editor, pos, { src, alt });
     } catch (e) {
       toast.error(t("ed.imageFailed", { why: (e as Error).message }));
     }

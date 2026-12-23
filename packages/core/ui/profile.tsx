@@ -2,7 +2,7 @@
 import { t } from "@forge/shared";
 import { ImageUp, Loader2, Minus, Plus, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { Area } from "react-easy-crop";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import type { Limits } from "../src/projects/types.ts";
    the photo in ~/.forge/avatar.webp; all of it syncs with the home. */
 import { AreasSettings } from "./areas";
 import { CropDialog, cropToWebp } from "./crop";
+import { fileOf, ImagePicker } from "./image-choice";
 import { LlmSettings } from "./llm-settings";
 import { Swap } from "./swap";
 import { SyncSettings } from "./sync";
@@ -369,7 +370,8 @@ export function SettingsPage({
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [pending, setPending] = useState<File | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [picking, setPicking] = useState(false);
+  const stopPicking = useCallback(() => setPicking(false), []);
   /* the form starts from the saved values, and follows them while it has no edits of its own */
   const savedName = p?.name ?? "";
   useEffect(() => setName(savedName), [savedName]);
@@ -472,7 +474,7 @@ export function SettingsPage({
                 >
                   <button
                     type="button"
-                    onClick={() => fileRef.current?.click()}
+                    onClick={() => setPicking(true)}
                     className="group relative rounded-full"
                     aria-label={t("set.upload")}
                   >
@@ -483,7 +485,7 @@ export function SettingsPage({
                   </button>
                   <div className="space-y-2">
                     <div className="flex flex-wrap gap-2">
-                      <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading}>
+                      <Button size="sm" variant="outline" onClick={() => setPicking(true)} disabled={uploading}>
                         {uploading ? <Loader2 className="animate-spin" /> : <ImageUp />}
                         {p.avatar ? t("set.change") : t("set.upload")}
                       </Button>
@@ -501,16 +503,15 @@ export function SettingsPage({
                     </div>
                     <p className="text-muted-foreground text-xs">{t("set.photoHint")}</p>
                   </div>
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      upload(e.target.files?.[0]);
-                      e.target.value = "";
-                    }}
-                  />
+                  {picking && (
+                    <ImagePicker
+                      onClose={stopPicking}
+                      onPick={([image]) => {
+                        stopPicking();
+                        fileOf(image!).then(upload, (e: Error) => toast.error(e.message));
+                      }}
+                    />
+                  )}
                   <AnimatePresence>
                     {pending && (
                       <CropDialog

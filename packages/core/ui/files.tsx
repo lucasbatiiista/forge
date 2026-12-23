@@ -10,6 +10,7 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
+  Cog,
   Download,
   ExternalLink,
   Eye,
@@ -26,11 +27,14 @@ import {
   FolderKanban,
   FolderOpen,
   FolderPlus,
+  FolderSymlink,
   HardDrive,
   History,
   LayoutGrid,
   List,
   ListChecks,
+  Maximize2,
+  Minimize2,
   MoreHorizontal,
   NotebookPen,
   Pencil,
@@ -62,10 +66,12 @@ import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { isLoose } from "./areas";
 import { navTo } from "./crumbs";
-import { intentPath, useLive } from "./intents";
-import { openNote } from "./notes";
+import { intentPath, NewIntent, useLive } from "./intents";
+import { freeNote, openNote } from "./notes";
+import { Switch } from "./profile";
 import { type Project, ProjectImage } from "./projects";
-import { MenuItem, openTask } from "./tasks";
+import { CreateTask } from "./task-create";
+import { type Board, MenuItem, openTask } from "./tasks";
 
 type Entry = {
   path: string;
@@ -76,12 +82,15 @@ type Entry = {
   title?: string;
   note?: string;
   task?: string;
+  comment?: string;
+  shownIn?: string; // the title of a note that shows it
 };
 export type Listing = {
   entries: Entry[];
   order: Record<string, string[]>;
   places: Entry[]; // the rest of the project's folder, and the implementation folder (src/projects/explorer.ts)
   roots: Record<string, string>; // where the two are on this machine ("" is the project's folder)
+  manager: "explorer" | "finder" | "files" | null; // the system's, when it can be opened from here
   synced: boolean;
   syncMax: number;
 };
@@ -94,7 +103,7 @@ type Item = {
   src: string;
   local?: boolean;
   path: string;
-  file?: string; // its file name, when it is called something else
+  about: string; // the title of what it is, or a place's own name on the disk
 };
 
 /* What is not kept in this tab but shown in it. Its paths start with ":", which a kept file cannot have. */
@@ -116,11 +125,16 @@ const REAL: Record<string, string> = {
   ":notes/.attachments": ".attachments",
   ":tasks/comments": "comments",
 };
-export const partsIn = (lists: Listing[]) =>
-  lists.some((l) => l.places.some((e) => e.path === CODE)) ? [PROJECT, CODE] : [PROJECT];
+/* Forge's own files: what is at the top of the project's folder (its settings, pulse, image) and the settings of its
+   tasks. Shown only when asked for, the first ones among the project's files, where they are not kept. */
+const isSystem = (path: string) => path.startsWith(":root/") || path === ":tasks/board.yaml";
 /* how many files there are; the implementation folder is not counted */
-export const countOf = (l: Listing) => [...l.entries, ...l.places].filter((e) => e.kind === "file").length;
+export const countOf = (l: Listing, system: boolean) =>
+  [...l.entries, ...l.places].filter((e) => e.kind === "file" && (system || !isSystem(e.path))).length;
+export const shownIn = (l: Listing, system: boolean) =>
+  system ? l : { ...l, places: l.places.filter((e) => !isSystem(e.path)) };
 const PLACE_NAMES: Record<string, string> = {
+  [KEPT]: "fl.place.files",
   ":notes": "nav.notes",
   ":tasks": "nav.tasks",
   ":intents": "nav.intents",
@@ -138,9 +152,14 @@ const PLACE_ICON: Record<string, typeof FileIcon> = {
   [PROJECT]: FolderKanban,
   [KEPT]: Files,
 };
+/* what is deleted from here: what is kept, a note, an image of theirs or a folder of them, a task, a comment. The rest goes with what it belongs to */
+const isTask = (e: Entry) => !!e.task && /^:tasks\/[^/]+$/.test(e.path);
+const canRemove = (e: Entry) =>
+  !isPlace(e.path) || isTask(e) || !!e.comment || /^:notes\/([^.]|\.attachments\/.)/.test(e.path);
 /* whether what is open in a folder, or inside the ones in it, may be this file */
-const holds = (dir: string, p: string) => (dir ? (dir === KEPT ? !isPlace(p) : p.startsWith(`${dir}/`)) : !isCode(p));
-export const labelOf = (e: Entry) => (PLACE_NAMES[e.path] ? t(PLACE_NAMES[e.path]!) : e.title || nameOf(e.path));
+const holds = (dir: string, p: string) =>
+  dir ? (dir === KEPT ? !isPlace(p) || p.startsWith(":root/") : p.startsWith(`${dir}/`)) : !isCode(p);
+export const labelOf = (e: Entry) => (PLACE_NAMES[e.path] ? t(PLACE_NAMES[e.path]!) : nameOf(e.path));
 /* where a note, a task or an intent is worked on */
 function ownerOf(projectId: string, e: Entry): { label: string; open: () => void } | undefined {
   const note = e.note ?? /^:notes\/([^.].*\.md)$/i.exec(e.path)?.[1];
@@ -160,6 +179,10 @@ export type Sort = "mine" | "recent" | "name";
 type Zone = "before" | "after" | "into";
 export const useView = () => useKept<View>("forge-files-view", ["list", "grid"]);
 export const useSort = () => useKept<Sort>("forge-files-sort", ["mine", "recent", "name"]);
+export const useSystem = () => {
+  const [v, set] = useKept<"hidden" | "shown">("forge-files-system", ["hidden", "shown"]);
+  return [v === "shown", (on: boolean) => set(on ? "shown" : "hidden")] as const;
+};
 function useKept<T extends string>(key: string, all: readonly T[]) {
   const [v, setV] = useState<T>(() => {
     const kept = localStorage.getItem(key) as T | null;
@@ -182,7 +205,7 @@ const parentOf = (p: string) => p.split("/").slice(0, -1).join("/");
 const homeOf = (p: string) => {
   if (p === CODE) return ":"; // in nothing
   const dir = parentOf(p) || (isPlace(p) ? PROJECT : KEPT);
-  return dir === ":root" ? PROJECT : dir;
+  return dir === ":root" ? KEPT : dir;
 };
 const nameOf = (p: string) => p.split("/").at(-1)!;
 const inside = (folder: string, name: string) => (folder ? `${folder}/${name}` : name);
@@ -203,6 +226,10 @@ const KINDS = {
 type Kind = keyof typeof KINDS | "other";
 const kindOf = (path: string): Kind =>
   (Object.keys(KINDS) as (keyof typeof KINDS)[]).find((k) => KINDS[k].test(nameOf(path))) ?? "other";
+export const isImage = (path: string) => kindOf(path) === "image";
+/* v: the version shown, which the browser then keeps */
+export const rawUrl = (projectId: string, path: string, v?: number) =>
+  `/api/projects/${projectId}/files/raw?path=${encodeURIComponent(path)}${v ? `&v=${Math.round(v)}` : ""}`;
 const KIND_ICON: Record<Kind, typeof FileIcon> = {
   image: FileImage,
   video: FileVideo,
@@ -278,7 +305,7 @@ export function useAddFiles(load: () => Promise<void>) {
         if (why) toast.error(t(why, { name: file.name }));
         return !why;
       });
-      if (!good.length) return;
+      if (!good.length) return [];
       const id = toast.loading(t("fl.saving", { i: 1, n: good.length, name: good[0]!.file.name }));
       const made = new Set<string>();
       const saved: string[] = [];
@@ -302,11 +329,15 @@ export function useAddFiles(load: () => Promise<void>) {
         }
       }
       await load();
-      if (!saved.length) return void toast.dismiss(id);
+      if (!saved.length) {
+        toast.dismiss(id);
+        return saved;
+      }
       toast.success(
         saved.length > 1 ? t("fl.savedMany", { n: saved.length }) : t("fl.saved", { name: nameOf(saved[0]!) }),
         { id },
       );
+      return saved;
     },
     [load],
   );
@@ -332,6 +363,7 @@ export type Drag = { scope: string; entry: Entry };
 export type Shared = {
   scope: Project;
   part: string; // the project's folder, or the implementation folder
+  system: boolean; // Forge's own files show too
   listing: Listing;
   reload: () => Promise<void>;
   q: string;
@@ -373,6 +405,8 @@ export function FilesView({
   const [ownView, setView] = useView();
   const [ownSort, setOwnSort] = useSort();
   const view = shared?.view ?? ownView;
+  const [ownSystem, setSystem] = useSystem();
+  const system = shared?.system ?? ownSystem;
   const [sort, setSort] = shared ? [shared.sort, shared.setSort] : [ownSort, setOwnSort];
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set([KEPT])); // folders open inside the list
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -391,7 +425,14 @@ export function FilesView({
     [data, code],
   );
   const keptName = t(isLoose(projectId) ? "fl.tab" : "fl.place.files");
-  const entries: Entry[] = [...read, { path: KEPT, kind: "folder", size: 0, mtime: 0, title: keptName }];
+  const entries: Entry[] = [
+    /* the one at the address opens anyway */
+    ...read.filter((e) => system || !isSystem(e.path) || e.path === path),
+    /* every project has the same places, also the ones with nothing in them yet */
+    ...[...PLACES, CODE]
+      .filter((p) => !(isLoose(projectId) && (p === ":intents" || p === CODE)) && !read.some((e) => e.path === p))
+      .map((p): Entry => ({ path: p, kind: "folder", size: 0, mtime: 0, ...(p === KEPT ? { title: keptName } : {}) })),
+  ];
   const at = entries.find((e) => e.path === path);
   const openPath = at?.kind === "file" ? path : null;
   /* a folder that is gone shows the nearest one that is there */
@@ -451,7 +492,7 @@ export function FilesView({
   const item = (e: Entry): Item => ({
     key: e.path,
     name: labelOf(e),
-    file: REAL[e.path] ?? (isPlace(e.path) && e.title ? nameOf(e.path) : undefined),
+    about: e.title ?? REAL[e.path] ?? nameOf(e.path),
     size: e.size,
     mtime: e.mtime,
     src: `${base}/raw?path=${encodeURIComponent(e.path)}&v=${Math.round(e.mtime)}`,
@@ -464,6 +505,7 @@ export function FilesView({
     /* the project's own places first, always the same */
     const [p, k] = [PLACES.indexOf(a.path), PLACES.indexOf(b.path)];
     if (p !== k) return p < 0 ? 1 : k < 0 ? -1 : p - k;
+    if (!query && isPlace(a.path) !== isPlace(b.path)) return isPlace(a.path) ? 1 : -1; // Forge's own, last
     if (sort === "mine" && !query) {
       const order = data?.order[parentOf(a.path)] ?? [];
       const [i, j] = [order.indexOf(nameOf(a.path)), order.indexOf(nameOf(b.path))];
@@ -482,7 +524,7 @@ export function FilesView({
           e.kind === kind &&
           !isCode(e.path) &&
           !PLACES.includes(e.path) &&
-          norm(`${labelOf(e)} ${nameOf(e.path)}`).includes(query),
+          norm(`${labelOf(e)} ${e.title ?? ""}`).includes(query),
       )
       .sort(compare);
   const folders = query ? found("folder") : childrenOf(folder, "folder");
@@ -546,7 +588,7 @@ export function FilesView({
   };
   const step = (e: Entry, by: -1 | 1) => {
     if (query) return;
-    const list = childrenOf(homeOf(e.path), e.kind);
+    const list = childrenOf(homeOf(e.path), e.kind).filter((x) => !isPlace(x.path));
     const next = list[list.findIndex((x) => x.path === e.path) + by];
     if (next) place(mine(e), next, by < 0 ? "before" : "after");
   };
@@ -616,9 +658,10 @@ export function FilesView({
         setMenu({ ...pointOf(ev), entry: e });
       },
       onKeyDown: (ev) => {
-        if ((ev.target as Element).closest("input") || isPlace(e.path)) return;
-        if (ev.key === "F2") setRenaming(e.path);
-        else if (ev.key === "Delete") void remove(e.path);
+        if ((ev.target as Element).closest("input")) return;
+        if (ev.key === "Delete" && canRemove(e)) void remove(e);
+        else if (isPlace(e.path)) return;
+        else if (ev.key === "F2") setRenaming(e.path);
         else if (ev.altKey && ev.key === "ArrowUp") step(e, -1);
         else if (ev.altKey && ev.key === "ArrowDown") step(e, 1);
         else return;
@@ -641,16 +684,34 @@ export function FilesView({
     });
   };
 
-  const remove = async (p: string) => {
+  const remove = async (e: Entry) => {
+    const p = e.path;
+    const [api, note] = [`/api/projects/${projectId}`, p.startsWith(":notes/") ? p.slice(7) : null];
     try {
-      const gone = await post<{ trash: string; path: string }>(`${base}/delete`, { path: p });
+      let undo: () => Promise<unknown>;
+      if (isTask(e)) {
+        const task = (await call<Board>(`${api}/tasks`)).tasks.find((x) => x.id === e.task);
+        if (!task) throw new Error(t("fl.gone"));
+        await call(`${api}/tasks/${task.id}`, { method: "DELETE" });
+        undo = () => post(`${api}/tasks`, { ...task });
+      } else if (e.comment) {
+        const all = `${api}/tasks/${e.task}/comments`;
+        const gone = await call<object>(`${all}/${e.comment}`, { method: "DELETE" });
+        undo = () => post(all, gone);
+      } else {
+        const at = note ? `${api}/notes` : base;
+        const gone = await post<{ trash: string; path: string }>(`${at}/delete`, { path: note ?? p });
+        undo = () => post(`${at}/restore`, gone);
+      }
       if (openPath === p) show(folder);
       await load();
-      toast(t("fl.deleted", { name: nameOf(p) }), {
+      toast(t("fl.deleted", { name: labelOf(e) }), {
+        /* its place in the text stays, so that Undo brings it back */
+        description: e.shownIn && t("fl.wasShownIn", { note: e.shownIn }),
         action: {
           label: t("toast.undo"),
           onClick: () => {
-            post(`${base}/restore`, gone).then(load, (e: Error) => toast.error(e.message));
+            undo().then(load, (e: Error) => toast.error(e.message));
           },
         },
       });
@@ -672,6 +733,49 @@ export function FilesView({
     }
     await load();
   };
+
+  /* in the system's file manager: a folder open, a file selected in its own */
+  const reveal = (p: string) =>
+    data?.manager && (!isCode(p) || hasCode) && (p !== CODE || data.roots[CODE])
+      ? () => void post(`${base}/reveal`, { path: p }).catch((e: Error) => toast.error(e.message))
+      : undefined;
+  const revealName = (kind: Entry["kind"]) =>
+    t(kind === "folder" ? "fl.revealFolder" : "fl.revealFile", { app: t(`fl.app.${data?.manager ?? "files"}`) });
+
+  /* what a place is filled with, from here */
+  const [making, setMaking] = useState<{ intent: true } | { board: Board } | null>(null);
+  const makerOf = (place: string): Maker | undefined => {
+    const m = makes(place);
+    /* what is made shows, also in a folder that was closed */
+    return m && { ...m, run: () => (setExpanded((was) => new Set(was).add(place)), m.run()) };
+  };
+  const makes = (place: string): Maker | undefined => {
+    if (place === KEPT) return { label: t("fl.add"), run: () => picker.current?.click() };
+    if (place === ":intents") return { label: t("in.new"), run: () => setMaking({ intent: true }) };
+    if (place === ":tasks")
+      return {
+        label: t("tc.title"),
+        run: () =>
+          void call<Board>(`/api/projects/${projectId}/tasks`).then(
+            (board) => setMaking({ board }),
+            (e: Error) => toast.error(e.message),
+          ),
+      };
+    if (place === CODE && !hasCode)
+      return { label: t("fl.chooseCode"), run: () => navTo(`/projects/${projectId}/settings`) };
+    if (place === ":notes") return { label: t("nt.new"), run: newNote };
+  };
+  const newNote = () => {
+    const notes = entries.flatMap((e) =>
+      e.path.startsWith(":notes/")
+        ? [{ path: e.path.slice(7), kind: "note" as const, mtime: e.mtime, title: e.title }]
+        : [],
+    );
+    const note = freeNote(notes, "", t("nt.untitled"));
+    openNote(projectId, note.path, note.title);
+  };
+  const isEmpty = (place: string) =>
+    PLACES.includes(place) && !entries.some((e) => holds(place, e.path) && !isSystem(e.path));
 
   const closeMenu = useCallback(() => setMenu(null), []);
 
@@ -722,8 +826,11 @@ export function FilesView({
 
   if (!data) return null;
   const chainOf = (p: string) => [
-    ...(isPlace(p) ? [] : [KEPT]),
-    ...p.split("/").map((_, i, all) => all.slice(0, i + 1).join("/")),
+    ...(isPlace(p) && !p.startsWith(":root/") ? [] : [KEPT]),
+    ...p
+      .split("/")
+      .map((_, i, all) => all.slice(0, i + 1).join("/"))
+      .filter((d) => d !== ":root"),
   ];
   const crumbs = folder ? chainOf(folder) : [];
   const labelAt = (p: string) =>
@@ -747,10 +854,7 @@ export function FilesView({
   const viewing = near ?? (openPath ? childrenOf(homeOf(openPath), "file").map(item) : []);
   const shown = openPath ? item(at!) : undefined; // hidden by the search, it still opens
   const owner = openPath ? ownerOf(projectId, at!) : undefined;
-  const countIn = (dir: string) =>
-    entries.filter((e) => e.kind === "file" && (dir && dir !== KEPT ? e.path.startsWith(`${dir}/`) : !isPlace(e.path)))
-      .length;
-  const noneKept = !data.entries.length;
+  const countIn = (dir: string) => entries.filter((e) => e.kind === "file" && holds(dir, e.path)).length;
   const chooser = (
     <input
       ref={picker}
@@ -767,6 +871,7 @@ export function FilesView({
 
   /* at the top, what is kept is a group among the places */
   const grouped = !folder && !query;
+  const showSystem = !isCode(folder) && <SystemSwitch value={system} onChange={setSystem} />;
   const namingRow = (
     <div className={cn(ROW, "h-12 not-last:border-b")}>
       <span className={cn("flex items-center gap-3", grouped ? "pl-12" : "pl-6")}>
@@ -789,9 +894,10 @@ export function FilesView({
             key={f.path}
             path={f.path}
             name={labelOf(f)}
-            count={isCode(f.path) || f.kind === "file" ? undefined : countIn(f.path)}
-            onOpen={() => (f.kind === "file" ? go(f.path) : openFolder(f.path))}
+            count={isCode(f.path) ? undefined : countIn(f.path)}
+            onOpen={() => openFolder(f.path)}
             rename={renaming === f.path ? rename(f.path) : undefined}
+            maker={query ? undefined : makerOf(f.path)}
             handles={handles(f)}
           />
         ))}
@@ -872,7 +978,7 @@ export function FilesView({
       onContextMenu={(e) => {
         if ((e.target as Element).closest("input, [role=dialog], [data-popover]")) return;
         e.preventDefault();
-        if (canAdd) setMenu(pointOf(e));
+        if (canAdd || reveal(folder)) setMenu(pointOf(e));
       }}
     >
       {chooser}
@@ -892,7 +998,9 @@ export function FilesView({
             />
             <ProjectImage p={shared.scope} className="size-6 shrink-0 text-[0.6rem]" />
             <span className="truncate font-semibold">{shared.scope.name}</span>
-            {start === PROJECT && <span className="text-muted-foreground text-xs tabular-nums">{countOf(data)}</span>}
+            {start === PROJECT && (
+              <span className="text-muted-foreground text-xs tabular-nums">{countOf(data, system)}</span>
+            )}
           </button>
           {trail && !shared.closed && (
             <nav className="flex min-w-0 items-center gap-1 text-sm">
@@ -914,7 +1022,10 @@ export function FilesView({
         </header>
       )}
       {!shared && (
-        <Parts all={partsIn([data])} value={query ? null : isCode(folder) ? CODE : PROJECT} onChange={openFolder} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Parts value={query ? null : isCode(folder) ? CODE : PROJECT} onChange={openFolder} />
+          {showSystem}
+        </div>
       )}
       {!shared?.closed && (
         <>
@@ -922,6 +1033,18 @@ export function FilesView({
             <div className="flex flex-wrap items-center gap-2">
               <nav className="flex min-w-0 flex-1 items-center gap-1 text-sm">
                 {query ? null : trail || <Where path={data.roots[folder]} />}
+                {!query && reveal(folder) && (
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    className="text-muted-foreground"
+                    title={revealName("folder")}
+                    aria-label={revealName("folder")}
+                    onClick={reveal(folder)}
+                  >
+                    <FolderSymlink />
+                  </Button>
+                )}
               </nav>
               <SearchBox value={q} onChange={setQ} />
               <SortSelect value={sort} onChange={setSort} />
@@ -937,6 +1060,12 @@ export function FilesView({
                     {t("fl.add")}
                   </Button>
                 </>
+              )}
+              {!canAdd && !query && !isCode(folder) && !isEmpty(folder) && makerOf(folder) && (
+                <Button size="sm" onClick={makerOf(folder)!.run}>
+                  <Plus />
+                  {makerOf(folder)!.label}
+                </Button>
               )}
             </div>
           )}
@@ -968,53 +1097,73 @@ export function FilesView({
                         e.kind === "file" ? go(e.path) : shared && !query ? toggle(e.path) : openFolder(e.path)
                       }
                       rename={renaming === e.path ? rename(e.path) : undefined}
+                      maker={query ? undefined : makerOf(e.path)}
                       handles={handles(e)}
                     />
                     {naming && grouped && e.path === KEPT && namingRow}
+                    {!query && expanded.has(e.path) && isEmpty(e.path) && !(naming && e.path === KEPT) && (
+                      <AddLine maker={makerOf(e.path)} place={e.path} className="pl-14 not-last:border-b" />
+                    )}
                   </Fragment>
                 ))}
               </div>
             )
           ) : (
             <>
-              {tiles(
-                grouped ? [...folders.filter((f) => f.path !== KEPT), ...childrenOf(PROJECT, "file")] : folders,
-                naming && !grouped,
-              )}
+              {tiles(grouped ? folders.filter((f) => f.path !== KEPT) : folders, naming && !grouped)}
               {grouped && (
                 <h3 className="flex items-center gap-2 pt-1 text-sm font-medium">
                   <FolderIcon path={KEPT} className="size-4" />
                   {keptName}
                   <span className="text-muted-foreground text-xs font-normal tabular-nums">{countIn(KEPT)}</span>
+                  {!isEmpty(KEPT) && <AddButton maker={makerOf(KEPT)} className="-my-1" />}
                 </h3>
               )}
               {grouped && tiles(childrenOf(KEPT, "folder"), naming)}
               {thumbs(grouped ? childrenOf(KEPT, "file").map(item) : files)}
+              {grouped && isEmpty(KEPT) && !naming && <AddTile maker={makerOf(KEPT)} place={KEPT} />}
             </>
           )}
 
-          {!folders.length && !files.length && !naming && (query || folder) && !reading && (
-            <p className="text-muted-foreground rounded-xl border border-dashed py-12 text-center text-sm">
-              {t(query ? "fl.noResults" : canAdd ? "fl.emptyFolder" : "nt.emptyFolder")}
-            </p>
-          )}
-
-          {noneKept && !folder && !query && !shared && !naming && (
-            <button
-              type="button"
-              onClick={() => picker.current?.click()}
-              className="text-muted-foreground hover:border-primary/50 hover:bg-primary/5 hover:text-foreground flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed py-10 text-sm transition-colors"
-            >
-              <Upload className="size-4" />
-              {t("fl.keepHere")}
-            </button>
-          )}
+          {!folders.length &&
+            !files.length &&
+            !naming &&
+            (query || folder) &&
+            !reading &&
+            (() => {
+              const maker = query ? undefined : makerOf(canAdd ? KEPT : folder);
+              const place = canAdd ? KEPT : folder;
+              if (query) return <p className="text-muted-foreground py-12 text-center text-sm">{t("fl.noResults")}</p>;
+              return view === "grid" ? (
+                <AddTile maker={maker} place={place} />
+              ) : (
+                <div className="bg-card overflow-hidden rounded-xl border">
+                  <AddLine maker={maker} place={place} className="pl-4" />
+                </div>
+              );
+            })()}
         </>
       )}
 
       {typeof document !== "undefined" &&
         createPortal(
           <>
+            <NewIntent
+              open={!!making && "intent" in making}
+              projectId={projectId}
+              locale={locale}
+              onClose={() => setMaking(null)}
+            />
+            {making && "board" in making && (
+              <CreateTask
+                projectId={projectId}
+                board={making.board}
+                column=""
+                locale={locale}
+                onClose={() => setMaking(null)}
+                onCreated={load}
+              />
+            )}
             <FileMenu state={menu} onClose={closeMenu}>
               {menu?.entry && menu.entry.path !== KEPT ? (
                 <EntryActions
@@ -1029,20 +1178,32 @@ export function FilesView({
                   onRename={() => setRenaming(menu.entry!.path)}
                   onMove={(dir) => moveInto(mine(menu.entry!), dir)}
                   owner={ownerOf(projectId, menu.entry)}
+                  onReveal={reveal(menu.entry.path)}
+                  revealName={revealName(menu.entry.kind)}
+                  maker={makerOf(menu.entry.path)}
                   fixed={isPlace(menu.entry.path)}
                   top={keptName}
                   others={shared?.others ?? []}
                   onSend={(id) => void move(menu.entry!.path, nameOf(menu.entry!.path), undefined, projectId, id)}
-                  onRemove={() => void remove(menu.entry!.path)}
+                  onRemove={canRemove(menu.entry) ? () => void remove(menu.entry!) : undefined}
                 />
               ) : (
                 <>
-                  <MenuItem icon={<Plus />} onClick={() => picker.current?.click()}>
-                    {t("fl.add")}
-                  </MenuItem>
-                  <MenuItem icon={<FolderPlus />} onClick={nameFolder}>
-                    {t("nt.newFolder")}
-                  </MenuItem>
+                  {canAdd && (
+                    <>
+                      <MenuItem icon={<Plus />} onClick={() => picker.current?.click()}>
+                        {t("fl.add")}
+                      </MenuItem>
+                      <MenuItem icon={<FolderPlus />} onClick={nameFolder}>
+                        {t("nt.newFolder")}
+                      </MenuItem>
+                    </>
+                  )}
+                  {menu && reveal(menu.entry?.path ?? folder) && (
+                    <MenuItem icon={<FolderSymlink />} onClick={reveal(menu.entry?.path ?? folder)!}>
+                      {revealName("folder")}
+                    </MenuItem>
+                  )}
                 </>
               )}
             </FileMenu>
@@ -1074,7 +1235,9 @@ export function FilesView({
                   locale={locale}
                   onShow={(i) => show(i.path)}
                   onClose={() => show(folder)}
-                  onRemove={isPlace(shown.path) ? undefined : () => void remove(shown.path)}
+                  onReveal={reveal(shown.path)}
+                  revealName={revealName("file")}
+                  onRemove={canRemove(at!) ? () => void remove(at!) : undefined}
                   owner={
                     owner && {
                       label: owner.label,
@@ -1100,10 +1263,12 @@ export function SearchBox({
   value,
   onChange,
   className,
+  label = t("fl.search"),
 }: {
   value: string;
   onChange: (q: string) => void;
   className?: string;
+  label?: string;
 }) {
   return (
     <label className="relative">
@@ -1112,8 +1277,8 @@ export function SearchBox({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => e.key === "Escape" && onChange("")}
-        placeholder={t("fl.search")}
-        aria-label={t("fl.search")}
+        placeholder={label}
+        aria-label={label}
         className={cn(
           "placeholder:text-muted-foreground focus-visible:ring-ring/40 focus-visible:border-ring h-8 w-56 rounded-lg border bg-transparent pr-2 pl-8 text-sm outline-none focus-visible:ring-3",
           className,
@@ -1143,18 +1308,15 @@ export function SortSelect({ value, onChange }: { value: Sort; onChange: (s: Sor
 
 /* the project's folder, and the one the intents are implemented in: two different places on the disk */
 export function Parts({
-  all,
   value,
   onChange,
 }: {
-  all: string[];
   value: string | null; // null: a search
   onChange: (part: string) => void;
 }) {
-  if (all.length < 2) return null;
   return (
     <div role="group" aria-label={t("fl.parts")} className="bg-muted inline-flex rounded-xl p-1">
-      {all.map((c) => {
+      {[PROJECT, CODE].map((c) => {
         const Icon = PLACE_ICON[c]!;
         return (
           <button
@@ -1173,6 +1335,17 @@ export function Parts({
         );
       })}
     </div>
+  );
+}
+/* Forge's own files show only when asked for */
+export function SystemSwitch({ value, onChange }: { value: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <span className="text-muted-foreground flex items-center gap-2 text-sm">
+      <button type="button" tabIndex={-1} onClick={() => onChange(!value)} className="cursor-pointer">
+        {t("fl.showSystem")}
+      </button>
+      <Switch checked={value} onChange={onChange} label={t("fl.showSystem")} />
+    </span>
   );
 }
 /* the real folder, on this machine */
@@ -1331,7 +1504,7 @@ function FileMenu({ state, onClose, children }: { state: MenuState | null; onClo
         open={!!state}
         onClose={onClose}
         anchor={at}
-        width={224}
+        width={256}
         align={state?.end ? "end" : "start"}
         className="rounded-xl p-1"
       >
@@ -1355,6 +1528,9 @@ const Key = ({ children }: { children: ReactNode }) => (
 function EntryActions({
   entry,
   owner,
+  onReveal,
+  revealName,
+  maker,
   fixed,
   top,
   folders,
@@ -1368,6 +1544,9 @@ function EntryActions({
 }: {
   entry: Entry;
   owner?: { label: string; open: () => void };
+  onReveal?: () => void;
+  revealName: string;
+  maker?: Maker;
   fixed: boolean; // only to look at here
   top: string; // what is outside every folder is called this
   folders: string[];
@@ -1377,7 +1556,7 @@ function EntryActions({
   onDownload: () => void;
   onRename: () => void;
   onMove: (dir: string) => void;
-  onRemove: () => void;
+  onRemove?: () => void;
 }) {
   const inFolder = parentOf(entry.path) !== "";
   return (
@@ -1388,6 +1567,16 @@ function EntryActions({
       {owner && (
         <MenuItem icon={<ExternalLink />} onClick={owner.open}>
           {owner.label}
+        </MenuItem>
+      )}
+      {maker && (
+        <MenuItem icon={<Plus />} onClick={maker.run}>
+          {maker.label}
+        </MenuItem>
+      )}
+      {onReveal && (
+        <MenuItem icon={<FolderSymlink />} onClick={onReveal}>
+          {revealName}
         </MenuItem>
       )}
       {!fixed && (
@@ -1434,7 +1623,7 @@ function EntryActions({
           </div>
         </>
       )}
-      {!fixed && (
+      {onRemove && (
         <>
           <div className="bg-border my-1 h-px" />
           <MenuItem icon={<Trash2 />} danger onClick={onRemove}>
@@ -1467,11 +1656,16 @@ const LocalOnly = ({ className }: { className?: string }) => (
   </span>
 );
 
+const OfSystem = ({ className }: { className?: string }) => (
+  <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-md text-[0.68rem] font-medium", className)}>
+    <Cog className="size-3" />
+    {t("fl.system")}
+  </span>
+);
+
 /* a place of the project has its own icon; what is inside it, and what the user makes, is a folder */
 function FolderIcon({ path, className }: { path: string; className?: string }) {
-  /* the files at the top of the project's folder stand among its folders */
-  const file = /^:root\/[^/]+\.[^/]+$/.test(path);
-  const Icon = PLACE_ICON[path] ?? (file ? KIND_ICON[kindOf(path)] : Folder);
+  const Icon = PLACE_ICON[path] ?? Folder;
   return (
     <Icon className={cn("size-5 shrink-0", isPlace(path) ? "text-muted-foreground" : "text-primary", className)} />
   );
@@ -1480,7 +1674,7 @@ function FolderIcon({ path, className }: { path: string; className?: string }) {
 /* ---- as a list ---- */
 
 const ROW =
-  "grid grid-cols-[minmax(0,1fr)_4.5rem_2rem] items-center gap-3 px-3 sm:grid-cols-[minmax(0,1fr)_7rem_5rem_2rem]";
+  "grid grid-cols-[minmax(0,1fr)_4.5rem_4rem] items-center gap-3 px-3 sm:grid-cols-[minmax(0,1fr)_7rem_5rem_4rem]";
 
 function Thumb({ item }: { item: Item }) {
   const kind = kindOf(item.path);
@@ -1514,6 +1708,7 @@ function ListRow({
   onToggle,
   onOpen,
   rename,
+  maker,
   handles,
 }: {
   entry: Entry;
@@ -1526,6 +1721,7 @@ function ListRow({
   onToggle?: () => void;
   onOpen: () => void;
   rename?: (name: string) => void;
+  maker?: Maker; // what it can be filled with
   handles: Handles;
 }) {
   const isFolder = entry.kind === "folder";
@@ -1569,15 +1765,12 @@ function ListRow({
             className="focus-visible:ring-ring/40 flex h-full min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-inset"
           >
             {isFolder ? <FolderIcon path={entry.path} className="mx-1.5" /> : <Thumb item={item} />}
-            <span className="truncate font-medium" title={item.name}>
+            <span className="truncate font-medium" title={item.about}>
               {item.name}
             </span>
-            {(where || item.file) && (
-              <span className="text-muted-foreground min-w-12 truncate text-xs">
-                {[where, item.file].filter(Boolean).join("/")}
-              </span>
-            )}
+            {where && <span className="text-muted-foreground min-w-12 truncate text-xs">{where}</span>}
             {item.local && <LocalOnly className="text-muted-foreground" />}
+            {isSystem(item.path) && <OfSystem className="text-muted-foreground" />}
           </button>
         )}
       </span>
@@ -1585,12 +1778,59 @@ function ListRow({
       <span className="text-muted-foreground text-right text-xs tabular-nums">
         {!isFolder
           ? sizeOf(item.size, locale)
-          : count !== undefined && t(count === 1 ? "fl.countOne" : "fl.count", { n: count })}
+          : count !== undefined && t(count === 0 ? "fl.empty" : count === 1 ? "fl.countOne" : "fl.count", { n: count })}
       </span>
-      <MoreButton handles={handles} />
+      <span className="flex items-center justify-end">
+        <AddButton maker={maker} />
+        <MoreButton handles={handles} />
+      </span>
     </div>
   );
 }
+
+/* what a place is filled with: a discreet "+" on it, always, and the only line in it while it is empty */
+type Maker = { label: string; run: () => void };
+const AddButton = ({ maker, className }: { maker?: Maker; className?: string }) =>
+  maker && (
+    <Button
+      size="icon-sm"
+      variant="ghost"
+      title={maker.label}
+      aria-label={maker.label}
+      onClick={maker.run}
+      className={cn("text-muted-foreground/70 hover:text-foreground shrink-0", className)}
+    >
+      <Plus />
+    </Button>
+  );
+const addText = (place: string, maker?: Maker) =>
+  place === KEPT
+    ? t("fl.addOrDrop")
+    : (maker?.label ?? t(place === ":activity" ? "fl.none.activity" : "nt.emptyFolder"));
+const AddLine = ({ maker, place, className }: { maker?: Maker; place: string; className?: string }) =>
+  maker ? (
+    <button
+      type="button"
+      onClick={maker.run}
+      className={cn(
+        "text-muted-foreground hover:text-foreground hover:bg-muted/50 focus-visible:ring-ring/40 flex h-10 w-full cursor-pointer items-center gap-2.5 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-inset",
+        className,
+      )}
+    >
+      <Plus className="size-4" />
+      {addText(place, maker)}
+    </button>
+  ) : (
+    <p className={cn("text-muted-foreground flex h-10 items-center gap-2.5 text-sm", className)}>
+      {place !== ":activity" && <FolderOpen className="size-4" />}
+      {addText(place)}
+    </p>
+  );
+const AddTile = ({ maker, place }: { maker?: Maker; place: string }) => (
+  <div className="w-fit max-w-full min-w-60 overflow-hidden rounded-xl border border-dashed">
+    <AddLine maker={maker} place={place} className="px-3 whitespace-nowrap" />
+  </div>
+);
 
 /* ---- as thumbnails ---- */
 
@@ -1600,6 +1840,7 @@ function FolderTile({
   count,
   onOpen,
   rename,
+  maker,
   handles,
 }: {
   path: string;
@@ -1607,6 +1848,7 @@ function FolderTile({
   count?: number;
   onOpen: () => void;
   rename?: (name: string) => void;
+  maker?: Maker;
   handles: Handles;
 }) {
   return (
@@ -1637,6 +1879,7 @@ function FolderTile({
           <span className="text-muted-foreground ml-auto shrink-0 pr-1 text-xs tabular-nums">{count}</span>
         </button>
       )}
+      <AddButton maker={maker} />
       <MoreButton handles={handles} />
     </div>
   );
@@ -1688,13 +1931,14 @@ function FileTile({
           </span>
         )}
         {item.local && <LocalOnly className="bg-background/90 absolute bottom-2 left-2 px-1.5 py-0.5" />}
+        {isSystem(item.path) && <OfSystem className="bg-background/90 absolute bottom-2 left-2 px-1.5 py-0.5" />}
       </button>
       <MoreButton handles={handles} className="bg-background dark:bg-background absolute top-1.5 right-1.5 border" />
       <div className="px-0.5 pt-1.5">
         {rename ? (
           <NameInput value={item.name} onDone={rename} label={t("nt.rename")} />
         ) : (
-          <p className="truncate text-sm font-medium" title={item.name}>
+          <p className="truncate text-sm font-medium" title={item.about}>
             {item.name}
           </p>
         )}
@@ -1724,6 +1968,8 @@ function Viewer({
   onShow,
   onClose,
   onRemove,
+  onReveal,
+  revealName,
   owner,
 }: {
   item: Item;
@@ -1733,9 +1979,12 @@ function Viewer({
   onShow: (i: Item) => void;
   onClose: () => void;
   onRemove?: () => void;
+  onReveal?: () => void;
+  revealName: string;
   owner?: { label: string; open: () => void }; // where it is worked on
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false); // a window over the page first; it can take all of it
   const i = items.findIndex((x) => x.key === item.key);
   const prev = items[i - 1];
   const next = i >= 0 ? items[i + 1] : undefined;
@@ -1747,7 +1996,7 @@ function Viewer({
   }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") return full ? setFull(false) : onClose();
       /* the player uses the arrows itself */
       if ((e.target as Element).closest?.("video, audio")) return;
       if (e.key === "ArrowLeft" && prev) onShow(prev);
@@ -1770,74 +2019,107 @@ function Viewer({
     );
   return (
     <motion.div
-      ref={box}
-      role="dialog"
-      aria-modal
-      aria-label={item.name}
-      tabIndex={-1}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.15 }}
-      className="bg-background fixed inset-0 z-50 flex flex-col outline-none"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px]"
     >
-      <header className="flex h-14 shrink-0 items-center gap-1 border-b px-4">
-        <div className="min-w-0 flex-1 pr-3">
-          <p className="truncate text-sm font-semibold">{item.name}</p>
-          <p className="text-muted-foreground flex items-center gap-1.5 truncate text-xs">
-            {dateOf(item.mtime, locale)} · {sizeOf(item.size, locale)}
-            {item.local && ` · ${t("fl.localOnlyHint", { max: Math.round(syncMax / 1024 / 1024) })}`}
-          </p>
-        </div>
-        {owner && (
-          <Button size="sm" variant="outline" onClick={owner.open}>
-            <ExternalLink />
-            {owner.label}
-          </Button>
+      <motion.div
+        ref={box}
+        role="dialog"
+        aria-modal
+        aria-label={item.name}
+        tabIndex={-1}
+        initial={{ scale: 0.97 }}
+        animate={{ scale: 1 }}
+        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+        className={cn(
+          "bg-background flex flex-col overflow-hidden outline-none transition-[width,height,border-radius] duration-200 ease-out motion-reduce:transition-none",
+          full
+            ? "h-dvh w-screen rounded-none"
+            : "h-[min(85dvh,56rem)] w-[min(72rem,calc(100vw-2rem))] rounded-2xl border shadow-2xl",
         )}
-        {item.path && (
+      >
+        <header className="flex h-14 shrink-0 items-center gap-1 border-b px-4">
+          <div className="min-w-0 flex-1 pr-3">
+            <p className="truncate text-sm font-semibold">{item.name}</p>
+            <p className="text-muted-foreground flex items-center gap-1.5 truncate text-xs">
+              {dateOf(item.mtime, locale)} · {sizeOf(item.size, locale)}
+              {item.local && ` · ${t("fl.localOnlyHint", { max: Math.round(syncMax / 1024 / 1024) })}`}
+            </p>
+          </div>
+          {owner && (
+            <Button size="sm" variant="outline" onClick={owner.open}>
+              <ExternalLink />
+              {owner.label}
+            </Button>
+          )}
+          {onReveal && (
+            <Button size="icon-sm" variant="ghost" title={revealName} aria-label={revealName} onClick={onReveal}>
+              <FolderSymlink />
+            </Button>
+          )}
+          {item.path && (
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              title={t("fl.download")}
+              aria-label={t("fl.download")}
+              onClick={() => saveAs(`${item.src}&download`)}
+            >
+              <Download />
+            </Button>
+          )}
+          {onRemove && (
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              title={t("tk.delete")}
+              aria-label={t("tk.delete")}
+              onClick={onRemove}
+            >
+              <Trash2 />
+            </Button>
+          )}
           <Button
             size="icon-sm"
             variant="ghost"
-            title={t("fl.download")}
-            aria-label={t("fl.download")}
-            onClick={() => saveAs(`${item.src}&download`)}
+            title={t(full ? "fl.shrink" : "fl.fullScreen")}
+            aria-label={t(full ? "fl.shrink" : "fl.fullScreen")}
+            onClick={() => setFull(!full)}
           >
-            <Download />
+            {full ? <Minimize2 /> : <Maximize2 />}
           </Button>
-        )}
-        {onRemove && (
-          <Button size="icon-sm" variant="ghost" title={t("tk.delete")} aria-label={t("tk.delete")} onClick={onRemove}>
-            <Trash2 />
+          <Button size="icon-sm" variant="ghost" title={t("fl.close")} aria-label={t("fl.close")} onClick={onClose}>
+            <X />
           </Button>
-        )}
-        <Button size="icon-sm" variant="ghost" title={t("fl.close")} aria-label={t("fl.close")} onClick={onClose}>
-          <X />
-        </Button>
-      </header>
-      <div className="bg-muted/30 relative min-h-0 flex-1">
-        {arrow(prev, "left")}
-        {arrow(next, "right")}
-        <div key={item.key} className={cn("size-full", kind !== "pdf" && kind !== "text" && "p-4 sm:px-20 sm:py-6")}>
-          {kind === "image" ? (
-            <img src={item.src} alt={item.name} className="size-full object-scale-down" />
-          ) : kind === "video" ? (
-            // biome-ignore lint/a11y/useMediaCaption: the user's own video, which has no captions to offer
-            <video src={item.src} controls className="size-full" />
-          ) : kind === "audio" ? (
-            <div className="grid size-full place-items-center">
-              {/* biome-ignore lint/a11y/useMediaCaption: the user's own recording, which has no captions to offer */}
-              <audio src={item.src} controls className="w-full max-w-xl" />
-            </div>
-          ) : kind === "pdf" ? (
-            <iframe src={item.src} title={item.name} className="size-full" />
-          ) : kind === "text" && item.size <= TEXT_MAX ? (
-            <TextFile src={item.src} />
-          ) : (
-            <NoPreview item={item} kind={kind} />
-          )}
+        </header>
+        <div className="bg-muted/30 relative min-h-0 flex-1">
+          {arrow(prev, "left")}
+          {arrow(next, "right")}
+          <div key={item.key} className={cn("size-full", kind !== "pdf" && kind !== "text" && "p-4 sm:px-20 sm:py-6")}>
+            {kind === "image" ? (
+              <img src={item.src} alt={item.name} className="size-full object-scale-down" />
+            ) : kind === "video" ? (
+              // biome-ignore lint/a11y/useMediaCaption: the user's own video, which has no captions to offer
+              <video src={item.src} controls className="size-full" />
+            ) : kind === "audio" ? (
+              <div className="grid size-full place-items-center">
+                {/* biome-ignore lint/a11y/useMediaCaption: the user's own recording, which has no captions to offer */}
+                <audio src={item.src} controls className="w-full max-w-xl" />
+              </div>
+            ) : kind === "pdf" ? (
+              <iframe src={item.src} title={item.name} className="size-full" />
+            ) : kind === "text" && item.size <= TEXT_MAX ? (
+              <TextFile src={item.src} />
+            ) : (
+              <NoPreview item={item} kind={kind} />
+            )}
+          </div>
         </div>
-      </div>
+      </motion.div>
     </motion.div>
   );
 }

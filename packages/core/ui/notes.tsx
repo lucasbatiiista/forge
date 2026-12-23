@@ -25,12 +25,14 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Popover } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { decodePath, encodePath, slugOf } from "../src/projects/slug.ts";
 import { navTo, RootCrumbs } from "./crumbs";
-import { RichEditor } from "./rich-editor";
+import { fileOf, ImagePicker, type Picked } from "./image-choice";
+import { altOf, RichEditor } from "./rich-editor";
 
-export type NoteEntry = { path: string; kind: "note" | "folder"; mtime: number };
+export type NoteEntry = { path: string; kind: "note" | "folder"; mtime: number; title?: string };
 export type NoteOrder = Record<string, string[]>;
-export type NoteHit = { path: string; line: number; snippet: string; inTitle: boolean };
+export type NoteHit = { path: string; title: string; line: number; snippet: string; inTitle: boolean };
 export type NoteNode = { name: string; path: string; kind: "note" | "folder"; mtime: number; children: NoteNode[] };
 export type NoteDrag = { projectId: string; path: string; kind: "note" | "folder" };
 type Entry = NoteEntry;
@@ -69,8 +71,11 @@ export async function noteApi<T>(url: string, method = "GET", body?: unknown): P
 }
 const call = noteApi;
 
+/* what is called by its path: a folder, or a note whose title is not at hand */
 export const noteTitle = (path: string) => path.split("/").at(-1)!.replace(/\.md$/i, "");
 const title = noteTitle;
+export const titleOf = (entries: Entry[], path: string) =>
+  entries.find((e) => e.path === path)?.title ?? noteTitle(path);
 export const parentOf = (path: string) => path.split("/").slice(0, -1).join("/");
 export const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);
 export const noteUrl = (projectId: string, path?: string) =>
@@ -88,10 +93,11 @@ if (typeof window !== "undefined") {
     { capture: true, passive: true },
   );
 }
-export const openNote = (projectId: string, path: string) =>
+/* fresh: the title of a new note, whose file is made only when something is written in it */
+export const openNote = (projectId: string, path: string, fresh?: string) =>
   window.dispatchEvent(
     new CustomEvent("forge:open-note", {
-      detail: { projectId, path: path.endsWith(".md") ? path : `${path}.md`, from: lastNoteOrigin },
+      detail: { projectId, path: path.endsWith(".md") ? path : `${path}.md`, from: lastNoteOrigin, fresh },
     }),
   );
 const navigate = (path: string, replace = false) => {
@@ -106,7 +112,7 @@ export function buildTree(entries: Entry[], locale: string, order: NoteOrder = {
   const root: Node[] = [];
   const byPath = new Map<string, Node>();
   for (const e of [...entries].sort((a, z) => a.path.split("/").length - z.path.split("/").length)) {
-    const node: Node = { name: title(e.path), path: e.path, kind: e.kind, mtime: e.mtime, children: [] };
+    const node: Node = { name: e.title ?? title(e.path), path: e.path, kind: e.kind, mtime: e.mtime, children: [] };
     byPath.set(e.path, node);
     (byPath.get(parentOf(e.path))?.children ?? root).push(node);
   }
@@ -154,7 +160,23 @@ export function computeOrder(
   return list;
 }
 
-/* a free name in a folder: "Untitled", "Untitled 2"… */
+/* a new note in a folder: "Untitled", "Untitled 2"…, and its file, as src/projects/notes.ts calls it */
+export function freeNote(entries: Entry[], dir: string, base: string): { path: string; title: string } {
+  const there = entries.filter((e) => parentOf(e.path) === dir);
+  const called = new Set(there.map((e) => (e.title ?? title(e.path)).toLowerCase()));
+  const files = new Set(there.map((e) => e.path));
+  const free = (taken: (s: string) => boolean, stem: string, by: string) => {
+    let name = stem;
+    for (let n = 2; taken(name); n++) name = `${stem}${by}${n}`;
+    return name;
+  };
+  const name = free((n) => called.has(n.toLowerCase()), base, " ");
+  return {
+    title: name,
+    path: join(dir, `${free((s) => files.has(join(dir, `${s}.md`)), slugOf(name) || "note", "-")}.md`),
+  };
+}
+/* a free name for a folder: "New folder", "New folder 2"… */
 export function freeName(entries: Entry[], dir: string, base: string, ext: string): string {
   const taken = new Set(entries.filter((e) => parentOf(e.path) === dir).map((e) => title(e.path).toLowerCase()));
   for (let i = 1; ; i++) {
@@ -198,6 +220,9 @@ export function NotesView({
   useEffect(() => {
     if (!entries || (current && exists)) return;
     const notes = entries.filter((e) => e.kind === "note");
+    /* a link from when the file was called by the title */
+    const old = current && join(parentOf(current), `${slugOf(title(current))}.md`);
+    if (old && notes.some((n) => n.path === old)) return navigate(noteUrl(projectId, old), true);
     if (!notes.length) {
       if (current) navigate(noteUrl(projectId), true);
       return;
@@ -217,9 +242,11 @@ export function NotesView({
 
   const newNote = async (dir: string) => {
     if (!entries) return;
-    const path = freeName(entries, dir, t("nt.untitled"), ".md");
     try {
-      await call(`${base}/file`, "POST", { path, body: "" });
+      const { path } = await call<{ path: string }>(`${base}/file`, "POST", {
+        ...freeNote(entries, dir, t("nt.untitled")),
+        body: "",
+      });
       await load();
       setTitleFocus(path);
       navigate(noteUrl(projectId, path));
@@ -239,18 +266,18 @@ export function NotesView({
     }
   };
   /* rename or move; the open note follows */
-  const move = async (from: string, to: string, nextOrder?: string[]) => {
-    if (from === to && !nextOrder) return true;
+  const move = async (from: string, to: string, nextOrder?: string[], name?: string) => {
+    if (from === to && !nextOrder && !name) return true;
     try {
-      if (from === to && nextOrder) {
+      if (from === to && nextOrder && !name) {
         const res = await call<{ order: NoteOrder }>(`${base}/order`, "PUT", { dir: parentOf(to), order: nextOrder });
         setOrder(res.order);
         return true;
       }
-      await call(`${base}/move`, "POST", { from, to, ...(nextOrder ? { order: nextOrder } : {}) });
+      const now = await call<{ path: string }>(`${base}/move`, "POST", { from, to, title: name, order: nextOrder });
       await load();
-      if (current && (current === from || current.startsWith(`${from}/`)))
-        navigate(noteUrl(projectId, to + current.slice(from.length)), true);
+      if (current && now.path !== from && (current === from || current.startsWith(`${from}/`)))
+        navigate(noteUrl(projectId, now.path + current.slice(from.length)), true);
       return true;
     } catch (e) {
       toast.error((e as Error).message);
@@ -258,11 +285,12 @@ export function NotesView({
     }
   };
   const remove = async (path: string, kind: "note" | "folder") => {
+    const name = titleOf(entries ?? [], path);
     try {
       const r = await call<{ trash: string; path: string }>(`${base}/delete`, "POST", { path });
       await load();
       if (current && (current === path || current.startsWith(`${path}/`))) navigate(noteUrl(projectId), true);
-      toast(t(kind === "note" ? "nt.deleted" : "nt.folderDeleted", { name: title(path) }), {
+      toast(t(kind === "note" ? "nt.deleted" : "nt.folderDeleted", { name }), {
         action: {
           label: t("toast.undo"),
           onClick: () => {
@@ -325,7 +353,7 @@ export function NotesView({
             bodyFocus={bodyFocus}
             focusTitle={titleFocus === current}
             onTitleFocused={() => setTitleFocus(null)}
-            onRename={(name) => move(current, join(parentOf(current), `${name}.md`))}
+            onRename={(name) => move(current, current, undefined, name)}
             onDelete={() => remove(current, "note")}
           />
         ) : null}
@@ -403,7 +431,7 @@ function Sidebar({
   setRenaming: (p: string | null) => void;
   onNewNote: (dir: string) => void;
   onNewFolder: (dir: string) => void;
-  onMove: (from: string, to: string, order?: string[]) => Promise<boolean>;
+  onMove: (from: string, to: string, order?: string[], title?: string) => Promise<boolean>;
   onRemove: (path: string, kind: "note" | "folder") => void;
   here: string;
 }) {
@@ -511,7 +539,7 @@ function Sidebar({
                     <span className="flex items-center gap-2 text-sm">
                       <FileText className="text-muted-foreground size-3.5 shrink-0" />
                       <span className="truncate">
-                        <Mark text={title(h.path)} q={q} />
+                        <Mark text={h.title} q={q} />
                       </span>
                     </span>
                     {parentOf(h.path) && (
@@ -564,7 +592,7 @@ function RootDrop({
   scope,
 }: {
   children: ReactNode;
-  onMove: (from: string, to: string, order?: string[]) => Promise<boolean>;
+  onMove: (from: string, to: string, order?: string[], title?: string) => Promise<boolean>;
   scope: string;
 }) {
   const [over, setOver] = useState(false);
@@ -658,7 +686,7 @@ export function Tree(props: {
   setRenaming: (p: string | null) => void;
   onNewNote: (dir: string) => void;
   onNewFolder: (dir: string) => void;
-  onMove: (from: string, to: string, order?: string[]) => Promise<boolean>;
+  onMove: (from: string, to: string, order?: string[], title?: string) => Promise<boolean>;
   onTransfer?: NoteTransfer;
   onRemove: (path: string, kind: "note" | "folder") => void;
   onSelect?: (path: string) => void;
@@ -815,7 +843,10 @@ function Row({
           value={n.name}
           onDone={async (name) => {
             if (name && name !== n.name) {
-              const ok = await onMove(n.path, join(parentOf(n.path), name + (n.kind === "note" ? ".md" : "")));
+              const ok =
+                n.kind === "note"
+                  ? await onMove(n.path, n.path, undefined, name)
+                  : await onMove(n.path, join(parentOf(n.path), name));
               if (!ok) return;
             }
             setRenaming(null);
@@ -1008,17 +1039,30 @@ function NameInput({ value, onDone, onCancel }: { value: string; onDone: (v: str
    them through the API. Both ways, so opening and saving keep the file as it was. */
 const IMG_MD = /(!\[[^\]]*\]\()((?:\.\.\/)*\.attachments\/([a-z0-9][a-z0-9-]*\.(?:png|jpg|webp|gif)))(\s+"[^"]*")?\)/g;
 const escapeRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const imagesToEditor = (md: string, base: string) =>
-  md.replace(
-    IMG_MD,
-    (_m, open: string, _rel: string, name: string, title = "") => `${open}${base}/image?name=${name}${title})`,
-  );
+/* the project's own files, shown from where they are (src/projects/note-links.ts) */
+const FILE_MD = /(!\[[^\]]*\]\()((?:\.\.\/)+)files\/([^)\s]+)/g;
+const shownAt = (base: string, path: string) =>
+  `${base.replace(/\/notes$/, "/files")}/raw?path=${encodePath(path).replaceAll("/", "%2F")}`;
+const imagesToEditor = (md: string, base: string, note: string) =>
+  md
+    .replace(
+      IMG_MD,
+      (_m, open: string, _rel: string, name: string, title = "") => `${open}${base}/image?name=${name}${title})`,
+    )
+    .replace(FILE_MD, (all, open: string, up: string, path: string) =>
+      up.length / 3 === note.split("/").length ? `${open}${shownAt(base, decodePath(path))}` : all,
+    );
 const imagesToFile = (md: string, base: string, path: string) => {
   const up = "../".repeat(path.split("/").length - 1);
-  return md.replace(
-    new RegExp(`${escapeRe(base)}/image\\?name=([a-z0-9][a-z0-9-]*\\.(?:png|jpg|webp|gif))`, "g"),
-    (_m, name: string) => `${up}.attachments/${name}`,
-  );
+  return md
+    .replace(
+      new RegExp(`${escapeRe(base)}/image\\?name=([a-z0-9][a-z0-9-]*\\.(?:png|jpg|webp|gif))`, "g"),
+      (_m, name: string) => `${up}.attachments/${name}`,
+    )
+    .replace(
+      new RegExp(`${escapeRe(shownAt(base, ""))}([^)\\s"]+)`, "g"),
+      (_m, at: string) => `${up}../files/${encodePath(decodePath(at))}`,
+    );
 };
 
 export type SaveState = "saved" | "dirty" | "saving" | "error";
@@ -1037,6 +1081,8 @@ export function NoteEditor({
   extraActions,
   hideBar,
   onStateChange,
+  fresh,
+  onMade,
 }: {
   base: string;
   path: string;
@@ -1051,8 +1097,12 @@ export function NoteEditor({
   extraActions?: ReactNode;
   hideBar?: boolean;
   onStateChange?: (s: SaveState) => void;
+  fresh?: { current: string | null }; // its title, while it has no file: the first text saved makes it
+  onMade?: (path: string) => void;
 }) {
   const [body, setBody] = useState<string | null>(null);
+  const [name, setName] = useState(() => titleOf(entries, path));
+  const [picking, setPicking] = useState<((images: { src: string; alt: string }[]) => void) | null>(null);
   const [version, setVersion] = useState(0); // bumps when the file is read again (the editor takes the new text)
   const [state, setStateRaw] = useState<SaveState>("saved");
   const setState = useCallback(
@@ -1069,10 +1119,17 @@ export function NoteEditor({
   const saving = useRef(false);
 
   const read = useCallback(async () => {
-    const f = await call<{ body: string; mtime: number }>(`${base}/file?path=${encodeURIComponent(path)}`);
+    if (fresh?.current) {
+      setName(fresh.current);
+      return setBody("");
+    }
+    const f = await call<{ title: string; body: string; mtime: number }>(
+      `${base}/file?path=${encodeURIComponent(path)}`,
+    );
     mtime.current = f.mtime;
     draft.current = null;
     stored.current = f.body;
+    setName(f.title);
     setBody(f.body);
     setVersion((v) => v + 1);
     setState("saved");
@@ -1102,11 +1159,17 @@ export function NoteEditor({
       saving.current = true;
       setState("saving");
       try {
-        const r = await call<{ mtime: number }>(`${base}/file`, "PUT", {
+        const first = !!fresh?.current;
+        const r = await call<{ path: string; mtime: number }>(`${base}/file`, first ? "POST" : "PUT", {
           path,
+          title: fresh?.current ?? undefined,
           body: text,
           base: force ? undefined : mtime.current,
         });
+        if (first) {
+          fresh!.current = null;
+          onMade?.(r.path);
+        }
         mtime.current = r.mtime;
         stored.current = text;
         setState(draft.current === null ? "saved" : "dirty");
@@ -1145,9 +1208,9 @@ export function NoteEditor({
         const text = draft.current;
         draft.current = null;
         fetch(`${base}/file`, {
-          method: "PUT",
+          method: fresh?.current ? "POST" : "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ path, body: text, base: mtime.current }),
+          body: JSON.stringify({ path, title: fresh?.current ?? undefined, body: text, base: mtime.current }),
           keepalive: true,
         });
       }
@@ -1201,14 +1264,41 @@ export function NoteEditor({
     if (!env.ok) throw new Error(env.error?.message ?? r.statusText);
     return `${base}/image?name=${env.data.name}`;
   };
-  const parts = path.replace(/\.md$/i, "").split("/");
+  /* an image from another project comes along, to this one's files: a link out of the project would break */
+  const pick = async (images: Picked[]) => {
+    const projectId = base.split("/").at(-2)!;
+    const out: { src: string; alt: string }[] = [];
+    for (const i of images)
+      try {
+        let at = i.path;
+        if (i.projectId !== projectId) {
+          const to = `${base.replace(/\/notes$/, "/files")}?folder=&name=${encodeURIComponent(i.name)}`;
+          const env = await (await fetch(to, { method: "POST", body: await fileOf(i) })).json();
+          if (!env.ok) throw new Error(env.error?.message);
+          at = env.data.path;
+        }
+        const kept = /^:notes\/\.attachments\/(.+)$/.exec(at)?.[1];
+        out.push({ src: kept ? `${base}/image?name=${kept}` : shownAt(base, at), alt: altOf(i.name) });
+      } catch (e) {
+        toast.error(t("ed.imageFailed", { why: (e as Error).message }));
+      }
+    picking?.(out);
+    setPicking(null);
+  };
+  const stopPicking = useCallback(() => setPicking(null), []);
+  const parts = [...path.split("/").slice(0, -1), name];
   const titleInput = (
     <TitleInput
       key={path}
-      value={title(path)}
+      value={name}
       autoFocus={focusTitle}
       onFocused={onTitleFocused}
-      onRename={onRename}
+      onRename={async (to) => {
+        await save(); // the text goes first: the file may get another name
+        const ok = await onRename(to);
+        if (ok) setName(to);
+        return ok;
+      }}
       onEnter={() => {
         bodyFocus.current = true;
         focusBody();
@@ -1244,14 +1334,23 @@ export function NoteEditor({
             page
             className="flex-1"
             header={titleInput}
-            value={imagesToEditor(body, base)}
+            value={imagesToEditor(body, base, path)}
             onChange={onChange}
             placeholder={t("nt.placeholder")}
             onImage={uploadImage}
+            onPick={() => new Promise((ok) => setPicking(() => ok))}
           />
         </div>
       ) : (
         <div className="flex-1" />
+      )}
+      {picking && (
+        <ImagePicker
+          projectId={base.split("/").at(-2)!}
+          many
+          onPick={(images) => void pick(images)}
+          onClose={stopPicking}
+        />
       )}
     </>
   );
@@ -1294,6 +1393,7 @@ export function NoteModal({
   projectId,
   projectName,
   path: initialPath,
+  fresh: newTitle,
   from,
   tick,
   onClose,
@@ -1301,6 +1401,7 @@ export function NoteModal({
   projectId: string;
   projectName: string;
   path: string;
+  fresh?: string; // see openNote
   from?: DOMRect | null;
   tick: unknown;
   onClose: () => void;
@@ -1312,6 +1413,10 @@ export function NoteModal({
   const bodyFocus = useRef(false);
   const [card, animate] = useAnimate<HTMLDivElement>();
   const reduced = useReducedMotion();
+  const fresh = useRef(newTitle ?? null);
+  const [made, setMade] = useState(!newTitle);
+  const [titleFocus, setTitleFocus] = useState(!!newTitle);
+  const name = fresh.current ?? titleOf(entries, path);
 
   const loadEntries = useCallback(
     () =>
@@ -1352,12 +1457,14 @@ export function NoteModal({
     animate(el, { scale: [0.92, 1], opacity: [0, 1] }, { duration: 0.32, ease: [0.16, 1, 0.3, 1] });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const rename = async (name: string) => {
-    const next = join(parentOf(path), `${name}.md`);
-    if (next === path) return true;
+  const rename = async (to: string) => {
     try {
-      await call(`${base}/move`, "POST", { from: path, to: next });
-      setPath(next);
+      const now = fresh.current
+        ? await call<{ path: string }>(`${base}/file`, "POST", { path, title: to, body: "" })
+        : await call<{ path: string }>(`${base}/move`, "POST", { from: path, to: path, title: to });
+      fresh.current = null;
+      setMade(true);
+      setPath(now.path);
       await loadEntries();
       return true;
     } catch (e) {
@@ -1367,10 +1474,11 @@ export function NoteModal({
   };
 
   const remove = async () => {
+    if (fresh.current) return onClose(); // there is nothing to delete
     try {
       const r = await call<{ trash: string; path: string }>(`${base}/delete`, "POST", { path });
       onClose();
-      toast(t("nt.deleted", { name: title(path) }), {
+      toast(t("nt.deleted", { name }), {
         action: {
           label: t("toast.undo"),
           onClick: () => {
@@ -1407,7 +1515,7 @@ export function NoteModal({
         ref={card}
         role="dialog"
         aria-modal="true"
-        aria-label={title(path)}
+        aria-label={name}
         initial={{ opacity: 0 }}
         exit={{ opacity: 0, y: 8, scale: 0.98, transition: { duration: 0.15 } }}
         className="bg-card flex h-[min(86vh,780px)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border shadow-2xl"
@@ -1453,9 +1561,9 @@ export function NoteModal({
               </span>
             ))}
           </nav>
-          <SaveBadge state={saveState} />
+          {made && <SaveBadge state={saveState} />}
           <span className="flex items-center gap-0.5">
-            {!projectId.startsWith("_") && (
+            {made && !projectId.startsWith("_") && (
               <>
                 <Button
                   size="icon-sm"
@@ -1480,9 +1588,17 @@ export function NoteModal({
                 </Button>
               </>
             )}
-            <Button size="icon-sm" variant="ghost" title={t("tk.delete")} aria-label={t("tk.delete")} onClick={remove}>
-              <Trash2 />
-            </Button>
+            {made && (
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                title={t("tk.delete")}
+                aria-label={t("tk.delete")}
+                onClick={remove}
+              >
+                <Trash2 />
+              </Button>
+            )}
             <Button size="icon-sm" variant="ghost" title={t("tk.close")} aria-label={t("tk.close")} onClick={onClose}>
               <X />
             </Button>
@@ -1496,8 +1612,14 @@ export function NoteModal({
             tick={tick}
             entries={entries}
             bodyFocus={bodyFocus}
-            focusTitle={false}
-            onTitleFocused={() => {}}
+            focusTitle={titleFocus}
+            onTitleFocused={() => setTitleFocus(false)}
+            fresh={fresh}
+            onMade={(at) => {
+              setMade(true);
+              setPath(at);
+              void loadEntries();
+            }}
             onRename={rename}
             onDelete={remove}
             hideBar

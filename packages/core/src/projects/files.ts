@@ -9,7 +9,8 @@ import { basename, dirname, join } from "node:path";
 import { logActivity } from "./activity.ts";
 import { isLoose, looseRoot } from "./areas.ts";
 import { BAD, extOf, freeName, safeName, WINDOWS } from "./names.ts";
-import { type NoteOrder, readOrder, writeOrder } from "./notes.ts";
+import { repointAll } from "./note-links.ts";
+import { keepShown, type NoteOrder, readOrder, writeOrder } from "./notes.ts";
 import { ProjectError, pulseFile } from "./projects.ts";
 
 export const SYNC_MAX = 10 * 1024 * 1024;
@@ -126,6 +127,10 @@ export function fileAt(home: string, id: string, path: unknown): { file: string;
   if (place?.kind !== "file") throw new ProjectError("not-found", `no file "${p}"`);
   return { file: place.at, path: p };
 }
+
+/* a kept file or folder, or null when it is not there; "" is the top */
+export const keptAt = (home: string, id: string, path: unknown) =>
+  placeOf(filesDir(home, id), clean(path, true))?.at ?? null;
 
 /* Saves a file under a free name. It arrives whole in local/ first, so a broken upload never shows. */
 export async function addFile(
@@ -253,6 +258,10 @@ export function moveFile(
     renameSync(src.at, dst);
   }
   keepOrder(root, from, to);
+  /* the notes that show it, or something in it, follow */
+  repointAll(join(dirname(root), "notes"), (f) =>
+    f === from || f.startsWith(`${from}/`) ? to + f.slice(from.length) : f,
+  );
   place();
   logActivity(home, id, {
     kind: `${src.kind}.${parentOf(from) === dir ? "renamed" : "moved"}`,
@@ -281,6 +290,9 @@ export function transferFile(
   if (parentOf(to)) needFolder(toRoot, parentOf(to));
   const dst = join(toRoot, to);
   if (isTaken(dst)) throw new ProjectError("exists", "something with this name already exists there");
+  keepShown(home, fromProject, (f) =>
+    f === from || f.startsWith(`${from}/`) ? (placeOf(root, f)?.kind === "file" ? join(root, f) : null) : null,
+  );
   mkdirSync(dirname(dst), { recursive: true });
   renameSync(src.at, dst);
   /* the order inside a folder goes with it; its own place in the old one is dropped */

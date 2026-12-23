@@ -1666,14 +1666,19 @@ export function App() {
   }, [view]);
   const [editing, setEditing] = useState(false);
   const [quickTask, setQuickTask] = useState<{ projectId: string; tid: string; from?: DOMRect | null } | null>(null);
-  const [quickNote, setQuickNote] = useState<{ projectId: string; path: string; from?: DOMRect | null } | null>(null);
+  const [quickNote, setQuickNote] = useState<{
+    projectId: string;
+    path: string;
+    from?: DOMRect | null;
+    fresh?: string;
+  } | null>(null);
   useEffect(() => {
     const onTask = (e: Event) => {
       const d = (e as CustomEvent<{ projectId: string; tid: string; from?: DOMRect | null }>).detail;
       if (d?.projectId && d?.tid) setQuickTask(d);
     };
     const onNote = (e: Event) => {
-      const d = (e as CustomEvent<{ projectId: string; path: string; from?: DOMRect | null }>).detail;
+      const d = (e as CustomEvent<{ projectId: string; path: string; from?: DOMRect | null; fresh?: string }>).detail;
       if (d?.projectId && d?.path) setQuickNote(d);
     };
     /* leaving a quick view for an intent or the settings closes it ("Open full page" closes itself) */
@@ -1938,7 +1943,7 @@ export function App() {
                         <ProjectImage p={n.p} className="size-8 shrink-0 rounded-lg text-[0.7rem]" />
                         <span className="min-w-0 flex-1">
                           <span className="group-hover:text-primary block truncate text-sm font-medium transition-colors">
-                            {parts.at(-1)}
+                            {n.title}
                           </span>
                           <span className="text-muted-foreground block truncate text-xs">
                             {[n.p.name, ...parts.slice(0, -1)].join(" / ")}
@@ -2322,6 +2327,7 @@ export function App() {
                 : (ps.find((p) => p.id === quickNote.projectId)?.name ?? quickNote.projectId)
             }
             path={quickNote.path}
+            fresh={quickNote.fresh}
             from={quickNote.from}
             tick={data}
             onClose={() => setQuickNote(null)}

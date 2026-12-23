@@ -12,7 +12,7 @@ type Task = {
   created: string;
   updated: string;
 };
-type Note = { project: string; path: string; mtime: number; snippet: string };
+type Note = { project: string; path: string; title: string; mtime: number; snippet: string };
 type Intent = {
   ref: string;
   project: string;

@@ -170,6 +170,7 @@ describe("saved files", () => {
     const away = { project: "finannze", from: "refs/vista.png", to: "vista.png", to_project: "travel-map" };
     expect((await call("move_saved_file", away)).data).toEqual({ project: "travel-map", path: "vista.png" });
     expect((await call("list_saved_files", { project: "travel-map" })).data.total).toBe(1);
+    expect((await call("reveal_file", { project: "finannze", path: "refs/nope.png" })).text).toStartWith("not-found");
   });
 });
 
@@ -230,6 +231,9 @@ describe("writing", () => {
     });
     expect(c.data.path).toBe("ideas/mcp.md");
     expect((await call("create_note", { project: "finannze", path: "ideas/mcp.md" })).error).toBe(true);
+    const named = (await call("create_note", { project: "finannze", path: "ideas/Olá, mundo" })).data;
+    expect(named).toMatchObject({ path: "ideas/ola-mundo.md", title: "Olá, mundo" });
+    expect((await call("read_note", { project: "finannze", path: named.path })).data.title).toBe("Olá, mundo");
     const note = { project: "finannze", path: "ideas/mcp.md" };
     const first = (await call("read_note", note)).data;
     expect((await call("save_note", { ...note, text: "no version" })).error).toBe(true);

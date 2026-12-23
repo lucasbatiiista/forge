@@ -65,7 +65,7 @@ type Settings = {
   sync: "full" | "index" | "none";
 };
 type Section = "overview" | "tasks" | "notes" | "intents" | "settings";
-type NoteEntry = { path: string; kind: "note" | "folder"; mtime: number };
+type NoteEntry = { path: string; kind: "note" | "folder"; mtime: number; title?: string };
 
 const card = "bg-card rounded-2xl border shadow-xs";
 
@@ -480,8 +480,7 @@ function Progress({
   );
 }
 
-const noteTitle = (path: string) => path.split("/").at(-1)!.replace(/\.md$/i, "");
-const NoteLink = ({ projectId, path }: { projectId: string; path: string }) => (
+const NoteLink = ({ projectId, path, title }: { projectId: string; path: string; title: string }) => (
   <a
     href={noteUrl(projectId, path)}
     onClick={(e) => {
@@ -491,7 +490,7 @@ const NoteLink = ({ projectId, path }: { projectId: string; path: string }) => (
     }}
     className="hover:text-primary font-medium underline-offset-2 hover:underline"
   >
-    {noteTitle(path)}
+    {title}
   </a>
 );
 
@@ -537,9 +536,7 @@ function NotesCard({
                 >
                   <FileText className="text-muted-foreground mt-0.5 size-4 shrink-0" />
                   <span className="min-w-0 flex-1">
-                    <span className="group-hover:text-primary block truncate transition-colors">
-                      {noteTitle(n.path)}
-                    </span>
+                    <span className="group-hover:text-primary block truncate transition-colors">{n.title}</span>
                     {folder && <span className="text-muted-foreground block truncate text-xs">{folder}</span>}
                   </span>
                   <span className="text-muted-foreground shrink-0 pt-0.5 text-xs">
@@ -623,7 +620,7 @@ function Activity({
         text: (
           <>
             {t("ov.ev.note")} &ldquo;
-            <NoteLink projectId={p.id} path={n.path} />
+            <NoteLink projectId={p.id} path={n.path} title={n.title ?? n.path} />
             &rdquo;
           </>
         ),

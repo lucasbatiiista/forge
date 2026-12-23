@@ -49,6 +49,7 @@ import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -68,6 +69,7 @@ import { ALL_AREAS, AreaSelect, areaName, isLoose, looseId, useAreas } from "./a
 import { CropDialog, cropToWebp } from "./crop";
 import { RootCrumbs } from "./crumbs";
 import { FilesView } from "./files";
+import { fileOf, ImagePicker } from "./image-choice";
 import { IntentPage, IntentsView } from "./intents";
 import { NotesView } from "./notes";
 import { type Draft, ProjectOverview } from "./overview";
@@ -343,8 +345,8 @@ export function ProjectImage({ p, className }: { p: Pick<Project, "id" | "name" 
   );
 }
 
-/* Click (or drop an image) to pick, crop, upload; same flow as the profile photo. */
-function ImagePicker({
+/* Click to choose (or drop an image), crop, save; same flow as the profile photo. */
+function ProjectImageButton({
   p,
   onChanged,
   size = "size-16 text-xl",
@@ -356,13 +358,14 @@ function ImagePicker({
   const [pending, setPending] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
-  const ref = useRef<HTMLInputElement>(null);
+  const [picking, setPicking] = useState(false);
+  const stop = useCallback(() => setPicking(false), []);
   const pick = (f?: File) => f?.type.startsWith("image/") && setPending(f);
   return (
     <>
       <button
         type="button"
-        onClick={() => ref.current?.click()}
+        onClick={() => setPicking(true)}
         onDragOver={(e) => {
           e.preventDefault();
           setOver(true);
@@ -382,16 +385,16 @@ function ImagePicker({
           {busy ? <Loader2 className="animate-spin" /> : <ImageUp />}
         </span>
       </button>
-      <input
-        ref={ref}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => {
-          pick(e.target.files?.[0]);
-          e.target.value = "";
-        }}
-      />
+      {picking && (
+        <ImagePicker
+          projectId={p.id}
+          onClose={stop}
+          onPick={([image]) => {
+            stop();
+            fileOf(image!).then(pick, (e: Error) => toast.error(e.message));
+          }}
+        />
+      )}
       <AnimatePresence>
         {pending && (
           <CropDialog
@@ -1503,7 +1506,7 @@ export function ProjectPage({
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-start gap-4">
-          <ImagePicker p={p} onChanged={load} />
+          <ProjectImageButton p={p} onChanged={load} />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="truncate text-2xl font-bold tracking-tight">{p.name}</h1>
@@ -1590,7 +1593,7 @@ export function ProjectPage({
             }}
             imageSlot={
               <div className="flex items-center gap-4">
-                <ImagePicker p={p} onChanged={actions.reload} size="size-16 text-xl" />
+                <ProjectImageButton p={p} onChanged={actions.reload} size="size-16 text-xl" />
                 <div className="space-y-1.5">
                   {p.image && (
                     <Button

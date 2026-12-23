@@ -42,7 +42,7 @@ import { RichEditor } from "./rich-editor";
 import { type Board, checklist, dueLabel, openTask, PRIORITY_CLS, type Task, taskName } from "./tasks";
 
 type HomeNotes = {
-  notes: { project: string; path: string; mtime: number; snippet: string }[];
+  notes: { project: string; path: string; title: string; mtime: number; snippet: string }[];
   counts: Record<string, number>;
 };
 type HomeTasks = {
@@ -352,7 +352,7 @@ export function useHomeData(tick: unknown, lang?: string) {
         icon: <FileText />,
         text: (
           <>
-            {t("hw.ev.note")} &ldquo;<b className="font-medium">{n.path.split("/").at(-1)!.replace(/\.md$/i, "")}</b>
+            {t("hw.ev.note")} &ldquo;<b className="font-medium">{n.title}</b>
             &rdquo;
           </>
         ),
@@ -773,7 +773,7 @@ export function QuickNoteWidget({ home, locale }: { home: Home; locale: string }
         if (env.ok) {
           const name = choices.find((p) => p.id === pid)?.name ?? pid;
           toast(t("hw.qn.saved", { project: name }), {
-            action: { label: t("hw.qn.open"), onClick: () => openNote(pid, path) },
+            action: { label: t("hw.qn.open"), onClick: () => openNote(pid, env.data.path) },
           });
           setBody("");
           setRound((n) => n + 1);
@@ -853,7 +853,7 @@ export function NotesWidget({ home, locale }: { home: Home; locale: string }) {
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline gap-2">
                   <span className="group-hover:text-primary truncate text-sm font-medium transition-colors">
-                    {parts.at(-1)}
+                    {n.title}
                   </span>
                   <span className="text-muted-foreground ml-auto shrink-0 text-xs">
                     {agoText(new Date(n.mtime).toISOString(), locale)}

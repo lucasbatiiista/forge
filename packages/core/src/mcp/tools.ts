@@ -37,6 +37,7 @@ import { ALL_AREAS, isLoose, looseId, looseIds, projectArea, readAreas, setProje
 import { addComment, listComments } from "../projects/comments.ts";
 import { isoLocal } from "../projects/compute.ts";
 import { DOCUMENTS_PATH, suggestedRepo } from "../projects/documents.ts";
+import { onDisk } from "../projects/explorer.ts";
 import { addFolder, copyIn, filesDir, orderFiles, listFiles as savedFiles, transferFile } from "../projects/files.ts";
 import { readMachineName, readProjects } from "../projects/home.ts";
 import { computeByArea } from "../projects/index.ts";
@@ -61,6 +62,7 @@ import {
   updateTask,
 } from "../projects/tasks.ts";
 import { taskLabel } from "../projects/title.ts";
+import { reveal } from "../ui-server/launch.ts";
 import { applyUpdate, UpdateError, updateStatus } from "../update/update.ts";
 import { listFiles, readFile, searchFiles } from "./files.ts";
 
@@ -551,13 +553,15 @@ export const TOOLS: Tool[] = [
   {
     name: "list_notes",
     title: "List notes",
-    description: "The notes and folders of a project (or a loose scope), with their paths and when each changed.",
+    description:
+      "The notes and folders of a project (or a loose scope), with their paths, titles and when each changed.",
     inputSchema: { type: "object", properties: { project: projectArg }, required: ["project"] },
     annotations: read,
     run(home, args) {
       const id = scopeOf(home, args.project);
       return listNotes(home, id).entries.map((e) => ({
         path: e.path,
+        title: e.title,
         kind: e.kind,
         modified: new Date(e.mtime).toISOString(),
       }));
@@ -576,7 +580,14 @@ export const TOOLS: Tool[] = [
     run(home, args) {
       const id = scopeOf(home, args.project);
       const n = readNote(home, id, text(args, "path", true));
-      return { project: id, path: n.path, modified: new Date(n.mtime).toISOString(), version: n.mtime, text: n.body };
+      return {
+        project: id,
+        path: n.path,
+        title: n.title,
+        modified: new Date(n.mtime).toISOString(),
+        version: n.mtime,
+        text: n.body,
+      };
     },
   },
   {
@@ -699,7 +710,7 @@ export const TOOLS: Tool[] = [
     name: "create_note",
     title: "Create a note",
     description:
-      'Create a note (markdown). The path names it and may include folders ("ideas/roadmap.md"; ".md" is added when missing); the file name is its title. Refused if the note already exists: use save_note to change one.',
+      'Create a note (markdown). The path may include folders and ends in the title as the user should read it ("ideas/Road map.md"; ".md" is added when missing); the file is named after it in kebab-case, and the answer has its path. Refused if a note there already has this title: use save_note to change one.',
     inputSchema: {
       type: "object",
       properties: { project: projectArg, path: s("Note path"), text: s("The note in markdown") },
@@ -709,7 +720,7 @@ export const TOOLS: Tool[] = [
     run(home, args) {
       const id = scopeOf(home, args.project);
       const n = createNote(home, id, { path: noteName(text(args, "path", true)!), body: text(args, "text") ?? "" });
-      return { project: id, path: n.path, modified: new Date(n.mtime).toISOString() };
+      return { project: id, path: n.path, title: n.title, modified: new Date(n.mtime).toISOString() };
     },
   },
   {
@@ -779,6 +790,28 @@ export const TOOLS: Tool[] = [
           .filter((i) => !q || i.note?.toLowerCase().includes(q))
           .map((i) => ({ file: noteImageFile(home, id, i.name).file, note: i.note })),
       };
+    },
+  },
+  {
+    name: "reveal_file",
+    title: "Show a file or folder on the user's screen",
+    description:
+      "Opens the system's file manager (Explorer, Finder…) on this machine at a file or folder of a project, only when the user asks to see it there. Without a path, the project's folder in Forge.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: projectArg,
+        path: s(
+          'A path from list_saved_files, or ":notes", ":tasks", ":intents" or ":code" (the implementation folder), alone or followed by a path inside it',
+        ),
+      },
+      required: ["project"],
+    },
+    annotations: read,
+    run: (home, args) => {
+      const { at, folder } = onDisk(home, scopeOf(home, args.project), text(args, "path") ?? "");
+      reveal(at, folder);
+      return { shown: at };
     },
   },
   {

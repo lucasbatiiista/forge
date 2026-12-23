@@ -30,6 +30,7 @@ import {
   canDropIntoDir,
   clearNoteDrag,
   freeName,
+  freeNote,
   getNoteDrag,
   join,
   Mark,
@@ -40,11 +41,11 @@ import {
   type NoteOrder,
   type NoteTransfer,
   noteApi,
-  noteTitle,
   noteUrl,
   openNote,
   parentOf,
   Tree,
+  titleOf,
   useFillHeight,
 } from "./notes";
 import { isGeneral, type Project, ProjectImage, useLooseProjects, useProjects } from "./projects";
@@ -253,9 +254,11 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
     setCreating(true);
     setPickOpen(false);
     const entries = trees[pid] ?? [];
-    const path = freeName(entries, dir, t("nt.untitled"), ".md");
     try {
-      await noteApi(`/api/projects/${pid}/notes/file`, "POST", { path, body: "" });
+      const { path } = await noteApi<{ path: string }>(`/api/projects/${pid}/notes/file`, "POST", {
+        ...freeNote(entries, dir, t("nt.untitled")),
+        body: "",
+      });
       await loadProject(pid);
       ensureFolderOpen(pid, dir);
       setTitleFocus({ projectId: pid, path });
@@ -286,10 +289,10 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
     }
   };
 
-  const move = async (pid: string, from: string, to: string, nextOrder?: string[]) => {
-    if (from === to && !nextOrder) return true;
+  const move = async (pid: string, from: string, to: string, nextOrder?: string[], name?: string) => {
+    if (from === to && !nextOrder && !name) return true;
     try {
-      if (from === to && nextOrder) {
+      if (from === to && nextOrder && !name) {
         const res = await noteApi<{ order: NoteOrder }>(`/api/projects/${pid}/notes/order`, "PUT", {
           dir: parentOf(to),
           order: nextOrder,
@@ -297,14 +300,15 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
         setOrders((prev) => ({ ...prev, [pid]: res.order }));
         return true;
       }
-      await noteApi(`/api/projects/${pid}/notes/move`, "POST", {
+      const now = await noteApi<{ path: string }>(`/api/projects/${pid}/notes/move`, "POST", {
         from,
         to,
+        title: name,
         ...(nextOrder ? { order: nextOrder } : {}),
       });
       await loadProject(pid);
       if (selected && selected.projectId === pid && (selected.path === from || selected.path.startsWith(`${from}/`))) {
-        setSelected({ projectId: pid, path: to + selected.path.slice(from.length) });
+        setSelected({ projectId: pid, path: now.path + selected.path.slice(from.length) });
       }
       return true;
     } catch (e) {
@@ -346,13 +350,14 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
   };
 
   const remove = async (pid: string, path: string, kind: "note" | "folder") => {
+    const name = titleOf(trees[pid] ?? [], path);
     try {
       const r = await noteApi<{ trash: string; path: string }>(`/api/projects/${pid}/notes/delete`, "POST", { path });
       await loadProject(pid);
       if (selected && selected.projectId === pid && (selected.path === path || selected.path.startsWith(`${path}/`))) {
         setSelected(null);
       }
-      toast(t(kind === "note" ? "nt.deleted" : "nt.folderDeleted", { name: noteTitle(path) }), {
+      toast(t(kind === "note" ? "nt.deleted" : "nt.folderDeleted", { name }), {
         action: {
           label: t("toast.undo"),
           onClick: () => {
@@ -572,7 +577,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
                                       )}
                                     />
                                     <span className={cn("truncate", active && "font-medium")}>
-                                      <Mark text={noteTitle(h.path)} q={query} />
+                                      <Mark text={h.title} q={query} />
                                     </span>
                                   </span>
                                   {parentOf(h.path) && (
@@ -619,7 +624,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
                       setRenaming={(path) => setRenaming(path ? { projectId: p.id, path } : null)}
                       onNewNote={(dir) => newNote(p.id, dir)}
                       onNewFolder={(dir) => newFolder(p.id, dir)}
-                      onMove={(from, to, nextOrder) => move(p.id, from, to, nextOrder)}
+                      onMove={(from, to, nextOrder, name) => move(p.id, from, to, nextOrder, name)}
                       onTransfer={transfer}
                       onRemove={(path, kind) => remove(p.id, path, kind)}
                       onSelect={(path) => setSelected({ projectId: p.id, path })}
@@ -642,7 +647,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
               bodyFocus={bodyFocus}
               focusTitle={titleFocus?.projectId === selected.projectId && titleFocus?.path === selected.path}
               onTitleFocused={() => setTitleFocus(null)}
-              onRename={(name) => move(selected.projectId, selected.path, join(parentOf(selected.path), `${name}.md`))}
+              onRename={(name) => move(selected.projectId, selected.path, selected.path, undefined, name)}
               onDelete={() => remove(selected.projectId, selected.path, "note")}
               prefix={
                 <span className="inline-flex shrink-0 items-center gap-1.5">
@@ -726,7 +731,7 @@ function ProjectTreeSection({
   setRenaming: (p: string | null) => void;
   onNewNote: (dir: string) => void;
   onNewFolder: (dir: string) => void;
-  onMove: (from: string, to: string, order?: string[]) => Promise<boolean>;
+  onMove: (from: string, to: string, order?: string[], title?: string) => Promise<boolean>;
   onTransfer: NoteTransfer;
   onRemove: (path: string, kind: "note" | "folder") => void;
   onSelect: (path: string) => void;

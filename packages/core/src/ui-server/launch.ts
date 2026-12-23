@@ -1,5 +1,7 @@
 /* forge ui launch helpers (D192): open the browser, and find a Forge UI already listening on the port. */
 import { existsSync, readFileSync } from "node:fs";
+import { posix, win32 } from "node:path";
+import { ProjectError } from "../projects/projects.ts";
 
 export interface LaunchEnv {
   platform: NodeJS.Platform;
@@ -47,6 +49,42 @@ export function openBrowser(url: string, env: LaunchEnv = currentEnv()): boolean
   } catch {
     return false;
   }
+}
+
+/* ---------- the system's file manager ---------- */
+
+/* which one shows files here, for the page to call it by its name; null: none */
+export function fileManager(env: LaunchEnv = currentEnv()): "explorer" | "finder" | "files" | null {
+  if (env.platform === "darwin") return "finder";
+  if (env.platform === "win32" || (env.wsl && env.which("explorer.exe") && env.which("wslpath"))) return "explorer";
+  return env.which("xdg-open") ? "files" : null;
+}
+
+/* The command that shows a folder, or a file selected in its folder; it never opens the file, which could run it. On WSL
+   `path` is the Windows one. */
+export function revealCommand(path: string, folder: boolean, env: LaunchEnv): string[] | null {
+  const manager = fileManager(env);
+  if (manager === "finder") return folder ? ["open", path] : ["open", "-R", path];
+  if (manager === "explorer") {
+    const exe = env.platform === "win32" ? "explorer" : "explorer.exe";
+    if (folder) return [exe, path];
+    /* a comma would end the path in Explorer's own arguments: then only the folder opens */
+    return path.includes(",") ? [exe, win32.dirname(path)] : [exe, "/select,", path];
+  }
+  /* no common way to select a file on Linux */
+  return manager && ["xdg-open", folder ? path : posix.dirname(path)];
+}
+
+export function reveal(path: string, folder: boolean, env: LaunchEnv = currentEnv()): void {
+  let shown = path;
+  if (env.wsl && fileManager(env) === "explorer") {
+    const p = Bun.spawnSync(["wslpath", "-w", path], { stdin: "ignore", stdout: "pipe", stderr: "ignore" });
+    shown = p.stdout.toString().trim();
+  }
+  const cmd = shown && revealCommand(shown, folder, env);
+  if (!cmd) throw new ProjectError("invalid", "no file manager was found on this machine");
+  const cwd = env.wsl && existsSync("/mnt/c") ? "/mnt/c" : undefined;
+  Bun.spawn(cmd, { cwd, stdin: "ignore", stdout: "ignore", stderr: "ignore" }).unref(); // Explorer always exits with 1
 }
 
 export interface RunningUi {

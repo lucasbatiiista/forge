@@ -21,12 +21,14 @@ import {
   norm,
   Parts,
   PROJECT,
-  partsIn,
   pasted,
   SearchBox,
   SortSelect,
+  SystemSwitch,
+  shownIn,
   useAddFiles,
   useSort,
+  useSystem,
   useView,
   ViewToggle,
 } from "./files";
@@ -54,7 +56,8 @@ export function GlobalFilesPage({ tick, locale }: { tick: unknown; locale: strin
   const [sort, setSort] = useSort();
   const [drag, setDrag] = useState<Drag | null>(null);
   const [only, setOnly] = useState("all");
-  const [chosen, setPart] = useState(PROJECT);
+  const [part, setPart] = useState(PROJECT);
+  const [system, setSystem] = useSystem();
   const [closed, setClosed] = useState(readClosed);
   const add = useAddFiles(load);
 
@@ -126,24 +129,21 @@ export function GlobalFilesPage({ tick, locale }: { tick: unknown; locale: strin
   if (!all || !listings) return null;
 
   const scopes = [...loose, ...projects];
-  const both = partsIn(scopes.flatMap((p) => listings[p.id] ?? []));
-  const part = both.includes(chosen) ? chosen : PROJECT;
-  const filesOf = (p: Project) => (listings[p.id] ? countOf(listings[p.id]!) : 0);
-  /* a project with only its own settings and activity has nothing to look for */
+  const filesOf = (p: Project) => (listings[p.id] ? countOf(listings[p.id]!, system) : 0);
   const matches = (p: Project) => {
-    const l = listings[p.id];
+    const l = listings[p.id] && shownIn(listings[p.id]!, system);
     if (!l) return false;
     if (query)
       return [...l.entries, ...l.places].some(
-        (e) => !/^:[a-z]+$/.test(e.path) && norm(`${labelOf(e)} ${e.path.split("/").at(-1)}`).includes(query),
+        (e) => !/^:[a-z]+$/.test(e.path) && norm(`${labelOf(e)} ${e.title ?? ""}`).includes(query),
       );
-    if (part === CODE) return l.places.some((e) => e.path === CODE);
-    return l.entries.length > 0 || l.places.some((e) => /^:(notes|tasks|intents)$/.test(e.path));
+    if (part === CODE) return !isLoose(p.id);
+    return true; // every project, all alike
   };
   const parts = scopes.filter((p) => (only === "all" || p.id === only) && matches(p));
-  const seen = query ? scopes : scopes.filter(matches);
-  const total = seen.reduce((n, p) => n + filesOf(p), 0);
-  const withFiles = seen.filter((p) => !isLoose(p.id)).length;
+  const total = scopes.reduce((n, p) => n + filesOf(p), 0);
+  const withFiles = scopes.filter((p) => !isLoose(p.id) && filesOf(p) > 0).length;
+  const showSystem = (part !== CODE || !!query) && <SystemSwitch value={system} onChange={setSystem} />;
   const toggle = (id: string) => {
     const next = new Set(closed);
     if (!next.delete(id)) next.add(id);
@@ -209,96 +209,85 @@ export function GlobalFilesPage({ tick, locale }: { tick: unknown; locale: strin
         </Popover>
       </div>
 
-      <Parts
-        all={both}
-        value={query ? null : part}
-        onChange={(c) => {
-          setQ("");
-          setPart(c);
-        }}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3 empty:hidden">
+        <Parts
+          value={query ? null : part}
+          onChange={(c) => {
+            setQ("");
+            setPart(c);
+          }}
+        />
+        {showSystem}
+      </div>
 
-      {total === 0 && !query && only === "all" && !parts.length ? (
-        <button
-          type="button"
-          onClick={askWhere}
-          className="hover:border-primary/50 hover:bg-primary/5 flex w-full cursor-pointer flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-20 text-center transition-colors"
-        >
-          <span className="bg-primary/10 text-primary grid size-12 place-items-center rounded-2xl">
-            <Upload className="size-6" />
-          </span>
-          <span className="font-semibold">{t("gf.none")}</span>
-          <span className="text-muted-foreground max-w-md text-sm">{t("fl.emptyBody")}</span>
-        </button>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-2">
-            <SearchBox value={q} onChange={setQ} className="h-10" />
-            <div className="mr-auto w-56">
-              <Select
-                value={only}
-                onChange={setOnly}
-                ariaLabel={t("gt.project")}
-                options={[
-                  {
-                    value: "all",
-                    label: (
-                      <span className="flex items-center gap-2">
-                        <FolderKanban className="text-muted-foreground size-4 shrink-0" />
-                        {t("gt.allProjects")}
-                      </span>
-                    ),
-                  },
-                  ...scopes.map((p) => ({
-                    value: p.id,
-                    label: (
-                      <span className="flex items-center gap-2">
-                        <ProjectImage p={p} className="size-4 shrink-0 rounded text-[0.45rem]" />
-                        <span className="truncate">{p.name}</span>
-                        <span className="text-muted-foreground ml-auto text-xs tabular-nums">{filesOf(p) || ""}</span>
-                      </span>
-                    ),
-                  })),
-                ]}
-              />
-            </div>
-            <SortSelect value={sort} onChange={setSort} />
-            <ViewToggle value={view} onChange={setView} />
+      <>
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchBox value={q} onChange={setQ} className="h-10" />
+          <div className="mr-auto w-56">
+            <Select
+              value={only}
+              onChange={setOnly}
+              ariaLabel={t("gt.project")}
+              options={[
+                {
+                  value: "all",
+                  label: (
+                    <span className="flex items-center gap-2">
+                      <FolderKanban className="text-muted-foreground size-4 shrink-0" />
+                      {t("gt.allProjects")}
+                    </span>
+                  ),
+                },
+                ...scopes.map((p) => ({
+                  value: p.id,
+                  label: (
+                    <span className="flex items-center gap-2">
+                      <ProjectImage p={p} className="size-4 shrink-0 rounded text-[0.45rem]" />
+                      <span className="truncate">{p.name}</span>
+                      <span className="text-muted-foreground ml-auto text-xs tabular-nums">{filesOf(p) || ""}</span>
+                    </span>
+                  ),
+                })),
+              ]}
+            />
           </div>
-          {parts.length ? (
-            <div className="space-y-8">
-              {parts.map((p) => (
-                <FilesView
-                  key={`${p.id}${part}`}
-                  projectId={p.id}
-                  tick={tick}
-                  locale={locale}
-                  shared={{
-                    scope: p,
-                    part,
-                    listing: listings[p.id]!,
-                    reload: load,
-                    q,
-                    setQ,
-                    view,
-                    sort,
-                    setSort,
-                    drag,
-                    setDrag,
-                    others: scopes.filter((x) => x.id !== p.id),
-                    closed: !query && closed.has(p.id),
-                    onToggle: () => toggle(p.id),
-                  }}
-                />
-              ))}
-            </div>
-          ) : (
-            <p className="text-muted-foreground rounded-xl border border-dashed py-12 text-center text-sm">
-              {query ? t("fl.noResults") : t("gf.none")}
-            </p>
-          )}
-        </>
-      )}
+          <SortSelect value={sort} onChange={setSort} />
+          <ViewToggle value={view} onChange={setView} />
+        </div>
+        {parts.length ? (
+          <div className="space-y-8">
+            {parts.map((p) => (
+              <FilesView
+                key={`${p.id}${part}`}
+                projectId={p.id}
+                tick={tick}
+                locale={locale}
+                shared={{
+                  scope: p,
+                  part,
+                  system,
+                  listing: listings[p.id]!,
+                  reload: load,
+                  q,
+                  setQ,
+                  view,
+                  sort,
+                  setSort,
+                  drag,
+                  setDrag,
+                  others: scopes.filter((x) => x.id !== p.id),
+                  closed: !query && closed.has(p.id),
+                  onToggle: () => toggle(p.id),
+                }}
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="text-muted-foreground rounded-xl border border-dashed py-12 text-center text-sm">
+            {query ? t("fl.noResults") : t("gf.none")}
+          </p>
+        )}
+      </>
     </div>
   );
 }

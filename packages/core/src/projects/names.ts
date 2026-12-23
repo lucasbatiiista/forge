@@ -2,10 +2,12 @@
    and out of Forge. A task's file is called like the task, and its id, which every link uses, is inside it. */
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { slugOf } from "./slug.ts";
 import { taskLabel } from "./title.ts";
 
+export { slugOf };
+
 const PART_MAX = 120;
-const SLUG_MAX = 60;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are refused in file names on purpose
 export const BAD = /[<>:"|?*\\/\u0000-\u001f]/;
 const BAD_ALL = new RegExp(BAD.source, "g");
@@ -41,20 +43,6 @@ export function freeName(dir: string, name: string): string {
   return free;
 }
 
-/* "Ideias do mapa" → "ideias-do-mapa", cut between words: how Forge calls the files it names itself */
-export function slugOf(text: string, max = SLUG_MAX): string {
-  const slug = text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  if (slug.length <= max) return slug;
-  return slug
-    .slice(0, max + 1)
-    .replace(/-[^-]*$/, "")
-    .slice(0, max);
-}
 /* "map", "map-2"…; `ext` is ".md", or nothing for a folder */
 export function freeSlug(dir: string, slug: string, ext: string): string {
   let free = slug;
@@ -90,7 +78,8 @@ export const findTaskFile = (tasksDir: string, id: string) => (TASK_RE.test(id) 
 /* what a task's file is called, without the .md: its title, or how its description starts */
 export const taskSlug = (task: { title: string; body: string }) => slugOf(taskLabel(task, 300)) || "task";
 /* "map-2" is still called "map" */
-const isCalled = (name: string, slug: string) => name.startsWith(slug) && /^(-\d+)?\.md$/.test(name.slice(slug.length));
+export const isCalled = (name: string, slug: string) =>
+  name.startsWith(slug) && /^(-\d+)?\.md$/.test(name.slice(slug.length));
 
 /* the file, and the folder of its comments, follow the task's name; `changed`: it has a new one. Returns whether anything
    was renamed */

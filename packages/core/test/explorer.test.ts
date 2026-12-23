@@ -5,11 +5,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createIntent } from "../src/flow/intents.ts";
 import { addComment } from "../src/projects/comments.ts";
-import { listCode, listPlaces, placeFile, placePaths } from "../src/projects/explorer.ts";
+import { listCode, listPlaces, onDisk, placeFile, placePaths } from "../src/projects/explorer.ts";
 import { listFiles } from "../src/projects/files.ts";
 import { createNote, saveNoteImage } from "../src/projects/notes.ts";
 import { writeSettings } from "../src/projects/settings.ts";
 import { createTask } from "../src/projects/tasks.ts";
+import { revealCommand } from "../src/ui-server/launch.ts";
 import { startUi } from "../src/ui-server/server.ts";
 
 const root = mkdtempSync(join(tmpdir(), "forge-explorer-"));
@@ -41,7 +42,9 @@ test("notes, tasks and intents show as the files they are, with the name Forge g
   expect(by.get(`:notes/${note.path}`)?.kind).toBe("file");
   expect(all.some((e) => e.path.startsWith(":notes/.attachments/") && e.kind === "file")).toBe(true);
   expect(by.get(":tasks/buy-the-map.md")?.task).toBe(task.id);
-  expect(by.get(":tasks/comments/buy-the-map")?.task).toBe(task.id);
+  expect(by.get(":tasks/buy-the-map.md")?.title).toBe("Buy the map");
+  expect(by.get(":tasks/comments/buy-the-map")).toMatchObject({ task: task.id, title: "Buy the map" });
+  expect(all.find((e) => e.path.startsWith(":tasks/comments/buy-the-map/"))?.comment).toMatch(/^c[a-z0-9]+$/);
   expect(all.some((e) => e.path.startsWith(":activity/") && e.path.endsWith(".jsonl"))).toBe(true);
   expect(by.get(":root/pulse.md")?.kind).toBe("file");
   expect(all.some((e) => /^:root\/(notes|tasks|files|work)/.test(e.path))).toBe(false);
@@ -85,14 +88,43 @@ test("the server lists, reads and never changes them", async () => {
       body: JSON.stringify(body),
     });
   try {
-    expect(names((await (await fetch(at)).json()).data.places)).toContain(":notes/Ideas.md");
+    expect(names((await (await fetch(at)).json()).data.places)).toContain(":notes/ideas.md");
     expect(names((await (await fetch(`${at}/code?dir=:code/src`)).json()).data.entries)).toEqual([":code/src/a.ts"]);
-    const raw = await fetch(`${at}/raw?path=${encodeURIComponent(":notes/Ideas.md")}`);
+    const raw = await fetch(`${at}/raw?path=${encodeURIComponent(":notes/ideas.md")}`);
     expect(await raw.text()).toContain("text");
-    expect((await post("delete", { path: ":notes/Ideas.md" })).ok).toBe(false);
-    expect((await post("move", { from: ":notes/Ideas.md", to: "Ideas.md" })).ok).toBe(false);
-    expect((await fetch(`${at}/raw?path=${encodeURIComponent(":notes/Ideas.md")}`)).ok).toBe(true);
+    expect((await post("delete", { path: ":notes/ideas.md" })).ok).toBe(false);
+    expect((await post("move", { from: ":notes/ideas.md", to: "Ideas.md" })).ok).toBe(false);
+    expect((await fetch(`${at}/raw?path=${encodeURIComponent(":notes/ideas.md")}`)).ok).toBe(true);
   } finally {
     server.stop(true);
   }
+});
+
+test("what is on the page is found on the disk, to be shown outside", () => {
+  const own = join(home, "projects", P);
+  expect(onDisk(home, P, "")).toEqual({ at: own, folder: true });
+  expect(onDisk(home, P, ":files")).toEqual({ at: own, folder: true }); // nothing kept yet
+  expect(onDisk(home, P, ":intents")).toEqual({ at: own, folder: true });
+  mkdirSync(join(own, "files", "refs"), { recursive: true });
+  writeFileSync(join(own, "files", "refs", "a, b.png"), "x");
+  expect(onDisk(home, P, ":files").at).toBe(join(own, "files"));
+  expect(onDisk(home, P, "refs/a, b.png")).toEqual({ at: join(own, "files", "refs", "a, b.png"), folder: false });
+  expect(onDisk(home, P, ":root/pulse.md")).toEqual({ at: join(own, "pulse.md"), folder: false });
+  for (const bad of ["nope.png", "../pulse.md", ":root/../../x", ":nope", ":code", ":notes/.."])
+    expect(() => onDisk(home, P, bad)).toThrow();
+});
+
+test("each system's file manager gets its own command, and never runs the file", () => {
+  const env = (platform: NodeJS.Platform, wsl = false, has: string[] = []) => ({
+    platform,
+    wsl,
+    which: (c: string) => (has.includes(c) ? c : null),
+  });
+  const wsl = env("linux", true, ["explorer.exe", "wslpath"]);
+  expect(revealCommand("C:\\a b\\c.bat", false, wsl)).toEqual(["explorer.exe", "/select,", "C:\\a b\\c.bat"]);
+  expect(revealCommand("C:\\a\\b,c.png", false, wsl)).toEqual(["explorer.exe", "C:\\a"]);
+  expect(revealCommand("C:\\a", true, env("win32"))).toEqual(["explorer", "C:\\a"]);
+  expect(revealCommand("/a/b.sh", false, env("darwin"))).toEqual(["open", "-R", "/a/b.sh"]);
+  expect(revealCommand("/a/b.sh", false, env("linux", false, ["xdg-open"]))).toEqual(["xdg-open", "/a"]);
+  expect(revealCommand("/a", true, env("linux"))).toBeNull();
 });

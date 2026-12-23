@@ -116,8 +116,9 @@ function TaskRef({ scope, id, title, live }: { scope: string; id?: string; title
   );
 }
 
-function NoteRef({ scope, path, live }: { scope: string; path: string; live: boolean }) {
-  if (!live) return <b className="font-medium">{noteName(path)}</b>;
+function NoteRef({ scope, path, title, live }: { scope: string; path: string; title?: string; live: boolean }) {
+  const label = title || noteName(path);
+  if (!live) return <b className="font-medium">{label}</b>;
   return (
     <a
       href={noteUrl(scope, path)}
@@ -129,7 +130,7 @@ function NoteRef({ scope, path, live }: { scope: string; path: string; live: boo
       }}
       className={linkCls}
     >
-      {noteName(path)}
+      {label}
     </a>
   );
 }
@@ -192,7 +193,7 @@ export function describe(
   const path = r.path ?? "";
   const noteGone = ev.kind.endsWith(".deleted") || (r.way === "to" && ev.kind.endsWith(".moved"));
   const noteLive = ev.kind.startsWith("note.") && !noteGone && (ctx.noteExists ? ctx.noteExists(path) : true);
-  const note = <NoteRef scope={ev.scope} path={path} live={!ctx.plain && noteLive} />;
+  const note = <NoteRef scope={ev.scope} path={path} title={r.title} live={!ctx.plain && noteLive} />;
   const openN = noteLive ? () => openNote(ev.scope, path) : undefined;
   const folder = <b className="font-medium">{noteName(path)}</b>;
   const proj = (id?: string) => <b className="font-medium">{id ? (ctx.projectName?.(id) ?? id) : ""}</b>;
@@ -339,7 +340,7 @@ export function describe(
           <>
             {t(ev.kind === "note.renamed" ? "act.noteRenamed" : "act.folderRenamed")}{" "}
             <Q>
-              <b className="font-medium">{noteName(ev.from ?? "")}</b>
+              <b className="font-medium">{r.title ? ev.from : noteName(ev.from ?? "")}</b>
             </Q>{" "}
             → <Q>{ev.kind === "note.renamed" ? note : folder}</Q>
           </>

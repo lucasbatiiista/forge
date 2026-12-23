@@ -39,7 +39,7 @@ function about(item: Item): { key: string; title: string; where: string; action:
     const { note, project } = item;
     return {
       key: `${project}/note/${note.path}`,
-      title: note.path.split("/").at(-1)!.replace(/\.md$/i, ""),
+      title: note.title,
       where: plainLine(note.snippet) || t("wl.emptyNote"),
       action: t("wl.do.note"),
       open: () => openNote(project, note.path),

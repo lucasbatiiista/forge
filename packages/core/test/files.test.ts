@@ -141,7 +141,7 @@ test("the images of the notes come with the note that shows them", () => {
   const lost = saveNoteImage(home, P, "image/png", new Uint8Array([1]));
   createNote(home, P, { path: "Mapa.md", body: `![](.attachments/${shown.name})` });
   expect(Object.fromEntries(noteImages(home, P).map((i) => [i.name, i.note]))).toMatchObject({
-    [shown.name]: "Mapa.md",
+    [shown.name]: "mapa.md",
     [lost.name]: null,
   });
 });

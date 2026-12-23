@@ -85,6 +85,7 @@ describe("where you left off", () => {
     const note = (project: string, path: string, hours: number) => ({
       project,
       path,
+      title: path,
       mtime: now - hours * 3_600_000,
       snippet: "",
     });
@@ -97,7 +98,13 @@ describe("where you left off", () => {
     const r = run({
       intents: Array.from({ length: 9 }, (_, i) => intent(`i${i}`, "a", i + 1, "waiting")),
       tasks: { a: [task("t1", "doing", 50), task("t2", "todo", 60), task("t3", "todo", 70)] },
-      notes: [80, 90, 95].map((h) => ({ project: "a", path: `n${h}`, mtime: now - h * 3_600_000, snippet: "" })),
+      notes: [80, 90, 95].map((h) => ({
+        project: "a",
+        path: `n${h}`,
+        title: `n${h}`,
+        mtime: now - h * 3_600_000,
+        snippet: "",
+      })),
     });
     expect(names(r)).toEqual(["i0", "i1", "t1", "t2", "n80", "n90"]);
   });

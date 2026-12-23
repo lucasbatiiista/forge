@@ -1,0 +1,1 @@
+The Forge tools are in the MCP server {{server}}; when you do not see them, look for them with tool_search. To explore the project use its list_files, search_files and read_file. There is no shell and no web here, and files cannot be changed: do not try.

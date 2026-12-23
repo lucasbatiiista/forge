@@ -6,15 +6,14 @@
    cannot list or search them without a shell: Forge's server does that for it (mcp/files.ts). */
 import { resolve } from "node:path";
 import { serverCommand } from "../mcp/install.ts";
+import { AGENT, fill } from "../prompts/prompts.ts";
 import {
   ACTED_ALONE,
   agentEnv,
   type Driver,
-  EMBEDDED,
   eachMessage,
   NOT_SIGNED_IN,
   near,
-  ONCE,
   PAGE_SERVER,
   pageTool,
   type TurnEnd,
@@ -27,15 +26,13 @@ const EXIT_MS = 2_000;
 const AUTH_REQUIRED = -32000;
 const ACTS = ["write_file", "edit_file", "run_command"];
 
-const HOW = `The Forge tools are in the MCP server ${PAGE_SERVER}; use that one and no other. To explore the project use its list_files and search_files, and your own read_file. Shell commands, changing files, subagents and the web are not available here: do not try them.`;
-const nudge = (how: string) =>
-  `That action is not available in this conversation, and nobody is going to approve it. ${how} Go on with the work without it.`;
+const nudge = (how: string) => fill(AGENT.notAvailable, { how });
 
 type Reply = { result?: any; error?: { code: number; message: string } };
 
 export function acpTurn(input: TurnInput, on: TurnEvents): Driver {
   const { home, cwd, session, once } = input;
-  const how = once ? ONCE : HOW;
+  const how = fill(once ? AGENT.oneAnswer : AGENT.pageAntigravity, { server: PAGE_SERVER });
   const proc = Bun.spawn([Bun.which("agy", { PATH: process.env.PATH ?? "" }) ?? "agy", "acp"], {
     cwd,
     env: agentEnv(),
@@ -165,7 +162,7 @@ export function acpTurn(input: TurnInput, on: TurnEvents): Driver {
     const mode = await call("session/set_mode", { sessionId: id, modeId: "default" });
     if (mode.error) return failed(mode);
     live = true;
-    let prompt = session ? input.message : `${once?.system ?? EMBEDDED}\n${how}\n\n${input.message}`;
+    let prompt = session ? input.message : `${once?.system ?? AGENT.page}\n${how}\n\n${input.message}`;
     for (let n = 0; ; n++) {
       if (stopping) return { failure: null };
       refused = false;

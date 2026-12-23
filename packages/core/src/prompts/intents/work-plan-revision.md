@@ -1,0 +1,1 @@
+There is a plan already (read.current), so this is a revision: start from it, change what follows from what is new (read.asked_for, read.spec_changes), and keep the rest, with the same keys. The user may have changed the list themselves: what they changed stays, unless they asked otherwise.

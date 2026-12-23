@@ -1,0 +1,1 @@
+This intent was split: the work happens in its deliveries (read.deliveries), each an intent of its own. Tell the user which can start now (no unmet dependency) and which wait for others; one that waits can still go up to its approved requirements. Ask which one to work on, and call next_step with it only after they choose. Do not start any by yourself.

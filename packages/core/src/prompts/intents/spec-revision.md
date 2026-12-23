@@ -1,0 +1,1 @@
+There is a version already (read.current), so this is a revision: start from its text, change what follows from what is new (read.asked_for, read.requirements_changes, or an answer in read.answers that changed), and keep the rest word for word. If nothing in it has to change, send the same text, with the version of the requirements up to date.

@@ -1,0 +1,1 @@
+Another agent worked on this intent before you, and you go on from where it stopped. read.conversation is the end of what the user and it said: context for you. What Forge has recorded comes first, and a decision or an answer that is only in the conversation was not recorded.

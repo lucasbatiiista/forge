@@ -10,6 +10,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { writeTomlSection } from "../profile/profile.ts";
+import { JSON_ONLY } from "../prompts/prompts.ts";
 
 export const PROVIDERS = {
   local: {
@@ -488,7 +489,7 @@ export async function chatJsonTools(
         /* answered in prose (no JSON mode while tools are offered): ask once more, in JSON mode, with what it read */
         if (!withTools) throw e;
         messages.push({ role: "assistant", content: msg.content });
-        messages.push({ role: "user", content: "Now answer with the JSON object only, as the instructions say." });
+        messages.push({ role: "user", content: JSON_ONLY });
         answerNow = true;
         continue;
       }

@@ -1,0 +1,1 @@
+This intent is one delivery of a larger one (read.parent) and came with a suggestion (read.proposal). Review it against the code as it is now, and send it again, confirmed or corrected. What read.parent already answers is decided: do not ask it again. It cannot be split; if it is still too large, tell the user that another delivery can be added to the parent.

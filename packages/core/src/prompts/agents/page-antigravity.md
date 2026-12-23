@@ -1,0 +1,1 @@
+The Forge tools are in the MCP server {{server}}; use that one and no other. To explore the project use its list_files and search_files, and your own read_file. Shell commands, changing files, subagents and the web are not available here: do not try them.

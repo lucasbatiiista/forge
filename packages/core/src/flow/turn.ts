@@ -41,8 +41,6 @@ export const ACTED_ALONE = "acted-alone";
    tool and other permissions */
 export const PAGE_SERVER = "forge_page";
 
-export const ONCE = `Your tools are in the MCP server ${PAGE_SERVER}; when you do not see them, look for them with tool_search if you have it. Use no other tool: no shell, files or web. Nobody is there to answer you: your last message is the whole answer.`;
-
 /* a call to it, in Forge's words */
 export function pageTool(tool: string, args: unknown): NewItem {
   const v = (typeof args === "object" && args !== null ? args : {}) as Record<string, unknown>;
@@ -51,8 +49,6 @@ export function pageTool(tool: string, args: unknown): NewItem {
     return { kind: "tool", tool: "search", text: String(v.text ?? v.pattern ?? v.path ?? ".") };
   return { kind: "tool", tool, text: "" };
 }
-
-export const EMBEDDED = `You run inside the Forge page of this intent, not in a terminal. Beside this conversation the page shows the intent, and it draws questions, suggestions and lists as forms the user fills in or confirms. So after you deliver something, do not repeat it here: end with one short sentence. Do not tell the user to open the Forge UI, a terminal or another agent. When next_step says to ask the user, the page is already asking: stop there, unless the user wrote to you. Record a decision or an answer only from what the user wrote in this conversation. You can read the project's files and cannot change them.`;
 
 /* a file or folder as the user knows it: from the project's implementation folder */
 export function near(cwd: string, path: string): string {

@@ -1,16 +1,8 @@
 /* Claude Code inside the page (D211): `claude -p` in its structured mode, one process per turn. */
 import { resolve } from "node:path";
 import { serverCommand } from "../mcp/install.ts";
-import {
-  agentEnv,
-  type Driver,
-  EMBEDDED,
-  eachMessage,
-  type NewItem,
-  near,
-  type TurnEvents,
-  type TurnInput,
-} from "./turn.ts";
+import { AGENT } from "../prompts/prompts.ts";
+import { agentEnv, type Driver, eachMessage, type NewItem, near, type TurnEvents, type TurnInput } from "./turn.ts";
 
 const READ_TOOLS = ["Read", "Glob", "Grep"];
 
@@ -43,7 +35,7 @@ export function claudeTurn(input: TurnInput, denied: string[], on: TurnEvents): 
     ...["--strict-mcp-config", "--mcp-config", JSON.stringify(mcp)],
     ...(once
       ? ["--system-prompt", once.system, "--no-session-persistence", "--effort", "low"] // a short text, not a long job
-      : ["--append-system-prompt", EMBEDDED]),
+      : ["--append-system-prompt", AGENT.page]),
     ...input.folders.flatMap((p) => ["--add-dir", p]),
     ...(session ? ["--resume", session] : []),
   ];

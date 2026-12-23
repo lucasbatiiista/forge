@@ -8,6 +8,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeF
 import { dirname, join } from "node:path";
 import { ProjectError } from "../projects/projects.ts";
 import { expand, readSettings } from "../projects/settings.ts";
+import { AGENT, fill } from "../prompts/prompts.ts";
 import { chooseAgent, folderOf, installedAgents, lastAgent, messageFor, openable, rememberAgent } from "./agents.ts";
 import { getIntent, type IntentView, intentHistory } from "./intents.ts";
 import { canTerminal, endTerminalOf, stopAllTerminals, terminalOf } from "./terminal.ts";
@@ -334,10 +335,10 @@ function begin(home: string, i: IntentView, agent: string, text: string | null, 
   const key = keyOf(home, project, ref);
   const before = savedRun(home, project, ref);
   const session = !fresh && before?.agent === agent ? before.session : null;
-  const step = `Call next_step for intent ${ref} of project ${project} and go on. Another agent may have worked on it since: trust what it returns over what you remember.`;
+  const step = fill(AGENT.resume["go-on"], { intent: ref, project });
   const message = session
-    ? (text ?? (byUser ? step : `The user decided or answered in the Forge page. ${step}`))
-    : `${messageFor(i, agent === "claude-code" ? "forge" : PAGE_SERVER)}${text ? `\n\nThe user also wrote:\n${text}` : ""}`;
+    ? (text ?? (byUser ? step : fill(AGENT.resume.decided, { go_on: step })))
+    : `${messageFor(i, agent === "claude-code" ? "forge" : PAGE_SERVER)}${text ? `\n\n${fill(AGENT.start["also-wrote"], { text })}` : ""}`;
 
   const saved: Saved = { ...before, agent, session, state: "running", ended: before?.ended ?? null };
   /* how the other one was paid for says nothing of this one */

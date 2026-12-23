@@ -1,0 +1,103 @@
+/* Every text that tells an AI what to do is a markdown file of this folder; this is the only place that imports them (Bun
+   embeds them in the binary). A file is one text, or several short ones, each under a "## name". "{{name}}" is filled in
+   by `fill`. The code picks and joins texts, and never writes one. */
+
+import notAvailable from "./agents/not-available.md" with { type: "text" };
+import oneAnswer from "./agents/one-answer.md" with { type: "text" };
+import page from "./agents/page.md" with { type: "text" };
+import pageAntigravity from "./agents/page-antigravity.md" with { type: "text" };
+import pageCodex from "./agents/page-codex.md" with { type: "text" };
+import resume from "./agents/resume.md" with { type: "text" };
+import start from "./agents/start.md" with { type: "text" };
+import terminal from "./agents/terminal.md" with { type: "text" };
+import answers from "./intents/answers.md" with { type: "text" };
+import interview from "./intents/interview.md" with { type: "text" };
+import interviewChild from "./intents/interview-child.md" with { type: "text" };
+import issue from "./intents/issue.md" with { type: "text" };
+import otherAgent from "./intents/other-agent.md" with { type: "text" };
+import participation from "./intents/participation.md" with { type: "text" };
+import participationLevels from "./intents/participation-levels.md" with { type: "text" };
+import profiles from "./intents/profiles.md" with { type: "text" };
+import requirements from "./intents/requirements.md" with { type: "text" };
+import requirementsApproval from "./intents/requirements-approval.md" with { type: "text" };
+import requirementsRevision from "./intents/requirements-revision.md" with { type: "text" };
+import spec from "./intents/spec.md" with { type: "text" };
+import specApproval from "./intents/spec-approval.md" with { type: "text" };
+import specRevision from "./intents/spec-revision.md" with { type: "text" };
+import split from "./intents/split.md" with { type: "text" };
+import splitApproval from "./intents/split-approval.md" with { type: "text" };
+import splitDone from "./intents/split-done.md" with { type: "text" };
+import stops from "./intents/stops.md" with { type: "text" };
+import triage from "./intents/triage.md" with { type: "text" };
+import triageApproval from "./intents/triage-approval.md" with { type: "text" };
+import triageChild from "./intents/triage-child.md" with { type: "text" };
+import triageChoices from "./intents/triage-choices.md" with { type: "text" };
+import triageLarge from "./intents/triage-large.md" with { type: "text" };
+import workPlan from "./intents/work-plan.md" with { type: "text" };
+import workPlanApproval from "./intents/work-plan-approval.md" with { type: "text" };
+import workPlanRevision from "./intents/work-plan-revision.md" with { type: "text" };
+import jsonOnly from "./json-only.md" with { type: "text" };
+import mcpServer from "./mcp-server.md" with { type: "text" };
+import summary from "./summary.md" with { type: "text" };
+
+/* the texts of a file with several */
+function parts(text: string): Record<string, string> {
+  const [, ...found] = text.split(/^## (.+)$/m);
+  return Object.fromEntries(found.flatMap((name, i) => (i % 2 ? [] : [[name.trim(), found[i + 1]!.trim()]])));
+}
+
+/* what is filled in is never read again, so a "{{" that a person wrote stays as it is */
+export function fill(text: string | undefined, values: Record<string, string | number>): string {
+  if (text === undefined) throw new Error("there is no such prompt");
+  return text.replace(/\{\{(\w+)\}\}/g, (_, name: string) => {
+    const value = values[name];
+    if (value === undefined) throw new Error(`the prompt needs "${name}"`);
+    return String(value);
+  });
+}
+
+/* what the user's agent does at each stage of an intent (src/flow/next.ts) */
+export const INTENT = {
+  answers: answers.trim(),
+  interviewChild: interviewChild.trim(),
+  interview: interview.trim(),
+  issue: issue.trim(),
+  otherAgent: otherAgent.trim(),
+  participationLevels: parts(participationLevels),
+  participation: participation.trim(),
+  profiles: parts(profiles),
+  requirementsApproval: requirementsApproval.trim(),
+  requirementsRevision: requirementsRevision.trim(),
+  requirements: requirements.trim(),
+  specApproval: specApproval.trim(),
+  specRevision: specRevision.trim(),
+  spec: spec.trim(),
+  splitApproval: splitApproval.trim(),
+  splitDone: splitDone.trim(),
+  split: split.trim(),
+  stops: parts(stops),
+  triageApproval: triageApproval.trim(),
+  triageChild: triageChild.trim(),
+  triageChoices: parts(triageChoices),
+  triageLarge: triageLarge.trim(),
+  triage: triage.trim(),
+  workPlanApproval: workPlanApproval.trim(),
+  workPlanRevision: workPlanRevision.trim(),
+  workPlan: workPlan.trim(),
+};
+
+/* how an agent is started, and what it can do where it runs (src/flow) */
+export const AGENT = {
+  notAvailable: notAvailable.trim(),
+  oneAnswer: oneAnswer.trim(),
+  pageAntigravity: pageAntigravity.trim(),
+  pageCodex: pageCodex.trim(),
+  page: page.trim(),
+  resume: parts(resume),
+  start: parts(start),
+  terminal: terminal.trim(),
+};
+
+export const JSON_ONLY = jsonOnly.trim(); // asked again, when a model answered in prose
+export const MCP_SERVER = mcpServer.trim(); // what a client reads when it connects
+export const SUMMARY = summary.trim();

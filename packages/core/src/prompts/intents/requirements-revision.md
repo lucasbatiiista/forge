@@ -1,0 +1,1 @@
+There is a version already (read.current), so this is a revision: start from its text, change what was asked for and what follows from it, and keep the rest word for word, with the same ids. A new item takes the next free number; the number of one taken out is not used again.

@@ -1,0 +1,1 @@
+This intent is one delivery of a larger one (read.parent). What the parent's answers and overview already say is decided: use it, and do not ask it again. What it left as not decided yet can be asked here, if this delivery needs it.

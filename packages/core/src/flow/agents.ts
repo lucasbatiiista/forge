@@ -8,6 +8,7 @@ import { forgeCommand, mcpStatus } from "../mcp/install.ts";
 import { writeTomlSection } from "../profile/profile.ts";
 import { ProjectError } from "../projects/projects.ts";
 import { expand, readSettings } from "../projects/settings.ts";
+import { AGENT, fill } from "../prompts/prompts.ts";
 import { currentEnv, type LaunchEnv } from "../ui-server/launch.ts";
 import { getIntent, type IntentView } from "./intents.ts";
 import { chosenFor, keepChoice, liveView, resumable, TERMINAL } from "./live.ts";
@@ -125,11 +126,12 @@ export function folderOf(home: string, project: string): string {
 
 /* S29: the same for every agent. One line, no quotes: nothing in it depends on what a person typed. */
 export const messageFor = (i: IntentView, server = "forge") =>
-  `Work on Forge intent ${i.ref} of project ${i.project}. Call the next_step tool of the ${server} MCP server with intent ${i.ref} and project ${i.project}, and follow what it says. Answer in the language of the intent${i.origin.kind === "github" || i.origin.kind === "gitlab" ? "'s project (its description), not the one of the issue" : ""}.`;
-
-/* a conversation of the page that goes on in a terminal was told of the page and of its server */
-const MOVED =
-  "You are in a terminal now, not inside the Forge page: what you were told about the page no longer holds, and the forge MCP server takes the place of the one you used.";
+  fill(AGENT.start.message, {
+    intent: i.ref,
+    project: i.project,
+    server,
+    of_project: i.origin.kind === "github" || i.origin.kind === "gitlab" ? AGENT.start["from-an-issue"]! : "",
+  });
 
 export type AgentRun = { cmd: string[]; cwd: string; agent: AgentView };
 
@@ -146,7 +148,8 @@ export function agentRun(home: string, project: string, ref: unknown, wanted?: u
   return {
     cmd: [
       Bun.which(runner.bin, { PATH: process.env.PATH ?? "" })!,
-      ...runner.args(session ? `${MOVED} ${messageFor(i)}` : messageFor(i), session),
+      /* a conversation of the page that goes on in a terminal was told of the page and of its server */
+      ...runner.args(session ? `${AGENT.terminal} ${messageFor(i)}` : messageFor(i), session),
     ],
     cwd,
     agent,

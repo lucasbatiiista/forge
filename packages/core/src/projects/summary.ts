@@ -9,7 +9,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { askJson } from "../llm/ask.ts";
 import { type LlmConfig, LlmError, type LlmTool } from "../llm/llm.ts";
-import SUMMARY_PROMPT from "../prompts/summary.md" with { type: "text" };
+import { fill, SUMMARY } from "../prompts/prompts.ts";
 import { activitySince, readActivity } from "./activity.ts";
 import { listComments } from "./comments.ts";
 import { listNotes, readNote, searchNotes } from "./notes.ts";
@@ -226,8 +226,7 @@ export async function draftSummary(
   };
 
   const language = LANGS[lang] ?? "English";
-  /* the instructions live in src/prompts/summary.md (embedded at build time); the data goes in the user message */
-  const system = SUMMARY_PROMPT.replaceAll("{{language}}", language).trim();
+  const system = fill(SUMMARY, { language });
   let user = `Project data:\n${JSON.stringify(data, null, 1)}`;
   if (cfg.provider !== "agent" && /qwen3/i.test(cfg.model)) user += "\n/no_think"; // Qwen 3 skips its long reasoning for a short job like this
   const { out, used } = await askJson(home, cfg, {

@@ -1,0 +1,1 @@
+Your tools are in the MCP server {{server}}; when you do not see them, look for them with tool_search if you have it. Use no other tool: no shell, files or web. Nobody is there to answer you: your last message is the whole answer.

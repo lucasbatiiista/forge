@@ -5,15 +5,14 @@
    files: the page's server does that too, and only inside the project (mcp/files.ts). */
 import { resolve } from "node:path";
 import { serverCommand } from "../mcp/install.ts";
+import { AGENT, fill } from "../prompts/prompts.ts";
 import {
   ACTED_ALONE,
   agentEnv,
   type Driver,
-  EMBEDDED,
   eachMessage,
   NOT_SIGNED_IN,
   near,
-  ONCE,
   PAGE_SERVER,
   pageTool,
   type TurnEnd,
@@ -22,7 +21,6 @@ import {
 } from "./turn.ts";
 
 const EXIT_MS = 2_000;
-const HOW = `The Forge tools are in the MCP server ${PAGE_SERVER}; when you do not see them, look for them with tool_search. To explore the project use its list_files, search_files and read_file. There is no shell and no web here, and files cannot be changed: do not try.`;
 const OFF = {
   web_search: "disabled",
   "features.shell_tool": false,
@@ -164,7 +162,7 @@ export function codexTurn(input: TurnInput, on: TurnEvents): Driver {
       cwd,
       sandbox: "read-only",
       approvalPolicy: "never",
-      developerInstructions: once ? `${once.system}\n${ONCE}` : `${EMBEDDED}\n${HOW}`,
+      developerInstructions: `${once?.system ?? AGENT.page}\n${fill(once ? AGENT.oneAnswer : AGENT.pageCodex, { server: PAGE_SERVER })}`,
       ...(once ? { ephemeral: true } : {}), // not in the user's list of conversations
       config: { ...OFF, mcp_servers: servers },
     });

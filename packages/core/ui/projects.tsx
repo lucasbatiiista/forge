@@ -74,6 +74,7 @@ import { IntentPage, IntentsView } from "./intents";
 import { NotesView } from "./notes";
 import { type Draft, ProjectOverview } from "./overview";
 import { DESCRIPTION_SHORT, ProjectSettings } from "./project-settings";
+import { ReleaseTag } from "./release";
 import { Swap, swapMotion } from "./swap";
 import { TaskPage } from "./task-page";
 import { TasksView } from "./tasks";
@@ -1553,16 +1554,17 @@ export function ProjectPage({
         </SectionTab>
         <SectionTab active={section === "intents"} onClick={() => onSection("intents")}>
           {t("in.tab")}
+          <ReleaseTag id="intents" />
         </SectionTab>
-        {(["knowledge", "sessions"] as const).map((k) => (
+        {(["memory", "sessions"] as const).map((k) => (
           <span
             key={k}
             role="tab"
             aria-disabled="true"
-            title={t("nav.notInstalled")}
-            className="text-muted-foreground/60 px-3 pt-1 pb-2.5 text-sm"
+            className="text-muted-foreground/60 inline-flex items-center gap-1.5 px-3 pt-1 pb-2.5 text-sm"
           >
             {t(`prj.section.${k}`)}
+            <ReleaseTag id={k} />
           </span>
         ))}
         <SectionTab active={section === "settings"} onClick={() => onSection("settings")} className="ml-auto">

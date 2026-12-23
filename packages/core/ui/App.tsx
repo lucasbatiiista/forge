@@ -87,6 +87,7 @@ import { IntentsWidget, NewIntentAction } from "./intents-widget";
 import { NoteModal, openNote } from "./notes";
 import { Avatar, type Profile, SettingsPage, useProfile } from "./profile";
 import { isGeneral, ProjectImage, ProjectPage, ProjectsPage } from "./projects";
+import { canOpen, ReleaseTag, releaseOf, releaseText } from "./release";
 import { TaskModal } from "./task-page";
 import { openTask, taskName } from "./tasks";
 import { TerminalDock } from "./terminal";
@@ -887,7 +888,7 @@ function ForgeMark({ className }: { className?: string }) {
   );
 }
 
-type NavItem = { id: string; icon: ReactNode; label: string; badge?: string; active?: boolean; onClick?: () => void };
+type NavItem = { id: string; icon: ReactNode; label: string; active?: boolean; onClick?: () => void };
 
 function useCollapsed() {
   const [collapsed, set] = useState(() => {
@@ -1028,8 +1029,8 @@ function Sidebar({
     {
       label: t("nav.manage"),
       items: [
-        { id: "memory", icon: <Brain />, label: t("nav.knowledge"), badge: t("nav.notInstalled") },
-        { id: "library", icon: <Library />, label: t("nav.library"), badge: t("nav.notInstalled") },
+        { id: "memory", icon: <Brain />, label: t("nav.knowledge") },
+        { id: "library", icon: <Library />, label: t("nav.library") },
       ],
     },
   ];
@@ -1128,17 +1129,9 @@ function Sidebar({
                   <motion.button
                     type="button"
                     whileTap={{ scale: 0.97 }}
-                    disabled={!it.onClick}
+                    disabled={!it.onClick || !canOpen(it.id)}
                     onClick={it.onClick}
-                    title={
-                      collapsed
-                        ? it.badge
-                          ? `${it.label} · ${it.badge}`
-                          : it.label
-                        : it.badge
-                          ? `${it.label} · ${it.badge}`
-                          : undefined
-                    }
+                    title={releaseOf(it.id) ? `${it.label} · ${releaseText(it.id)}` : collapsed ? it.label : undefined}
                     className={cn(
                       "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors [&>svg]:size-4 [&>svg]:shrink-0",
                       it.active
@@ -1157,15 +1150,15 @@ function Sidebar({
                     >
                       {it.label}
                     </motion.span>
-                    {it.badge && (
+                    {releaseOf(it.id) && (
                       <motion.span
                         initial={false}
                         animate={{ opacity: collapsed ? 0 : 1 }}
                         transition={railFade(collapsed)}
                         aria-hidden={collapsed}
-                        className="text-muted-foreground shrink-0 whitespace-nowrap text-[0.65rem]"
+                        className="flex shrink-0"
                       >
-                        {it.badge}
+                        <ReleaseTag id={it.id} />
                       </motion.span>
                     )}
                   </motion.button>

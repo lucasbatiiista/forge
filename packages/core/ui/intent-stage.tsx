@@ -3,7 +3,7 @@
    the current shows: what was decided in it, only to read. */
 import { t } from "@forge/shared";
 import { ArrowRight } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Criterion, Fact, IntentView, Round, StageId, StageView } from "../src/flow/types.ts";
@@ -147,7 +147,6 @@ export function StageRecord({
   stage,
   rounds,
   facts,
-  origin,
   criteria,
   tick,
   locale,
@@ -158,7 +157,6 @@ export function StageRecord({
   stage: StageView;
   rounds: Round[];
   facts: Fact[];
-  origin: ReactNode; // what the triage started from
   criteria: Criterion[];
   tick: unknown;
   locale: string;
@@ -183,7 +181,6 @@ export function StageRecord({
       </div>
       {stage.reason && <p className="text-sm">{stage.reason}</p>}
       {stage.id === "triage" && <Triaged intent={intent} locale={locale} />}
-      {stage.id === "triage" && origin}
       {(stage.id === "prd" || stage.id === "spec") && (stage.id === "prd" ? intent.requirements : intent.spec) && (
         <IntentDocument
           key={stage.id}

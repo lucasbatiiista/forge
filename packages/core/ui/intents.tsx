@@ -504,7 +504,6 @@ export function IntentPage({
   /* a divided intent has no line of stages: everything of it is on one page */
   const other = !intent.invalid && !intent.children && shown && shown.id !== intent.stage.id ? shown : null;
   const own = intent.children ? data : ofStage(intent, intent.stage.id, data.rounds, data.facts);
-  const origin = <OriginCard intent={intent} issue={data.issue} locale={locale} />;
   return (
     <LiveAgent key={`${intent.project}/${intent.ref}`} intent={intent}>
       <div className="space-y-6">
@@ -561,7 +560,6 @@ export function IntentPage({
                 stage={other}
                 rounds={data.rounds}
                 facts={data.facts}
-                origin={origin}
                 criteria={data.criteria}
                 tick={tick}
                 locale={locale}
@@ -613,7 +611,6 @@ export function IntentPage({
                   />
                 )}
                 {intent.children && <Deliveries intent={intent} all={data.children} locale={locale} />}
-                {origin}
                 <Answers intent={intent} rounds={own.rounds} onChanged={load} />
                 <Facts facts={own.facts} />
               </>
@@ -625,6 +622,7 @@ export function IntentPage({
           {!intent.invalid && (
             <aside className="min-w-0 space-y-4 lg:sticky lg:top-6">
               <AgentPanel intent={intent} />
+              <OriginCard intent={intent} issue={data.issue} locale={locale} />
               <Details intent={intent} tick={tick} locale={locale} onChanged={load} />
             </aside>
           )}
@@ -709,14 +707,16 @@ function Details({
   );
 }
 
-/* where it came from: the task (while it exists) or the idea as it was written */
+/* where it came from: the task (while it exists) or the idea as it was written. Beside every stage, for it belongs to
+   the whole intent. */
 function OriginCard({ intent, issue, locale }: { intent: IntentView; issue: string | null; locale: string }) {
   const o = intent.origin;
   const board = useLive<Board>(o.kind === "task" ? `/api/projects/${intent.project}/tasks` : null, intent.ref).data;
   const task = o.kind === "task" ? board?.tasks.find((x) => x.id === o.task) : undefined;
   return (
-    <Block title={t("in.startedFrom")}>
-      <div className={cn(PANEL, "p-5 text-sm")}>
+    <section aria-label={t("in.startedFrom")} className={cn(PANEL, "p-5 text-sm")}>
+      <h2 className="mb-3 font-semibold">{t("in.startedFrom")}</h2>
+      <div className="[overflow-wrap:anywhere]">
         {o.kind === "task" ? (
           <>
             {task ? (
@@ -738,7 +738,7 @@ function OriginCard({ intent, issue, locale }: { intent: IntentView; issue: stri
           </>
         ) : o.kind === "idea" ? (
           o.text ? (
-            <RichEditor key={o.text} readOnly value={o.text} onChange={() => {}} />
+            <LongText key={o.text} text={o.text} />
           ) : (
             <p className="text-muted-foreground">{t("in.ideaEmpty")}</p>
           )
@@ -755,22 +755,26 @@ function OriginCard({ intent, issue, locale }: { intent: IntentView; issue: stri
             <p className="text-muted-foreground mt-0.5 text-xs">
               {t(`in.origin.${o.kind}`)} · {t("in.importedAt", { when: ago(o.imported, locale) })}
             </p>
-            {issue && <IssueText text={issue} />}
+            {issue && (
+              <div className="mt-3 border-t pt-3">
+                <LongText text={issue} imagesAsLinks />
+              </div>
+            )}
           </>
         )}
       </div>
-    </Block>
+    </section>
   );
 }
 
-/* the imported text; a long one opens on demand */
-function IssueText({ text }: { text: string }) {
-  const long = text.length > 1200;
+/* a text in the side column; a long one opens on demand */
+function LongText({ text, imagesAsLinks }: { text: string; imagesAsLinks?: boolean }) {
+  const long = text.length > 500 || text.split("\n").length > 12;
   const [open, setOpen] = useState(!long);
   return (
-    <div className="mt-3 border-t pt-3">
+    <div>
       <div className={cn("relative", !open && "max-h-60 overflow-hidden")}>
-        <RichEditor readOnly imagesAsLinks value={text} onChange={() => {}} />
+        <RichEditor readOnly imagesAsLinks={imagesAsLinks} value={text} onChange={() => {}} />
         {!open && <div className="from-card absolute inset-x-0 bottom-0 h-16 bg-linear-to-t to-transparent" />}
       </div>
       {long && (

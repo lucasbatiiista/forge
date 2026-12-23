@@ -14,6 +14,7 @@ import {
   eachMessage,
   NOT_SIGNED_IN,
   near,
+  ONCE,
   PAGE_SERVER,
   pageTool,
   type TurnEnd,
@@ -27,12 +28,14 @@ const AUTH_REQUIRED = -32000;
 const ACTS = ["write_file", "edit_file", "run_command"];
 
 const HOW = `The Forge tools are in the MCP server ${PAGE_SERVER}; use that one and no other. To explore the project use its list_files and search_files, and your own read_file. Shell commands, changing files, subagents and the web are not available here: do not try them.`;
-const NUDGE = `That action is not available in this conversation, and nobody is going to approve it. ${HOW} Go on with the work without it.`;
+const nudge = (how: string) =>
+  `That action is not available in this conversation, and nobody is going to approve it. ${how} Go on with the work without it.`;
 
 type Reply = { result?: any; error?: { code: number; message: string } };
 
 export function acpTurn(input: TurnInput, on: TurnEvents): Driver {
-  const { home, cwd, session } = input;
+  const { home, cwd, session, once } = input;
+  const how = once ? ONCE : HOW;
   const proc = Bun.spawn([Bun.which("agy", { PATH: process.env.PATH ?? "" }) ?? "agy", "acp"], {
     cwd,
     env: agentEnv(),
@@ -142,7 +145,7 @@ export function acpTurn(input: TurnInput, on: TurnEvents): Driver {
       {
         name: PAGE_SERVER,
         command,
-        args: [...args, "--page", input.tools.join(",")],
+        args: [...args, ...(once?.server ?? ["--page", input.tools.join(",")])],
         env: [{ name: "FORGE_HOME", value: resolve(home) }],
       },
     ];
@@ -162,7 +165,7 @@ export function acpTurn(input: TurnInput, on: TurnEvents): Driver {
     const mode = await call("session/set_mode", { sessionId: id, modeId: "default" });
     if (mode.error) return failed(mode);
     live = true;
-    let prompt = session ? input.message : `${EMBEDDED}\n${HOW}\n\n${input.message}`;
+    let prompt = session ? input.message : `${once?.system ?? EMBEDDED}\n${how}\n\n${input.message}`;
     for (let n = 0; ; n++) {
       if (stopping) return { failure: null };
       refused = false;
@@ -172,7 +175,7 @@ export function acpTurn(input: TurnInput, on: TurnEvents): Driver {
       if (r.error) return stopping ? { failure: null } : failed(r);
       const why = r.result?.stopReason;
       /* a refused action ends its turn without a word */
-      if (refused && !stopping && n < NUDGES) prompt = NUDGE;
+      if (refused && !stopping && n < NUDGES) prompt = nudge(how);
       else return { failure: why === "end_turn" || why === "cancelled" ? null : String(why) };
     }
   };

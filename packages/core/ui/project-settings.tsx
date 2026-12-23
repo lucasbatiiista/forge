@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { DOCUMENTS_PATH, type Documents, fillPath, suggestedRepo } from "../src/projects/documents.ts";
 import { AreaSelect, areaName, refreshAreas, useAreas } from "./areas";
 import { Field, inputCls, SaveBar, Section } from "./profile";
+import { ProjectSummarySettings } from "./summary";
 import { type Board, CATEGORIES, CATEGORY_DOT, type Category, type Column, colName } from "./tasks";
 
 type Sync = "full" | "index" | "none";
@@ -41,6 +42,7 @@ type Settings = {
   folder: { path: string; exists: boolean } | null;
   sync: Sync;
   documents: Documents | null;
+  summaryTtl: number | null;
 };
 type Detected = { name: string; remote: string; key: string; path: string };
 
@@ -188,6 +190,11 @@ export function ProjectSettings({
         />
       )}
       <Statuses id={id} />
+      <ProjectSummarySettings
+        key={`t-${s.summaryTtl}`}
+        ttl={s.summaryTtl}
+        onSave={(summaryTtl) => save({ summaryTtl })}
+      />
       <SyncCard key={`s-${s.sync}`} sync={s.sync} onSave={(sync) => save({ sync })} />
     </div>
   );

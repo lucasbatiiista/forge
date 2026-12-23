@@ -1,7 +1,8 @@
 /* A project's settings, split by where each fact belongs (D104, D167, D185):
    - projects/<id>/project.yaml  description and repos (by remote), syncs with the project;
    - projects/<id>/config.yaml   sync level (full | index | none), per project, never global; where the requirements of
-                                 its intents go (intents.documents), when not in ~/.forge;
+                                 its intents go (intents.documents), when not in ~/.forge; how long its summary holds
+                                 (summary.ttl_minutes), when not as the general setting says;
    - local/machine.toml          this machine's folder for the project and where each repo is cloned (never syncs).
    Other keys in these files are kept as they are. */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -11,6 +12,7 @@ import { writeTomlSection } from "../profile/profile.ts";
 import { logActivity } from "./activity.ts";
 import { DOCUMENTS_PATH, type Documents } from "./documents.ts";
 import { ProjectError, pulseFile } from "./projects.ts";
+import { checkTtl, ttlIn } from "./summary-ttl.ts";
 
 export const SYNC_LEVELS = ["full", "index", "none"] as const;
 export type SyncLevel = (typeof SYNC_LEVELS)[number];
@@ -23,6 +25,7 @@ export type Settings = {
   folder: { path: string; exists: boolean } | null;
   sync: SyncLevel;
   documents: Documents | null; // where new intents keep their requirements; null: in ~/.forge
+  summaryTtl: number | null; // minutes; null: the general setting
 };
 
 const DESCRIPTION_MAX = 500;
@@ -120,6 +123,7 @@ export function readSettings(home: string, id: string): Settings {
     folder: typeof folder === "string" && folder ? { path: folder, exists: isDir(expand(folder)) } : null,
     sync,
     documents: documentsIn(config),
+    summaryTtl: ttlIn(section(config.summary)),
   };
 }
 
@@ -164,6 +168,7 @@ export type SettingsInput = {
   folder?: unknown;
   sync?: unknown;
   documents?: unknown;
+  summaryTtl?: unknown;
 };
 
 /* Validate everything first, then write; a refused input writes nothing. */
@@ -244,6 +249,20 @@ export function writeSettings(home: string, id: string, input: SettingsInput): S
       else delete intents.documents;
       if (Object.keys(intents).length) data.intents = intents;
       else delete data.intents;
+      if (Object.keys(data).length || existsSync(file)) writeYaml(file, data);
+    });
+  }
+
+  if (input.summaryTtl !== undefined) {
+    const ttl = input.summaryTtl === null ? null : checkTtl(input.summaryTtl);
+    plan.push(() => {
+      const file = join(dir, "config.yaml");
+      const data = readYaml(file);
+      const summary = section(data.summary);
+      if (ttl === null) delete summary.ttl_minutes;
+      else summary.ttl_minutes = ttl;
+      if (Object.keys(summary).length) data.summary = summary;
+      else delete data.summary;
       if (Object.keys(data).length || existsSync(file)) writeYaml(file, data);
     });
   }

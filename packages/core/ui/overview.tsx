@@ -28,11 +28,13 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { type IntentView, standing } from "../src/flow/types.ts";
+import type { SummaryState } from "../src/projects/types.ts";
 import { type ActivityData, beforeLog, describe, useActivity } from "./activity";
 import { STANDINGS } from "./intent-split";
 import { NewIntent, RowLink, RowTitle, StateBadge, ago as since, useLive } from "./intents";
 import { Markdown } from "./md";
 import { noteUrl, openNote } from "./notes";
+import { SummaryFailure, SummarySkeleton, useSummary } from "./summary";
 import {
   type Board,
   CATEGORY_DOT,
@@ -55,8 +57,9 @@ type Summary = {
   summary: string;
   deadline: string | null;
   waitingOn: string | null;
-  updated: string | null;
-  machine: string | null;
+  summaryAt: string | null;
+  summaryMachine: string | null;
+  summaryState?: SummaryState;
 };
 type Settings = {
   description: string;
@@ -96,20 +99,18 @@ function ago(iso: string, locale: string): string {
   return rtf.format(Math.round(s / 31557600), "year");
 }
 
-export type Draft = { headline: string; summary: string; model: string; openTasks: number; used?: string[] };
-
 export function ProjectOverview({
   p,
   tick,
   locale,
   onSection,
-  onDraft,
+  onChanged,
 }: {
   p: Summary;
   tick: unknown;
   locale: string;
   onSection: (s: Section) => void;
-  onDraft: (draft: Draft) => Promise<void>;
+  onChanged: () => Promise<void>;
 }) {
   const [board, setBoard] = useState<Board | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -138,7 +139,7 @@ export function ProjectOverview({
   return (
     <div className="grid gap-6 pb-10 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="space-y-6">
-        <Resume p={p} locale={locale} onDraft={onDraft} />
+        <Resume key={p.id} p={p} locale={locale} onChanged={onChanged} />
 
         <InProgress projectId={p.id} tick={tick} locale={locale} onAll={() => onSection("intents")} />
 
@@ -227,45 +228,11 @@ function InProgress({
   );
 }
 
-/* Ask the configured model for the summary (a headline and a description) from the project and its tasks; the page saves
-   it at once, with Undo. The summary is never typed by hand. */
-function useDraft(id: string, locale: string, onDraft: (d: Draft) => Promise<void>) {
-  const [busy, setBusy] = useState(false);
-  const run = async () => {
-    setBusy(true);
-    try {
-      const r = await fetch(`/api/projects/${id}/summary/draft`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lang: locale.startsWith("pt") ? "pt" : "en" }),
-      });
-      const env = await r.json();
-      if (env.ok) return await onDraft(env.data);
-      if (env.error?.code === "not-configured" || env.error?.code === "no-key") {
-        return void toast(env.error.code === "no-key" ? t("llm.keyMissing") : t("llm.notConfigured"), {
-          action: {
-            label: t("llm.configure"),
-            onClick: () => window.dispatchEvent(new CustomEvent("forge:navigate", { detail: "/settings" })),
-          },
-        });
-      }
-      toast.error(
-        env.error?.code === "unreachable"
-          ? t("llm.draftUnreachable", { why: env.error.message })
-          : t("llm.draftFailed"),
-      );
-    } catch {
-      toast.error(t("llm.draftFailed"));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { busy, run };
-}
-
-function Resume({ p, locale, onDraft }: { p: Summary; locale: string; onDraft: (draft: Draft) => Promise<void> }) {
+/* the summary, written by the AI and never typed by hand (summary.tsx) */
+function Resume({ p, locale, onChanged }: { p: Summary; locale: string; onChanged: () => Promise<void> }) {
   const waiting = p.status === "waiting" && p.waitingOn;
-  const draft = useDraft(p.id, locale, onDraft);
+  const { writing, write } = useSummary(p.id, p.summaryState, locale, onChanged);
+  const failure = p.summaryState?.failure;
   return (
     <motion.section
       initial={{ opacity: 0, y: 8 }}
@@ -281,12 +248,12 @@ function Resume({ p, locale, onDraft }: { p: Summary; locale: string; onDraft: (
           size="sm"
           variant="outline"
           className="-my-1.5 -mr-2"
-          onClick={draft.run}
-          disabled={draft.busy}
+          onClick={write}
+          disabled={writing}
           title={t("llm.generateHint")}
         >
-          {draft.busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
-          {draft.busy ? t("llm.generating") : p.headline || p.summary ? t("llm.update") : t("llm.generate")}
+          {writing ? <Loader2 className="animate-spin" /> : <Sparkles />}
+          {writing ? t("llm.generating") : p.headline || p.summary ? t("llm.update") : t("llm.generate")}
         </Button>
       </div>
       {waiting && (
@@ -295,7 +262,9 @@ function Resume({ p, locale, onDraft }: { p: Summary; locale: string; onDraft: (
           {t("prj.waitingOn")}: {p.waitingOn}
         </div>
       )}
-      {p.headline || p.summary ? (
+      {writing ? (
+        <SummarySkeleton />
+      ) : p.headline || p.summary ? (
         <>
           {p.headline && (
             <h2 className="mt-2.5 text-xl leading-snug font-semibold tracking-tight text-balance">{p.headline}</h2>
@@ -307,12 +276,15 @@ function Resume({ p, locale, onDraft }: { p: Summary; locale: string; onDraft: (
       ) : (
         <p className="text-muted-foreground mt-3 text-sm">{t("ov.noSummary")}</p>
       )}
-      <div className="text-muted-foreground mt-5 flex items-center gap-1.5 border-t pt-3 text-xs [&>svg]:size-3.5">
-        <Clock />
-        {p.updated
-          ? t("ov.summaryUpdated", { when: ago(p.updated, locale), machine: p.machine ?? "?" })
-          : t("prj.neverUpdated")}
-      </div>
+      {!writing && (
+        <div className="text-muted-foreground mt-5 flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t pt-3 text-xs [&>svg]:size-3.5">
+          <Clock />
+          {p.summaryAt && (p.headline || p.summary)
+            ? t("ov.summaryUpdated", { when: ago(p.summaryAt, locale), machine: p.summaryMachine ?? "?" })
+            : t("prj.neverUpdated")}
+          {failure && <SummaryFailure failure={failure} />}
+        </div>
+      )}
     </motion.section>
   );
 }
@@ -582,8 +554,8 @@ function Activity({
     evs.push({ at: ev.at, icon: d.icon, text: d.text });
   }
   const old = (at: string) => beforeLog(at, since);
-  if (p.updated && old(p.updated))
-    evs.push({ at: p.updated, icon: <Pencil />, text: t("ov.ev.summary", { machine: p.machine ?? "?" }) });
+  if (p.summaryAt && p.headline && old(p.summaryAt))
+    evs.push({ at: p.summaryAt, icon: <Pencil />, text: t("ov.ev.summary", { machine: p.summaryMachine ?? "?" }) });
   for (const x of board.tasks) {
     const c = board.columns.find((k) => k.id === x.column);
     if (x.created && old(x.created))

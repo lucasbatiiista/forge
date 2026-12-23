@@ -72,7 +72,7 @@ import { FilesView } from "./files";
 import { fileOf, ImagePicker } from "./image-choice";
 import { IntentPage, IntentsView } from "./intents";
 import { NotesView } from "./notes";
-import { type Draft, ProjectOverview } from "./overview";
+import { ProjectOverview } from "./overview";
 import { DESCRIPTION_SHORT, ProjectSettings } from "./project-settings";
 import { ReleaseTag } from "./release";
 import { Swap, swapMotion } from "./swap";
@@ -291,6 +291,8 @@ export function generalProject(area = "personal", areaLabel?: string): Project {
     deadline: null,
     waitingOn: null,
     summary: "",
+    summaryAt: null,
+    summaryMachine: null,
     lastSession: null,
     signals: [],
     contributions: {},
@@ -1431,30 +1433,6 @@ export function ProjectPage({
   useEffect(() => {
     if (p && !taskId && !intentRef) document.title = `${p.name} · Forge`;
   }, [p?.name, tick, taskId, intentRef]);
-  /* the summary is never typed: the AI model writes it from the project's data and it is saved at once, with Undo */
-  const saveDraft = async (d: Draft) => {
-    const before = { headline: p!.headline, summary: p!.summary };
-    try {
-      await actions.patch(p!, { headline: d.headline || p!.headline, summary: d.summary || p!.summary });
-    } catch (e) {
-      toast.error(reason(e));
-      return;
-    }
-    /* what the model chose to read beyond the tasks, so the user knows what the summary rests on */
-    const looked = [...new Set(d.used ?? [])].map((u) => t(`llm.used.${u}`));
-    toast.success(t("llm.summarySaved", { model: d.model }), {
-      description: looked.length ? t("llm.usedList", { list: looked.join(", ") }) : t("llm.usedNone"),
-      action: {
-        label: t("toast.undo"),
-        onClick: () => {
-          call(`/api/projects/${p!.id}`, "PATCH", { patch: before }).then(actions.reload, (e) =>
-            toast.error(reason(e)),
-          );
-        },
-      },
-    });
-  };
-
   if (!data) return null;
   if (!p) {
     return (
@@ -1634,7 +1612,7 @@ export function ProjectPage({
                 })()}
               </div>
             )}
-            <ProjectOverview p={p} tick={tick} locale={locale} onSection={onSection} onDraft={saveDraft} />
+            <ProjectOverview p={p} tick={tick} locale={locale} onSection={onSection} onChanged={load} />
           </>
         )}
       </Swap>

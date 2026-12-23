@@ -1,5 +1,6 @@
 "use client";
-/* Settings → AI model: the LLM Forge drafts with on this machine (local/machine.toml [llm]). A local server (Detect
+/* Settings → AI model: what Forge drafts with on this machine (local/machine.toml [llm]). The user's own agent, with
+   their subscription; a local server (Detect
    finds Ollama, LM Studio, llama.cpp) or a hosted provider with an API key. The key is write-only: it goes to the OS
    keychain, or is read from an environment variable; the page only learns where it comes from. */
 import { t } from "@forge/shared";
@@ -11,13 +12,21 @@ import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { Field, inputCls, SaveBar, Section } from "./profile";
 
-type Provider = "local" | "openai" | "anthropic" | "gemini" | "openrouter" | "custom";
+type Api = "local" | "openai" | "anthropic" | "gemini" | "openrouter" | "custom";
 type Preset = { name: string; baseUrl: string; keyEnv: string | null; needsKey: boolean };
-type Config = { provider: Provider; baseUrl: string; model: string; keyEnv: string | null } | null;
+type Provider = "agent" | Api;
+type ApiConfig = { provider: Api; baseUrl: string; model: string; keyEnv: string | null };
+type Config = ApiConfig | { provider: "agent"; agent: string } | null;
 type KeySource = { kind: "env"; name: string } | { kind: "keychain" } | null;
-type State = { config: Config; key: KeySource; keychain: boolean; providers: Record<Provider, Preset> };
+type State = {
+  config: Config;
+  key: KeySource;
+  keychain: boolean;
+  providers: Record<Api, Preset>;
+  agents: { id: string; name: string; installed: boolean }[]; // the ones that can answer without a terminal
+};
 
-const ORDER: Provider[] = ["local", "openai", "anthropic", "gemini", "openrouter", "custom"];
+const ORDER: Provider[] = ["agent", "local", "openai", "anthropic", "gemini", "openrouter", "custom"];
 
 async function api(url: string, method = "GET", body?: unknown) {
   const r = await fetch(url, {
@@ -42,8 +51,10 @@ export function LlmSettings({ machine }: { machine: string | null }) {
 }
 
 function LlmCard({ s, onSaved }: { s: State; machine: string | null; onSaved: () => void }) {
-  const saved = s.config;
-  const [provider, setProvider] = useState<Provider>(saved?.provider ?? "local");
+  const saved = s.config?.provider === "agent" ? null : s.config;
+  const savedAgent = s.config?.provider === "agent" ? s.config.agent : "";
+  const [provider, setProvider] = useState<Provider>(s.config?.provider ?? "local");
+  const [agent, setAgent] = useState(savedAgent);
   const [baseUrl, setBaseUrl] = useState(saved?.baseUrl ?? s.providers.local.baseUrl);
   const [model, setModel] = useState(saved?.model ?? "");
   const [apiKey, setApiKey] = useState("");
@@ -51,18 +62,21 @@ function LlmCard({ s, onSaved }: { s: State; machine: string | null; onSaved: ()
   const [models, setModels] = useState<string[] | null>(null);
   const [busy, setBusy] = useState<"detect" | "models" | null>(null);
   const [reach, setReach] = useState<"ok" | "fail" | "key" | null>(null);
-  const preset = s.providers[provider];
-  const hosted = provider !== "local" && provider !== "custom";
-  const showKey = provider !== "local";
+  const byAgent = provider === "agent";
+  const preset = byAgent ? null : s.providers[provider];
+  const hosted = !byAgent && provider !== "local" && provider !== "custom";
+  const showKey = !byAgent && provider !== "local";
   const sameProvider = saved?.provider === provider;
   const keyHere = sameProvider ? s.key : null; // where the stored key comes from, for the saved provider
-  const dirty = !saved
-    ? model.trim() !== ""
-    : provider !== saved.provider ||
-      baseUrl.trim() !== saved.baseUrl ||
-      model !== saved.model ||
-      keyEnv.trim() !== (saved.keyEnv ?? "") ||
-      apiKey.trim() !== "";
+  const dirty = byAgent
+    ? agent !== savedAgent
+    : !saved
+      ? model.trim() !== ""
+      : provider !== saved.provider ||
+        baseUrl.trim() !== saved.baseUrl ||
+        model !== saved.model ||
+        keyEnv.trim() !== (saved.keyEnv ?? "") ||
+        apiKey.trim() !== "";
 
   const loadModels = async (p = provider, url = baseUrl) => {
     if (!url.trim()) return;
@@ -95,6 +109,7 @@ function LlmCard({ s, onSaved }: { s: State; machine: string | null; onSaved: ()
   const pick = (p: Provider) => {
     if (p === provider) return;
     setProvider(p);
+    if (p === "agent") return setAgent(savedAgent || s.agents.find((a) => a.installed)?.id || "");
     setModels(null);
     setReach(null);
     setApiKey("");
@@ -140,7 +155,8 @@ function LlmCard({ s, onSaved }: { s: State; machine: string | null; onSaved: ()
         <SaveBar
           dirty={dirty}
           onDiscard={() => {
-            setProvider(saved?.provider ?? "local");
+            setProvider(s.config?.provider ?? "local");
+            setAgent(savedAgent);
             setBaseUrl(saved?.baseUrl ?? s.providers.local.baseUrl);
             setModel(saved?.model ?? "");
             setApiKey("");
@@ -148,13 +164,19 @@ function LlmCard({ s, onSaved }: { s: State; machine: string | null; onSaved: ()
           }}
           onSave={async () => {
             try {
-              await api("/api/llm", "PUT", {
-                provider,
-                baseUrl: baseUrl.trim(),
-                model,
-                keyEnv: keyEnv.trim() || undefined,
-                apiKey: apiKey.trim() || undefined,
-              });
+              await api(
+                "/api/llm",
+                "PUT",
+                byAgent
+                  ? { provider, agent }
+                  : {
+                      provider,
+                      baseUrl: baseUrl.trim(),
+                      model,
+                      keyEnv: keyEnv.trim() || undefined,
+                      apiKey: apiKey.trim() || undefined,
+                    },
+              );
               onSaved();
             } catch (e) {
               const m = (e as Error).message;
@@ -191,6 +213,31 @@ function LlmCard({ s, onSaved }: { s: State; machine: string | null; onSaved: ()
           ))}
         </div>
       </Field>
+
+      {byAgent && (
+        <Field label={t("llm.agent")} hint={t("llm.agentHint")}>
+          <div className="flex flex-wrap gap-1.5">
+            {s.agents.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                disabled={!a.installed}
+                aria-pressed={a.id === agent}
+                title={a.installed ? undefined : t("ag.notInstalled")}
+                onClick={() => setAgent(a.id)}
+                className={cn(
+                  "rounded-lg border px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                  a.id === agent
+                    ? "border-primary bg-primary/10 text-foreground font-medium"
+                    : "text-muted-foreground enabled:hover:bg-muted enabled:hover:text-foreground",
+                )}
+              >
+                {a.name}
+              </button>
+            ))}
+          </div>
+        </Field>
+      )}
 
       {(provider === "local" || provider === "custom" || provider === "openrouter") && (
         <Field
@@ -243,7 +290,7 @@ function LlmCard({ s, onSaved }: { s: State; machine: string | null; onSaved: ()
           label={t("llm.apiKey")}
           hint={
             keyStatus() ??
-            (!s.keychain ? undefined : hosted ? t("llm.keyHint", { env: preset.keyEnv ?? "" }) : t("llm.keyOptional"))
+            (!s.keychain ? undefined : hosted ? t("llm.keyHint", { env: preset?.keyEnv ?? "" }) : t("llm.keyOptional"))
           }
         >
           <div className="space-y-2">
@@ -267,7 +314,7 @@ function LlmCard({ s, onSaved }: { s: State; machine: string | null; onSaved: ()
             ) : keyHere ? null : (
               <p className="border-warning/40 bg-warning/10 text-foreground/80 flex gap-2 rounded-lg border px-3 py-2 text-xs [&>svg]:mt-0.5 [&>svg]:size-3.5 [&>svg]:shrink-0">
                 <ShieldAlert className="text-warning" />
-                <span>{t("llm.noKeychainHint", { env: keyEnv.trim() || preset.keyEnv || "FORGE_LLM_KEY" })}</span>
+                <span>{t("llm.noKeychainHint", { env: keyEnv.trim() || preset?.keyEnv || "FORGE_LLM_KEY" })}</span>
               </p>
             )}
             <label className="text-muted-foreground flex items-center gap-2 text-xs">
@@ -276,7 +323,7 @@ function LlmCard({ s, onSaved }: { s: State; machine: string | null; onSaved: ()
                 value={keyEnv}
                 onChange={(e) => setKeyEnv(e.target.value.toUpperCase())}
                 onBlur={() => loadModels()}
-                placeholder={preset.keyEnv ?? "FORGE_LLM_KEY"}
+                placeholder={preset?.keyEnv ?? "FORGE_LLM_KEY"}
                 spellCheck={false}
                 className={cn(inputCls, "h-8 max-w-56 font-mono text-[0.75rem]")}
               />
@@ -285,58 +332,62 @@ function LlmCard({ s, onSaved }: { s: State; machine: string | null; onSaved: ()
         </Field>
       )}
 
-      <Field label={t("llm.model")}>
-        <div className="flex gap-2">
-          {models?.length ? (
-            <Select
-              className="flex-1"
-              mono
-              search
-              allowCustom
-              value={model}
-              ariaLabel={t("llm.model")}
-              options={(model && !models.includes(model) ? [model, ...models] : models).map((m) => ({ value: m }))}
-              onChange={setModel}
-              placeholder={t("llm.modelPlaceholder")}
-              searchPlaceholder={t("llm.modelSearch")}
-              empty={t("llm.modelNone")}
-              customLabel={(q) => t("llm.modelUse", { name: q })}
-            />
-          ) : (
-            <input
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-              placeholder={t("llm.modelPlaceholder")}
-              spellCheck={false}
-              className={cn(inputCls, "h-10 flex-1 font-mono text-[0.8rem]")}
-            />
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={t("llm.refresh")}
-            title={t("llm.refresh")}
-            onClick={(e) => {
-              e.preventDefault();
-              loadModels();
-            }}
-            disabled={!baseUrl.trim() || busy !== null}
-          >
-            {busy === "models" ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-          </Button>
-        </div>
-      </Field>
+      {!byAgent && (
+        <Field label={t("llm.model")}>
+          <div className="flex gap-2">
+            {models?.length ? (
+              <Select
+                className="flex-1"
+                mono
+                search
+                allowCustom
+                value={model}
+                ariaLabel={t("llm.model")}
+                options={(model && !models.includes(model) ? [model, ...models] : models).map((m) => ({ value: m }))}
+                onChange={setModel}
+                placeholder={t("llm.modelPlaceholder")}
+                searchPlaceholder={t("llm.modelSearch")}
+                empty={t("llm.modelNone")}
+                customLabel={(q) => t("llm.modelUse", { name: q })}
+              />
+            ) : (
+              <input
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+                placeholder={t("llm.modelPlaceholder")}
+                spellCheck={false}
+                className={cn(inputCls, "h-10 flex-1 font-mono text-[0.8rem]")}
+              />
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t("llm.refresh")}
+              title={t("llm.refresh")}
+              onClick={(e) => {
+                e.preventDefault();
+                loadModels();
+              }}
+              disabled={!baseUrl.trim() || busy !== null}
+            >
+              {busy === "models" ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+            </Button>
+          </div>
+        </Field>
+      )}
 
-      {reach === "fail" && (
+      {!byAgent && reach === "fail" && (
         <p className="text-warning text-xs">
           {provider === "local" ? t("llm.unreachableHint") : t("llm.unreachableHosted")}
         </p>
       )}
-      {reach === "key" && <p className="text-warning text-xs">{t("llm.keyMissing")}</p>}
-      {hosted && (
+      {!byAgent && reach === "key" && <p className="text-warning text-xs">{t("llm.keyMissing")}</p>}
+      {(hosted || (byAgent && agent)) && (
         <p className="text-muted-foreground border-t pt-3 text-xs">
-          {t("llm.privacy", { name: t(`llm.p.${provider}`) })}
+          {t("llm.privacy", {
+            name: byAgent ? (s.agents.find((a) => a.id === agent)?.name ?? agent) : t(`llm.p.${provider}`),
+          })}
         </p>
       )}
     </Section>

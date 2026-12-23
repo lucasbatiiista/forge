@@ -88,6 +88,7 @@ import { NoteModal, openNote } from "./notes";
 import { Avatar, type Profile, SettingsPage, useProfile } from "./profile";
 import { isGeneral, ProjectImage, ProjectPage, ProjectsPage } from "./projects";
 import { canOpen, ReleaseTag, releaseOf, releaseText } from "./release";
+import { SummarySkeleton } from "./summary";
 import { TaskModal } from "./task-page";
 import { openTask, taskName } from "./tasks";
 import { TerminalDock } from "./terminal";
@@ -781,7 +782,8 @@ function Stat({
 function ProjectCard({ p, locale }: { p: ProjectView; locale: string }) {
   const [open, setOpen] = useState(false);
   const invalid = p.signals.find((s): s is Extract<Signal, { kind: "invalid-pulse" }> => s.kind === "invalid-pulse");
-  const hasDetails = Boolean(p.summary);
+  const writing = !!p.summaryState?.generating;
+  const hasDetails = Boolean(p.summary) && !writing;
   return (
     <motion.article
       layout
@@ -811,9 +813,15 @@ function ProjectCard({ p, locale }: { p: ProjectView; locale: string }) {
             <Sparkles />
             {t("ov.summary")}
           </div>
-          {p.headline && <div className="text-sm leading-snug font-medium">{p.headline}</div>}
-          {p.summary && !open && (
-            <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs leading-relaxed">{plain(p.summary)}</p>
+          {writing ? (
+            <SummarySkeleton small />
+          ) : (
+            <>
+              {p.headline && <div className="text-sm leading-snug font-medium">{p.headline}</div>}
+              {p.summary && !open && (
+                <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs leading-relaxed">{plain(p.summary)}</p>
+              )}
+            </>
           )}
         </div>
       )}

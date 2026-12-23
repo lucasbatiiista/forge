@@ -45,6 +45,7 @@ import {
   watchTerminal,
 } from "../flow/terminal.ts";
 import type { DocKind } from "../flow/types.ts";
+import { answeringAgents, stopAgentAnswers, usableAgents } from "../llm/agent.ts";
 import {
   connection,
   detectLocal,
@@ -141,7 +142,8 @@ import {
   tilde,
   writeSettings,
 } from "../projects/settings.ts";
-import { draftSummary } from "../projects/summary.ts";
+import { forgetFailures, refreshSummary, stateInList, summaryVersion, writeSummary } from "../projects/summary-run.ts";
+import { readSummaryTtl, TTL_RANGE, writeSummaryTtl } from "../projects/summary-ttl.ts";
 import {
   createTask,
   deleteTask,
@@ -151,6 +153,7 @@ import {
   updateTask,
   writeColumns,
 } from "../projects/tasks.ts";
+import type { ProjectView } from "../projects/types.ts";
 import {
   enableSync,
   isSyncRunning,
@@ -281,7 +284,12 @@ async function llmCall(fn: () => Promise<unknown>): Promise<Response> {
   } catch (e) {
     if (e instanceof LlmError)
       return Response.json(fail(e.code, e.message), {
-        status: e.code === "invalid" ? 400 : e.code === "not-configured" || e.code === "no-key" ? 409 : 502,
+        status:
+          e.code === "invalid"
+            ? 400
+            : ["not-configured", "no-key", "not-signed-in", "not-installed"].includes(e.code)
+              ? 409
+              : 502,
       });
     if (e instanceof ProjectError) return Response.json(fail(e.code, e.message), { status: PROJECT_STATUS[e.code] });
     throw e;
@@ -309,7 +317,12 @@ export function startUi(home: string, port: number) {
   };
   const stopAutoSync = startAutoSync(home);
   let restartPending = false;
-  const json = () => ok(loadHome(home));
+  /* with how each summary stands: the page shows none that is being written again */
+  const withState = <P extends ProjectView>(p: P) => ({ ...p, summaryState: stateInList(home, p) });
+  const json = () => {
+    const data = loadHome(home);
+    return ok({ ...data, projects: data.projects.map(withState) });
+  };
   const avatarVersion = () => {
     try {
       return Math.round(statSync(avatarFile(home)).mtimeMs);
@@ -363,6 +376,7 @@ export function startUi(home: string, port: number) {
               restartPending = true;
               setTimeout(async () => {
                 stopAllLive();
+                stopAgentAnswers();
                 stopAutoSync();
                 await syncIdle(home); // never cut a git run in half
                 const port = server.port!;
@@ -519,7 +533,7 @@ export function startUi(home: string, port: number) {
               ...data,
               order: readProjectOrder(home),
               projects: data.projects.map((p) => ({
-                ...p,
+                ...withState(p),
                 area: projectArea(home, p.id, areas),
                 mtime: mtime[p.id],
                 ...updated[p.id],
@@ -589,12 +603,19 @@ export function startUi(home: string, port: number) {
         GET: () =>
           llmCall(async () => {
             const config = readLlm(home);
-            return { config, key: await keySource(config), keychain: await keychainAvailable(), providers: PROVIDERS };
+            return {
+              config,
+              key: await keySource(config),
+              keychain: await keychainAvailable(),
+              providers: PROVIDERS,
+              agents: answeringAgents(),
+            };
           }),
         PUT: async (req) => {
           const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
           return llmCall(async () => {
-            const config = await writeLlm(home, body ?? {});
+            const config = await writeLlm(home, body ?? {}, usableAgents());
+            forgetFailures(home);
             return { config, key: await keySource(config) };
           });
         },
@@ -612,10 +633,21 @@ export function startUi(home: string, port: number) {
           return projectCall(() => ({ id: renameProject(home, req.params.id, body?.id) }));
         },
       },
-      "/api/projects/:id/summary/draft": {
+      /* `force`: the user asked, and waits for it; without it, only one past its validity is written, in the background */
+      "/api/projects/:id/summary": {
         POST: async (req) => {
-          const body = (await req.json().catch(() => null)) as { lang?: unknown } | null;
-          return llmCall(() => draftSummary(home, req.params.id, typeof body?.lang === "string" ? body.lang : "en"));
+          const body = (await req.json().catch(() => null)) as { lang?: unknown; force?: unknown } | null;
+          const lang = typeof body?.lang === "string" ? body.lang : "en";
+          return llmCall(async () =>
+            body?.force === true ? writeSummary(home, req.params.id, lang) : refreshSummary(home, req.params.id, lang),
+          );
+        },
+      },
+      "/api/summary/prefs": {
+        GET: () => Response.json(ok({ ttlMinutes: readSummaryTtl(home), range: TTL_RANGE })),
+        PUT: async (req) => {
+          const body = (await req.json().catch(() => null)) as { ttlMinutes?: unknown } | null;
+          return projectCall(() => ({ ttlMinutes: writeSummaryTtl(home, body?.ttlMinutes), range: TTL_RANGE }));
         },
       },
       /* the Home's view across projects: every project's board, and the latest comments (who, where, when) */
@@ -1171,7 +1203,7 @@ export function startUi(home: string, port: number) {
             let beat = 0;
             const tick = () => {
               try {
-                const sig = homeSignature(home);
+                const sig = `${homeSignature(home)} s:${summaryVersion()}`;
                 const today = new Date().toDateString();
                 if (sig !== last || today !== day) {
                   last = sig;

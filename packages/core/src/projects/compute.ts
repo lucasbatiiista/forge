@@ -68,6 +68,8 @@ export function computeHome({
       deadline: p.deadline ?? null,
       waitingOn: p.waitingOn ?? null,
       summary: p.summary ?? "",
+      summaryAt: p.summaryAt ?? null,
+      summaryMachine: p.summaryMachine ?? null,
       lastSession,
       signals,
       contributions: {},

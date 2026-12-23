@@ -14,6 +14,7 @@ import { AreasSettings } from "./areas";
 import { CropDialog, cropToWebp } from "./crop";
 import { fileOf, ImagePicker } from "./image-choice";
 import { LlmSettings } from "./llm-settings";
+import { SummarySettings } from "./summary";
 import { Swap } from "./swap";
 import { SyncSettings } from "./sync";
 import { UpdateSettings } from "./update";
@@ -545,6 +546,7 @@ export function SettingsPage({
           <>
             <MachineSettings />
             <LlmSettings machine={machine ?? null} />
+            <SummarySettings />
             <SyncSettings />
             <UpdateSettings />
           </>

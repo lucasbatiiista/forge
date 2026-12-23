@@ -15,6 +15,15 @@ Usage:
   forge mcp             the MCP server over stdio, started by an agent
   forge mcp install|uninstall|status [--json]
                         registers the MCP server with the agents found here
+  forge summary <project> [--refresh [--lang en|pt]]
+                [--ttl <minutes>|general] [--json]
+                        its AI summary; --refresh writes it again, --ttl sets
+                        how long it holds (0: only when asked)
+  forge summary --ttl <minutes>
+                        how long every project's summary holds
+  forge model [--agent a | --provider p --model m [--url u]] [--json]
+                        what writes them: your own agent, with your
+                        subscription, or a model by API or on this machine
   forge status [--project p] [--all] [--json]
                         the software factory's intents and where each stands
                         (--all: canceled ones too)
@@ -73,6 +82,12 @@ FORGE_HOME overrides ~/.forge.`,
   "help.noProjects":
     "No projects yet in {home}/projects. Run `forge init` to create one (coming in Phase 0), or add a pulse.md by hand.",
   "err.unknownCommand": "unknown command: {cmd}",
+  "err.summaryUsage": "say which project (--lang is en or pt), or --ttl <minutes> for all of them",
+  "err.modelUsage": "forge model takes only options",
+  "sum.none": "No summary yet",
+  "sum.ttl": "Written again after (minutes; 0: only when asked): {n}",
+  "sum.expired": "expired",
+  "model.none": "No AI model on this machine yet",
   "err.unknownFlag": "unknown flag: {flag}",
   "err.missingValue": "{flag} needs a value",
   "err.intentRef": "say which intent: forge intent {cmd} <intent>",

@@ -4,8 +4,10 @@
 
 import { createInterface } from "node:readline";
 import pkg from "../../package.json" with { type: "json" };
+import { cutResult } from "../llm/llm.ts";
 import { ProjectError } from "../projects/projects.ts";
-import { PAGE_TOOLS, TOOLS } from "./tools.ts";
+import { summaryTools } from "../projects/summary.ts";
+import { PAGE_TOOLS, TOOLS, type Tool } from "./tools.ts";
 
 /* newest first; a client asking for one of these gets it, any other gets the newest */
 export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -36,7 +38,21 @@ const error = (id: Message["id"], code: number, message: string): Reply => ({
 export type Session = {
   via: string;
   only?: string[]; // the tools of a conversation inside the page (D216); the others do not exist in it
+  summary?: Tool[]; // what the agent writing a project's summary reads, and nothing else (D221)
 };
+const SUMMARY_CALLS = 6;
+export function summaryServer(home: string, project: string): Tool[] {
+  let left = SUMMARY_CALLS;
+  return summaryTools(home, project).map((t) => ({
+    name: t.name,
+    title: t.name.replaceAll("_", " "),
+    description: t.description,
+    inputSchema: t.parameters,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: (_home, args) => (left-- > 0 ? cut(t.run(args)) : "no calls left: answer now, with what you have"),
+  }));
+}
+const cut = async (text: string | Promise<string>) => cutResult(await text);
 /* one agent, one name: how each calls itself when it is not how Forge does */
 const NAMES: Record<string, string> = { "antigravity-client": "antigravity", "codex-mcp-client": "codex" };
 const clientName = (info: unknown): string => {
@@ -58,8 +74,8 @@ export async function handle(home: string, m: Message, session: Session = { via:
   if (m.jsonrpc !== "2.0" || typeof m.method !== "string")
     return isRequest ? error(m.id, -32600, "invalid request") : null;
   if (!isRequest) return null; // notifications/initialized, notifications/cancelled…
-  const { only } = session;
-  const tools = only ? [...TOOLS, ...PAGE_TOOLS].filter((t) => only.includes(t.name)) : TOOLS;
+  const { only, summary } = session;
+  const tools = summary ?? (only ? [...TOOLS, ...PAGE_TOOLS].filter((t) => only.includes(t.name)) : TOOLS);
   switch (m.method) {
     case "initialize": {
       session.via = clientName(m.params?.clientInfo);
@@ -101,11 +117,11 @@ export async function handle(home: string, m: Message, session: Session = { via:
   }
 }
 
-export async function serveMcp(home: string, only?: string[]): Promise<void> {
+export async function serveMcp(home: string, only?: string[], project?: string): Promise<void> {
   const send = (r: Reply | null) => {
     if (r) process.stdout.write(`${JSON.stringify(r)}\n`);
   };
-  const session: Session = { via: "agent", only };
+  const session: Session = { via: "agent", only, summary: project ? summaryServer(home, project) : undefined };
   const lines = createInterface({ input: process.stdin, crlfDelay: Number.POSITIVE_INFINITY });
   for await (const line of lines) {
     if (!line.trim()) continue;

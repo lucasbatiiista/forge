@@ -97,8 +97,8 @@ function cleanPatch(input: unknown): PulsePatch {
 
 /* Renders, validates with the same rules as reading (waiting needs waiting_on, ISO
    deadline), then writes. Returns the new file mtime. */
-function write(home: string, file: string, previous: string | null, patch: PulsePatch): number {
-  const text = renderPulse(previous, patch, { updated: isoNow(), machine: readMachineName(home) });
+function write(home: string, file: string, previous: string | null, patch: PulsePatch, auto = false): number {
+  const text = renderPulse(previous, patch, { updated: isoNow(), machine: readMachineName(home) }, auto);
   const check = parsePulse(text);
   if (!check.ok) throw new ProjectError("invalid", check.reason);
   writeFileSync(file, text);
@@ -117,6 +117,15 @@ export function updateProject(home: string, id: string, input: unknown, expected
   const mtime = write(home, file, previous, patch);
   logPulseChange(home, id, previous, patch);
   return mtime;
+}
+
+/* What the AI wrote. By itself (`auto`), it does not count as work on the project: neither its date nor the activity log
+   change, or looking at a project would keep it from cooling. */
+export function saveSummary(home: string, id: string, patch: { headline: string; summary: string }, auto: boolean) {
+  if (!auto) return void updateProject(home, id, patch);
+  const file = pulseFile(home, id);
+  if (!existsSync(file)) throw new ProjectError("not-found", `no project "${id}"`);
+  write(home, file, readFileSync(file, "utf8"), cleanPatch(patch), true);
 }
 
 /* one event per thing that changed; the summary is never typed by hand, so a new one means it was generated */

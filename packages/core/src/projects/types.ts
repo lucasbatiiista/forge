@@ -12,7 +12,18 @@ export interface Pulse {
   updated: string | null; // ISO timestamp of the latest submit
   machine: string | null;
   summary: string;
+  summaryAt: string | null; // when and where the summary was written
+  summaryMachine: string | null;
 }
+
+/* where a summary stands against its validity (summary-run.ts) */
+export type SummaryState = {
+  generating: boolean;
+  expired: boolean;
+  due: boolean;
+  expiresAt: string | null;
+  failure: { code: string; message: string } | null;
+};
 
 export type Signal =
   | { kind: "cooling"; days: number }
@@ -28,6 +39,9 @@ export interface ProjectView {
   deadline: string | null;
   waitingOn: string | null;
   summary: string;
+  summaryAt: string | null;
+  summaryMachine: string | null;
+  summaryState?: SummaryState; // only from the UI server, which writes it
   lastSession: { at: string; source: "pulse"; days: number } | null;
   signals: Signal[];
   contributions: Record<string, unknown>;

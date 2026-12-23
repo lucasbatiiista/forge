@@ -25,6 +25,12 @@ Known work not done yet. Add items here instead of doing them on the side; remov
 - Opening an agent: Claude Code and Antigravity ran the whole triage; OpenCode opened with the message and the server connected, but the local model it used did not answer in time. macOS, Windows and Linux desktops only have tests of the command built.
 - Signing what an agent wrote outside intents (comments, activity) with the agent's name from `clientInfo`.
 
+## AI model
+
+- The general chat, on the choice in Settings → AI model (`llm/ask.ts`); choosing the agent's model there.
+- Codex as the AI model ran only against a fake: it is not installed on this machine. Antigravity keeps the summary's conversation in its own list.
+- A summary is written again past its validity even when nothing changed in the project.
+
 ## Install and update
 
 - Windows: restart `forge ui` by itself after an update from the UI (no `execve` there; D206).

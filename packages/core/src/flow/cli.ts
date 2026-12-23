@@ -36,16 +36,16 @@ import type { DocKind } from "./types.ts";
 
 const CLI: Actor = { via: "cli" };
 
-const print = (s: string) => process.stdout.write(`${s}\n`);
+export const print = (s: string) => process.stdout.write(`${s}\n`);
 
-function stop(json: boolean, exit: number, code: string, message: string): never {
+export function stop(json: boolean, exit: number, code: string, message: string): never {
   if (json) print(JSON.stringify(fail(code, message, exit === EXIT.usage ? t("err.seeHelp") : undefined)));
   else process.stderr.write(`forge: ${message}\n${exit === EXIT.usage ? `${t("err.seeHelp")}\n` : ""}`);
   process.exit(exit);
 }
 
 /* flags that take a value, those that are only there or not, plus --json and --all; anything else is an error */
-function parse(args: string[], values: string[], switches: string[] = []) {
+export function parse(args: string[], values: string[], switches: string[] = []) {
   const json = args.includes("--json");
   const flags: Record<string, string> = {};
   const rest: string[] = [];
@@ -85,7 +85,7 @@ async function runWait(json: boolean, fn: () => Promise<unknown>) {
   }
 }
 const ENV_CODES = ["tool-missing", "not-logged-in", "no-access", "unavailable"];
-function refuse(json: boolean, e: unknown): never {
+export function refuse(json: boolean, e: unknown): never {
   if (!(e instanceof ProjectError)) throw e;
   const exit = e.code === "not-found" ? EXIT.usage : ENV_CODES.includes(e.code) ? EXIT.env : EXIT.gate;
   if (e instanceof DocError) stop(json, exit, e.problems[0]!.code, e.message);

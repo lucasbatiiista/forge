@@ -1,5 +1,5 @@
-/* Write a project's summary (a headline and a markdown description) with the configured LLM, from the project's own data.
-   Returned to the page, which saves it with Undo; never typed by hand.
+/* Draft a project's summary (a headline and a markdown description) with the AI chosen in Settings, from the project's own
+   data; summary-run.ts runs and saves it. Never typed by hand.
    Always sent: the project, its open and recently done tasks, and an index (what else exists, as pointers). The model
    reads the real activity log, a task with its comments, a note or a repo's git history only when it needs to, through
    read-only tools (tool calling, not embeddings: the data is small and already organized).
@@ -7,7 +7,8 @@
    forward. Repos: git history only (commits and file names), never file contents. */
 
 import { existsSync, readFileSync } from "node:fs";
-import { chatJsonTools, LlmError, type LlmTool, readLlm } from "../llm/llm.ts";
+import { askJson } from "../llm/ask.ts";
+import { type LlmConfig, LlmError, type LlmTool } from "../llm/llm.ts";
 import SUMMARY_PROMPT from "../prompts/summary.md" with { type: "text" };
 import { activitySince, readActivity } from "./activity.ts";
 import { listComments } from "./comments.ts";
@@ -33,88 +34,30 @@ function git(cwd: string, args: string[]): string {
   return r.stdout.toString();
 }
 
-export async function draftSummary(
-  home: string,
-  id: string,
-  lang: string,
-): Promise<{ headline: string; summary: string; model: string; openTasks: number; used: string[] }> {
-  const cfg = readLlm(home);
-  if (!cfg) throw new LlmError("not-configured", "no model is set on this machine");
-  const file = pulseFile(home, id);
-  const pulse = existsSync(file) ? parsePulse(readFileSync(file, "utf8")) : null;
-  const p = pulse?.ok ? pulse.pulse : (pulse?.partial ?? {});
+const DEFAULT_NAMES: Record<string, string> = { todo: "To do", doing: "Doing", done: "Done" };
+
+/* the project's tasks, with their statuses by name */
+function boardOf(home: string, id: string) {
   const { columns, tasks } = readBoard(home, id);
-  const settings = readSettings(home, id);
   const cat = new Map(columns.map((c) => [c.id, c]));
-  const DEFAULT_NAMES: Record<string, string> = { todo: "To do", doing: "Doing", done: "Done" };
   const status = (cid: string) => {
     if (!cid) return "No status";
     const c = cat.get(cid);
     return c ? `${c.name ?? DEFAULT_NAMES[c.id] ?? c.id} (${c.category})` : cid;
   };
-  const open = tasks.filter((t) => cat.get(t.column)?.category !== "done");
-  const done = tasks
-    .filter((t) => cat.get(t.column)?.category === "done")
-    .sort((a, b) => b.updated.localeCompare(a.updated))
-    .slice(0, 8);
-  const task = (t: (typeof tasks)[number]) => {
-    const list = checklistOf(t.body);
-    return {
-      id: t.id,
-      title: taskLabel(t),
-      status: status(t.column),
-      priority: t.priority ?? undefined,
-      due: t.due ?? undefined,
-      labels: t.labels.length ? t.labels : undefined,
-      checklist: list ? `${list.done}/${list.total}` : undefined,
-      notes: t.body ? t.body.slice(0, 300) : undefined,
-      comments: t.comments || undefined,
-      updated: t.updated || undefined,
-    };
-  };
+  return { tasks, status, isDone: (cid: string) => cat.get(cid)?.category === "done" };
+}
 
-  /* the index: what else exists, as pointers the tools can open */
-  const now = Date.now();
-  const recent = readActivity(home, id, 500).filter((e) => now - Date.parse(e.at) < 30 * DAY);
-  const notes = listNotes(home, id)
-    .entries.filter((n) => n.kind === "note")
-    .sort((a, b) => b.mtime - a.mtime);
-  const repos = settings.repos.map((r) => {
-    const path = r.path && r.found ? expand(r.path) : null;
-    let lastCommit: string | undefined;
-    if (path)
-      try {
-        lastCommit = git(path, ["log", "-1", "--format=%cs"]).trim() || undefined;
-      } catch {
-        /* not a readable git folder */
-      }
-    return { name: r.name, clonedHere: !!path, lastCommit, path };
-  });
-  const data = {
-    today: new Date().toISOString().slice(0, 10),
-    project: {
-      name: p.name ?? id,
-      description: settings.description || undefined,
-      status: p.status,
-      waitingOn: p.waitingOn ?? undefined,
-      deadline: p.deadline ?? undefined,
-    },
-    openTasks: open.map(task),
-    recentlyDone: done.map(task),
-    index: {
-      activity: {
-        last7Days: recent.filter((e) => now - Date.parse(e.at) < 7 * DAY).length,
-        last30Days: recent.length,
-        lastAt: recent[0]?.at,
-        logStarted: activitySince(home, id) ?? undefined,
-      },
-      notes: notes.slice(0, 40).map((n) => ({ path: n.path, updated: new Date(n.mtime).toISOString().slice(0, 10) })),
-      notesTotal: notes.length,
-      repos: repos.map(({ name, clonedHere, lastCommit }) => ({ name, clonedHere, lastCommit })),
-    },
-  };
+/* the project's repos, and where each is on this machine */
+const reposOf = (home: string, id: string) =>
+  readSettings(home, id).repos.map((r) => ({ name: r.name, path: r.path && r.found ? expand(r.path) : null }));
 
-  const tools: LlmTool[] = [
+/* What it can read beyond the data it is sent: this project's, and nothing of another. An API's model calls them here; the
+   user's agent, through `forge mcp --summary <project>` (mcp/server.ts). */
+export function summaryTools(home: string, id: string): LlmTool[] {
+  const { tasks, status } = boardOf(home, id);
+  const repos = reposOf(home, id);
+  return [
     {
       name: "read_activity",
       description:
@@ -178,7 +121,7 @@ export async function draftSummary(
         return hits.length
           ? hits
               .slice(0, 20)
-              .map((h) => `${h.path}: ${h.snippet}`)
+              .map((h) => `${h.title} (${h.path}): ${h.snippet}`)
               .join("\n")
           : "no matches";
       },
@@ -206,16 +149,96 @@ export async function draftSummary(
       },
     },
   ];
+}
+
+export async function draftSummary(
+  home: string,
+  id: string,
+  lang: string,
+  cfg: LlmConfig,
+): Promise<{ headline: string; summary: string; used: string[] }> {
+  const file = pulseFile(home, id);
+  const pulse = existsSync(file) ? parsePulse(readFileSync(file, "utf8")) : null;
+  const p = pulse?.ok ? pulse.pulse : (pulse?.partial ?? {});
+  const { tasks, status, isDone } = boardOf(home, id);
+  const { description } = readSettings(home, id);
+  const open = tasks.filter((t) => !isDone(t.column));
+  const done = tasks
+    .filter((t) => isDone(t.column))
+    .sort((a, b) => b.updated.localeCompare(a.updated))
+    .slice(0, 8);
+  const task = (t: (typeof tasks)[number]) => {
+    const list = checklistOf(t.body);
+    return {
+      id: t.id,
+      title: taskLabel(t),
+      status: status(t.column),
+      priority: t.priority ?? undefined,
+      due: t.due ?? undefined,
+      labels: t.labels.length ? t.labels : undefined,
+      checklist: list ? `${list.done}/${list.total}` : undefined,
+      notes: t.body ? t.body.slice(0, 300) : undefined,
+      comments: t.comments || undefined,
+      updated: t.updated || undefined,
+    };
+  };
+
+  /* the index: what else exists, as pointers the tools can open */
+  const now = Date.now();
+  const recent = readActivity(home, id, 500).filter((e) => now - Date.parse(e.at) < 30 * DAY);
+  const notes = listNotes(home, id)
+    .entries.filter((n) => n.kind === "note")
+    .sort((a, b) => b.mtime - a.mtime);
+  const repos = reposOf(home, id).map(({ name, path }) => {
+    let lastCommit: string | undefined;
+    if (path)
+      try {
+        lastCommit = git(path, ["log", "-1", "--format=%cs"]).trim() || undefined;
+      } catch {
+        /* not a readable git folder */
+      }
+    return { name, clonedHere: !!path, lastCommit };
+  });
+  const data = {
+    today: new Date().toISOString().slice(0, 10),
+    project: {
+      name: p.name ?? id,
+      description: description || undefined,
+      status: p.status,
+      waitingOn: p.waitingOn ?? undefined,
+      deadline: p.deadline ?? undefined,
+    },
+    openTasks: open.map(task),
+    recentlyDone: done.map(task),
+    index: {
+      activity: {
+        last7Days: recent.filter((e) => now - Date.parse(e.at) < 7 * DAY).length,
+        last30Days: recent.length,
+        lastAt: recent[0]?.at,
+        logStarted: activitySince(home, id) ?? undefined,
+      },
+      notes: notes
+        .slice(0, 40)
+        .map((n) => ({ title: n.title, path: n.path, updated: new Date(n.mtime).toISOString().slice(0, 10) })),
+      notesTotal: notes.length,
+      repos,
+    },
+  };
 
   const language = LANGS[lang] ?? "English";
   /* the instructions live in src/prompts/summary.md (embedded at build time); the data goes in the user message */
   const system = SUMMARY_PROMPT.replaceAll("{{language}}", language).trim();
   let user = `Project data:\n${JSON.stringify(data, null, 1)}`;
-  if (/qwen3/i.test(cfg.model)) user += "\n/no_think"; // Qwen 3 skips its long reasoning for a short job like this
-  const { out, used } = await chatJsonTools(home, cfg, system, user, tools);
+  if (cfg.provider !== "agent" && /qwen3/i.test(cfg.model)) user += "\n/no_think"; // Qwen 3 skips its long reasoning for a short job like this
+  const { out, used } = await askJson(home, cfg, {
+    system,
+    user,
+    tools: summaryTools(home, id),
+    server: ["--summary", id],
+  });
   const pick = (a: unknown, b: unknown) => (typeof a === "string" ? a : typeof b === "string" ? b : "");
   const headline = pick(out.title, out.headline).replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 160);
   const summary = pick(out.summary, out.description).trim().slice(0, 2000);
   if (!headline && !summary) throw new LlmError("bad-answer", "the model's answer was empty");
-  return { headline, summary, model: cfg.model, openTasks: open.length, used };
+  return { headline, summary, used };
 }

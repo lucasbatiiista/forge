@@ -50,6 +50,9 @@ export function parsePulse(text: string): PulseResult {
     waitingOn: str(fm.waiting_on),
     updated: str(fm.updated),
     machine: str(fm.machine),
+    /* older files did not date the summary by itself */
+    summaryAt: str(fm.summary_updated) ?? str(fm.updated),
+    summaryMachine: str(fm.summary_machine) ?? str(fm.machine),
     summary: body.summary ?? body.state ?? "",
   };
   const status = str(fm.status) ?? "active";
@@ -107,6 +110,7 @@ export function renderPulse(
   previous: string | null,
   patch: PulsePatch,
   stamp: { updated: string; machine: string },
+  auto = false, // written by itself: nobody worked on the project
 ): string {
   let fm: Record<string, unknown> = {};
   let body = "";
@@ -131,9 +135,22 @@ export function renderPulse(
     if (v === null || v === undefined || v === "") delete fm[key];
     else fm[key] = v;
   }
-  fm.updated = stamp.updated;
-  fm.machine = stamp.machine;
-  const order = ["schema", "name", "status", "headline", "deadline", "waiting_on", "updated", "machine"];
+  /* the summary has its own date, which no other change renews */
+  if (patch.headline !== undefined || patch.summary !== undefined) {
+    fm.summary_updated = stamp.updated;
+    fm.summary_machine = stamp.machine;
+  } else if (!fm.summary_updated && fm.headline && fm.updated) {
+    fm.summary_updated = fm.updated;
+    if (fm.machine) fm.summary_machine = fm.machine;
+  }
+  if (!auto) {
+    fm.updated = stamp.updated;
+    fm.machine = stamp.machine;
+  }
+  const order = [
+    ...["schema", "name", "status", "headline", "deadline", "waiting_on"],
+    ...["summary_updated", "summary_machine", "updated", "machine"],
+  ];
   const keys = [...order.filter((k) => k in fm), ...Object.keys(fm).filter((k) => !order.includes(k))];
   const head = keys
     .map((k) => `${k}: ${yamlValue(fm[k] instanceof Date ? (fm[k] as Date).toISOString() : fm[k])}`)

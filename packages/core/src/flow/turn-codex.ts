@@ -13,6 +13,7 @@ import {
   eachMessage,
   NOT_SIGNED_IN,
   near,
+  ONCE,
   PAGE_SERVER,
   pageTool,
   type TurnEnd,
@@ -38,7 +39,7 @@ const NOT_DONE = ["inProgress", "declined"];
 type Reply = { result?: any; error?: { code: number; message: string } };
 
 export function codexTurn(input: TurnInput, on: TurnEvents): Driver {
-  const { home, cwd, session } = input;
+  const { home, cwd, session, once } = input;
   const proc = Bun.spawn([Bun.which("codex", { PATH: process.env.PATH ?? "" }) ?? "codex", "app-server"], {
     cwd,
     env: agentEnv(),
@@ -152,7 +153,7 @@ export function codexTurn(input: TurnInput, on: TurnEvents): Driver {
     for (const name of Object.keys(conf.result.config?.mcp_servers ?? {})) servers[name] = { enabled: false };
     servers[PAGE_SERVER] = {
       command,
-      args: [...args, "--page", input.tools.join(",")],
+      args: [...args, ...(once?.server ?? ["--page", input.tools.join(",")])],
       env: { FORGE_HOME: resolve(home) },
       enabled: true,
       required: true,
@@ -163,7 +164,8 @@ export function codexTurn(input: TurnInput, on: TurnEvents): Driver {
       cwd,
       sandbox: "read-only",
       approvalPolicy: "never",
-      developerInstructions: `${EMBEDDED}\n${HOW}`,
+      developerInstructions: once ? `${once.system}\n${ONCE}` : `${EMBEDDED}\n${HOW}`,
+      ...(once ? { ephemeral: true } : {}), // not in the user's list of conversations
       config: { ...OFF, mcp_servers: servers },
     });
     if (opened.error) return { ...failed(opened.error), lost: opened.error.message.includes("no rollout found") };
@@ -177,6 +179,7 @@ export function codexTurn(input: TurnInput, on: TurnEvents): Driver {
     const started = await call("turn/start", {
       threadId: id,
       input: [{ type: "text", text: input.message, text_elements: [] }],
+      ...(once ? { effort: "low" } : {}), // a short text, not a long job
     });
     if (started.error) return failed(started.error);
     turn = started.result.turn.id;

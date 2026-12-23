@@ -1,5 +1,6 @@
 /* The LLM Forge uses for small drafting jobs (e.g. a project's summary). Set per machine, since the model or the key
-   lives on the machine: [llm] in local/machine.toml (provider, base_url, model, api_key_env). Local by default
+   lives on the machine: [llm] in local/machine.toml (provider, base_url, model, api_key_env), or the user's own agent
+   with their subscription (provider "agent", agent; llm/agent.ts runs it, llm/ask.ts picks). Local by default
    (Ollama, LM Studio, llama.cpp: any server with the OpenAI chat API); hosted providers take an API key, which never
    goes into a file: the OS keychain when this machine has one, or an environment variable (D13 covers the coding
    agents, which use the subscription; a drafting model may use a key). Two adapters: the OpenAI chat API, and the
@@ -51,11 +52,19 @@ export const PROVIDERS = {
 export type Provider = keyof typeof PROVIDERS;
 const isProvider = (v: unknown): v is Provider => typeof v === "string" && v in PROVIDERS;
 
-export type LlmConfig = { provider: Provider; baseUrl: string; model: string; keyEnv: string | null };
+export type ApiConfig = { provider: Provider; baseUrl: string; model: string; keyEnv: string | null };
+export type LlmConfig = ApiConfig | { provider: "agent"; agent: string };
 type Conn = { provider: Provider; baseUrl: string; apiKey: string | null };
 export class LlmError extends Error {
   constructor(
-    public code: "not-configured" | "unreachable" | "invalid" | "bad-answer" | "no-key",
+    public code:
+      | "not-configured"
+      | "unreachable"
+      | "invalid"
+      | "bad-answer"
+      | "no-key"
+      | "not-signed-in"
+      | "not-installed",
     message: string,
   ) {
     super(message);
@@ -77,6 +86,8 @@ export function readLlm(home: string): LlmConfig | null {
   if (!existsSync(file)) return null;
   try {
     const llm = (Bun.TOML.parse(readFileSync(file, "utf8")) as { llm?: Record<string, unknown> }).llm;
+    if (llm?.provider === "agent")
+      return typeof llm.agent === "string" && llm.agent ? { provider: "agent", agent: llm.agent } : null;
     if (!llm || typeof llm.base_url !== "string" || typeof llm.model !== "string" || !llm.base_url || !llm.model)
       return null;
     const provider = isProvider(llm.provider) ? llm.provider : "local"; // older files had no provider
@@ -129,18 +140,30 @@ async function findKey(provider: Provider, keyEnv: string | null): Promise<{ key
 }
 
 export async function keySource(cfg: LlmConfig | null): Promise<KeySource> {
-  return cfg ? ((await findKey(cfg.provider, cfg.keyEnv))?.source ?? null) : null;
+  return cfg && cfg.provider !== "agent" ? ((await findKey(cfg.provider, cfg.keyEnv))?.source ?? null) : null;
 }
 
 /* ---------- reading and writing the setting ---------- */
 
-export async function writeLlm(home: string, input: Record<string, unknown>): Promise<LlmConfig | null> {
-  if (input.baseUrl === "" || input.baseUrl === null) {
+/* `agents`: the ones installed here that can answer */
+export async function writeLlm(
+  home: string,
+  input: Record<string, unknown>,
+  agents: string[] = [],
+): Promise<LlmConfig | null> {
+  if (input.provider !== "agent" && (input.baseUrl === "" || input.baseUrl === null)) {
     writeTomlSection(machineFile(home), "llm", "");
     return null;
   }
+  if (input.provider === "agent") {
+    const { agent } = input;
+    if (typeof agent !== "string" || !agents.includes(agent))
+      throw new LlmError("invalid", `pick an agent installed here${agents.length ? `: ${agents.join(", ")}` : ""}`);
+    writeTomlSection(machineFile(home), "llm", `provider = "agent"\nagent = ${JSON.stringify(agent)}`);
+    return { provider: "agent", agent };
+  }
   const provider = isProvider(input.provider) ? input.provider : "local";
-  const baseUrl = cleanBaseUrl(input.baseUrl);
+  const baseUrl = cleanBaseUrl(input.baseUrl ?? PROVIDERS[provider].baseUrl); // the page always says it
   if (typeof input.model !== "string" || !input.model.trim() || input.model.length > 200)
     throw new LlmError("invalid", "pick a model");
   const model = input.model.trim();
@@ -170,7 +193,7 @@ export async function connection(input: Record<string, unknown>, saved: LlmConfi
   const keyEnv =
     typeof input.keyEnv === "string" && ENV_RE.test(input.keyEnv.trim())
       ? input.keyEnv.trim()
-      : saved?.provider === provider
+      : saved && saved.provider !== "agent" && saved.provider === provider
         ? saved.keyEnv
         : null;
   const typed = typeof input.apiKey === "string" && input.apiKey.trim() ? input.apiKey.trim() : null;
@@ -242,7 +265,7 @@ export async function detectLocal(): Promise<{ name: string; baseUrl: string; mo
 }
 
 /* the outer JSON object of a model's answer, tolerant of thinking aloud and of wrapping */
-function parseObject(content: string): Record<string, unknown> {
+export function parseObject(content: string): Record<string, unknown> {
   const text = content.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
   const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
   try {
@@ -260,7 +283,7 @@ const FALLBACK_MODELS = /^claude-(fable-5-[12]|opus-5(-5)?|sonnet-5-5)$/;
 /* one request asking for a JSON object back */
 export async function chatJson(
   _home: string,
-  cfg: LlmConfig,
+  cfg: ApiConfig,
   system: string,
   user: string,
   timeoutMs = 240_000,
@@ -330,14 +353,15 @@ export interface LlmTool {
 }
 
 const TOOL_RESULT_MAX = 6000;
+export const cutResult = (out: string) =>
+  out.length > TOOL_RESULT_MAX ? `${out.slice(0, TOOL_RESULT_MAX)}\n[cut: ${out.length} characters]` : out;
 
 async function runTool(tools: LlmTool[], name: string, args: unknown, used: string[]): Promise<string> {
   const tool = tools.find((t) => t.name === name);
   if (!tool) return `unknown tool "${name}"`;
   used.push(name);
   try {
-    const out = await tool.run(args && typeof args === "object" ? (args as Record<string, unknown>) : {});
-    return out.length > TOOL_RESULT_MAX ? `${out.slice(0, TOOL_RESULT_MAX)}\n[cut: ${out.length} characters]` : out;
+    return cutResult(await tool.run(args && typeof args === "object" ? (args as Record<string, unknown>) : {}));
   } catch (e) {
     return `error: ${(e as Error).message}`;
   }
@@ -347,7 +371,7 @@ async function runTool(tools: LlmTool[], name: string, args: unknown, used: stri
    A server or model without tool support falls back to one plain request. Returns the tools it used, in order. */
 export async function chatJsonTools(
   home: string,
-  cfg: LlmConfig,
+  cfg: ApiConfig,
   system: string,
   user: string,
   tools: LlmTool[],

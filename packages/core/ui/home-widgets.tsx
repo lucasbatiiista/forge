@@ -221,7 +221,7 @@ export function useHomeData(tick: unknown, lang?: string) {
           tone: "destructive",
         });
       const lastTask = Math.max(0, ...(boards[p.id]?.tasks ?? []).map((x) => Date.parse(x.updated) || 0));
-      const summaryAt = p.updated ? Date.parse(p.updated) : 0;
+      const summaryAt = p.summaryAt ? Date.parse(p.summaryAt) : 0;
       if (p.status === "active" && lastTask && lastTask - summaryAt > DAY)
         needs.push({
           key: `${p.id}/stale`,
@@ -269,10 +269,10 @@ export function useHomeData(tick: unknown, lang?: string) {
       });
     });
     for (const p of taskScopes) {
-      if (!isGeneral(p.id) && p.updated && p.headline && old(p.id, p.updated))
+      if (!isGeneral(p.id) && p.summaryAt && p.headline && old(p.id, p.summaryAt))
         evs.push({
           key: `${p.id}/sum`,
-          at: p.updated,
+          at: p.summaryAt,
           p,
           icon: <Pencil />,
           text: t("hw.ev.summary"),

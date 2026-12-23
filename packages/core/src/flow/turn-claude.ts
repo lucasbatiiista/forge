@@ -24,22 +24,26 @@ function toolItem(name: string, input: unknown, cwd: string): NewItem {
 }
 
 export function claudeTurn(input: TurnInput, denied: string[], on: TurnEvents): Driver {
-  const { home, cwd, session } = input;
+  const { home, cwd, session, once } = input;
   const forge = (names: string[]) => names.map((n) => `mcp__forge__${n}`).join(",");
   const [command, ...args] = serverCommand();
-  const mcp = { mcpServers: { forge: { command, args, env: { FORGE_HOME: resolve(home) } } } };
+  const mcp = {
+    mcpServers: { forge: { command, args: [...args, ...(once?.server ?? [])], env: { FORGE_HOME: resolve(home) } } },
+  };
   const cmd = [
     Bun.which("claude", { PATH: process.env.PATH ?? "" }) ?? "claude",
     "-p",
     ...["--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages"],
     /* no settings, hooks or commands that a project's implementation folder may bring, and no file outside the folders given */
     "--restricted",
-    ...["--tools", READ_TOOLS.join(",")],
+    ...["--tools", once ? "" : READ_TOOLS.join(",")],
     ...["--permission-mode", "manual", "--permission-prompts", "none"],
     ...["--allowedTools", forge(input.tools)],
     ...(denied.length ? ["--disallowedTools", forge(denied)] : []),
     ...["--strict-mcp-config", "--mcp-config", JSON.stringify(mcp)],
-    ...["--append-system-prompt", EMBEDDED],
+    ...(once
+      ? ["--system-prompt", once.system, "--no-session-persistence", "--effort", "low"] // a short text, not a long job
+      : ["--append-system-prompt", EMBEDDED]),
     ...input.folders.flatMap((p) => ["--add-dir", p]),
     ...(session ? ["--resume", session] : []),
   ];

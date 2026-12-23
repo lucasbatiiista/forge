@@ -35,6 +35,8 @@ import { readCriteria, readDoc, submitDoc } from "../flow/prd.ts";
 import { problemText } from "../flow/prd-text.ts";
 import { answerQuestions, askQuestions, closeInterview, readInterview, recordFacts } from "../flow/rounds.ts";
 import { decideOn, proposeSplit, setRelations } from "../flow/split.ts";
+import { answeringAgents, usableAgents } from "../llm/agent.ts";
+import { PROVIDERS, readLlm, writeLlm } from "../llm/llm.ts";
 import { readUserName } from "../profile/profile.ts";
 import { readActivity, readActivityAcross } from "../projects/activity.ts";
 import { ALL_AREAS, isLoose, looseId, looseIds, projectArea, readAreas, setProjectArea } from "../projects/areas.ts";
@@ -56,6 +58,8 @@ import {
 } from "../projects/notes.ts";
 import { createProject, ProjectError, updateProject } from "../projects/projects.ts";
 import { checkDescription, expand, readSettings, type Settings, writeSettings } from "../projects/settings.ts";
+import { forgetFailures, summaryState, writeSummary } from "../projects/summary-run.ts";
+import { readSummaryTtl, writeSummaryTtl } from "../projects/summary-ttl.ts";
 import {
   type Board,
   type Category,
@@ -449,6 +453,10 @@ export const TOOLS: Tool[] = [
         description: settings.description,
         headline: p.headline,
         summary: p.summary,
+        summary_updated: p.summaryAt,
+        summary_expired: summaryState(home, id, p).expired,
+        summary_ttl_minutes: settings.summaryTtl ?? readSummaryTtl(home), // 0: only when asked
+        summary_ttl_of_its_own: settings.summaryTtl !== null,
         deadline: p.deadline,
         waiting_on: p.waitingOn,
         signals: p.signals,
@@ -1022,6 +1030,78 @@ export const TOOLS: Tool[] = [
       if (isLoose(id)) throw new ProjectError("invalid", "a loose scope is not a project");
       updateProject(home, id, { headline: text(args, "headline", true), summary: text(args, "summary", true) });
       return { id, headline: args.headline };
+    },
+  },
+  {
+    name: "refresh_project_summary",
+    title: "Write a project's summary again",
+    description:
+      "Have the AI chosen in Forge's settings write the project's summary again from its data, as the Update with AI button does. Takes up to a few minutes and spends that model, or the user's subscription: only when the user asks. To write it yourself, use set_project_summary.",
+    inputSchema: {
+      type: "object",
+      properties: { project: projectArg, language: s("Language of the text", { enum: ["en", "pt"] }) },
+      required: ["project"],
+    },
+    annotations: overwrite,
+    async run(home, args) {
+      const id = scopeOf(home, args.project);
+      if (isLoose(id)) throw new ProjectError("invalid", "a loose scope is not a project");
+      const { headline, summary, model } = await writeSummary(home, id, text(args, "language") ?? "en");
+      return { id, headline, summary, model };
+    },
+  },
+  {
+    name: "set_summary_validity",
+    title: "Set how long a summary holds",
+    description:
+      "How long, in minutes, a project's AI summary holds before Forge writes it again when the user opens the project: 5 to 43200, or 0 for only when asked. With a project, for that one (null: as the general setting says); without, for every project.",
+    inputSchema: {
+      type: "object",
+      properties: { minutes: { type: ["integer", "null"], description: "Minutes, 0 or null" }, project: projectArg },
+      required: ["minutes"],
+    },
+    annotations: { ...write, idempotentHint: true },
+    run(home, args) {
+      if (args.minutes === undefined) throw new ProjectError("invalid", "minutes is required");
+      if (args.project === undefined) return { ttl_minutes: writeSummaryTtl(home, args.minutes) };
+      const id = scopeOf(home, args.project);
+      if (isLoose(id)) throw new ProjectError("invalid", "a loose scope is not a project");
+      const { summaryTtl } = writeSettings(home, id, { summaryTtl: args.minutes });
+      return { id, ttl_minutes: summaryTtl ?? readSummaryTtl(home), of_its_own: summaryTtl !== null };
+    },
+  },
+  {
+    name: "get_ai_model",
+    title: "Get the AI model",
+    description:
+      "What Forge asks on this machine when it needs an AI (a project's summary): the user's own agent, with their subscription, or a model by API or on a local server. Also the agents that can be chosen.",
+    inputSchema: { type: "object", properties: {} },
+    annotations: read,
+    run: (home) => ({ model: readLlm(home), agents: answeringAgents() }),
+  },
+  {
+    name: "set_ai_model",
+    title: "Choose the AI model",
+    description:
+      "Change what Forge asks when it needs an AI, only when the user asked for it: an agent installed here, or a provider with its address and model. An API key is never given here: the user sets it in Settings.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        provider: s("What answers", { enum: ["agent", ...Object.keys(PROVIDERS)] }),
+        agent: s('With provider "agent": its id, from get_ai_model'),
+        base_url: s("The server's address; left out, the provider's own"),
+        model: s("The model's name, when it is not an agent"),
+      },
+      required: ["provider"],
+    },
+    annotations: { ...write, idempotentHint: true },
+    async run(home, args) {
+      const provider = text(args, "provider", true)!;
+      if (provider !== "agent" && !(provider in PROVIDERS)) throw new ProjectError("invalid", "unknown provider");
+      const input = { provider, agent: args.agent, baseUrl: text(args, "base_url"), model: args.model };
+      const model = await writeLlm(home, input, usableAgents());
+      forgetFailures(home);
+      return { model };
     },
   },
   {

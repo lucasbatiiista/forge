@@ -267,6 +267,19 @@ describe("writing", () => {
     const w = await call("update_project", { project: "mcp-lab", status: "waiting", waiting_on: "the client" });
     expect(w.data.waiting_on).toBe("the client");
     await call("set_project_summary", { project: "mcp-lab", headline: "Just started", summary: "Set up.\n\n- one" });
+    expect((await call("set_summary_validity", { minutes: 240 })).data).toEqual({ ttl_minutes: 240 });
+    expect((await call("get_project", { project: "mcp-lab" })).data).toMatchObject({
+      summary_expired: false,
+      summary_ttl_minutes: 240,
+      summary_ttl_of_its_own: false,
+    });
+    const own = await call("set_summary_validity", { project: "mcp-lab", minutes: 0 });
+    expect(own.data).toEqual({ id: "mcp-lab", ttl_minutes: 0, of_its_own: true });
+    expect((await call("set_summary_validity", { minutes: 1 })).error).toBe(true);
+    expect((await call("refresh_project_summary", { project: "mcp-lab" })).text).toContain("no model is set");
+    expect((await call("set_ai_model", { provider: "agent", agent: "nope" })).error).toBe(true);
+    await call("set_ai_model", { provider: "local", model: "m" });
+    expect((await call("get_ai_model")).data.model).toMatchObject({ provider: "local", model: "m" });
     const p = await call("get_project", { project: "mcp-lab" });
     expect(p.data.headline).toBe("Just started");
     expect(readFileSync(join(home, "projects", "mcp-lab", "pulse.md"), "utf8")).toContain("## Summary");

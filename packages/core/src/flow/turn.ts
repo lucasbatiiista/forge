@@ -13,6 +13,8 @@ export type TurnInput = {
   session: string | null; // to go on with
   message: string;
   tools: string[]; // Forge's tools for this turn, and no other
+  /* one answer and nothing kept (llm/agent.ts): its own instructions, and the arguments of its own MCP server */
+  once?: { system: string; server: string[] };
 };
 export type TurnEvents = {
   session: (id: string) => void;
@@ -38,6 +40,8 @@ export const ACTED_ALONE = "acted-alone";
 /* Forge's server in a conversation of the page, by a name of its own: the user may have `forge` registered, with every
    tool and other permissions */
 export const PAGE_SERVER = "forge_page";
+
+export const ONCE = `Your tools are in the MCP server ${PAGE_SERVER}; when you do not see them, look for them with tool_search if you have it. Use no other tool: no shell, files or web. Nobody is there to answer you: your last message is the whole answer.`;
 
 /* a call to it, in Forge's words */
 export function pageTool(tool: string, args: unknown): NewItem {

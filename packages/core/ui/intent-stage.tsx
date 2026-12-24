@@ -15,6 +15,7 @@ import {
   type StageId,
   type StageView,
 } from "../src/flow/types.ts";
+import { Construction } from "./intent-build";
 import { IntentDocument } from "./intent-document";
 import { Answers, Facts } from "./intent-interview";
 import { WorkPlan } from "./intent-plan";
@@ -208,11 +209,14 @@ export function StageRecord({
       {stage.id === "plan" && intent.plan && (
         <WorkPlan intent={intent} criteria={criteria} locale={locale} onChanged={onChanged} />
       )}
+      {stage.id === "construction" && intent.construction && (
+        <Construction intent={intent} tick={tick} locale={locale} onChanged={onChanged} />
+      )}
       <Answers intent={intent} rounds={own.rounds} onChanged={async () => {}} />
       <Facts facts={own.facts} />
-      {!["triage", "prd", "spec", "plan"].includes(stage.id) && !own.rounds.length && !own.facts.length && (
-        <p className="text-muted-foreground text-sm">{t("st.noRecord")}</p>
-      )}
+      {!["triage", "prd", "spec", "plan", "construction"].includes(stage.id) &&
+        !own.rounds.length &&
+        !own.facts.length && <p className="text-muted-foreground text-sm">{t("st.noRecord")}</p>}
     </>
   );
 }

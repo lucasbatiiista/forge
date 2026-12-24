@@ -59,6 +59,14 @@ Usage:
   forge plan show <intent>
                         the requirements, or what changed since version n
   forge approve <intent> prd|spec|plan --version n
+  forge build <intent> [status|stop|diff [--unit u]]
+                        the construction: where each work unit stands
+  forge build <intent> start [--mode auto|review] [--text "…"]
+              [--prepare "cmd"] [--test "cmd"] [--check "cmd"]
+                        agents build the approved plan, one unit at a time;
+                        the commands are the repo's, and check their work
+  forge build <intent> approve | changes --text "…"
+                        your decision on the unit that waits for you
   forge approve <intent> level --level all|impact|auto
   forge changes <intent> prd|spec|plan --version n --file f
                         approves that version, or says what to change in it
@@ -66,7 +74,7 @@ Usage:
                         has another agent read the document before you do, or
                         shows what it found and what became of it
   forge review settings [--project p] [--spec on|off] [--requirements on|off]
-                        [--agent a]
+                        [--code on|off] [--agent a]
                         which documents are reviewed by themselves, for all the
                         projects or one (general: as in all the others), and by
                         which agent (intent: the one working on the intent)
@@ -117,7 +125,7 @@ FORGE_HOME overrides ~/.forge.`,
   "err.specUsage":
     "use: forge spec show <intent> [--version <n>] [--compare <n>], or forge spec submit <intent> --file <file> --base <n> --requirements <n>",
   "err.reviewUsage":
-    "use: forge review run|show <intent> [spec|requirements], forge review answer <intent> --file <file>, or forge review settings [--project <id>] [--spec on|off|general] [--requirements on|off|general] [--agent <agent>|intent|general]",
+    "use: forge review run|show <intent> [spec|requirements], forge review answer <intent> --file <file>, or forge review settings [--project <id>] [--spec on|off|general] [--requirements on|off|general] [--code on|off|general] [--agent <agent>|intent|general]",
   "review.running": "{agent} is reviewing it; this takes a minute or two",
   "review.none": "no review yet",
   "review.by": "{agent} · version {version} · findings: {n} · {seconds} s",
@@ -126,7 +134,7 @@ FORGE_HOME overrides ~/.forge.`,
   "review.kept": "kept as it was",
   "review.on": "on",
   "review.off": "off",
-  "review.settings": "review by another agent: Spec {spec}, requirements {requirements}; agent: {agent}",
+  "review.settings": "review by another agent: Spec {spec}, requirements {requirements}, code {code}; agent: {agent}",
   "err.planUsage": "use: forge plan show <intent>, or forge plan submit <intent> --file <file> --base <n> --spec <n>",
   "err.prdUsage":
     "use: forge prd show <intent> [--version <n>] [--compare <n>], or forge prd submit <intent> --file <file> --base <n>",
@@ -157,6 +165,34 @@ FORGE_HOME overrides ~/.forge.`,
   "stage.plan": "Work plan",
   "stage.construction": "Construction",
   "stage.closing": "Closing",
+  "err.buildUsage": "use: forge build <intent> [status|start|approve|changes|mode <auto|review>|diff|stop]",
+  "build.step.prepare": "preparing",
+  "build.step.tests": "acceptance tests",
+  "build.step.code": "building",
+  "build.step.checks": "checks",
+  "build.step.review": "review",
+  "build.step.merge": "ready to go in",
+  "build.role.tests": "writing the tests",
+  "build.role.code": "building",
+  "build.role.review-spec": "reviewing against the Spec",
+  "build.role.review-code": "reviewing the code",
+  "build.role.review-tests": "reviewing the tests",
+  "build.role.forge": "running the checks",
+  "build.attempt": "attempt {n} of {of}",
+  "build.risk": "It touches something the Spec marks as risky: {risk}",
+  "build.branch": "Branch: {branch}",
+  "build.stopping": "Stopping. What was done stays.",
+  "build.none": "(no command found)",
+  "build.confirm":
+    'Forge will run these commands in the repo to check the agents\' work, with your permissions:\n{list}\nRepeat with --test "…", --prepare "…" and --check "…" to confirm them.',
+  "build.why.prepare": "The command that prepares the repo failed:",
+  "build.why.agent": "The agent could not run:",
+  "build.why.baseline": "The checks already fail before any change:",
+  "build.why.green": "The acceptance tests pass before the work exists:",
+  "build.why.no-tests": "No acceptance test was written:",
+  "build.why.spec": "What was agreed does not hold:",
+  "build.why.attempts": "It did not pass after every attempt:",
+  "build.why.conflict": "It conflicts with the intent's branch:",
   "plan.none": "There is no work plan yet",
   "plan.head": "Version {n}, from version {spec} of the Spec",
   "plan.after": "after {list}",

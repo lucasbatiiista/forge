@@ -5,9 +5,10 @@ import { dirname, join } from "node:path";
 import { ProjectError } from "../projects/projects.ts";
 import { checkProject, folderOf, getIntent, listIntents, trashedIntents, workDir } from "./intents.ts";
 import { withLock } from "./lock.ts";
+import { isBuilding } from "./units.ts";
 
 /* what is of the intent on this machine only */
-const LOCAL = ["agents", "reviews"];
+const LOCAL = ["agents", "reviews", "build"];
 const localOf = (home: string, kind: string, project: string) => join(home, "local", kind, project);
 const isOf = (file: string, ref: string) => file.startsWith(`${ref}.`);
 
@@ -25,6 +26,8 @@ export function deleteIntent(home: string, project: string, ref: unknown): { tra
     const under = listIntents(home, project).filter((c) => c.parent?.ref === folder);
     const going = under.find((c) => c.status !== "canceled");
     if (going) throw new ProjectError("invalid", `intent ${going.id} came from it and is not canceled`);
+    if (isBuilding(home, project, folder))
+      throw new ProjectError("invalid", "agents are still stopping on this intent; try again in a moment");
     const refs = [folder, ...under.map((c) => c.ref)];
     const trash = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     const root = join(trashedIntents(home, project), trash);

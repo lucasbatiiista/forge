@@ -5,6 +5,7 @@ import { AGENT } from "../prompts/prompts.ts";
 import { agentEnv, type Driver, eachMessage, type NewItem, near, type TurnEvents, type TurnInput } from "./turn.ts";
 
 const READ_TOOLS = ["Read", "Glob", "Grep"];
+const WRITE_TOOLS = ["Edit", "Write"];
 
 /* a tool call, in Forge's words: which kind, and on what */
 function toolItem(name: string, input: unknown, cwd: string): NewItem {
@@ -12,15 +13,28 @@ function toolItem(name: string, input: unknown, cwd: string): NewItem {
   if (name.startsWith("mcp__forge__")) return { kind: "tool", tool: name.slice("mcp__forge__".length), text: "" };
   const path = typeof v.file_path === "string" ? v.file_path : typeof v.path === "string" ? v.path : "";
   const text = typeof v.pattern === "string" ? v.pattern : near(cwd, path);
-  return { kind: "tool", tool: name === "Read" ? "read" : name === "Glob" || name === "Grep" ? "search" : name, text };
+  return {
+    kind: "tool",
+    tool:
+      name === "Read"
+        ? "read"
+        : name === "Glob" || name === "Grep"
+          ? "search"
+          : name === "Edit" || name === "Write"
+            ? "write"
+            : name,
+    text,
+  };
 }
 
 export function claudeTurn(input: TurnInput, denied: string[], on: TurnEvents): Driver {
-  const { home, cwd, session, once } = input;
+  const { home, cwd, session, once, build } = input;
   const forge = (names: string[]) => names.map((n) => `mcp__forge__${n}`).join(",");
   const [command, ...args] = serverCommand();
   const mcp = {
-    mcpServers: { forge: { command, args: [...args, ...(once?.server ?? [])], env: { FORGE_HOME: resolve(home) } } },
+    mcpServers: build
+      ? {}
+      : { forge: { command, args: [...args, ...(once?.server ?? [])], env: { FORGE_HOME: resolve(home) } } },
   };
   const cmd = [
     Bun.which("claude", { PATH: process.env.PATH ?? "" }) ?? "claude",
@@ -28,9 +42,10 @@ export function claudeTurn(input: TurnInput, denied: string[], on: TurnEvents): 
     ...["--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages"],
     /* no settings, hooks or commands that a project's implementation folder may bring, and no file outside the folders given */
     "--restricted",
-    ...["--tools", once && !once.reads ? "" : READ_TOOLS.join(",")],
-    ...["--permission-mode", "manual", "--permission-prompts", "none"],
-    ...["--allowedTools", forge(input.tools)],
+    ...["--tools", once && !once.reads ? "" : [...READ_TOOLS, ...(build ? WRITE_TOOLS : [])].join(",")],
+    /* edits only in its folder: --restricted keeps the file tools inside it, and refuses git's and the tools' own files */
+    ...["--permission-mode", build ? "acceptEdits" : "manual", "--permission-prompts", "none"],
+    ...(input.tools.length ? ["--allowedTools", forge(input.tools)] : []),
     ...(denied.length ? ["--disallowedTools", forge(denied)] : []),
     ...["--strict-mcp-config", "--mcp-config", JSON.stringify(mcp)],
     ...(once
@@ -38,7 +53,7 @@ export function claudeTurn(input: TurnInput, denied: string[], on: TurnEvents): 
           ...["--system-prompt", once.system, "--no-session-persistence"],
           ...(once.reads ? [] : ["--effort", "low"]), // a short text, not a long job
         ]
-      : ["--append-system-prompt", AGENT.page]),
+      : ["--append-system-prompt", build?.system ?? AGENT.page]),
     ...input.folders.flatMap((p) => ["--add-dir", p]),
     ...(session ? ["--resume", session] : []),
   ];

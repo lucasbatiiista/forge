@@ -10,6 +10,16 @@ import pageCodex from "./agents/page-codex.md" with { type: "text" };
 import resume from "./agents/resume.md" with { type: "text" };
 import start from "./agents/start.md" with { type: "text" };
 import terminal from "./agents/terminal.md" with { type: "text" };
+import buildBack from "./build/back.md" with { type: "text" };
+import buildCode from "./build/code.md" with { type: "text" };
+import buildMaterial from "./build/material.md" with { type: "text" };
+import buildReviewAnswer from "./build/review-answer.md" with { type: "text" };
+import buildReviewCode from "./build/review-code.md" with { type: "text" };
+import buildReviewMaterial from "./build/review-material.md" with { type: "text" };
+import buildReviewSpec from "./build/review-spec.md" with { type: "text" };
+import buildReviewTests from "./build/review-tests.md" with { type: "text" };
+import buildSystem from "./build/system.md" with { type: "text" };
+import buildTests from "./build/tests.md" with { type: "text" };
 import answers from "./intents/answers.md" with { type: "text" };
 import interview from "./intents/interview.md" with { type: "text" };
 import interviewChild from "./intents/interview-child.md" with { type: "text" };
@@ -108,6 +118,21 @@ export const AGENT = {
   resume: parts(resume),
   start: parts(start),
   terminal: terminal.trim(),
+};
+
+/* the agents that build a work unit, each in a conversation of its own (src/flow/build.ts) */
+export const BUILD = {
+  system: buildSystem.trim(),
+  tests: buildTests.trim(),
+  code: buildCode.trim(),
+  material: buildMaterial.trim(),
+  back: parts(buildBack),
+  review: {
+    spec: `${buildReviewSpec.trim()}\n\n${buildReviewAnswer.trim()}`,
+    code: `${buildReviewCode.trim()}\n\n${buildReviewAnswer.trim()}`,
+    tests: `${buildReviewTests.trim()}\n\n${buildReviewAnswer.trim()}`,
+  },
+  reviewMaterial: buildReviewMaterial.trim(),
 };
 
 /* another agent reads a document before the user does (src/flow/review-run.ts) */

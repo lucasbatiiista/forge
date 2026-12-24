@@ -6,6 +6,7 @@
    no Undo). */
 
 import { isAbsolute, join } from "node:path";
+import { buildView, decideUnit, setBuildMode, startBuild, stopBuild } from "../flow/build.ts";
 import {
   type Actor,
   cancelIntent,
@@ -334,6 +335,7 @@ const reviewShown = (r: ReviewView | undefined) =>
 const reviewSettings = (p: ReviewPrefs) => ({
   review_spec: p.spec,
   review_requirements: p.requirements,
+  review_code: p.code,
   review_agent: p.agent,
 });
 const intentSettings = (home: string, id: string, s: Settings) => ({
@@ -1690,6 +1692,44 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    name: "build_intent",
+    title: "Follow and run the construction of an intent",
+    description:
+      "The construction of an approved work plan, which Forge runs by itself with agents of its own: never build it yourself. action status (the default) says where each work unit stands, what stopped it and the commit it is at. Only when the user asks for it in this conversation: start (or go on after a stop; comment: what they say to who builds), approve or changes (their decision on the unit that waits, naming the commit they read; changes needs their comment), mode (auto: each unit goes in by itself; review: each one waits for them) and stop. It answers at once and goes on while this session is open; call it again to follow. The commands that check the work are only set by the user, on the page of the intent or with forge build.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        intent: intentArg,
+        project: intentProjectArg,
+        action: s("What to do", { enum: ["status", "start", "approve", "changes", "mode", "stop"] }),
+        mode: s("The construction mode", { enum: ["auto", "review"] }),
+        unit: s("The key of the work unit decided on"),
+        head: s("The commit of that unit the user read"),
+        comment: s("What the user asks for, in their words"),
+      },
+      required: ["intent"],
+    },
+    annotations: write,
+    async run(home, args, by) {
+      const { project, ref } = intentOf(home, args);
+      const { action = "status", mode, unit, head, comment } = args;
+      if (action === "start") await startBuild(home, project, ref, { mode, text: comment }, by);
+      else if (action === "approve" || action === "changes")
+        await decideUnit(
+          home,
+          project,
+          ref,
+          { unit, head, comment, verdict: action === "approve" ? "approved" : "changes" },
+          by,
+        );
+      else if (action === "mode") setBuildMode(home, project, ref, mode, by);
+      else if (action === "stop") stopBuild(home, project, ref);
+      else if (action !== "status") throw new ProjectError("invalid", "unknown action");
+      const { commands: _, ...view } = await buildView(home, project, ref);
+      return { ...intentView(home, getIntent(home, project, ref)), construction: view };
+    },
+  },
+  {
     name: "propose_split",
     title: "Propose the deliveries of a large intent",
     description:
@@ -1769,6 +1809,10 @@ export const TOOLS: Tool[] = [
           description: "Another agent reviews the Spec before the user; null: as the general setting says",
         },
         review_requirements: { type: ["boolean", "null"], description: "The same, for the requirements" },
+        review_code: {
+          type: ["boolean", "null"],
+          description: "Others review each work unit built, before it goes in; null: as the general setting says",
+        },
         review_agent: {
           type: ["string", "null"],
           description: `Who reviews: "${SAME_AGENT}" for the agent working on the intent, or the id of an installed one (get_ai_model lists them); null: as the general setting says`,
@@ -1779,8 +1823,15 @@ export const TOOLS: Tool[] = [
     },
     annotations: { ...write, idempotentHint: true },
     run(home, args) {
-      const { review_spec: spec, review_requirements: requirements, review_agent: agent, repo, path } = args;
-      const review = { spec, requirements, agent };
+      const {
+        review_spec: spec,
+        review_requirements: requirements,
+        review_code: code,
+        review_agent: agent,
+        repo,
+        path,
+      } = args;
+      const review = { spec, requirements, code, agent };
       const reviews = Object.values(review).some((v) => v !== undefined);
       if (!reviews && repo === undefined) throw new ProjectError("invalid", "say what to change");
       if (args.project === undefined) {

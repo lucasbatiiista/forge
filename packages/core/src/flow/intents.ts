@@ -21,6 +21,7 @@ import { withLock } from "./lock.ts";
 import {
   DOC_FILE,
   docInRepo,
+  isBranch,
   isCommit,
   isLocation,
   numbersIn,
@@ -32,6 +33,8 @@ import { withReviews } from "./reviews.ts";
 import {
   type Actor,
   AVAILABLE,
+  BUILD_MODES,
+  type Construction,
   type Decision,
   DOCS,
   type DocKind,
@@ -61,6 +64,7 @@ import {
   type WorkType,
   waitsBeforeSpec,
 } from "./types.ts";
+import { isBuilding, withBuild } from "./units.ts";
 
 export * from "./types.ts";
 
@@ -174,6 +178,16 @@ function parseIntent(text: string): IntentFile {
       );
     if (!good) throw new Error("intent.yaml has an invalid work plan");
   }
+  const co = raw.construction;
+  if (
+    co !== undefined &&
+    !(
+      has(co, "at", "repo", "branch") &&
+      BUILD_MODES.includes((co as Construction).mode) &&
+      isBranch((co as Construction).branch)
+    )
+  )
+    throw new Error("intent.yaml has an invalid construction");
   const part = raw.participation;
   if (part !== undefined && !(isObject(part) && LEVELS.includes(part.level as Level)))
     throw new Error("intent.yaml has an invalid level of participation");
@@ -352,6 +366,7 @@ function view(project: string, folder: string, it: IntentFile, docs: Docs, repos
     participation: it.participation?.level ?? null,
     spec: docView(it, "spec", docs.spec, repos),
     plan: it.plan ?? null,
+    construction: it.construction ? { ...it.construction, running: false, done: 0, total: 0 } : null,
     planApproved: it.stages.plan?.state === "done" ? planDecision(it, "approved") : null,
     planRequest: planDecision(it, "changes"),
     /* the names only; withRelations fills in the rest from the project's other intents */
@@ -402,6 +417,7 @@ function invalidView(project: string, folder: string, reason: string): IntentVie
     participation: null,
     spec: null,
     plan: null,
+    construction: null,
     planApproved: null,
     planRequest: null,
     parent: null,
@@ -423,7 +439,7 @@ function invalidView(project: string, folder: string, reason: string): IntentVie
 function load(home: string, project: string, folder: string, repos: Repos): IntentView {
   try {
     const { it, docs } = readIntent(home, project, folder, repos);
-    return withReviews(home, view(project, folder, it, docs, repos));
+    return withBuild(home, withReviews(home, view(project, folder, it, docs, repos)));
   } catch (e) {
     return invalidView(project, folder, (e as Error).message);
   }
@@ -814,6 +830,7 @@ export function change(
   ref: unknown,
   by: Actor,
   fn: (it: IntentFile, folder: string, docs: Docs) => undefined | false,
+  building = false, // it does not change what is being built
 ) {
   const folder = folderOf(home, project, ref);
   return withLock(home, `${project}.intents`, () => {
@@ -824,6 +841,8 @@ export function change(
     } catch (e) {
       throw new ProjectError("invalid", `${folder}: ${(e as Error).message}`);
     }
+    if (!building && isBuilding(home, project, folder))
+      throw new ProjectError("invalid", "agents are building this intent; stop the construction first");
     if (fn(it, folder, docs) !== false) {
       it.last = stamp(home, by);
       writeIntent(home, project, folder, it);
@@ -834,11 +853,18 @@ export function change(
 
 /* C15: out of the active list, readable, and back to the same stage when reopened */
 export function cancelIntent(home: string, project: string, ref: unknown, by: Actor): IntentView {
-  const r = change(home, project, ref, by, (it) => {
-    if (it.status === "canceled") throw new ProjectError("invalid", "this intent is already canceled");
-    it.status = "canceled";
-    return undefined;
-  });
+  const r = change(
+    home,
+    project,
+    ref,
+    by,
+    (it) => {
+      if (it.status === "canceled") throw new ProjectError("invalid", "this intent is already canceled");
+      it.status = "canceled";
+      return undefined;
+    },
+    true,
+  );
   logActivity(home, project, { kind: "intent.canceled", ref: { intent: r.folder, title: r.view.title, via: by.via } });
   return r.view;
 }
@@ -889,17 +915,26 @@ export const unreadable = (stage: StageId, docs: Record<DocKind, { missing: unkn
 /* An agent is at work on the current stage: a stage not started becomes `running`, one running shows it is alive.
    What waits for the dev is left exactly as it is (C21). */
 export function startStage(home: string, project: string, ref: unknown, by: Actor): IntentView {
-  return change(home, project, ref, by, (it, folder, docs) => {
-    const now = stageOf(it);
-    if (it.status === "canceled" || !now.available || unreadable(now.id, docs)) return false;
-    if (now.id === "spec" && waitsBeforeSpec(getIntent(home, project, folder))) return false;
-    /* what was asked to change stays in the decisions */
-    if (now.state === "pending" || now.state === "changes") {
-      it.stages[now.id] = { state: "running", at: isoNow() };
-      return undefined;
-    }
-    return now.state === "running" ? undefined : false;
-  }).view;
+  return change(
+    home,
+    project,
+    ref,
+    by,
+    (it, folder, docs) => {
+      const now = stageOf(it);
+      /* the construction only starts by the user (build.ts) */
+      if (it.status === "canceled" || !now.available || now.id === "construction" || unreadable(now.id, docs))
+        return false;
+      if (now.id === "spec" && waitsBeforeSpec(getIntent(home, project, folder))) return false;
+      /* what was asked to change stays in the decisions */
+      if (now.state === "pending" || now.state === "changes") {
+        it.stages[now.id] = { state: "running", at: isoNow() };
+        return undefined;
+      }
+      return now.state === "running" ? undefined : false;
+    },
+    true,
+  ).view;
 }
 
 export type ProposalInput = {

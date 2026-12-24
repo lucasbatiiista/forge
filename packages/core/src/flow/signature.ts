@@ -19,6 +19,9 @@ export function intentsSignature(projectDir: string): string {
       const st = statSync(join(dir, name, f), { throwIfNoEntry: false });
       if (st) parts.push(`${name}/${f}:${st.mtimeMs}:${st.size}`);
     }
+    /* each write replaces a unit's file, which changes the folder's date */
+    const units = statSync(join(dir, name, "units"), { throwIfNoEntry: false });
+    if (units) parts.push(`${name}/units:${units.mtimeMs}`);
   }
   return parts.join(",");
 }

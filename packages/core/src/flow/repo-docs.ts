@@ -14,6 +14,7 @@ export const DOC_NAME: Record<DocKind, string> = { prd: "the requirements", spec
 const BRANCH_RE = /^[a-z]+\/\d{4,6}-[a-z0-9-]+\/intent$/;
 const COMMIT_RE = /^[0-9a-f]{40,64}$/;
 
+export const isBranch = (v: unknown): v is string => typeof v === "string" && BRANCH_RE.test(v);
 export const isCommit = (v: unknown): v is string => typeof v === "string" && COMMIT_RE.test(v);
 /* what a synced file says is checked before it gets to git */
 export const isLocation = (v: unknown): v is DocLocation => {
@@ -32,7 +33,7 @@ export const isLocation = (v: unknown): v is DocLocation => {
 /* ---------- git ---------- */
 
 /* Forge may itself run inside a git hook, whose GIT_DIR would send these commands to another repo */
-const env = (extra: Record<string, string> = {}) => ({
+export const gitEnv = (extra: Record<string, string> = {}) => ({
   ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_"))),
   GIT_TERMINAL_PROMPT: "0",
   GIT_OPTIONAL_LOCKS: "0",
@@ -43,7 +44,7 @@ const env = (extra: Record<string, string> = {}) => ({
 
 function git(dir: string, args: string[], more: { input?: string; env?: Record<string, string> } = {}) {
   const r = Bun.spawnSync(["git", "-C", dir, "-c", "core.hooksPath=/dev/null", ...args], {
-    env: env(more.env),
+    env: gitEnv(more.env),
     stdin: more.input === undefined ? "ignore" : new TextEncoder().encode(more.input),
     stdout: "pipe",
     stderr: "pipe",

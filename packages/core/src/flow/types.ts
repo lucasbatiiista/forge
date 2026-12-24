@@ -15,9 +15,9 @@ export type State = (typeof STATES)[number];
 export const STAGES = ["triage", "split", "interview", "prd", "spec", "plan", "construction", "closing"] as const;
 export type StageId = (typeof STAGES)[number];
 /* what this version can run; the rest shows as "not available yet" */
-export const AVAILABLE: readonly StageId[] = ["triage", "split", "interview", "prd", "spec", "plan"];
+export const AVAILABLE: readonly StageId[] = ["triage", "split", "interview", "prd", "spec", "plan", "construction"];
 
-export type WaitingFor = "profile" | "answers" | "split" | "issue" | "prd" | "level" | "spec" | "plan";
+export type WaitingFor = "profile" | "answers" | "split" | "issue" | "prd" | "level" | "spec" | "plan" | "unit";
 
 /* the documents of an intent: its requirements and its Spec */
 export const DOCS = ["prd", "spec"] as const;
@@ -58,7 +58,8 @@ export type Actor = { via: string };
 type Stamp = { at: string; via: string; machine: string };
 
 export type Decision = Stamp & {
-  what: "triage" | "split" | "issue" | "prd" | "level" | "spec" | "plan";
+  what: "triage" | "split" | "issue" | "prd" | "level" | "spec" | "plan" | "unit";
+  unit?: string; // the key of the work unit
   verdict: "approved" | "changes" | "refused" | "split" | "one";
   who: string;
   version?: number;
@@ -138,6 +139,87 @@ export type DocVersion = Stamp & {
   requirements?: number;
 };
 
+/* ---------- the construction (build.ts) ---------- */
+
+/* auto: a unit whose checks and review pass goes into the intent's branch by itself · review: each one waits for the
+   user (D199) */
+export const BUILD_MODES = ["auto", "review"] as const;
+export type BuildMode = (typeof BUILD_MODES)[number];
+export const BUILD_STEPS = ["prepare", "tests", "code", "checks", "review", "merge"] as const;
+export type BuildStep = (typeof BUILD_STEPS)[number];
+export const ATTEMPTS = 3; // that agents make by themselves before the user decides (D35)
+/* who is at work: it writes the acceptance tests, builds, or reviews by one of the three points of view (D119) */
+export const LENSES = ["spec", "code", "tests"] as const;
+export type Lens = (typeof LENSES)[number];
+export type BuildRole = "tests" | "code" | `review-${Lens}` | "forge";
+
+/* why a unit stopped: agent: it could not run · baseline: the checks fail before any change · green: its tests pass
+   before the work · spec: what was agreed does not hold · attempts: out of them · conflict: with the intent's branch */
+export type BlockWhy = "prepare" | "agent" | "baseline" | "green" | "no-tests" | "spec" | "attempts" | "conflict";
+export type UnitCheck = { name: string; ok: boolean; seconds: number; output?: string };
+export type UnitFinding = {
+  lens: Lens;
+  serious: boolean;
+  problem: string;
+  evidence: string;
+  suggestion: string;
+};
+export type UnitRun = { role: BuildRole; agent: string; attempt: number; at: string; seconds: number; ok: boolean };
+export type UnitRecord = {
+  key: string;
+  plan: number; // the version of the plan it was started from
+  state: State;
+  step: BuildStep;
+  attempt: number;
+  branch: string;
+  base: string | null; // the intent's branch when it started
+  tests: string | null; // the commit with the acceptance tests
+  left?: string[]; // what the preparation of the repo left in its folder, out of the commits
+  locked: Record<string, string>; // each of their files, by hash
+  head: string | null; // the last commit
+  merged: string | null; // the intent's branch with it
+  size: { files: number; added: number; removed: number } | null;
+  checks: UnitCheck[];
+  findings: UnitFinding[];
+  risk?: string; // what the Spec marks as risky and it touches: it waits for the user in any mode
+  untested?: boolean; // the project has no command for tests: it waits for the user too
+  back?: string; // what the agent has to correct in this attempt
+  approved?: string; // the commit the user approved
+  asked?: { text: string; at: string }; // what the user asked for, the last time
+  block?: { why: BlockWhy; detail: string };
+  runs: UnitRun[];
+  started: string | null;
+  ended: string | null;
+};
+export type BuildItem = {
+  at: string;
+  unit: string;
+  role: BuildRole;
+  kind: "text" | "tool" | "note";
+  text: string;
+  tool?: string;
+};
+/* an agent, or a command, at work now */
+export type BuildNow = { unit: string; role: BuildRole; agent: string; since: string; doing: string; tool: string };
+export type Construction = Stamp & { mode: BuildMode; repo: string; branch: string; who: string };
+export type ConstructionView = Construction & { running: boolean; done: number; total: number };
+
+/* what checks a unit, as the user confirmed it on this machine */
+export type Commands = { prepare: string; test: string; checks: string[] };
+/* what the page shows of it */
+export type BuildView = {
+  repo: string | null;
+  problem: { code: string; message: string } | null; // why it cannot start here
+  commands: Commands; // the saved ones, or what the repo suggests
+  confirmed: boolean; // by the user, on this machine
+  branch: string;
+  review: boolean; // others review each unit
+  running: boolean;
+  stopping: boolean;
+  units: { unit: PlanUnit; record: UnitRecord | null }[];
+  now: BuildNow[];
+};
+
 /* why their text is not here: the repo has no folder on this machine (or left the project), or it has, without the
    commit yet. `machine` wrote it. */
 export type Missing = { why: "repo" | "commit"; machine: string };
@@ -179,10 +261,10 @@ export type ReviewView = {
 };
 
 /* the settings: for every project, and what a project has of its own (null: as in the general ones) */
-export type ReviewPrefs = { spec: boolean; requirements: boolean; agent: string };
+export type ReviewPrefs = { spec: boolean; requirements: boolean; code: boolean; agent: string };
 export type ReviewOwn = { [K in keyof ReviewPrefs]: ReviewPrefs[K] | null };
 export const SAME_AGENT = "intent"; // the one working on the intent, with a conversation of its own
-export const REVIEW_DEFAULT: ReviewPrefs = { spec: true, requirements: false, agent: SAME_AGENT };
+export const REVIEW_DEFAULT: ReviewPrefs = { spec: true, requirements: false, code: true, agent: SAME_AGENT };
 
 /* who signs a write: the page and the terminal are the user's own hands */
 export const isAgent = (via: string) => via !== "ui" && via !== "cli";
@@ -212,6 +294,7 @@ export type IntentFile = {
   documents?: Partial<Record<DocKind, DocVersion[]>>; // every version, the latest last
   participation?: Stamp & { level: Level; who: string };
   plan?: Plan;
+  construction?: Construction; // set when the user starts it
   location?: DocLocation; // set with the first version; without it they are in ~/.forge
   /* other intents of the project, by folder name: a number alone can repeat between offline machines */
   parent?: string;
@@ -273,6 +356,7 @@ export type IntentView = {
   participation: Level | null; // chosen at the start of the Spec
   spec: DocView | null;
   plan: Plan | null;
+  construction: ConstructionView | null;
   planApproved: Decision | null; // of the plan as it is, while it holds
   planRequest: Decision | null; // the changes asked for on it, until a new version comes
   parent: Related | null;

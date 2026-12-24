@@ -15,15 +15,17 @@ export function reviewIn(config: unknown): ReviewOwn {
   return {
     spec: yes(c.spec),
     requirements: yes(c.requirements),
+    code: yes(c.code),
     agent: typeof c.agent === "string" && c.agent ? c.agent : null,
   };
 }
 
 /* only what was given changes; null: back to what it follows */
 export function reviewWith(now: ReviewOwn, input: unknown, agents: string[]): ReviewOwn {
-  if (!isObject(input)) throw new ProjectError("invalid", "the review settings are { spec, requirements, agent }");
+  if (!isObject(input))
+    throw new ProjectError("invalid", "the review settings are { spec, requirements, code, agent }");
   const next = { ...now };
-  for (const k of ["spec", "requirements"] as const) {
+  for (const k of ["spec", "requirements", "code"] as const) {
     const v = input[k];
     if (v === undefined) continue;
     if (v !== null && typeof v !== "boolean") throw new ProjectError("invalid", `the review of the ${k} is on or off`);
@@ -53,6 +55,7 @@ function general(home: string): ReviewOwn {
 const over = (own: ReviewOwn, base: ReviewPrefs): ReviewPrefs => ({
   spec: own.spec ?? base.spec,
   requirements: own.requirements ?? base.requirements,
+  code: own.code ?? base.code,
   agent: own.agent ?? base.agent,
 });
 

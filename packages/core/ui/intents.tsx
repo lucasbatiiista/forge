@@ -61,6 +61,7 @@ import {
 import { type ActivityEvent, describe } from "./activity";
 import { navTo, RootCrumbs, Sep } from "./crumbs";
 import { AgentPanel, InTerminal, type Live, LiveAgent, Paused, useLiveAgent, Working } from "./intent-agent";
+import { Construction } from "./intent-build";
 import { IntentDocument, MissingText } from "./intent-document";
 import { Answers, Facts, Questions } from "./intent-interview";
 import { LevelQuestion, LevelValue, WaitsForOthers, WorkPlan } from "./intent-plan";
@@ -147,9 +148,12 @@ export function useLive<T>(
 export function StateBadge({ intent, quiet }: { intent: IntentView; quiet?: boolean }) {
   if (intent.invalid) return <Badge variant="destructive">{t("in.invalid")}</Badge>;
   if (intent.status === "canceled") return <Badge variant="secondary">{t("in.canceled")}</Badge>;
-  const { id, available } = intent.stage;
+  /* everything built, and what comes next does not exist yet: what counts is what was done */
+  const built = !!intent.construction && !intent.stage.available;
+  const id = built ? "construction" : intent.stage.id;
+  const available = built || intent.stage.available;
   const inReview = reviewing(intent);
-  const state = inReview ? "running" : intent.stage.state;
+  const state = built ? "done" : inReview ? "running" : intent.stage.state;
   if (intent.children)
     return (
       <Badge variant="outline" className="shrink-0">
@@ -596,6 +600,9 @@ export function IntentPage({
                       />
                     ),
                 )}
+                {intent.stage.id === "construction" && intent.stage.available && (
+                  <Construction intent={intent} tick={tick} locale={locale} onChanged={load} />
+                )}
                 {intent.stage.id === "plan" && intent.plan && (
                   <WorkPlan
                     key={`plan-${intent.ref}`}
@@ -617,7 +624,8 @@ export function IntentPage({
           </div>
           {!intent.invalid && (
             <aside className="min-w-0 space-y-4 lg:sticky lg:top-6">
-              <AgentPanel intent={intent} />
+              {/* the construction has agents of its own, shown on each work unit */}
+              {!(intent.stage.id === "construction" && intent.stage.available) && <AgentPanel intent={intent} />}
               <OriginCard intent={intent} issue={data.issue} locale={locale} />
               <Details intent={intent} tick={tick} locale={locale} onChanged={load} />
             </aside>
@@ -1105,24 +1113,37 @@ function NextAction({
       <div className="flex gap-3 rounded-xl border border-dashed px-5 py-4">
         <Check className="text-success mt-0.5 size-4 shrink-0" />
         <div className="space-y-1">
-          <p className="text-sm font-medium">{t("in.upToHere")}</p>
+          <p className="text-sm font-medium">{t(intent.construction ? "bd.over" : "in.upToHere")}</p>
           <p className="text-muted-foreground text-sm">
-            {t(
-              intent.profile && intent.profile !== "feature" && stage.id === "interview"
-                ? "in.profileLater"
-                : "in.stageLater",
-              { profile: profileText(intent), stage: t(`in.stage.${stage.id}`) },
+            {intent.construction ? (
+              <>
+                {t("bd.next")}{" "}
+                <span className="font-mono text-xs [overflow-wrap:anywhere]">{intent.construction.branch}</span>
+              </>
+            ) : (
+              t(
+                intent.profile && intent.profile !== "feature" && stage.id === "interview"
+                  ? "in.profileLater"
+                  : "in.stageLater",
+                { profile: profileText(intent), stage: t(`in.stage.${stage.id}`) },
+              )
             )}
           </p>
           {intent.planApproved && (
-            <Button size="sm" variant="outline" className="mt-2" onClick={() => onStage("plan")}>
-              {t("pl.seeApproved")}
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-2"
+              onClick={() => onStage(intent.construction ? "construction" : "plan")}
+            >
+              {t(intent.construction ? "bd.seeBuilt" : "pl.seeApproved")}
               <ArrowRight />
             </Button>
           )}
         </div>
       </div>
     );
+  if (stage.id === "construction") return null; // below
   if (waitsBeforeSpec(intent)) return <WaitsForOthers intent={intent} onChanged={onChanged} />;
   if (stage.waitingFor === "level") return <LevelQuestion intent={intent} onChanged={onChanged} />;
   if (live?.running && (!stage.waitingFor || live.view.review)) return <Working live={live} />;

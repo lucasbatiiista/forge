@@ -26,6 +26,7 @@ import { missingText } from "./repo-docs.ts";
 import { docOf, openFindings } from "./reviews.ts";
 import { openIn, readInterview, readRounds } from "./rounds.ts";
 import type { DocKind, DocRead, Fact, Question, Round, StageId } from "./types.ts";
+import { readUnit } from "./units.ts";
 
 export type NextStep = {
   intent: IntentView;
@@ -527,7 +528,6 @@ function where(home: string, project: string): Record<string, unknown> {
 }
 
 const UNAVAILABLE: Record<string, string> = {
-  construction: "the construction",
   closing: "the closing",
 };
 
@@ -554,6 +554,19 @@ function stepOf(home: string, project: string, ref: unknown, by: Actor): NextSte
       instructions: INTENT.stops.canceled!,
     };
   const { stage } = i;
+  if (stage.id === "construction" && stage.available)
+    return {
+      intent: i,
+      action: "stop",
+      instructions: fill(INTENT.stops.construction, { intent: i.ref, project: i.project }),
+      read: {
+        mode: i.construction?.mode,
+        units: i.plan!.units.map((u) => {
+          const r = readUnit(home, i.project, i.ref, u.key);
+          return { unit: u.key, title: u.title, state: r?.state ?? "pending", step: r?.step, stopped_by: r?.block };
+        }),
+      },
+    };
   if (!stage.available)
     return {
       intent: i,

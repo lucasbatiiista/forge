@@ -158,6 +158,8 @@ export function decidePlan(home: string, project: string, ref: unknown, input: P
       ...at,
     });
     it.stages.plan = { state: verdict === "approved" ? "done" : "changes", at: at.at };
+    /* what stopped it was in the plan it had */
+    if (it.stages.construction) it.stages.construction = { state: "pending", at: at.at };
     return undefined;
   });
   logActivity(home, project, {

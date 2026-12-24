@@ -18,3 +18,6 @@ You cannot go on here: {{why}}. Tell the user that, and stop: do not write it ag
 
 ## other
 The stage {{stage}} is {{state}}. Tell the user, and stop.
+
+## construction
+The work plan is approved and this is the construction, which Forge runs by itself: for each work unit, one agent writes the acceptance tests, another builds it, Forge runs the checks and others review it. It starts, goes on and stops only by the user, on the page of the intent in the Forge UI (forge ui) or with "forge build {{intent}} --project {{project}}" in a terminal. Do not build it yourself. In read.units you see where each one stands: tell the user in one or two sentences. When one waits for them or is stopped, say why. Only when they tell you to, use the tool build_intent.

@@ -3,6 +3,7 @@
 
 import { t } from "@forge/shared";
 import {
+  AlertTriangle,
   ArrowRight,
   Ban,
   CalendarClock,
@@ -13,6 +14,7 @@ import {
   FileText,
   FolderInput,
   FolderPlus,
+  Hammer,
   Hourglass,
   ImageIcon,
   Lightbulb,
@@ -58,6 +60,7 @@ export type ActivityEvent = {
     intent?: string;
     doc?: "spec" | "plan";
     via?: string;
+    unit?: string; // the title of a work unit
   };
   from?: string | null;
   to?: string | null;
@@ -583,6 +586,33 @@ function lineOf(ev: ActivityEvent, ctx: ActivityCtx): Line {
           </>
         ),
         open: r.intent ? () => navTo(`/projects/${ev.scope}/intents/${r.intent}`) : undefined,
+      };
+    }
+    case "intent.building":
+    case "intent.built":
+    case "unit.done":
+    case "unit.waiting":
+    case "unit.blocked":
+    case "unit.approved":
+    case "unit.changes": {
+      const what = r.unit ?? r.title;
+      return {
+        icon: icon(
+          { "intent.building": Hammer, "unit.waiting": Hourglass, "unit.blocked": AlertTriangle }[ev.kind as string] ??
+            (ev.kind === "unit.changes" ? MessageSquareWarning : Check),
+        ),
+        text: (
+          <>
+            {ctx.own && !r.unit ? (
+              t(`act.own.${ev.kind.slice(7)}`)
+            ) : (
+              <>
+                {t(`act.${ev.kind.replace(".", "_")}`)} <b className="font-medium">{what}</b>
+              </>
+            )}
+          </>
+        ),
+        open: r.intent ? () => navTo(`/projects/${ev.scope}/intents/${r.intent}?stage=construction`) : undefined,
       };
     }
     case "board.statuses":

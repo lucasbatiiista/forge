@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { fail, ok } from "@forge/shared";
 import pkg from "../../package.json" with { type: "json" };
 import { knownAgents, lastAgent, openAgent } from "../flow/agents.ts";
+import { buildDiff, buildView, closeBuild, decideUnit, setBuildMode, startBuild, stopBuild } from "../flow/build.ts";
 import { deleteIntent, restoreIntent } from "../flow/delete.ts";
 import {
   type Actor,
@@ -49,6 +50,7 @@ import {
   watchTerminal,
 } from "../flow/terminal.ts";
 import type { DocKind } from "../flow/types.ts";
+import { buildItems, buildVersion } from "../flow/units.ts";
 import { answeringAgents, stopAgentAnswers, usableAgents } from "../llm/agent.ts";
 import {
   connection,
@@ -828,6 +830,31 @@ export function startUi(home: string, port: number) {
             ? onlyForge("stop an agent")
             : projectCall(() => stopLive(home, req.params.id, req.params.intent)),
       },
+      /* the construction: where it stands, and what the user does on it (flow/build.ts) */
+      "/api/projects/:id/intents/:intent/construction": {
+        GET: (req) => projectWait(() => buildView(home, req.params.id, req.params.intent)),
+        POST: async (req) => {
+          if (fromElsewhere(req) || strangeHost(req)) return onlyForge("start an agent");
+          const body = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+          const { id, intent } = req.params;
+          return projectWait(async () => {
+            if (body.action === "stop") return stopBuild(home, id, intent);
+            if (body.action === "mode") return setBuildMode(home, id, intent, body.mode, UI);
+            const act = body.action === "decide" ? decideUnit : startBuild;
+            return (await act(home, id, intent, body, UI)).intent;
+          });
+        },
+      },
+      "/api/projects/:id/intents/:intent/construction/diff": (req) => {
+        const unit = new URL(req.url).searchParams.get("unit") ?? undefined;
+        return projectWait(() => buildDiff(home, req.params.id, req.params.intent, unit));
+      },
+      "/api/projects/:id/intents/:intent/construction/acts": (req) => {
+        const unit = new URL(req.url).searchParams.get("unit") ?? undefined;
+        return projectCall(() =>
+          buildItems(home, req.params.id, getIntent(home, req.params.id, req.params.intent).ref, unit),
+        );
+      },
       /* another agent reads the document that waits for the user; stopping it is the same as stopping the agent */
       "/api/projects/:id/intents/:intent/review": {
         POST: async (req) => {
@@ -897,12 +924,18 @@ export function startUi(home: string, port: number) {
           projectCall(() => {
             const i = cancelIntent(home, req.params.id, req.params.intent, UI);
             stopLive(home, i.project, i.ref);
+            stopBuild(home, i.project, i.ref);
             endTerminalOf(home, i.project, i.ref);
             return i;
           }),
       },
       "/api/projects/:id/intents/:intent/delete": {
-        POST: (req) => projectCall(() => deleteIntent(home, req.params.id, req.params.intent)),
+        POST: (req) =>
+          projectWait(async () => {
+            const gone = deleteIntent(home, req.params.id, req.params.intent);
+            for (const ref of gone.refs) await closeBuild(home, req.params.id, ref);
+            return gone;
+          }),
       },
       "/api/projects/:id/deleted-intents/:trash/restore": {
         POST: (req) => projectCall(() => restoreIntent(home, req.params.id, req.params.trash)),
@@ -1233,7 +1266,7 @@ export function startUi(home: string, port: number) {
             let beat = 0;
             const tick = () => {
               try {
-                const sig = `${homeSignature(home)} s:${summaryVersion()} r:${reviewsVersion()}`;
+                const sig = `${homeSignature(home)} s:${summaryVersion()} r:${reviewsVersion()} b:${buildVersion()}`;
                 const today = new Date().toDateString();
                 if (sig !== last || today !== day) {
                   last = sig;

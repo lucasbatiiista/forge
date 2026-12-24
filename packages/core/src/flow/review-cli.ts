@@ -29,12 +29,12 @@ function show(r: ReviewView) {
 
 export async function review(args: string[]) {
   const [sub, ...more] = args;
-  const { json, flags, rest } = parse(more, ["project", "file", "spec", "requirements", "agent"]);
+  const { json, flags, rest } = parse(more, ["project", "file", "spec", "requirements", "code", "agent"]);
   const home = forgeHome();
   try {
     if (sub === "settings" && !rest.length && !flags.file) {
       const input: Record<string, unknown> = {};
-      for (const k of ["spec", "requirements"] as const) {
+      for (const k of ["spec", "requirements", "code"] as const) {
         if (flags[k] === undefined) continue;
         if (!(flags[k] in ON)) stop(json, EXIT.usage, "USAGE", t("err.reviewUsage"));
         input[k] = ON[flags[k]];
@@ -49,7 +49,12 @@ export async function review(args: string[]) {
       if (json) return print(JSON.stringify(ok({ review: now, ...(own ? { own } : {}), agents: answeringAgents() })));
       const word = (on: boolean) => t(on ? "review.on" : "review.off");
       return print(
-        t("review.settings", { spec: word(now.spec), requirements: word(now.requirements), agent: now.agent }),
+        t("review.settings", {
+          spec: word(now.spec),
+          requirements: word(now.requirements),
+          code: word(now.code),
+          agent: now.agent,
+        }),
       );
     }
     const [ref, doc] = rest;

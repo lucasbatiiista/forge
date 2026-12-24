@@ -7,7 +7,7 @@ import { ProjectError } from "../projects/projects.ts";
 const WAIT_MS = 5_000;
 const STALE_MS = 60_000; // no write takes this long, whatever the pid says (a reused pid)
 
-const alive = (pid: number) => {
+export const isAlive = (pid: number) => {
   try {
     process.kill(pid, 0);
     return true;
@@ -22,7 +22,7 @@ function abandoned(file: string): boolean {
     const age = Date.now() - statSync(file).mtimeMs;
     if (age > STALE_MS) return true;
     /* an empty file is a lock being taken right now */
-    return pid > 0 ? !alive(pid) : age > 1_000;
+    return pid > 0 ? !isAlive(pid) : age > 1_000;
   } catch {
     return false; // released meanwhile
   }

@@ -15,6 +15,8 @@ export type TurnInput = {
   tools: string[]; // Forge's tools for this turn, and no other
   /* one answer and nothing kept (llm/agent.ts): its own instructions, and the arguments of its own MCP server. `reads`:
      a job that takes the project's files, and not a short text */
+  /* it writes in `cwd` and nowhere else, with no command and no tool of Forge (build.ts); its instructions */
+  build?: { system: string };
   once?: { system: string; server: string[]; reads?: boolean };
 };
 export type TurnEvents = {

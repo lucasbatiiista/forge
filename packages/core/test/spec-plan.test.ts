@@ -242,12 +242,12 @@ describe("the work plan", () => {
     expect(done).toMatchObject({
       plan: { version: 4, units: mine },
       planApproved: { version: 4, via: "ui" },
-      stage: { id: "construction", available: false },
+      stage: { id: "construction", available: true },
       needsYou: false,
     });
-    expect(standing(done)).toBe("later");
+    expect(standing(done)).toBe("ready"); // only the user starts the construction
     expect(next(ref)).toMatchObject({ action: "stop" });
-    expect(next(ref).instructions).toContain("the construction, which this version");
+    expect(next(ref).instructions).toContain("which Forge runs by itself");
   });
 
   test("merging and splitting keep criteria and order", () => {

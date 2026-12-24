@@ -131,17 +131,20 @@ describe("where the requirements go", () => {
     expect((await call("get_intent_settings")).data).toEqual({
       review_spec: true,
       review_requirements: false,
+      review_code: true,
       review_agent: "intent",
     });
     expect((await call("set_intent_settings", { review_requirements: true })).data.review_requirements).toBe(true);
     expect((await call("set_intent_settings", { project, review_spec: false })).data).toMatchObject({
       review_spec: false,
       review_requirements: true,
-      own_review_settings: { spec: false, requirements: null, agent: null },
+      own_review_settings: { spec: false, requirements: null, code: null, agent: null },
       requirements_in: "repo",
     });
     expect((await call("set_intent_settings", { project, review_agent: "nope" })).text).toContain("reviewing agent");
     await call("set_intent_settings", { review_requirements: null });
+    expect((await call("set_intent_settings", { project, review_code: false })).data.review_code).toBe(false);
+    await call("set_intent_settings", { project, review_code: null });
     expect((await call("set_intent_settings", { project, review_spec: null })).data).toMatchObject({
       review_spec: true,
       review_requirements: false,
@@ -481,7 +484,7 @@ describe("intents", () => {
     await call("propose_plan", { ...at, units, base: 0, spec: 1 });
     expect((await call("record_decision", { ...at, what: "plan", version: 1 })).data).toMatchObject({
       stage: "construction",
-      stage_available: false,
+      stage_available: true,
       plan: { version: 1, approved: true, work_units: 2 },
     });
     expect((await call("next_step", at)).data.action).toBe("stop");

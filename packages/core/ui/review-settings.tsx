@@ -39,7 +39,7 @@ function useGeneral() {
   }, []);
   return [data, setData] as const;
 }
-const KINDS = ["spec", "requirements"] as const;
+const KINDS = ["spec", "requirements", "code"] as const;
 const agentName = (id: string, agents: Agents, same: string) =>
   id === SAME_AGENT ? t(same) : (agents.find((a) => a.id === id)?.name ?? id);
 const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);

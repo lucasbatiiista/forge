@@ -63,6 +63,13 @@ export type ActivityKind =
   | "intent.submitted" // a version of the requirements, the Spec or the work plan
   | "intent.reviewed" // by another agent; `to`: how many findings
   | "intent.approved"
+  | "intent.building" // the construction started; `to`: its mode
+  | "intent.built" // every work unit is done; `to`: the branch
+  | "unit.done"
+  | "unit.waiting" // for the user to read its change
+  | "unit.blocked"
+  | "unit.approved"
+  | "unit.changes"
   | "intent.changes" // asked for on them
   | "intent.split_proposed"
   | "intent.split"
@@ -75,6 +82,7 @@ export interface ActivityRef {
   title?: string; // task or intent title at the time
   path?: string; // note, file or folder path at the time
   intent?: string; // the intent's folder name, e.g. "0012-monthly-transactions"
+  unit?: string; // the title of a work unit of the intent
   via?: string; // what made the change on an intent: "ui", "cli" or the agent's name
   project?: string; // the other project of a cross-project move
   doc?: "spec" | "plan"; // what was submitted, approved or asked to change; without it, an intent's requirements
@@ -97,6 +105,9 @@ export interface ActivityEvent {
 export type ScopedEvent = ActivityEvent & { scope: string };
 
 const USERS = new Set<ActivityKind>([
+  "intent.building",
+  "unit.approved",
+  "unit.changes",
   "intent.profile",
   "intent.dividing",
   "intent.kept_one",

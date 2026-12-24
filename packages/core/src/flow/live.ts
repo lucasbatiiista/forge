@@ -578,6 +578,7 @@ export function startReview(home: string, project: string, wanted: unknown, kind
 const toDo = (i: IntentView) =>
   i.status === "active" &&
   i.stage.available &&
+  i.stage.id !== "construction" &&
   ["pending", "running", "changes"].includes(i.stage.state) &&
   !waitsBeforeSpec(i);
 
@@ -596,6 +597,8 @@ export type LiveInput = { agent?: unknown; message?: unknown; force?: unknown };
 export function startLive(home: string, project: string, wanted: unknown, input: LiveInput): LiveView {
   const i = getIntent(home, project, wanted);
   openable(i);
+  if (i.stage.id === "construction")
+    throw new ProjectError("invalid", "the construction has controls of its own, on its stage");
   const { message } = input;
   if (message !== undefined && (typeof message !== "string" || !message.trim() || message.length > MESSAGE_MAX))
     throw new ProjectError("invalid", `the message is a text of up to ${MESSAGE_MAX} characters`);
@@ -628,6 +631,22 @@ export function startLive(home: string, project: string, wanted: unknown, input:
   keepChoice(home, project, i.ref, agent.id);
   begin(home, i, agent.id, text, true);
   return liveView(home, project, i.ref);
+}
+
+/* The construction (build.ts) takes the intent's place among the agents at work: Stop, the limit and the end of Forge
+   hold for it, and no conversation runs beside it. */
+export function holdTurn(home: string, project: string, ref: string, driver: Driver): () => void {
+  const key = keyOf(home, project, ref);
+  if (turns.has(key)) throw new ProjectError("exists", "an agent is working on this intent; stop it first");
+  if (turns.size >= MAX_TURNS)
+    throw new ProjectError("invalid", `${MAX_TURNS} agents are already working; wait for one or stop it`);
+  const turn = { ...freshTurn(), driver };
+  turns.set(key, turn);
+  tellView(home, project, ref);
+  return () => {
+    if (turns.get(key) === turn) turns.delete(key);
+    tellView(home, project, ref);
+  };
 }
 
 /* asks it to stop, as Esc does in its terminal; after a moment, ends it */

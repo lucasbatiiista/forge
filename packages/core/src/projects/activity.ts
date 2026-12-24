@@ -3,7 +3,7 @@
    (loose scopes: <looseRoot>/activity/). A machine only ever writes its own files, so git sync never conflicts on it.
    Kept forever. Repeated edits of the same item on the same machine within 10 minutes merge into one event. */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { isAgent } from "../flow/types.ts";
 import { isLoose, looseRoot } from "./areas.ts";
 import { readMachineName } from "./home.ts";
@@ -221,13 +221,20 @@ export function readActivity(home: string, id: string, limit = 50, before?: stri
     byDay.set(m[1]!, [...(byDay.get(m[1]!) ?? []), f]);
   }
   const out: ScopedEvent[] = [];
+  /* what is said of an intent goes with it when the user deletes it (flow/delete.ts), and comes back with it */
+  const there = new Map<string, boolean>();
+  const isThere = (ref: string) => {
+    if (!there.has(ref)) there.set(ref, existsSync(join(dirname(dir), "work", ref)));
+    return there.get(ref)!;
+  };
   /* a day file can hold events a few hours past its local day; read one day beyond the limit to keep the order */
   let extra = 1;
   for (const day of [...byDay.keys()].sort().reverse()) {
     for (const f of byDay.get(day)!) {
       for (const line of readFileSync(join(dir, f), "utf8").split("\n")) {
         const ev = parse(line);
-        if (ev && Date.parse(ev.at) < cut) out.push({ ...ev, scope: id });
+        if (ev && Date.parse(ev.at) < cut && (!ev.ref?.intent || isThere(ev.ref.intent)))
+          out.push({ ...ev, scope: id });
       }
     }
     if (out.length >= limit && extra-- <= 0) break;

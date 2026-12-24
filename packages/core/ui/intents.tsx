@@ -27,6 +27,7 @@ import {
   Search,
   Sparkles,
   Split as SplitIcon,
+  Trash2,
   Wrench,
   X,
   Zap,
@@ -298,6 +299,7 @@ function IntentCard({ intent, under, locale }: { intent: IntentView; under: Inte
           </span>
           {parts.length > 0 && !intent.invalid ? <Progress of={parts} /> : <StateBadge intent={intent} />}
         </RowLink>
+        {intent.status === "canceled" && <DeleteCanceled intent={intent} />}
         {under.length > 0 && (
           <button
             type="button"
@@ -317,13 +319,14 @@ function IntentCard({ intent, under, locale }: { intent: IntentView; under: Inte
           {gone.length > 0 && (
             <ul className="pb-3 pl-10">
               {gone.map((c) => (
-                <li key={c.ref}>
-                  <RowLink intent={c} className="gap-4 rounded-lg px-3 py-1.5">
+                <li key={c.ref} className="flex">
+                  <RowLink intent={c} className="flex-1 gap-4 rounded-lg px-3 py-1.5">
                     <span className="min-w-0 flex-1">
                       <RowTitle intent={c} />
                     </span>
                     <StateBadge intent={c} quiet />
                   </RowLink>
+                  <DeleteCanceled intent={c} />
                 </li>
               ))}
             </ul>
@@ -812,6 +815,37 @@ function HistoryList({ events, locale }: { events: ActivityEvent[]; locale: stri
   );
 }
 
+/* a canceled intent out of the lists and the activity, with an Undo */
+async function removeIntent(intent: IntentView, done: () => void) {
+  try {
+    const r = (await api(`/api/projects/${intent.project}/intents/${intent.ref}/delete`, "POST")) as { trash: string };
+    done();
+    toast.success(t("in.deletedToast", { id: intent.id }), {
+      action: {
+        label: t("toast.undo"),
+        onClick: () => {
+          api(`/api/projects/${intent.project}/deleted-intents/${r.trash}/restore`, "POST").catch((e) =>
+            toast.error((e as Error).message),
+          );
+        },
+      },
+    });
+  } catch (e) {
+    toast.error((e as Error).message);
+  }
+}
+const DeleteCanceled = ({ intent }: { intent: IntentView }) => (
+  <button
+    type="button"
+    onClick={() => void removeIntent(intent, () => {})}
+    aria-label={t("in.deleteN", { id: intent.id })}
+    title={t("in.delete")}
+    className="text-muted-foreground hover:text-destructive hover:bg-muted/50 focus-visible:ring-ring/40 grid w-11 shrink-0 cursor-pointer place-items-center self-stretch outline-none transition-colors focus-visible:ring-3 focus-visible:ring-inset"
+  >
+    <Trash2 className="size-4" />
+  </button>
+);
+
 /* canceling asks once more on the same button; reopening is one click */
 function CancelOrReopen({ intent, onChanged }: { intent: IntentView; onChanged: () => Promise<void> }) {
   const [armed, setArmed] = useState(false);
@@ -846,10 +880,22 @@ function CancelOrReopen({ intent, onChanged }: { intent: IntentView; onChanged: 
   };
   if (intent.status === "canceled")
     return (
-      <Button size="sm" variant="outline" disabled={busy} onClick={() => run("reopen")}>
-        <RotateCcw />
-        {t("in.reopen")}
-      </Button>
+      <>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => run("reopen")}>
+          <RotateCcw />
+          {t("in.reopen")}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="text-muted-foreground hover:text-destructive -mr-2.5"
+          disabled={busy}
+          onClick={() => void removeIntent(intent, () => navTo(`/projects/${intent.project}/intents`))}
+        >
+          <Trash2 />
+          {t("in.delete")}
+        </Button>
+      </>
     );
   return (
     <Button
@@ -1398,6 +1444,7 @@ async function createAndOpen(project: string, body: Record<string, unknown>, age
   return r;
 }
 const ONLY_CREATE = "none";
+const NO_PROFILE = "none";
 
 /* opens the new or existing intent, saying which it was */
 function arrive(r: { intent: IntentView; existing: boolean }) {
@@ -1737,6 +1784,7 @@ function NewIntentModal({ projectId, projects, locale, onClose, parent, task: pr
   const [issue, setIssue] = useState("");
   const [why, setWhy] = useState<Refusal | null>(null);
   const [idea, setIdea] = useState("");
+  const [profile, setProfile] = useState<Profile | null>(null); // null: decided in the triage
   const [busy, setBusy] = useState(false);
   const [folder, readFolder] = useFolder(project || null);
   const board = useLive<Board>(project ? `/api/projects/${project}/tasks` : null, project).data;
@@ -1761,6 +1809,7 @@ function NewIntentModal({ projectId, projects, locale, onClose, parent, task: pr
         {
           ...(from === "task" ? { task } : from === "issue" ? { issue } : { idea }),
           ...(parent ? { parent: parent.ref } : {}),
+          ...(profile ? { profile, type: typeFor(profile, { profile: "feature", type: "feat" }) } : {}),
         },
         usable,
       );
@@ -1915,12 +1964,39 @@ function NewIntentModal({ projectId, projects, locale, onClose, parent, task: pr
                   ) : (
                     <div>
                       <span className={label}>{t("in.idea")}</span>
-                      <RichEditor autoFocus value={idea} onChange={setIdea} placeholder={t("in.ideaPh")} />
+                      <RichEditor plain autoFocus value={idea} onChange={setIdea} placeholder={t("in.ideaPh")} />
                     </div>
                   )}
                 </>
               )}
               {why && <Refused why={why} host={issueLink(issue)?.host} />}
+              <div>
+                <span className={label}>{t("in.profileLabel")}</span>
+                <Select
+                  value={profile ?? NO_PROFILE}
+                  onChange={(v) => setProfile(PROFILES.find((p) => p === v) ?? null)}
+                  ariaLabel={t("in.profileLabel")}
+                  options={[
+                    { value: NO_PROFILE, label: t("in.profileByAgent") },
+                    ...PROFILES.map((p) => {
+                      const Icon = PROFILE_ICON[p];
+                      return {
+                        value: p,
+                        label: (
+                          <span className="flex items-center gap-2">
+                            <Icon className="text-muted-foreground size-4 shrink-0" />
+                            {t(`in.profile.${p}`)}
+                          </span>
+                        ),
+                      };
+                    }),
+                  ]}
+                />
+                <p className="text-muted-foreground mt-2 text-xs">
+                  {t(profile ? `in.profileHelp.${profile}` : "in.profileByAgentHint")}
+                </p>
+                {profile && profile !== "feature" && <p className="text-warning mt-1 text-xs">{t("in.onlyFeature")}</p>}
+              </div>
               {askAgent && (
                 <div>
                   <span className={label}>{t("in.agent")}</span>

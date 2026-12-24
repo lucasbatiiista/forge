@@ -732,11 +732,23 @@ export function createIntent(
 }
 
 /* A new folder with the next number, under the caller's lock. Numbers are never reused: canceled intents stay in work/ (C3). */
+/* deleted ones, by when (delete.ts). Their numbers are not used again, so that an Undo finds its place free. */
+export const trashedIntents = (home: string, project: string) => join(home, "local", "trash", "intents", project);
+function deletedNumbers(home: string, project: string): number[] {
+  const root = trashedIntents(home, project);
+  if (!existsSync(root)) return [];
+  return readdirSync(root).flatMap((stamp) => {
+    const work = join(root, stamp, "work");
+    return existsSync(work) ? readdirSync(work).flatMap((f) => Number(DIR_RE.exec(f)?.[1] ?? 0)) : [];
+  });
+}
+
 export function writeNew(home: string, project: string, data: IntentFile, by: Actor, issue?: string): string {
   const { documents } = readSettings(home, project);
   const last = Math.max(
     0,
     ...folders(home, project).map((f) => Number(DIR_RE.exec(f)![1])),
+    ...deletedNumbers(home, project),
     ...(documents ? numbersIn(reposOf(home, project), documents) : []),
   );
   const folder = `${String(last + 1).padStart(4, "0")}-${slugify(data.title)}`;

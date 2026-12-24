@@ -61,6 +61,7 @@ export function RichEditor({
   autoFocus,
   readOnly,
   compact,
+  plain,
   page,
   header,
   onSubmit,
@@ -76,6 +77,7 @@ export function RichEditor({
   autoFocus?: boolean | number; // a number: the place in the text
   readOnly?: boolean;
   compact?: boolean;
+  plain?: boolean; // no toolbar: a field to write in as in a chat, with the tools over what is selected
   page?: boolean;
   header?: ReactNode;
   onSubmit?: () => void;
@@ -221,6 +223,7 @@ export function RichEditor({
       )}
     >
       {editor &&
+        !plain &&
         (compact ? <CompactToolbar editor={editor} onPick={onPick} /> : <Toolbar editor={editor} onPick={onPick} />)}
       {editor && <SelectionMenu editor={editor} />}
       <EditorContent editor={editor} />

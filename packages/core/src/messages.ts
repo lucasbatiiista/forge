@@ -35,6 +35,10 @@ Usage:
                       [--parent i] [--depends-on i,j]
   forge intent show|cancel|reopen <intent> [--project p] [--json]
                         an intent is its number (0012) or its full name
+  forge intent delete <intent> [--project p] [--json]
+                        a canceled one, out of the lists and the activity
+  forge intent restore <code> --project p
+                        brings a deleted one back
   forge start --project p (--task id | --issue link | --idea-file f)
         [--agent a]
                         creates the intent and opens the agent on it, here
@@ -141,6 +145,8 @@ FORGE_HOME overrides ~/.forge.`,
   "intent.created": "✔ intent {id} created: {title}",
   "intent.existing": "· this task already has intent {id} in progress: {title}",
   "intent.canceled": "canceled",
+  "intent.deleted": "Deleted {id} · {title}",
+  "intent.deletedUndo": "To bring it back: forge intent restore {trash} --project {project}",
   "intent.invalid": "cannot be read: {reason}",
   "intent.notAvailable": "not available yet",
   "stage.triage": "Triage",

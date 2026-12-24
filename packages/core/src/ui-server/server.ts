@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { fail, ok } from "@forge/shared";
 import pkg from "../../package.json" with { type: "json" };
 import { knownAgents, lastAgent, openAgent } from "../flow/agents.ts";
+import { deleteIntent, restoreIntent } from "../flow/delete.ts";
 import {
   type Actor,
   cancelIntent,
@@ -899,6 +900,12 @@ export function startUi(home: string, port: number) {
             endTerminalOf(home, i.project, i.ref);
             return i;
           }),
+      },
+      "/api/projects/:id/intents/:intent/delete": {
+        POST: (req) => projectCall(() => deleteIntent(home, req.params.id, req.params.intent)),
+      },
+      "/api/projects/:id/deleted-intents/:trash/restore": {
+        POST: (req) => projectCall(() => restoreIntent(home, req.params.id, req.params.trash)),
       },
       "/api/projects/:id/intents/:intent/reopen": {
         POST: (req) => projectCall(() => reopenIntent(home, req.params.id, req.params.intent, UI)),

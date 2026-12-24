@@ -7,6 +7,7 @@ import { forgeHome, readProjects } from "../projects/home.ts";
 import { ProjectError } from "../projects/projects.ts";
 import { readSettings, writeSettings } from "../projects/settings.ts";
 import { agentRun } from "./agents.ts";
+import { deleteIntent, restoreIntent } from "./delete.ts";
 import { phasesOf } from "./graph.ts";
 import {
   type Actor,
@@ -246,6 +247,23 @@ export async function intent(args: string[]) {
       return run(json, () => {
         const { project, ref } = target();
         show(cancelIntent(home, project, ref, CLI));
+      });
+    case "delete":
+      return run(json, () => {
+        const { project, ref } = target();
+        const { title, id } = getIntent(home, project, ref);
+        const r = deleteIntent(home, project, ref);
+        if (json) return print(JSON.stringify(ok({ project, ...r })));
+        print(t("intent.deleted", { id, title }));
+        print(t("intent.deletedUndo", { project, trash: r.trash }));
+      });
+    case "restore":
+      return run(json, () => {
+        const project = flags.project;
+        if (!project || !rest[0])
+          throw new ProjectError("invalid", "say which: forge intent restore <code> --project <p>");
+        const r = restoreIntent(home, project, rest[0]);
+        for (const x of r.refs) show(getIntent(home, project, x));
       });
     case "reopen":
       return run(json, () => {

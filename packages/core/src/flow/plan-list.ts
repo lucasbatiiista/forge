@@ -1,7 +1,7 @@
 /* The work plan as a list the dev can change (R9): which criteria are left out, and merging and splitting work units. No
    node imports: the page edits it with these too. */
 import { cycleIn, mergeItems } from "./graph.ts";
-import type { Criterion, PlanUnit } from "./types.ts";
+import type { Criterion, PlanRepo, PlanUnit } from "./types.ts";
 
 export const uncovered = (units: readonly PlanUnit[], criteria: readonly Criterion[]): Criterion[] => {
   const covered = new Set(units.flatMap((u) => u.criteria));
@@ -51,8 +51,91 @@ export function splitUnit(units: readonly PlanUnit[], key: string): { units: Pla
 }
 
 export const sameUnits = (a: readonly PlanUnit[], b: readonly PlanUnit[]) => JSON.stringify(a) === JSON.stringify(b);
+export const sameRepos = (a: readonly PlanRepo[] = [], b: readonly PlanRepo[] = []) =>
+  JSON.stringify(a.map((r) => [r.name, r.folder, r.host ?? ""])) ===
+  JSON.stringify(b.map((r) => [r.name, r.folder, r.host ?? ""]));
 
-/* every problem at once, for whoever wrote the plan; `repos`: the names in the project */
+/* the units go along with a repo that changes its name */
+export const renameRepo = (units: readonly PlanUnit[], from: string, to: string): PlanUnit[] =>
+  units.map((u) => ({ ...u, repos: [...new Set(u.repos.map((r) => (r === from ? to : r)))] }));
+
+/* a folder inside the project's, as it is written: "." is that one. Null when it is not one. */
+export function cleanFolder(v: string): string | null {
+  const parts = v
+    .trim()
+    .replaceAll("\\", "/")
+    .replace(/\/+$/, "")
+    .split("/")
+    .filter((p, n) => !(p === "." && n === 0));
+  if (/^[/~]|^[A-Za-z]:/.test(v.trim())) return null;
+  if (
+    parts.some(
+      (p) =>
+        !p.trim() ||
+        p === "." ||
+        p === ".." ||
+        p.toLowerCase() === ".git" ||
+        /[:*?"<>|]/.test(p) ||
+        [...p].some((c) => c < " "),
+    )
+  )
+    return v.trim() === "." || v.trim() === "./" ? "." : null;
+  return parts.join("/") || ".";
+}
+/* anywhere on this machine, as only the user says it: "/data/shop", "~/code/shop", "D:\\code" */
+export const isPlace = (v: string) => /^(\/|~\/|[A-Za-z]:[\\/])/.test(v);
+const cleanPlace = (v: string) => {
+  const s = v.trim().replace(/[\\/]+$/, "");
+  const parts = s.split(/[\\/]/).slice(1);
+  const bad = !parts.length || parts.some((p) => !p.trim() || p === "." || p === ".." || p.toLowerCase() === ".git");
+  return bad || [...s].some((c) => c < " ") ? null : s;
+};
+/* where a repo goes, as it is kept: from the project's folder when it is in there, so that it holds on any machine */
+export function folderOf(v: string, root: string | null): string | null {
+  if (!isPlace(v.trim())) return cleanFolder(v);
+  const full = cleanPlace(v);
+  const base = root?.replace(/[\\/]+$/, "");
+  if (!full || !base) return full;
+  if (full === base) return ".";
+  return /^[\\/]/.test(full.slice(base.length)) && full.startsWith(base)
+    ? cleanFolder(full.slice(base.length + 1))
+    : full;
+}
+export const fullPath = (folder: string, root: string | null): string => {
+  if (isPlace(folder)) return folder;
+  if (!root) return "";
+  const base = root.replace(/[\\/]+$/, "");
+  return folder === "." ? base : `${base}/${folder}`;
+};
+
+const REPO_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$/;
+/* one from the project's folder and one from elsewhere are told apart when the paths are known (build-repos.ts) */
+const within = (a: string, b: string) =>
+  a !== b &&
+  isPlace(a) === isPlace(b) &&
+  (b === "." || a.replaceAll("\\", "/").startsWith(`${b.replaceAll("\\", "/")}/`));
+
+/* what is wrong with the repos to create; `known`: the project's */
+export function checkRepos(repos: readonly PlanRepo[], known: readonly string[], units: readonly PlanUnit[]): string[] {
+  const out: string[] = [];
+  repos.forEach((r, n) => {
+    if (!REPO_NAME.test(r.name) || r.name.endsWith(".git"))
+      out.push(`"${r.name}" cannot be the name of a repo: use letters, numbers, dots and hyphens`);
+    if (repos.findIndex((x) => x.name.toLowerCase() === r.name.toLowerCase()) !== n || known.includes(r.name))
+      out.push(`there are two repos named "${r.name}"`);
+    if ((isPlace(r.folder) ? cleanPlace(r.folder) : cleanFolder(r.folder)) !== r.folder)
+      out.push(
+        `the folder of "${r.name}" is a full path, or one inside the project's folder, like "web", or "." for that one`,
+      );
+    for (const x of repos)
+      if (x !== r && (within(r.folder, x.folder) || (r.folder === x.folder && repos.indexOf(x) < n)))
+        out.push(`the folder of "${r.name}" is inside the one of "${x.name}"; one repo cannot be inside another`);
+    if (!units.some((u) => u.repos.includes(r.name))) out.push(`no work unit touches the repo "${r.name}"`);
+  });
+  return out;
+}
+
+/* every problem at once, for whoever wrote the plan; `repos`: the names there are, in the project and in the plan */
 export function checkPlan(
   units: readonly PlanUnit[],
   criteria: readonly Criterion[],

@@ -1,13 +1,23 @@
 /* The construction of an intent, as it stands (build.ts runs it):
      projects/<id>/work/<intent>/units/<key>.yaml   one file for each work unit (synced)
      local/build/<project>/<intent>.json            the one going on here: which Forge runs it
-     local/build/<project>/<intent>.jsonl           what each agent did and said, for the page
+     projects/<id>/work/<intent>/closing.yaml       the closing (synced)
+     local/build/<project>/<intent>.jsonl           the log: what each agent did and said, each step and what came of it.
+                                                    The page draws the construction from it, now and in a replay
      local/build/<project>/commands.json            the commands of each repo, on this machine only: they run as they are,
                                                     so nothing that is synced or that an agent writes can set them */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { steady } from "./flow-state.ts";
 import { isAlive } from "./lock.ts";
-import type { BuildItem, Commands, IntentView, UnitRecord } from "./types.ts";
+import {
+  type ClosingRecord,
+  type Commands,
+  type FlowEvent,
+  type IntentView,
+  type UnitRecord,
+  unitsOf,
+} from "./types.ts";
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const KEY_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -34,7 +44,13 @@ export function readUnit(home: string, project: string, ref: string, key: string
       typeof u.state === "string" &&
       typeof u.branch === "string" &&
       ["checks", "findings", "runs"].every((k) => Array.isArray(u[k]));
-    return good ? (u as unknown as UnitRecord) : null;
+    if (!good) return null;
+    /* written when a plan had one repo only: its key is the one the construction names */
+    if (!Array.isArray(u.parts)) {
+      const { base, tests, left, locked, head, merged } = u as Record<string, any>;
+      u.parts = [{ repo: "", name: "", base, tests, ...(left ? { left } : {}), locked: locked ?? {}, head, merged }];
+    }
+    return u as unknown as UnitRecord;
   } catch {
     return null;
   }
@@ -42,6 +58,24 @@ export function readUnit(home: string, project: string, ref: string, key: string
 export function writeUnit(home: string, project: string, ref: string, u: UnitRecord) {
   put(unitFile(home, project, ref, u.key), `${Bun.YAML.stringify(u, null, 2)}\n`, 0o644);
 }
+
+const closingFile = (home: string, project: string, ref: string) =>
+  join(home, "projects", project, "work", ref, "closing.yaml");
+export function readClosing(home: string, project: string, ref: string): ClosingRecord | null {
+  try {
+    const c: unknown = Bun.YAML.parse(readFileSync(closingFile(home, project, ref), "utf8"));
+    const good =
+      isObject(c) &&
+      typeof c.step === "string" &&
+      isObject(c.heads) &&
+      ["checks", "findings", "seen", "merges", "runs"].every((k) => Array.isArray(c[k]));
+    return good ? (c as unknown as ClosingRecord) : null;
+  } catch {
+    return null;
+  }
+}
+export const writeClosing = (home: string, project: string, ref: string, c: ClosingRecord) =>
+  put(closingFile(home, project, ref), `${Bun.YAML.stringify(c, null, 2)}\n`, 0o644);
 
 /* ---------- the one going on ---------- */
 
@@ -80,27 +114,45 @@ export const askToStop = (home: string, project: string, ref: string) => {
 export const askedToStop = (home: string, project: string, ref: string) =>
   existsSync(`${base(home, project, ref)}.stop`);
 
-/* ---------- what the agents did ---------- */
+/* ---------- the log ---------- */
 
-const ITEMS = 400;
-export function addBuildItem(home: string, project: string, ref: string, item: BuildItem) {
-  const file = `${base(home, project, ref)}.jsonl`;
-  mkdirSync(dirname(file), { recursive: true });
-  appendFileSync(file, `${JSON.stringify(item)}\n`, { mode: 0o600 });
+const logFile = (home: string, project: string, ref: string) => `${base(home, project, ref)}.jsonl`;
+/* the clock can jump ahead and come back (a virtual machine's does). What it says is taken only when it holds: a computer
+   that slept does not come back. */
+const JUMP_MS = 2_000;
+const HOLDS_MS = 60_000;
+let kept: { wall: number; up: number; off: number | null } | null = null;
+/* the user came back: however long it was, the clock is right again */
+export const clockAgain = () => {
+  kept = null;
+};
+export function stampNow(wall = Date.now(), up = performance.now()): string {
+  const due = kept ? kept.wall + (up - kept.up) : wall;
+  const jumped = Math.abs(wall - due) > JUMP_MS;
+  if (!kept || !jumped || (kept.off !== null && up - kept.off > HOLDS_MS)) kept = { wall, up, off: null };
+  else kept = { wall: due, up, off: kept.off ?? up };
+  return new Date(kept.wall).toISOString();
 }
-export function buildItems(home: string, project: string, ref: string, unit?: string): BuildItem[] {
-  const file = `${base(home, project, ref)}.jsonl`;
+export function addFlow(home: string, project: string, ref: string, e: Omit<FlowEvent, "n" | "at">) {
+  const file = logFile(home, project, ref);
+  mkdirSync(dirname(file), { recursive: true });
+  appendFileSync(file, `${JSON.stringify({ at: stampNow(), ...e })}\n`, { mode: 0o600 });
+}
+/* `after`: only the lines from there on, for who already has the others; `unit`: only of that one */
+export function flowEvents(home: string, project: string, ref: string, after = 0, unit?: string): FlowEvent[] {
+  const file = logFile(home, project, ref);
   if (!existsSync(file)) return [];
   const all = readFileSync(file, "utf8")
     .split("\n")
-    .flatMap((line) => {
+    .slice(0, -1)
+    .flatMap((line, n) => {
       try {
-        return line ? [JSON.parse(line) as BuildItem] : [];
+        return [{ ...(JSON.parse(line) as FlowEvent), n }];
       } catch {
         return []; // cut by a crash
       }
     });
-  return all.filter((x) => !unit || x.unit === unit).slice(-ITEMS);
+  return steady(all).filter((x) => x.n >= after && (unit === undefined || x.unit === unit));
 }
 
 /* ---------- the commands of a repo ---------- */
@@ -123,18 +175,14 @@ export const saveCommands = (home: string, project: string, repo: string, c: Com
 
 /* the states kept in the files, with what only this machine knows: whether it is running now */
 export function withBuild(home: string, i: IntentView): IntentView {
-  const kept = i.stages.find((s) => s.id === "construction");
-  if (!i.plan || !kept || !i.construction) return i;
+  if (!i.plan || !i.construction) return i;
   const running = isBuilding(home, i.project, i.ref);
-  const done = i.plan.units.filter((u) => readUnit(home, i.project, i.ref, u.key)?.state === "done").length;
-  const construction = { ...i.construction, running, done, total: i.plan.units.length };
+  const units = unitsOf(i);
+  const done = units.filter((u) => readUnit(home, i.project, i.ref, u.key)?.state === "done").length;
+  const construction = { ...i.construction, running, done, total: units.length };
   /* cut in the middle, it waits for the user to go on */
-  if (kept.state !== "running" || running) return { ...i, construction };
-  const stage = { ...kept, state: "pending" as const };
-  return {
-    ...i,
-    construction,
-    stages: i.stages.map((s) => (s.id === "construction" ? stage : s)),
-    stage: i.stage.id === "construction" ? stage : i.stage,
-  };
+  if (running) return { ...i, construction };
+  const still = <T extends IntentView["stage"]>(s: T): T =>
+    (s.id === "construction" || s.id === "closing") && s.state === "running" ? { ...s, state: "pending" } : s;
+  return { ...i, construction, stages: i.stages.map(still), stage: still(i.stage) };
 }

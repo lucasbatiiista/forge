@@ -579,6 +579,7 @@ const toDo = (i: IntentView) =>
   i.status === "active" &&
   i.stage.available &&
   i.stage.id !== "construction" &&
+  i.stage.id !== "closing" &&
   ["pending", "running", "changes"].includes(i.stage.state) &&
   !waitsBeforeSpec(i);
 
@@ -597,7 +598,7 @@ export type LiveInput = { agent?: unknown; message?: unknown; force?: unknown };
 export function startLive(home: string, project: string, wanted: unknown, input: LiveInput): LiveView {
   const i = getIntent(home, project, wanted);
   openable(i);
-  if (i.stage.id === "construction")
+  if (i.stage.id === "construction" || i.stage.id === "closing")
     throw new ProjectError("invalid", "the construction has controls of its own, on its stage");
   const { message } = input;
   if (message !== undefined && (typeof message !== "string" || !message.trim() || message.length > MESSAGE_MAX))

@@ -1,6 +1,6 @@
 /* The commands that say whether a work unit is right, with no AI: the user reads them before the construction starts, and
    Forge runs them in the unit's folder. They run what agents wrote, with the user's own rights. */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ProjectError } from "../projects/projects.ts";
 import { agentEnv } from "./turn.ts";
@@ -8,19 +8,24 @@ import type { Commands } from "./types.ts";
 
 const LIMIT_MS = 15 * 60_000;
 const TAIL = 12_000;
-const COMMAND_MAX = 400;
+const COMMAND_MAX = 600;
 const CHECKS_MAX = 6;
 
-/* what the repo itself says, for the user to confirm */
-export function suggestCommands(dir: string): Commands {
+const NONE: Commands = { prepare: "", test: "", checks: [] };
+
+/* what a folder says of itself; null when it is of nothing Forge knows */
+function commandsIn(dir: string): Commands | null {
   const has = (f: string) => existsSync(join(dir, f));
   if (has("package.json")) {
-    let scripts: Record<string, unknown> = {};
+    let pkg: Record<string, unknown> = {};
     try {
-      scripts = (JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).scripts as typeof scripts) ?? {};
+      pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as typeof pkg;
     } catch {
       /* the user writes them */
     }
+    const scripts = (pkg.scripts ?? {}) as Record<string, unknown>;
+    const needs = ["dependencies", "devDependencies"].some((k) => Object.keys((pkg[k] as object) ?? {}).length > 0);
+    const manager = String(pkg.packageManager ?? "").split("@")[0];
     const [run, prepare] =
       has("bun.lock") || has("bun.lockb")
         ? ["bun run", "bun install --frozen-lockfile"]
@@ -28,7 +33,12 @@ export function suggestCommands(dir: string): Commands {
           ? ["pnpm run", "pnpm install --frozen-lockfile"]
           : has("yarn.lock")
             ? ["yarn run", "yarn install"]
-            : ["npm run", has("package-lock.json") ? "npm ci" : ""];
+            : has("package-lock.json")
+              ? ["npm run", "npm ci"]
+              : /* no lock yet: the first install makes it */
+                ["bun", "pnpm", "yarn"].includes(manager!)
+                ? [`${manager} run`, needs ? `${manager} install` : ""]
+                : ["npm run", needs ? "npm install" : ""];
     const find = (...names: string[]) =>
       names.find((n) => typeof scripts[n] === "string" && !/no test specified/.test(String(scripts[n])));
     const test = find("test", "test:unit");
@@ -42,7 +52,64 @@ export function suggestCommands(dir: string): Commands {
   if (has("Cargo.toml")) return { prepare: "", test: "cargo test", checks: ["cargo clippy -- -D warnings"] };
   if (has("go.mod")) return { prepare: "", test: "go test ./...", checks: ["go vet ./..."] };
   if (has("pyproject.toml") || has("pytest.ini")) return { prepare: "", test: "pytest", checks: [] };
-  return { prepare: "", test: "", checks: [] };
+  if (filesIn(dir).some((f) => /\.(sln|slnx|csproj)$/i.test(f)))
+    return { prepare: "dotnet restore", test: "dotnet test", checks: [] };
+  return null;
+}
+const filesIn = (dir: string) => {
+  try {
+    return readdirSync(dir);
+  } catch {
+    return [];
+  }
+};
+const APPS_MAX = 6;
+/* the apps of a repo that has several, each in a folder: web/ and api/, or apps/web */
+function appsIn(dir: string, under = "", depth = 0): [string, Commands][] {
+  return readdirSync(join(dir, under), { withFileTypes: true })
+    .filter((d) => d.isDirectory() && !/^(\.|node_modules$|dist$|build$|bin$|obj$|target$|vendor$)/.test(d.name))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap((d): [string, Commands][] => {
+      const at = under ? `${under}/${d.name}` : d.name;
+      if (/\s|["'$`\\]/.test(at)) return [];
+      const own = commandsIn(join(dir, at));
+      return own ? [[at, own]] : depth < 1 ? appsIn(dir, at, depth + 1) : [];
+    })
+    .slice(0, APPS_MAX);
+}
+
+/* what the repo itself says, for the user to confirm */
+export function suggestCommands(dir: string): Commands {
+  const own = commandsIn(dir);
+  if (own) return own;
+  const apps = filesIn(dir).length ? appsIn(dir) : [];
+  if (!apps.length) return NONE;
+  const each = (pick: (c: Commands) => string) =>
+    apps
+      .filter(([, c]) => pick(c))
+      .map(([at, c]) => `(cd ${at} && ${pick(c)})`)
+      .join(" && ");
+  return {
+    prepare: each((c) => c.prepare),
+    test: each((c) => c.test),
+    checks: apps.flatMap(([at, c]) => c.checks.map((x) => `(cd ${at} && ${x})`)).slice(0, CHECKS_MAX),
+  };
+}
+
+/* the exact versions of the dependencies, written by the first install of a repo that is starting */
+const LOCK_FILE =
+  /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|bun\.lockb?|pnpm-lock\.yaml|yarn\.lock|Cargo\.lock|go\.sum|poetry\.lock|uv\.lock|packages\.lock\.json)$/;
+export const lockFiles = (files: string[]) => files.filter((f) => LOCK_FILE.test(f));
+
+/* "COMMANDS: {…}" at the end of what an agent said, on the repo it started; null when it is not there or is wrong */
+export function saidCommands(text: string): Record<string, unknown> | null {
+  const line = /^\W*COMMANDS:\s*(\{.*\})\s*`*\s*$/m.exec(text)?.[1];
+  try {
+    const v: unknown = line ? JSON.parse(line) : null;
+    return v && typeof v === "object" ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
 }
 
 export function readCommands(v: unknown): Commands {

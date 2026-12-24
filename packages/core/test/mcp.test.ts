@@ -489,7 +489,7 @@ describe("intents", () => {
     });
     expect((await call("next_step", at)).data.action).toBe("stop");
     expect((await call("get_intent", at)).data).toMatchObject({
-      work_plan: { units },
+      work_plan: { units: units.map((u) => ({ ...u, repos: [at.project] })) },
       facts: [{ text: "By hand today" }],
       interview: [{ questions: [{ answer: "Me" }, { state: "unspecified" }] }],
     });

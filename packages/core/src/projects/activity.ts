@@ -67,9 +67,17 @@ export type ActivityKind =
   | "intent.built" // every work unit is done; `to`: the branch
   | "unit.done"
   | "unit.waiting" // for the user to read its change
+  | "unit.commands" // for the user to confirm what checks a repo that it started
   | "unit.blocked"
   | "unit.approved"
   | "unit.changes"
+  | "repo.created" // for the construction; `to`: its name
+  | "closing.waiting" // for the user to try what was built
+  | "closing.merging" // for the user to merge it
+  | "closing.blocked"
+  | "closing.approved" // the user tried it and it is right
+  | "closing.changes" // or not
+  | "intent.closed" // it is in the main branch; `to`: its name
   | "intent.changes" // asked for on them
   | "intent.split_proposed"
   | "intent.split"
@@ -108,6 +116,10 @@ const USERS = new Set<ActivityKind>([
   "intent.building",
   "unit.approved",
   "unit.changes",
+  "repo.created",
+  "closing.approved",
+  "closing.changes",
+  "intent.closed",
   "intent.profile",
   "intent.dividing",
   "intent.kept_one",

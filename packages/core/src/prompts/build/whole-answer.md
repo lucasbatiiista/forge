@@ -1,0 +1,1 @@
+In the same JSON object, "criteria" is a list with one item for each criterion, in the order they are given: {"id": "C1", "met": boolean, "evidence": string, "how": string}. One that is not met is also a serious finding.

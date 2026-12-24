@@ -25,6 +25,7 @@ export type TurnEvents = {
   usage: (u: LiveUsage) => void;
   item: (x: NewItem) => void;
   partial: (text: string) => void; // what it is saying, so far
+  tokens?: (n: number) => void; // that the turn used, when the program says it
 };
 /* `lost`: it no longer has that session, and did nothing */
 export type TurnEnd = { failure: string | null; lost?: boolean };

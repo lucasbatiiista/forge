@@ -12,7 +12,10 @@ import start from "./agents/start.md" with { type: "text" };
 import terminal from "./agents/terminal.md" with { type: "text" };
 import buildBack from "./build/back.md" with { type: "text" };
 import buildCode from "./build/code.md" with { type: "text" };
+import buildFix from "./build/fix.md" with { type: "text" };
+import buildFounding from "./build/founding.md" with { type: "text" };
 import buildMaterial from "./build/material.md" with { type: "text" };
+import buildRepos from "./build/repos.md" with { type: "text" };
 import buildReviewAnswer from "./build/review-answer.md" with { type: "text" };
 import buildReviewCode from "./build/review-code.md" with { type: "text" };
 import buildReviewMaterial from "./build/review-material.md" with { type: "text" };
@@ -20,6 +23,10 @@ import buildReviewSpec from "./build/review-spec.md" with { type: "text" };
 import buildReviewTests from "./build/review-tests.md" with { type: "text" };
 import buildSystem from "./build/system.md" with { type: "text" };
 import buildTests from "./build/tests.md" with { type: "text" };
+import wholeAnswer from "./build/whole-answer.md" with { type: "text" };
+import wholeCode from "./build/whole-code.md" with { type: "text" };
+import wholeMaterial from "./build/whole-material.md" with { type: "text" };
+import wholeSpec from "./build/whole-spec.md" with { type: "text" };
 import answers from "./intents/answers.md" with { type: "text" };
 import interview from "./intents/interview.md" with { type: "text" };
 import interviewChild from "./intents/interview-child.md" with { type: "text" };
@@ -126,13 +133,22 @@ export const BUILD = {
   tests: buildTests.trim(),
   code: buildCode.trim(),
   material: buildMaterial.trim(),
+  founding: buildFounding.trim(), // the unit that starts a repo
+  repos: buildRepos.trim(), // the unit is in more than one
   back: parts(buildBack),
+  fix: parts(buildFix), // a work unit made of what the closing found
   review: {
     spec: `${buildReviewSpec.trim()}\n\n${buildReviewAnswer.trim()}`,
     code: `${buildReviewCode.trim()}\n\n${buildReviewAnswer.trim()}`,
     tests: `${buildReviewTests.trim()}\n\n${buildReviewAnswer.trim()}`,
   },
   reviewMaterial: buildReviewMaterial.trim(),
+  /* the closing: everything that was built, read together */
+  whole: {
+    spec: `${wholeSpec.trim()}\n\n${buildReviewAnswer.trim()}\n\n${wholeAnswer.trim()}`,
+    code: `${wholeCode.trim()}\n\n${buildReviewAnswer.trim()}`,
+  },
+  wholeMaterial: wholeMaterial.trim(),
 };
 
 /* another agent reads a document before the user does (src/flow/review-run.ts) */

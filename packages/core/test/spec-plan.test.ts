@@ -240,7 +240,7 @@ describe("the work plan", () => {
     expect(() => decide(ref, { what: "plan", version: 2 })).toThrow("version 3");
     const done = decide(ref, { what: "plan", version: 3, units: mine });
     expect(done).toMatchObject({
-      plan: { version: 4, units: mine },
+      plan: { version: 4, units: mine.map((u) => ({ ...u, repos: [P] })), repos: [{ name: P, folder: "." }] },
       planApproved: { version: 4, via: "ui" },
       stage: { id: "construction", available: true },
       needsYou: false,

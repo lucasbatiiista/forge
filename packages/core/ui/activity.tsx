@@ -12,6 +12,7 @@ import {
   FilePlus,
   FilePlus2,
   FileText,
+  FolderGit2,
   FolderInput,
   FolderPlus,
   Hammer,
@@ -588,23 +589,48 @@ function lineOf(ev: ActivityEvent, ctx: ActivityCtx): Line {
         open: r.intent ? () => navTo(`/projects/${ev.scope}/intents/${r.intent}`) : undefined,
       };
     }
+    case "repo.created":
+      return {
+        icon: icon(FolderGit2),
+        text: (
+          <>
+            {t("act.repo_created")} <b className="font-medium">{ev.to}</b>
+          </>
+        ),
+        open: r.intent ? () => navTo(`/projects/${ev.scope}/intents/${r.intent}`) : undefined,
+      };
     case "intent.building":
     case "intent.built":
     case "unit.done":
     case "unit.waiting":
     case "unit.blocked":
     case "unit.approved":
-    case "unit.changes": {
+    case "unit.changes":
+    case "unit.commands":
+    case "closing.waiting":
+    case "closing.merging":
+    case "closing.blocked":
+    case "closing.approved":
+    case "closing.changes":
+    case "intent.closed": {
       const what = r.unit ?? r.title;
       return {
         icon: icon(
-          { "intent.building": Hammer, "unit.waiting": Hourglass, "unit.blocked": AlertTriangle }[ev.kind as string] ??
-            (ev.kind === "unit.changes" ? MessageSquareWarning : Check),
+          {
+            "intent.building": Hammer,
+            "unit.waiting": Hourglass,
+            "unit.commands": Hourglass,
+            "closing.waiting": Hourglass,
+            "closing.merging": Hourglass,
+            "unit.blocked": AlertTriangle,
+            "closing.blocked": AlertTriangle,
+          }[ev.kind as string] ??
+            (ev.kind === "unit.changes" || ev.kind === "closing.changes" ? MessageSquareWarning : Check),
         ),
         text: (
           <>
             {ctx.own && !r.unit ? (
-              t(`act.own.${ev.kind.slice(7)}`)
+              t(`act.own.${ev.kind.startsWith("closing.") ? ev.kind : ev.kind.slice(7)}`)
             ) : (
               <>
                 {t(`act.${ev.kind.replace(".", "_")}`)} <b className="font-medium">{what}</b>

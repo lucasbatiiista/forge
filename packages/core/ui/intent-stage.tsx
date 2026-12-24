@@ -210,7 +210,7 @@ export function StageRecord({
         <WorkPlan intent={intent} criteria={criteria} locale={locale} onChanged={onChanged} />
       )}
       {stage.id === "construction" && intent.construction && (
-        <Construction intent={intent} tick={tick} locale={locale} onChanged={onChanged} />
+        <Construction intent={intent} criteria={criteria} tick={tick} locale={locale} onChanged={onChanged} />
       )}
       <Answers intent={intent} rounds={own.rounds} onChanged={async () => {}} />
       <Facts facts={own.facts} />

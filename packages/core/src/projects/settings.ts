@@ -1,5 +1,6 @@
 /* A project's settings, split by where each fact belongs (D104, D167, D185):
-   - projects/<id>/project.yaml  description and repos (by remote), syncs with the project;
+   - projects/<id>/project.yaml  description and repos (by remote; one that has none, or had none when it was created,
+                                 by a key of its own: local/<project>/<name>), syncs with the project;
    - projects/<id>/config.yaml   sync level (full | index | none), per project, never global; where the requirements of
                                  its intents go (intents.documents), when not in ~/.forge; how long its summary holds
                                  (summary.ttl_minutes) and which documents another agent reviews (intents.review),
@@ -14,13 +15,15 @@ import type { ReviewOwn } from "../flow/types.ts";
 import { writeTomlSection } from "../profile/profile.ts";
 import { logActivity } from "./activity.ts";
 import { DOCUMENTS_PATH, type Documents } from "./documents.ts";
-import { ProjectError, pulseFile } from "./projects.ts";
+import { ProjectError, pulseFile, slugify } from "./projects.ts";
 import { checkTtl, ttlIn } from "./summary-ttl.ts";
 
 export const SYNC_LEVELS = ["full", "index", "none"] as const;
 export type SyncLevel = (typeof SYNC_LEVELS)[number];
 
-export type RepoRef = { name: string; remote: string };
+/* `remote`: empty in one that lives only on the user's machines. `key`: written down when the remote does not give it, and
+   from then on it stays, also if the repo gains a remote: what is kept by repo is found by it. */
+export type RepoRef = { name: string; remote: string; key?: string };
 export type RepoView = RepoRef & { key: string; path: string | null; found: boolean };
 export type Settings = {
   description: string;
@@ -53,6 +56,11 @@ export function repoKey(remote: string): string | null {
     return null;
   }
 }
+
+const LOCAL_KEY = /^local\/[a-z0-9][a-z0-9-]{0,63}\/[a-z0-9][a-z0-9-]{0,63}$/;
+export const localKey = (project: string, name: string) => `local/${project}/${slugify(name)}`;
+const keyIn = (r: Record<string, unknown>): string | null =>
+  typeof r.key === "string" && LOCAL_KEY.test(r.key) ? r.key : typeof r.remote === "string" ? repoKey(r.remote) : null;
 
 export const expand = (p: string) => (p === "~" ? homedir() : p.startsWith("~/") ? join(homedir(), p.slice(2)) : p);
 export const tilde = (p: string) =>
@@ -105,14 +113,13 @@ export function readSettings(home: string, id: string): Settings {
   const repos = (Array.isArray(project.repos) ? project.repos : []).flatMap((r): RepoView[] => {
     if (!r || typeof r !== "object") return [];
     const { name, remote } = r as Record<string, unknown>;
-    if (typeof remote !== "string") return [];
-    const key = repoKey(remote);
+    const key = keyIn(r as Record<string, unknown>);
     if (!key) return [];
     const path = typeof map[key] === "string" ? (map[key] as string) : null;
     return [
       {
         name: typeof name === "string" && name ? name : key.split("/").pop()!,
-        remote,
+        remote: typeof remote === "string" ? remote : "",
         key,
         path,
         found: !!path && isDir(expand(path)),
@@ -215,17 +222,20 @@ export function writeSettings(
     paths = {};
     const repos: RepoRef[] = input.repos.map((r) => {
       const { name, remote, path } = (r ?? {}) as Record<string, unknown>;
-      if (typeof remote !== "string" || !remoteOk(remote))
+      const own = keyIn((r ?? {}) as Record<string, unknown>);
+      const local = !!own && LOCAL_KEY.test(own);
+      if (!(local && !remote) && (typeof remote !== "string" || !remoteOk(remote)))
         throw new ProjectError(
           "invalid",
           `"${String(remote ?? "")}" is not a git remote (e.g. git@github.com:you/repo.git or https://github.com/you/repo)`,
         );
-      const key = repoKey(remote)!;
+      const key = own!;
       if (seen.has(key)) throw new ProjectError("invalid", `${key} is listed twice`);
       seen.add(key);
       const clean = typeof name === "string" && name.trim() ? name.trim().slice(0, 60) : key.split("/").pop()!;
       paths![key] = path === undefined ? undefined : checkPath(path, "repo");
-      return { name: clean, remote: remote.trim() };
+      const at = typeof remote === "string" ? remote.trim() : "";
+      return { name: clean, ...(at ? { remote: at } : {}), ...(local ? { key } : {}) } as RepoRef;
     });
     plan.push(() => {
       const file = join(dir, "project.yaml");
@@ -240,7 +250,7 @@ export function writeSettings(
   if (documents && (input.documents !== undefined || input.repos !== undefined)) {
     const { repo } = documents;
     const list = input.repos === undefined ? current.repos : (input.repos as RepoRef[]);
-    const hit = list.find((r) => repoKey(r.remote) === repo.toLowerCase() || r.name === repo);
+    const hit = list.find((r) => keyIn(r) === repo.toLowerCase() || r.name === repo);
     if (!hit)
       throw new ProjectError(
         "invalid",
@@ -248,7 +258,7 @@ export function writeSettings(
           ? `the requirements of this project go to ${repo}; choose another place for them before removing it`
           : `"${repo}" is not one of the project's repos`,
       );
-    documents = { ...documents, repo: repoKey(hit.remote)! };
+    documents = { ...documents, repo: keyIn(hit)! };
   }
   if (input.documents !== undefined) {
     const where = documents;
@@ -358,20 +368,20 @@ function checkPath(p: unknown, what: "folder" | "repo"): string | null {
 }
 
 /* Git repos inside a folder (the folder itself, its children, and the container layout <repo>/main, D108), with
-   their origin remote. Two levels deep at most, hidden folders and node_modules skipped. */
-export function detectRepos(folder: unknown): (RepoRef & { key: string; path: string })[] {
+   their origin remote, or none (then by a key of `project`). Two levels deep at most, hidden folders and node_modules skipped. */
+export function detectRepos(folder: unknown, project: string): (RepoRef & { key: string; path: string })[] {
   const root = checkPath(folder, "folder");
   if (!root) return [];
   const found: (RepoRef & { key: string; path: string })[] = [];
   const seen = new Set<string>();
   const visit = (dir: string, depth: number) => {
     if (existsSync(join(dir, ".git"))) {
-      const remote = originOf(dir);
-      const key = remote && repoKey(remote);
-      if (remote && key && !seen.has(key)) {
+      const name = basename(dir) === "main" ? basename(resolve(dir, "..")) : basename(dir);
+      const remote = originOf(dir) ?? "";
+      const key = (remote && repoKey(remote)) || localKey(project, name);
+      if (!seen.has(key)) {
         seen.add(key);
-        const name = basename(dir) === "main" ? basename(resolve(dir, "..")) : basename(dir);
-        found.push({ name, remote, key, path: tilde(dir) });
+        found.push({ name, remote: repoKey(remote) ? remote : "", key, path: tilde(dir) });
       }
       return;
     }
@@ -392,7 +402,7 @@ export function detectRepos(folder: unknown): (RepoRef & { key: string; path: st
   return found.slice(0, REPOS_MAX);
 }
 
-function originOf(dir: string): string | null {
+export function originOf(dir: string): string | null {
   const r = Bun.spawnSync(["git", "-C", dir, "remote", "get-url", "origin"], { stdout: "pipe", stderr: "ignore" });
   const out = r.stdout.toString().trim();
   return r.exitCode === 0 && out ? out : null;

@@ -46,6 +46,7 @@ import {
   type Fact,
   type IntentView,
   type IssueRepo,
+  isClosed,
   isStalled,
   PROFILES,
   type Profile,
@@ -148,12 +149,9 @@ export function useLive<T>(
 export function StateBadge({ intent, quiet }: { intent: IntentView; quiet?: boolean }) {
   if (intent.invalid) return <Badge variant="destructive">{t("in.invalid")}</Badge>;
   if (intent.status === "canceled") return <Badge variant="secondary">{t("in.canceled")}</Badge>;
-  /* everything built, and what comes next does not exist yet: what counts is what was done */
-  const built = !!intent.construction && !intent.stage.available;
-  const id = built ? "construction" : intent.stage.id;
-  const available = built || intent.stage.available;
+  const { id, available } = intent.stage;
   const inReview = reviewing(intent);
-  const state = built ? "done" : inReview ? "running" : intent.stage.state;
+  const state = inReview ? "running" : intent.stage.state;
   if (intent.children)
     return (
       <Badge variant="outline" className="shrink-0">
@@ -600,8 +598,8 @@ export function IntentPage({
                       />
                     ),
                 )}
-                {intent.stage.id === "construction" && intent.stage.available && (
-                  <Construction intent={intent} tick={tick} locale={locale} onChanged={load} />
+                {built(intent) && (
+                  <Construction intent={intent} criteria={data.criteria} tick={tick} locale={locale} onChanged={load} />
                 )}
                 {intent.stage.id === "plan" && intent.plan && (
                   <WorkPlan
@@ -625,7 +623,7 @@ export function IntentPage({
           {!intent.invalid && (
             <aside className="min-w-0 space-y-4 lg:sticky lg:top-6">
               {/* the construction has agents of its own, shown on each work unit */}
-              {!(intent.stage.id === "construction" && intent.stage.available) && <AgentPanel intent={intent} />}
+              {!built(intent) && <AgentPanel intent={intent} />}
               <OriginCard intent={intent} issue={data.issue} locale={locale} />
               <Details intent={intent} tick={tick} locale={locale} onChanged={load} />
             </aside>
@@ -635,6 +633,9 @@ export function IntentPage({
     </LiveAgent>
   );
 }
+
+/* at the construction or the closing, which are one page */
+const built = (i: IntentView) => (i.stage.id === "construction" || i.stage.id === "closing") && i.stage.available;
 
 /* the surface of everything on an intent's page */
 export const PANEL = "bg-card rounded-xl border shadow-xs";
@@ -886,13 +887,15 @@ function CancelOrReopen({ intent, onChanged }: { intent: IntentView; onChanged: 
       setArmed(false);
     }
   };
-  if (intent.status === "canceled")
+  if (intent.status === "canceled" || isClosed(intent))
     return (
       <>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => run("reopen")}>
-          <RotateCcw />
-          {t("in.reopen")}
-        </Button>
+        {intent.status === "canceled" && (
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => run("reopen")}>
+            <RotateCcw />
+            {t("in.reopen")}
+          </Button>
+        )}
         <Button
           size="sm"
           variant="ghost"
@@ -975,7 +978,7 @@ export const openOn = (i: { project: string; ref: string }, agent: string): Prom
 /* what the last "open" answered, kept for the intent's page the user lands on after creating one */
 let lastOpened: { of: string; answer: Opened; at: number } | null = null;
 
-function CommandLine({ command }: { command: string }) {
+export function CommandLine({ command }: { command: string }) {
   return (
     <div className="bg-muted/50 flex items-center gap-2 rounded-lg border py-1 pr-1 pl-3">
       <code className="min-w-0 flex-1 overflow-x-auto py-1 font-mono text-xs whitespace-nowrap">{command}</code>
@@ -1113,37 +1116,25 @@ function NextAction({
       <div className="flex gap-3 rounded-xl border border-dashed px-5 py-4">
         <Check className="text-success mt-0.5 size-4 shrink-0" />
         <div className="space-y-1">
-          <p className="text-sm font-medium">{t(intent.construction ? "bd.over" : "in.upToHere")}</p>
+          <p className="text-sm font-medium">{t("in.upToHere")}</p>
           <p className="text-muted-foreground text-sm">
-            {intent.construction ? (
-              <>
-                {t("bd.next")}{" "}
-                <span className="font-mono text-xs [overflow-wrap:anywhere]">{intent.construction.branch}</span>
-              </>
-            ) : (
-              t(
-                intent.profile && intent.profile !== "feature" && stage.id === "interview"
-                  ? "in.profileLater"
-                  : "in.stageLater",
-                { profile: profileText(intent), stage: t(`in.stage.${stage.id}`) },
-              )
+            {t(
+              intent.profile && intent.profile !== "feature" && stage.id === "interview"
+                ? "in.profileLater"
+                : "in.stageLater",
+              { profile: profileText(intent), stage: t(`in.stage.${stage.id}`) },
             )}
           </p>
           {intent.planApproved && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="mt-2"
-              onClick={() => onStage(intent.construction ? "construction" : "plan")}
-            >
-              {t(intent.construction ? "bd.seeBuilt" : "pl.seeApproved")}
+            <Button size="sm" variant="outline" className="mt-2" onClick={() => onStage("plan")}>
+              {t("pl.seeApproved")}
               <ArrowRight />
             </Button>
           )}
         </div>
       </div>
     );
-  if (stage.id === "construction") return null; // below
+  if (built(intent)) return null; // below
   if (waitsBeforeSpec(intent)) return <WaitsForOthers intent={intent} onChanged={onChanged} />;
   if (stage.waitingFor === "level") return <LevelQuestion intent={intent} onChanged={onChanged} />;
   if (live?.running && (!stage.waitingFor || live.view.review)) return <Working live={live} />;

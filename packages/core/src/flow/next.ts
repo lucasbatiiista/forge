@@ -1,6 +1,7 @@
 /* What an agent does now on an intent (R7): the stage, the instructions, what to read and what to deliver. Enough to
    run the stage with no Forge skill installed. The texts are in src/prompts/intents/: for an agent, so in
    English; it talks to the user in the user's language. */
+
 import { listComments } from "../projects/comments.ts";
 import { ProjectError } from "../projects/projects.ts";
 import { expand, readSettings } from "../projects/settings.ts";
@@ -20,13 +21,23 @@ import {
   waitsBeforeSpec,
 } from "./intents.ts";
 import { inPage, talkBefore } from "./live.ts";
+import { fullPath } from "./plan-list.ts";
 import { readCriteria, readDoc } from "./prd.ts";
 import { problemText } from "./prd-text.ts";
 import { missingText } from "./repo-docs.ts";
 import { docOf, openFindings } from "./reviews.ts";
 import { openIn, readInterview, readRounds } from "./rounds.ts";
-import type { DocKind, DocRead, Fact, Question, Round, StageId } from "./types.ts";
-import { readUnit } from "./units.ts";
+import {
+  type DocKind,
+  type DocRead,
+  type Fact,
+  isClosed,
+  type Question,
+  type Round,
+  type StageId,
+  unitsOf,
+} from "./types.ts";
+import { readClosing, readUnit } from "./units.ts";
 
 export type NextStep = {
   intent: IntentView;
@@ -384,11 +395,13 @@ function planStep(home: string, i: IntentView): NextStep {
   const units =
     "list of { key, title, description, criteria: [C1…], repos: [names], depends_on: [keys of other units] }";
   const criteria = readCriteria(home, i.project, i.ref);
+  const repos = "list of { name, folder } of the repos to create; leave out when every one is in read.repos";
   const propose = (note: boolean): Delivery => ({
     tool: "propose_plan",
     cli: `forge plan submit ${i.ref} --project ${i.project} --base ${plan?.version ?? 0} --spec ${i.spec!.version} --file <file>`,
     fields: {
       units,
+      repos,
       base: String(plan?.version ?? 0),
       spec: String(i.spec!.version),
       ...(note ? { note: "what changed from the last version, in one or two sentences for the user" } : {}),
@@ -399,7 +412,7 @@ function planStep(home: string, i: IntentView): NextStep {
       intent: i,
       action: "ask_the_user",
       instructions: fill(INTENT.workPlanApproval, { version: plan.version }),
-      read: { version: plan.version, units: plan.units, criteria },
+      read: { version: plan.version, units: plan.units, repos_to_create: reposWithPath(home, i), criteria },
       deliver: {
         tool: "record_decision",
         cli: `forge approve ${i.ref} plan --project ${i.project} --version ${plan.version}`,
@@ -418,7 +431,7 @@ function planStep(home: string, i: IntentView): NextStep {
       spec: { version: spec.version, text: spec.text },
       ...(changes ? { spec_changes: { from_version: plan.spec, lines: changes } } : {}),
       criteria,
-      ...(plan ? { current: { version: plan.version, units: plan.units } } : {}),
+      ...(plan ? { current: { version: plan.version, units: plan.units, repos: plan.repos ?? [] } } : {}),
       ...dependsOn(i),
       ...where(home, i.project),
     },
@@ -527,10 +540,6 @@ function where(home: string, project: string): Record<string, unknown> {
   };
 }
 
-const UNAVAILABLE: Record<string, string> = {
-  closing: "the closing",
-};
-
 export function nextStep(home: string, project: string, ref: unknown, by: Actor): NextStep {
   const step = stepOf(home, project, ref, by);
   /* the user changed agents: what they told the other one in the page and no record holds */
@@ -554,19 +563,24 @@ function stepOf(home: string, project: string, ref: unknown, by: Actor): NextSte
       instructions: INTENT.stops.canceled!,
     };
   const { stage } = i;
-  if (stage.id === "construction" && stage.available)
+  if ((stage.id === "construction" || stage.id === "closing") && stage.available) {
+    const closing = stage.id === "closing" ? readClosing(home, i.project, i.ref) : null;
+    const closed = isClosed(i);
     return {
       intent: i,
       action: "stop",
-      instructions: fill(INTENT.stops.construction, { intent: i.ref, project: i.project }),
+      instructions: closed ? INTENT.stops.closed! : fill(INTENT.stops[stage.id], { intent: i.ref, project: i.project }),
       read: {
         mode: i.construction?.mode,
-        units: i.plan!.units.map((u) => {
+        waits_for: stage.waitingFor,
+        units: unitsOf(i).map((u) => {
           const r = readUnit(home, i.project, i.ref, u.key);
           return { unit: u.key, title: u.title, state: r?.state ?? "pending", step: r?.step, stopped_by: r?.block };
         }),
+        ...(closing ? { closing: { step: closing.step, stopped_by: closing.block, merges: closing.merges } } : {}),
       },
     };
+  }
   if (!stage.available)
     return {
       intent: i,
@@ -576,7 +590,7 @@ function stepOf(home: string, project: string, ref: unknown, by: Actor): NextSte
           ? fill(INTENT.stops["profile-not-available"], { profile: i.profile, type: i.type ?? "" })
           : [
               fill(INTENT.stops["stage-not-available"], {
-                stage: UNAVAILABLE[stage.id] ?? stage.id,
+                stage: stage.id,
                 chosen: i.profile ? ` (${i.profile} · ${i.type})` : "",
               }),
               ...(i.held ? [fill(INTENT.stops["stage-waits"], { waits_for: waitsFor(i) })] : []),
@@ -661,4 +675,10 @@ function stepOf(home: string, project: string, ref: unknown, by: Actor): NextSte
       state: `${stage.state}${stage.reason ? `: ${stage.reason}` : ""}`,
     }),
   };
+}
+
+/* each with where it goes on this machine: the user has to see it before approving */
+function reposWithPath(home: string, i: IntentView) {
+  const root = readSettings(home, i.project).folder?.path ?? null;
+  return (i.plan?.repos ?? []).map((r) => ({ ...r, created_in: fullPath(r.folder, root) || null }));
 }

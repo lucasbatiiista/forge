@@ -7,7 +7,19 @@ import { join, resolve } from "node:path";
 import { fail, ok } from "@forge/shared";
 import pkg from "../../package.json" with { type: "json" };
 import { knownAgents, lastAgent, openAgent } from "../flow/agents.ts";
-import { buildDiff, buildView, closeBuild, decideUnit, setBuildMode, startBuild, stopBuild } from "../flow/build.ts";
+import {
+  buildDiff,
+  buildView,
+  chosen,
+  closeBuild,
+  decideUnit,
+  evaluateBuild,
+  mergeBuild,
+  refreshBuild,
+  setBuildMode,
+  startBuild,
+  stopBuild,
+} from "../flow/build.ts";
 import { deleteIntent, restoreIntent } from "../flow/delete.ts";
 import {
   type Actor,
@@ -35,6 +47,7 @@ import {
   stopLive,
   subscribe,
 } from "../flow/live.ts";
+import { readRepos } from "../flow/plan.ts";
 import { readCriteria, readDoc, submitDoc } from "../flow/prd.ts";
 import { readReviewPrefs, writeReviewPrefs } from "../flow/review-settings.ts";
 import { reviewsVersion } from "../flow/reviews.ts";
@@ -50,7 +63,7 @@ import {
   watchTerminal,
 } from "../flow/terminal.ts";
 import type { DocKind } from "../flow/types.ts";
-import { buildItems, buildVersion } from "../flow/units.ts";
+import { buildVersion, flowEvents } from "../flow/units.ts";
 import { answeringAgents, stopAgentAnswers, usableAgents } from "../llm/agent.ts";
 import {
   connection,
@@ -840,7 +853,12 @@ export function startUi(home: string, port: number) {
           return projectWait(async () => {
             if (body.action === "stop") return stopBuild(home, id, intent);
             if (body.action === "mode") return setBuildMode(home, id, intent, body.mode, UI);
-            const act = body.action === "decide" ? decideUnit : startBuild;
+            if (body.action === "merge") return mergeBuild(home, id, intent, body, UI);
+            if (body.action === "refresh") return refreshBuild(home, id, intent, UI);
+            /* how it would be with these repos; nothing is made */
+            if (body.action === "look")
+              return buildView(home, id, intent, chosen(home, getIntent(home, id, intent), readRepos(body.repos, UI)));
+            const act = body.action === "decide" ? decideUnit : body.action === "evaluate" ? evaluateBuild : startBuild;
             return (await act(home, id, intent, body, UI)).intent;
           });
         },
@@ -849,10 +867,16 @@ export function startUi(home: string, port: number) {
         const unit = new URL(req.url).searchParams.get("unit") ?? undefined;
         return projectWait(() => buildDiff(home, req.params.id, req.params.intent, unit));
       },
-      "/api/projects/:id/intents/:intent/construction/acts": (req) => {
-        const unit = new URL(req.url).searchParams.get("unit") ?? undefined;
+      /* the log, from a line on: the page asks only for what it does not have */
+      "/api/projects/:id/intents/:intent/construction/log": (req) => {
+        const after = Number(new URL(req.url).searchParams.get("after") ?? 0);
         return projectCall(() =>
-          buildItems(home, req.params.id, getIntent(home, req.params.id, req.params.intent).ref, unit),
+          flowEvents(
+            home,
+            req.params.id,
+            getIntent(home, req.params.id, req.params.intent).ref,
+            Number.isInteger(after) && after > 0 ? after : 0,
+          ),
         );
       },
       /* another agent reads the document that waits for the user; stopping it is the same as stopping the agent */
@@ -1179,7 +1203,7 @@ export function startUi(home: string, port: number) {
           const body = (await req.json().catch(() => null)) as { folder?: unknown } | null;
           return projectCall(() => {
             readSettings(home, req.params.id);
-            return { repos: detectRepos(body?.folder) };
+            return { repos: detectRepos(body?.folder, req.params.id) };
           });
         },
       },

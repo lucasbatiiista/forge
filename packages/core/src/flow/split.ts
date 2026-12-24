@@ -117,6 +117,7 @@ export type AnyDecision = DecisionInput & {
   hash?: unknown;
   level?: unknown;
   units?: unknown;
+  repos?: unknown;
 };
 
 /* every decision of the dev goes through here */

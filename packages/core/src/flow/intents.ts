@@ -188,6 +188,12 @@ function parseIntent(text: string): IntentFile {
     )
   )
     throw new Error("intent.yaml has an invalid construction");
+  const fixes = (co as Construction | undefined)?.fixes;
+  if (
+    fixes !== undefined &&
+    !(Array.isArray(fixes) && fixes.every((u) => has(u, "key", "title", "description") && Array.isArray(u.repos)))
+  )
+    throw new Error("intent.yaml has an invalid construction");
   const part = raw.participation;
   if (part !== undefined && !(isObject(part) && LEVELS.includes(part.level as Level)))
     throw new Error("intent.yaml has an invalid level of participation");
@@ -860,6 +866,8 @@ export function cancelIntent(home: string, project: string, ref: unknown, by: Ac
     by,
     (it) => {
       if (it.status === "canceled") throw new ProjectError("invalid", "this intent is already canceled");
+      if (stageViews(it).some((s) => s.id === "closing" && s.state === "done"))
+        throw new ProjectError("invalid", "this intent is done; there is nothing to cancel");
       it.status = "canceled";
       return undefined;
     },
@@ -922,9 +930,9 @@ export function startStage(home: string, project: string, ref: unknown, by: Acto
     by,
     (it, folder, docs) => {
       const now = stageOf(it);
-      /* the construction only starts by the user (build.ts) */
-      if (it.status === "canceled" || !now.available || now.id === "construction" || unreadable(now.id, docs))
-        return false;
+      /* the construction and the closing only start by the user (build.ts) */
+      const byForge = now.id === "construction" || now.id === "closing";
+      if (it.status === "canceled" || !now.available || byForge || unreadable(now.id, docs)) return false;
       if (now.id === "spec" && waitsBeforeSpec(getIntent(home, project, folder))) return false;
       /* what was asked to change stays in the decisions */
       if (now.state === "pending" || now.state === "changes") {

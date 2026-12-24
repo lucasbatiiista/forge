@@ -30,6 +30,7 @@ export type AgentJob = {
   folders: string[];
   started: (d: Driver) => void;
   act: (x: NewItem) => void;
+  tokens?: (n: number) => void;
 };
 export type AgentServer = { args: string[]; tools: string[] }; // `forge mcp <args>`, and what it offers
 
@@ -70,6 +71,7 @@ export async function agentAnswer(
     apiKey: () => {},
     usage: () => {},
     partial: () => {},
+    tokens: (n) => job?.tokens?.(n),
     item: (x) => {
       if (x.kind === "tool") job?.act(x);
       if (x.kind === "text") text = x.text;

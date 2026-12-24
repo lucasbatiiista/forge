@@ -151,7 +151,8 @@ function dataFrom(json: boolean, file: string | undefined): unknown {
     stop(json, EXIT.usage, "FILE_INVALID", `${file}: ${(e as Error).message}`);
   }
 }
-const fieldOf = (data: unknown, name: string) => (Array.isArray(data) ? data : isObject(data) ? data[name] : undefined);
+export const fieldOf = (data: unknown, name: string) =>
+  Array.isArray(data) ? data : isObject(data) ? data[name] : undefined;
 
 export const listFrom = (json: boolean, file: string | undefined, name: string) => fieldOf(dataFrom(json, file), name);
 
@@ -355,6 +356,14 @@ export function document(kind: DocKind, args: string[]) {
   });
 }
 
+/* the repos to create, beside the units; a file with only the list of units has none */
+const reposIn = (data: unknown) =>
+  data && typeof data === "object" && !Array.isArray(data) ? (data as { repos?: unknown }).repos : undefined;
+const planIn = (data: unknown) => {
+  const repos = reposIn(data);
+  return { units: fieldOf(data, "units"), ...(repos === undefined ? {} : { repos }) };
+};
+
 /* `forge plan submit <intent> --file f --base n --spec n [--note "…"]` and `forge plan show <intent>` */
 export function plan(args: string[]) {
   const [sub, ...more] = args;
@@ -368,8 +377,9 @@ export function plan(args: string[]) {
     if (sub === "submit") {
       const base = numberOf(json, flags.base, "--base");
       const spec = numberOf(json, flags.spec, "--spec");
-      const units = fieldOf(dataFrom(json, flags.file), "units");
-      const i = proposePlan(home, at.project, at.ref, { units, base, spec, note: flags.note }, CLI);
+      const data = dataFrom(json, flags.file);
+      const plan = { units: fieldOf(data, "units"), repos: reposIn(data) };
+      const i = proposePlan(home, at.project, at.ref, { ...plan, base, spec, note: flags.note }, CLI);
       return print(json ? JSON.stringify(ok({ intent: i })) : line(i));
     }
     const i = getIntent(home, at.project, at.ref);
@@ -390,6 +400,8 @@ export function plan(args: string[]) {
       ];
       print(`   ${about.filter(Boolean).join(" · ")}`);
     }
+    for (const r of i.plan.repos ?? [])
+      print(`\n${t(r.host ? "plan.repoThere" : "plan.repo", { name: r.name, folder: r.folder, host: r.host ?? "" })}`);
     const left = uncovered(units, criteria);
     if (left.length) print(`\n${t("plan.uncovered", { list: left.map((c) => c.id).join(", ") })}`);
   });
@@ -440,7 +452,7 @@ export function approve(args: string[]) {
                 what,
                 verdict: "approved",
                 version: numberOf(json, flags.version, "--version"),
-                ...(what === "plan" && file ? { units: fieldOf(dataFrom(json, file), "units") } : {}),
+                ...(what === "plan" && file ? planIn(dataFrom(json, file)) : {}),
               }
             : on.has("one")
               ? { what, verdict: "one" }

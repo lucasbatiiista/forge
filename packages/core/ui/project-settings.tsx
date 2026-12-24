@@ -48,6 +48,8 @@ type Settings = {
   review: ReviewOwn;
 };
 type Detected = { name: string; remote: string; key: string; path: string };
+/* without a remote, its key is all that says which one it is */
+const asRepo = ({ name, remote, key, path }: Detected): Repo => ({ name, remote, path, ...(remote ? {} : { key }) });
 
 async function api(url: string, method = "GET", body?: unknown) {
   const r = await fetch(url, {
@@ -334,7 +336,7 @@ function ProjectArea({ id, area, onChanged }: { id: string; area?: string; onCha
 }
 
 /* opens the system's folder dialog (the server does it: a page cannot learn a folder's path); nothing where there is none */
-function BrowseButton({
+export function BrowseButton({
   start,
   title,
   onPick,
@@ -463,9 +465,9 @@ function Repos({
   const [detecting, setDetecting] = useState(false);
   const dirty =
     folder.trim() !== (settings.folder?.path ?? "") ||
-    JSON.stringify(repos.map(({ name, remote, path }) => ({ name, remote, path }))) !==
-      JSON.stringify(settings.repos.map(({ name, remote, path }) => ({ name, remote, path })));
-  const keys = new Set(repos.map((r) => keyOf(r.remote)));
+    JSON.stringify(repos.map(({ name, remote, path, key }) => ({ name, remote, path, key }))) !==
+      JSON.stringify(settings.repos.map(({ name, remote, path, key }) => ({ name, remote, path, key })));
+  const keys = new Set(repos.flatMap((r) => [r.key, keyOf(r.remote)]));
   const fresh = (detected ?? []).filter((d) => !keys.has(d.key));
   const where = t("ps.onThisMachine"); // help texts stay generic, never this setup's values
 
@@ -500,7 +502,7 @@ function Repos({
           onSave={() =>
             onSave({
               folder: folder.trim(),
-              repos: repos.map(({ name, remote, path }) => ({ name, remote, path: path ?? "" })),
+              repos: repos.map(({ name, remote, key, path }) => ({ name, remote, key, path: path ?? "" })),
             })
           }
           onDiscard={() => {
@@ -554,7 +556,7 @@ function Repos({
                   size="sm"
                   variant="ghost"
                   onClick={() => {
-                    for (const d of fresh) add({ name: d.name, remote: d.remote, path: d.path });
+                    for (const d of fresh) add(asRepo(d));
                   }}
                 >
                   <Plus />
@@ -566,12 +568,7 @@ function Repos({
                   <GitBranch className="text-muted-foreground size-4 shrink-0" />
                   <span className="font-medium">{d.name}</span>
                   <span className="text-muted-foreground truncate font-mono text-xs">{d.key}</span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="ml-auto"
-                    onClick={() => add({ name: d.name, remote: d.remote, path: d.path })}
-                  >
+                  <Button size="sm" variant="outline" className="ml-auto" onClick={() => add(asRepo(d))}>
                     <Plus />
                     {t("ps.add")}
                   </Button>
@@ -591,7 +588,11 @@ function Repos({
         ) : (
           <ul className="divide-y rounded-xl border">
             {repos.map((r, i) => (
-              <motion.li layout key={r.remote} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+              <motion.li
+                layout
+                key={r.key ?? r.remote}
+                className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3"
+              >
                 <GitBranch className="text-muted-foreground size-4 shrink-0" />
                 <div className="min-w-0 flex-1">
                   <input
@@ -601,7 +602,9 @@ function Repos({
                     onChange={(e) => setRepos((x) => x.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)))}
                     className="hover:bg-muted/60 focus:bg-background -ml-1.5 w-full rounded-md px-1.5 py-0.5 text-sm font-medium outline-none focus:ring-2 focus:ring-ring/40"
                   />
-                  <div className="text-muted-foreground truncate font-mono text-xs">{keyOf(r.remote) ?? r.remote}</div>
+                  <div className="text-muted-foreground truncate font-mono text-xs">
+                    {keyOf(r.remote) ?? (r.remote || t("ps.onlyHere"))}
+                  </div>
                 </div>
                 <ClonePath
                   value={r.path}

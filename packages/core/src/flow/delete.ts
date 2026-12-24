@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { ProjectError } from "../projects/projects.ts";
 import { checkProject, folderOf, getIntent, listIntents, trashedIntents, workDir } from "./intents.ts";
 import { withLock } from "./lock.ts";
+import { isClosed } from "./types.ts";
 import { isBuilding } from "./units.ts";
 
 /* what is of the intent on this machine only */
@@ -22,7 +23,8 @@ export function deleteIntent(home: string, project: string, ref: unknown): { tra
   const folder = folderOf(home, project, ref);
   return withLock(home, `${project}.intents`, () => {
     const it = getIntent(home, project, folder);
-    if (it.status !== "canceled") throw new ProjectError("invalid", "only a canceled intent can be deleted");
+    if (it.status !== "canceled" && !isClosed(it))
+      throw new ProjectError("invalid", "only a canceled or a done intent can be deleted");
     const under = listIntents(home, project).filter((c) => c.parent?.ref === folder);
     const going = under.find((c) => c.status !== "canceled");
     if (going) throw new ProjectError("invalid", `intent ${going.id} came from it and is not canceled`);

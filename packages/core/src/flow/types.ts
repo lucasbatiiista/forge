@@ -15,9 +15,21 @@ export type State = (typeof STATES)[number];
 export const STAGES = ["triage", "split", "interview", "prd", "spec", "plan", "construction", "closing"] as const;
 export type StageId = (typeof STAGES)[number];
 /* what this version can run; the rest shows as "not available yet" */
-export const AVAILABLE: readonly StageId[] = ["triage", "split", "interview", "prd", "spec", "plan", "construction"];
+export const AVAILABLE: readonly StageId[] = STAGES;
 
-export type WaitingFor = "profile" | "answers" | "split" | "issue" | "prd" | "level" | "spec" | "plan" | "unit";
+export type WaitingFor =
+  | "profile"
+  | "answers"
+  | "split"
+  | "issue"
+  | "prd"
+  | "level"
+  | "spec"
+  | "plan"
+  | "unit"
+  | "commands"
+  | "evaluation"
+  | "merge";
 
 /* the documents of an intent: its requirements and its Spec */
 export const DOCS = ["prd", "spec"] as const;
@@ -58,7 +70,7 @@ export type Actor = { via: string };
 type Stamp = { at: string; via: string; machine: string };
 
 export type Decision = Stamp & {
-  what: "triage" | "split" | "issue" | "prd" | "level" | "spec" | "plan" | "unit";
+  what: "triage" | "split" | "issue" | "prd" | "level" | "spec" | "plan" | "unit" | "evaluation" | "merge";
   unit?: string; // the key of the work unit
   verdict: "approved" | "changes" | "refused" | "split" | "one";
   who: string;
@@ -98,8 +110,13 @@ export type PlanUnit = {
   repos: string[]; // by name; empty in a project without them
   depends_on: string[]; // keys of other units
 };
+/* A repo the plan asks for and the project does not have yet, created (or only linked, when git already has it) at the
+   start of the construction. `folder`: from the project's folder, "." being that one. `host`: also there, private; only
+   the user can ask for it. */
+export type RepoHost = "github" | "gitlab";
+export type PlanRepo = { name: string; folder: string; host?: RepoHost };
 /* `spec`: the version of the Spec it was made from */
-export type Plan = Stamp & { version: number; spec: number; units: PlanUnit[]; note?: string };
+export type Plan = Stamp & { version: number; spec: number; units: PlanUnit[]; repos?: PlanRepo[]; note?: string };
 export type Criterion = { id: string; text: string };
 
 export type Split = Stamp & { version: number; overview: string; items: SplitItem[]; confirmed?: string };
@@ -154,9 +171,12 @@ export type Lens = (typeof LENSES)[number];
 export type BuildRole = "tests" | "code" | `review-${Lens}` | "forge";
 
 /* why a unit stopped: agent: it could not run · baseline: the checks fail before any change · green: its tests pass
-   before the work · spec: what was agreed does not hold · attempts: out of them · conflict: with the intent's branch */
-export type BlockWhy = "prepare" | "agent" | "baseline" | "green" | "no-tests" | "spec" | "attempts" | "conflict";
-export type UnitCheck = { name: string; ok: boolean; seconds: number; output?: string };
+   before the work · spec: what was agreed does not hold · attempts: out of them · conflict: with the intent's branch.
+   Of the closing: failed: what the review or the checks found is still there after the corrections. */
+export type BlockWhy =
+  "prepare" | "agent" | "baseline" | "green" | "no-tests" | "spec" | "attempts" | "conflict" | "failed" | "nothing";
+/* `repo`: its name, when there is more than one */
+export type UnitCheck = { name: string; ok: boolean; seconds: number; output?: string; repo?: string };
 export type UnitFinding = {
   lens: Lens;
   serious: boolean;
@@ -164,60 +184,203 @@ export type UnitFinding = {
   evidence: string;
   suggestion: string;
 };
-export type UnitRun = { role: BuildRole; agent: string; attempt: number; at: string; seconds: number; ok: boolean };
+export type UnitRun = {
+  role: BuildRole;
+  agent: string;
+  attempt: number;
+  at: string;
+  seconds: number;
+  ok: boolean;
+  tokens?: number;
+};
+/* what checks a repo, as the user confirmed it on this machine */
+export type Commands = { prepare: string; test: string; checks: string[] };
+/* the work of a unit in one repo */
+export type UnitPart = {
+  repo: string; // its key
+  name: string;
+  base: string | null; // the intent's branch when it started
+  tests: string | null; // the commit with the acceptance tests
+  left?: string[]; // what the preparation of the repo left in its folder, out of the commits
+  locked: Record<string, string>; // each file of the acceptance tests, by hash
+  head: string | null; // the last commit
+  merged: string | null; // the intent's branch with it
+};
 export type UnitRecord = {
   key: string;
   plan: number; // the version of the plan it was started from
   state: State;
   step: BuildStep;
   attempt: number;
-  branch: string;
-  base: string | null; // the intent's branch when it started
-  tests: string | null; // the commit with the acceptance tests
-  left?: string[]; // what the preparation of the repo left in its folder, out of the commits
-  locked: Record<string, string>; // each of their files, by hash
-  head: string | null; // the last commit
-  merged: string | null; // the intent's branch with it
+  branch: string; // the same name in each repo
+  parts: UnitPart[];
+  head: string | null; // of every part, joined by "+": what the user reads and approves
   size: { files: number; added: number; removed: number } | null;
   checks: UnitCheck[];
   findings: UnitFinding[];
   risk?: string; // what the Spec marks as risky and it touches: it waits for the user in any mode
-  untested?: boolean; // the project has no command for tests: it waits for the user too
+  untested?: boolean; // no command for tests, or no acceptance tests: it waits for the user too
+  /* repos that had no code: this unit starts them, and their commands wait for the user, by repo, as suggested */
+  founding?: Record<string, Commands>;
   back?: string; // what the agent has to correct in this attempt
-  approved?: string; // the commit the user approved
+  approved?: string; // the commits the user approved
   asked?: { text: string; at: string }; // what the user asked for, the last time
   block?: { why: BlockWhy; detail: string };
   runs: UnitRun[];
   started: string | null;
   ended: string | null;
 };
-export type BuildItem = {
+
+/* One line of the construction's log (units.ts), written as it happens. The page draws where everything stands from it,
+   now or at any moment of the past (flow-state.ts).
+     begin, end      an agent, or a command of Forge, at work · text, tool: what it said and did
+     step            the unit is at `step` · back: what failed sent it back to who builds
+     check, finding  what the checks and the reviews gave · commit, merge: what git has of it
+     state           of the unit · repo: created or linked · decision: of the user · note: a sentence of Forge, by name */
+export const FLOW_KINDS = [
+  "begin",
+  "end",
+  "text",
+  "tool",
+  "step",
+  "back",
+  "check",
+  "finding",
+  "commit",
+  "merge",
+  "state",
+  "repo",
+  "decision",
+  "note",
+] as const;
+export type FlowKind = (typeof FLOW_KINDS)[number];
+/* `unit`: its key; CLOSING for the closing, and empty for what is of the whole construction */
+export const CLOSING = "_closing";
+export type FlowEvent = {
+  n: number; // its line
   at: string;
   unit: string;
   role: BuildRole;
-  kind: "text" | "tool" | "note";
+  kind: FlowKind;
   text: string;
+  title?: string; // of the unit, when it starts
   tool?: string;
+  step?: BuildStep | CloseStep;
+  state?: State;
+  attempt?: number;
+  ok?: boolean;
+  seconds?: number;
+  tokens?: number;
+  repo?: string;
 };
+
+/* what was built is in the main branch: nothing is left to do or to cancel */
+export const isClosed = (i: IntentView) => i.stage.id === "closing" && i.stage.state === "done";
+
 /* an agent, or a command, at work now */
 export type BuildNow = { unit: string; role: BuildRole; agent: string; since: string; doing: string; tool: string };
-export type Construction = Stamp & { mode: BuildMode; repo: string; branch: string; who: string };
+/* `repo`: the key of the first one. `repos`: those to create, when the approved plan did not say. `fixes`: work units
+   that the closing asked for, beside the plan the user approved. */
+export type Construction = Stamp & {
+  mode: BuildMode;
+  repo: string;
+  branch: string;
+  who: string;
+  repos?: PlanRepo[];
+  fixes?: PlanUnit[];
+};
 export type ConstructionView = Construction & { running: boolean; done: number; total: number };
+/* every work unit there is to build: the plan's, and what the closing sent back */
+export const unitsOf = (i: { plan?: Plan | null; construction?: Construction | null }): PlanUnit[] => [
+  ...(i.plan?.units ?? []),
+  ...(i.construction?.fixes ?? []),
+];
 
-/* what checks a unit, as the user confirmed it on this machine */
-export type Commands = { prepare: string; test: string; checks: string[] };
-/* what the page shows of it */
-export type BuildView = {
-  repo: string | null;
-  problem: { code: string; message: string } | null; // why it cannot start here
+/* ready · link: git has it, the project does not · new: to be created · files: to be created over files that are there ·
+   missing: of the project, with no folder here · inside: in the folder of another one */
+export type RepoState = "ready" | "link" | "new" | "files" | "missing" | "inside" | "nowhere" | "cannot";
+export type BuildRepo = {
+  key: string | null; // null until it exists
+  name: string;
+  path: string;
+  folder: string | null; // when the plan creates it: from the project's folder, or a full path the user chose
+  host: RepoHost | null;
+  state: RepoState;
+  files: string[]; // what goes in the first commit
+  out: string[]; // and what stays out of it
   commands: Commands; // the saved ones, or what the repo suggests
   confirmed: boolean; // by the user, on this machine
+  empty: boolean; // no code yet: its commands come with the first work unit
+};
+
+/* ---------- the closing (closing.ts) ---------- */
+
+export const CLOSE_STEPS = ["review", "checks", "evaluate", "merge"] as const;
+export type CloseStep = (typeof CLOSE_STEPS)[number];
+export const FIX_ROUNDS = 2; // that agents make by themselves before the user decides
+/* local: Forge merges into the main branch here · mr: the merge is done on GitHub or GitLab */
+export const MERGE_MODES = ["local", "mr"] as const;
+export type MergeMode = (typeof MERGE_MODES)[number];
+/* what an agent saw of a criterion in the whole, for the user to check it */
+export type CriterionSeen = { id: string; met: boolean; evidence: string; how: string };
+export type CriterionVerdict = { id: string; ok: boolean; note: string };
+export type ClosingMerge = {
+  repo: string;
+  name: string;
+  mode: MergeMode;
+  state: "open" | "done" | "failed";
+  into: string; // the main branch
+  commit?: string;
+  pushed?: boolean;
+  url?: string;
+  error?: string;
+};
+export type ClosingRecord = {
+  plan: number;
+  step: CloseStep;
+  round: number; // of corrections
+  heads: Record<string, string>; // what is being closed: the intent's branch in each repo
+  forks?: Record<string, string>; // where the intent left the main branch, to see its change after the merge
+  passed: boolean; // the checks, on those
+  checks: UnitCheck[];
+  findings: UnitFinding[];
+  accepted?: boolean; // the user goes on with what was found
+  seen: CriterionSeen[];
+  evaluation?: Stamp & { who: string; head: string; criteria: CriterionVerdict[] };
+  merges: ClosingMerge[];
+  block?: { why: BlockWhy; detail: string };
+  runs: UnitRun[];
+  started: string | null;
+  ended: string | null;
+};
+export type MergeWay = {
+  repo: string;
+  name: string;
+  into: string;
+  modes: MergeMode[]; // what can be done with it, the suggested one first
+  remote: boolean;
+  problem: string | null; // why the local one would not go through now
+};
+export type ClosingView = {
+  record: ClosingRecord | null;
+  head: string | null; // what the user evaluates
+  folders: { name: string; path: string }[]; // where to try it
+  ways: MergeWay[];
+};
+
+/* what the page shows of it */
+export type BuildView = {
+  repos: BuildRepo[];
+  problem: { code: string; message: string } | null; // why it cannot start here
+  /* whose commands wait for the user, by the repo's name */
+  commandsFor: string[];
   branch: string;
   review: boolean; // others review each unit
   running: boolean;
   stopping: boolean;
-  units: { unit: PlanUnit; record: UnitRecord | null }[];
+  units: { unit: PlanUnit; record: UnitRecord | null; fix: boolean }[];
   now: BuildNow[];
+  closing: ClosingView;
 };
 
 /* why their text is not here: the repo has no folder on this machine (or left the project), or it has, without the

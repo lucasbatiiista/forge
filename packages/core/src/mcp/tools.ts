@@ -6,7 +6,15 @@
    no Undo). */
 
 import { isAbsolute, join } from "node:path";
-import { buildView, decideUnit, setBuildMode, startBuild, stopBuild } from "../flow/build.ts";
+import {
+  buildView,
+  decideUnit,
+  evaluateBuild,
+  mergeBuild,
+  setBuildMode,
+  startBuild,
+  stopBuild,
+} from "../flow/build.ts";
 import {
   type Actor,
   cancelIntent,
@@ -40,6 +48,7 @@ import { answerFindings, docOf } from "../flow/reviews.ts";
 import { answerQuestions, askQuestions, closeInterview, readInterview, recordFacts } from "../flow/rounds.ts";
 import { decideOn, proposeSplit, setRelations } from "../flow/split.ts";
 import { type ReviewPrefs, type ReviewView, SAME_AGENT } from "../flow/types.ts";
+import { flowEvents } from "../flow/units.ts";
 import { answeringAgents, usableAgents } from "../llm/agent.ts";
 import { PROVIDERS, readLlm, writeLlm } from "../llm/llm.ts";
 import { readUserName } from "../profile/profile.ts";
@@ -286,10 +295,29 @@ const planUnits = {
         items: { type: "string" },
         description: "Criteria of the requirements it covers (C1, C2…); empty only for one that prepares others",
       },
-      repos: { type: "array", items: { type: "string" }, description: "Names of the project's repos it touches" },
+      repos: {
+        type: "array",
+        items: { type: "string" },
+        description: "Names of the repos it touches: the project's, or those of repos (to create)",
+      },
       depends_on: { type: "array", items: { type: "string" }, description: "Keys of the work units it needs ready" },
     },
     required: ["key", "title", "description"],
+  },
+};
+
+const LOG_MAX = 200; // lines of the log at once
+const planRepos = {
+  type: "array",
+  description:
+    "Repos the plan needs and the project does not have: Forge creates them when the construction starts. Leave out when there is none",
+  items: {
+    type: "object",
+    properties: {
+      name: s('Name of the repo, e.g. "store-api"'),
+      folder: s('Its folder inside the project\'s folder; "." when that folder itself is the repo'),
+    },
+    required: ["name", "folder"],
   },
 };
 
@@ -1371,6 +1399,7 @@ export const TOOLS: Tool[] = [
           },
         ),
         units: { ...planUnits, description: "For a work plan the user adjusted here: the full list as they want it" },
+        repos: { ...planRepos, description: "For a work plan: the repos to create, when the user changed them here" },
         items: { ...splitItems, description: "For a split: the full list the user confirmed" },
         comment: s("For changes: what to change, in the user's words"),
       },
@@ -1379,14 +1408,14 @@ export const TOOLS: Tool[] = [
     annotations: write,
     run(home, args, by) {
       const { project, ref } = intentOf(home, args);
-      const { what, verdict, profile, type, title, version, items, comment, level, units } = args;
+      const { what, verdict, profile, type, title, version, items, comment, level, units, repos } = args;
       return intentView(
         home,
         decideOn(
           home,
           project,
           ref,
-          { what, verdict, profile, type, title, version, items, comment, level, units },
+          { what, verdict, profile, type, title, version, items, comment, level, units, repos },
           by,
         ),
       );
@@ -1678,6 +1707,7 @@ export const TOOLS: Tool[] = [
         intent: intentArg,
         project: intentProjectArg,
         units: planUnits,
+        repos: planRepos,
         base: { type: "integer", description: "The version of the plan it replaces; 0 for the first" },
         spec: { type: "integer", description: "The version of the approved Spec it was made from" },
         note: s("What changed from that version, in one or two sentences for the user"),
@@ -1687,32 +1717,59 @@ export const TOOLS: Tool[] = [
     annotations: write,
     run(home, args, by) {
       const { project, ref } = intentOf(home, args);
-      const { units, base, spec, note } = args;
-      return intentView(home, proposePlan(home, project, ref, { units, base, spec, note }, by));
+      const { units, repos, base, spec, note } = args;
+      return intentView(home, proposePlan(home, project, ref, { units, repos, base, spec, note }, by));
     },
   },
   {
     name: "build_intent",
     title: "Follow and run the construction of an intent",
     description:
-      "The construction of an approved work plan, which Forge runs by itself with agents of its own: never build it yourself. action status (the default) says where each work unit stands, what stopped it and the commit it is at. Only when the user asks for it in this conversation: start (or go on after a stop; comment: what they say to who builds), approve or changes (their decision on the unit that waits, naming the commit they read; changes needs their comment), mode (auto: each unit goes in by itself; review: each one waits for them) and stop. It answers at once and goes on while this session is open; call it again to follow. The commands that check the work are only set by the user, on the page of the intent or with forge build.",
+      "The construction of an approved work plan and its closing, which Forge runs by itself with agents of its own: never build, review or merge it yourself. action status (the default) says where each work unit and the closing stand, what stopped them and the commits they are at; log gives what happened, line by line (after: the last line you have). Only when the user asks for it in this conversation: start (or go on after a stop; comment: what they say to who builds), approve or changes (their decision on the unit that waits, naming the head they read; changes needs their comment), evaluate (they tried the whole: for each criterion, whether it is right, with their note when it is not, and the head from closing.head), merge (after that, into the main branch: merge_mode local, here, or mr, by a merge request; calling it again merges the open ones), mode (auto: each unit goes in by itself; review: each one waits for them) and stop. It answers at once and goes on while this session is open; call it again to follow. The commands that check the work, a repo on GitHub or GitLab and files already in a folder are only confirmed by the user, on the page of the intent or with forge build.",
     inputSchema: {
       type: "object",
       properties: {
         intent: intentArg,
         project: intentProjectArg,
-        action: s("What to do", { enum: ["status", "start", "approve", "changes", "mode", "stop"] }),
+        action: s("What to do", {
+          enum: ["status", "log", "start", "approve", "changes", "evaluate", "merge", "mode", "stop"],
+        }),
         mode: s("The construction mode", { enum: ["auto", "review"] }),
-        unit: s("The key of the work unit decided on"),
-        head: s("The commit of that unit the user read"),
+        unit: s("The key of the work unit decided on; for log, only that one"),
+        head: s("The commits the user read or tried"),
         comment: s("What the user asks for, in their words"),
+        criteria: {
+          type: "array",
+          description: "For evaluate: every criterion, as the user said",
+          items: {
+            type: "object",
+            properties: {
+              id: s("C1, C2…"),
+              ok: { type: "boolean", description: "It is right" },
+              note: s("What is wrong, in the user's words"),
+            },
+            required: ["id", "ok"],
+          },
+        },
+        merge_mode: s("For merge: how, in every repo; left out, the way Forge suggests", { enum: ["local", "mr"] }),
+        push: {
+          type: "boolean",
+          description: "For a local merge: also push the main branch, when the user asks for it",
+        },
+        after: { type: "integer", description: "For log: the line to start after" },
       },
       required: ["intent"],
     },
     annotations: write,
     async run(home, args, by) {
       const { project, ref } = intentOf(home, args);
-      const { action = "status", mode, unit, head, comment } = args;
+      const { action = "status", mode, unit, head, comment, criteria, merge_mode, push, after } = args;
+      if (action === "log") {
+        const from = typeof after === "number" && after >= 0 ? after + 1 : 0;
+        const all = flowEvents(home, project, ref, from, typeof unit === "string" ? unit : undefined);
+        const events = all.slice(0, LOG_MAX);
+        return { events, more: all.length > events.length };
+      }
       if (action === "start") await startBuild(home, project, ref, { mode, text: comment }, by);
       else if (action === "approve" || action === "changes")
         await decideUnit(
@@ -1722,11 +1779,22 @@ export const TOOLS: Tool[] = [
           { unit, head, comment, verdict: action === "approve" ? "approved" : "changes" },
           by,
         );
-      else if (action === "mode") setBuildMode(home, project, ref, mode, by);
+      else if (action === "evaluate") await evaluateBuild(home, project, ref, { criteria, head }, by);
+      else if (action === "merge") {
+        const { repos } = await buildView(home, project, ref);
+        const modes = merge_mode === undefined ? {} : Object.fromEntries(repos.map((r) => [r.name, merge_mode]));
+        await mergeBuild(home, project, ref, { modes, push }, by);
+      } else if (action === "mode") setBuildMode(home, project, ref, mode, by);
       else if (action === "stop") stopBuild(home, project, ref);
       else if (action !== "status") throw new ProjectError("invalid", "unknown action");
-      const { commands: _, ...view } = await buildView(home, project, ref);
-      return { ...intentView(home, getIntent(home, project, ref)), construction: view };
+      const { repos, ...view } = await buildView(home, project, ref);
+      return {
+        ...intentView(home, getIntent(home, project, ref)),
+        construction: {
+          ...view,
+          repos: repos.map(({ name, path, state, host, confirmed }) => ({ name, path, state, host, confirmed })),
+        },
+      };
     },
   },
   {

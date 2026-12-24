@@ -92,6 +92,8 @@ export function claudeTurn(input: TurnInput, denied: string[], on: TurnEvents): 
       if (w) on.usage({ session: part(w.five_hour), week: part(w.seven_day) });
     } else if (m.type === "result") {
       finished = true;
+      const used = Object.entries(m.usage ?? {}).filter(([k, v]) => /_tokens$/.test(k) && typeof v === "number");
+      if (used.length) on.tokens?.(used.reduce((n, [, v]) => n + (v as number), 0));
       if (m.is_error)
         failure = String(m.result ?? m.errors?.[0] ?? "").trim() || (m.subtype === "success" ? "" : String(m.subtype));
       proc.stdin.end();

@@ -25,7 +25,7 @@ const said = (ref: string) => readActivity(home, P, 500).filter((e) => e.ref?.in
 test("only a canceled one; it leaves the list, the activity and the conversation, and the Undo brings all back", () => {
   const ref = start("By mistake");
   const other = start("Stays");
-  expect(() => deleteIntent(home, P, ref)).toThrow("only a canceled intent");
+  expect(() => deleteIntent(home, P, ref)).toThrow("only a canceled");
   cancelIntent(home, P, ref, UI);
   const talk = join(home, "local", "agents", P);
   mkdirSync(talk, { recursive: true });

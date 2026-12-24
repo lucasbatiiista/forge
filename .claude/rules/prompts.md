@@ -17,7 +17,7 @@ paths:
 | `intents/` | What the user's agent does at each stage of an intent, answered by `next_step`: `triage`, `split`, `interview`, `requirements`, `spec`, `work-plan`; `-revision` when there is a version already, `-approval` while the stage waits for the user, `-child` for a delivery of a divided intent; `stops` for when there is nothing to do |
 | `review/` | What the agent that reviews a document reads: `requirements` or `spec` (what to look for), `answer` (the form of the answer), `material` (what it is given) |
 | `agents/` | How an agent is started or resumed, and what it can do where it runs: the page, a terminal, one answer |
-| `build/*.md` | The construction: who writes the tests and the code, what goes back to them, and the three reviewers |
+| `build/*.md` | The construction: who writes the tests and the code, what goes back to them, the three reviewers, who starts an empty repo, and the review of the whole in the closing |
 | `summary.md`, `json-only.md`, `mcp-server.md` | The project summary; asking again for JSON; what a client reads when it connects |
 | `prompts.ts` | The only file that imports the `.md` (as text, so the binary embeds them) |
 

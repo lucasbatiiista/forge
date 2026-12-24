@@ -8,6 +8,7 @@ import {
   ArrowUp,
   Check,
   ChevronDown,
+  FolderGit2,
   GitMerge,
   Hourglass,
   Loader2,
@@ -22,11 +23,31 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { cycleIn, phasesOf, removeItem } from "../src/flow/graph.ts";
-import { freeKey, mergeUnits, sameUnits, splitUnit, uncovered } from "../src/flow/plan-list.ts";
-import { type Criterion, type IntentView, LEVELS, type Level, type PlanUnit, unmet } from "../src/flow/types.ts";
+import {
+  checkRepos,
+  folderOf,
+  freeKey,
+  fullPath,
+  mergeUnits,
+  renameRepo,
+  sameRepos,
+  sameUnits,
+  splitUnit,
+  uncovered,
+} from "../src/flow/plan-list.ts";
+import {
+  type Criterion,
+  type IntentView,
+  LEVELS,
+  type Level,
+  type PlanRepo,
+  type PlanUnit,
+  unmet,
+} from "../src/flow/types.ts";
 import { base, type Changed, field, IntentLink, useWrite } from "./intent-split";
 import { ago, Card, InChat, PANEL, useLive } from "./intents";
 import { viaName } from "./made-by";
+import { BrowseButton } from "./project-settings";
 import { api } from "./tasks";
 
 /* ---------- before the Spec ---------- */
@@ -149,19 +170,25 @@ export function WorkPlan({
   const active = intent.status === "active";
   const [from, setFrom] = useState(plan);
   const [units, setUnits] = useState<PlanUnit[]>(plan.units);
+  const [making, setMaking] = useState<PlanRepo[]>(plan.repos ?? []);
   const [open, setOpen] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [comment, setComment] = useState("");
   const { busy, run } = useWrite(onChanged);
-  const { data: settings } = useLive<{ repos: { name: string }[] }>(
-    `/api/projects/${intent.project}/settings`,
-    intent.ref,
-  );
-  const repos = (settings?.repos ?? []).map((r) => r.name);
-  const changed = !sameUnits(units, from.units);
+  const { data: settings } = useLive<{
+    repos: { name: string; path: string | null }[];
+    folder: { path: string } | null;
+  }>(`/api/projects/${intent.project}/settings`, intent.ref);
+  const own = settings?.repos ?? [];
+  const known = own.map((r) => r.name);
+  /* one of the plan that exists by now is the project's */
+  const fresh = making.filter((r) => !known.includes(r.name));
+  const repos = [...known, ...fresh.map((r) => r.name)];
+  const changed = !sameUnits(units, from.units) || !sameRepos(making, from.repos);
   const take = () => {
     setFrom(plan);
     setUnits(plan.units);
+    setMaking(plan.repos ?? []);
     setOpen(null);
   };
   /* nothing of the user's to lose: the new one takes its place at once */
@@ -172,6 +199,7 @@ export function WorkPlan({
   const left = uncovered(units, criteria);
   const written = units.length > 0 && units.every((u) => u.title.trim() && u.description.trim());
   const placed = !repos.length || units.every((u) => u.repos.length > 0);
+  const badRepos = settings ? checkRepos(fresh, known, units).length > 0 : false;
   const keep = (next: PlanUnit[], said: string) => {
     const before = units;
     setUnits(next);
@@ -191,10 +219,10 @@ export function WorkPlan({
       await api(`${base(intent)}/decisions`, "POST", {
         what: "plan",
         version: from.version,
-        ...(changed ? { units } : {}),
+        ...(changed ? { units, repos: making } : {}),
         ...body,
       });
-      setFrom({ ...from, units }); // saved: nothing of theirs is waiting here, and the next version can take its place
+      setFrom({ ...from, units, repos: making }); // saved: nothing of theirs is waiting here, and the next version can take its place
       setAsking(false);
       setComment("");
       document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
@@ -246,6 +274,35 @@ export function WorkPlan({
         )}
         {last < units.length && <p className="text-sm">{t("pl.sideBySide")}</p>}
       </header>
+      {(making.length > 0 || (known.length > 1 && !approved)) && (
+        <PlanRepos
+          making={making}
+          own={own}
+          folder={settings?.folder?.path ?? null}
+          editable={waiting && active}
+          onChange={setMaking}
+          onRename={(at, name) => {
+            const was = making[at]!.name;
+            setMaking(making.map((r, i) => (i === at ? { ...r, name } : r)));
+            setUnits((all) => renameRepo(all, was, name));
+          }}
+          onRemove={(at) => {
+            const [before, list] = [units, making];
+            const gone = making[at]!.name;
+            setMaking(making.filter((_, i) => i !== at));
+            setUnits((all) => all.map((u) => ({ ...u, repos: u.repos.filter((r) => r !== gone) })));
+            toast(t("sp.removed", { title: gone }), {
+              action: {
+                label: t("toast.undo"),
+                onClick: () => {
+                  setMaking(list);
+                  setUnits(before);
+                },
+              },
+            });
+          }}
+        />
+      )}
       <ol className="divide-y border-t">
         {units.map((u, at) => (
           <Unit
@@ -322,6 +379,9 @@ export function WorkPlan({
           {!asking && waiting && (!written || !placed) && (
             <p className="text-warning text-sm">{t(written ? "pl.noRepo" : "pl.unwritten")}</p>
           )}
+          {!asking && waiting && written && placed && badRepos && (
+            <p className="text-warning text-sm">{t("pl.badRepos")}</p>
+          )}
           {asking && (
             <label className="block space-y-2.5 text-sm">
               <span className="font-medium">{t("rq.askLabel")}</span>
@@ -359,7 +419,7 @@ export function WorkPlan({
               <>
                 {waiting && (
                   <Button
-                    disabled={busy || newer || !written || !placed || left.length > 0}
+                    disabled={busy || newer || !written || !placed || badRepos || left.length > 0}
                     onClick={() => decide({ verdict: "approved" }, t("pl.approvedToast"))}
                   >
                     {busy ? <Loader2 className="animate-spin" /> : <Check />}
@@ -386,6 +446,164 @@ export function WorkPlan({
 }
 
 const LABEL = "mb-1.5 block text-xs font-medium";
+
+/* Where the code lives: the project's repos, and those that Forge makes when the construction starts */
+function PlanRepos({
+  making,
+  own,
+  folder,
+  editable,
+  onChange,
+  onRename,
+  onRemove,
+}: {
+  making: PlanRepo[];
+  own: { name: string; path: string | null }[];
+  folder: string | null;
+  editable: boolean;
+  onChange: (repos: PlanRepo[]) => void;
+  onRename: (at: number, name: string) => void;
+  onRemove: (at: number) => void;
+}) {
+  const known = new Set(own.map((r) => r.name));
+  const patch = (at: number, p: Partial<PlanRepo>) => onChange(making.map((r, i) => (i === at ? { ...r, ...p } : r)));
+  const add = () => {
+    let n = making.length + 1;
+    while (making.some((r) => r.name === `repo-${n}`) || known.has(`repo-${n}`)) n++;
+    onChange([...making, { name: `repo-${n}`, folder: `repo-${n}` }]);
+  };
+  return (
+    <div className="space-y-3 border-t px-5 py-4">
+      <div>
+        <h3 className="text-sm font-semibold">
+          {t(editable && making.some((r) => !known.has(r.name)) ? "pl.where" : "pl.repos")}
+        </h3>
+        <p className="text-muted-foreground mt-0.5 text-xs">
+          {t(!making.some((r) => !known.has(r.name)) ? "pl.reposThere" : editable ? "pl.reposAsk" : "pl.reposHint")}
+        </p>
+      </div>
+      <ul className="space-y-2 text-sm">
+        {own
+          .filter((r) => !making.some((m) => m.name === r.name))
+          .map((r) => (
+            <li key={r.name} className="flex min-w-0 items-center gap-2">
+              <FolderGit2 className="text-muted-foreground size-4 shrink-0" />
+              <span className="font-medium">{r.name}</span>
+              <span className="text-muted-foreground min-w-0 truncate font-mono text-xs">{r.path}</span>
+            </li>
+          ))}
+        {making.map((r, at) => {
+          const there = known.has(r.name);
+          const path = fullPath(r.folder, folder);
+          if (!editable || there)
+            return (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the name is what is being written
+              <li key={at} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <FolderGit2 className="text-muted-foreground size-4 shrink-0" />
+                <span className="font-medium">{r.name}</span>
+                <span className="text-muted-foreground min-w-0 truncate font-mono text-xs">{path}</span>
+                {!there && (
+                  <span className="bg-primary/10 text-primary rounded px-1.5 py-0.5 text-xs">{t("pl.repoNew")}</span>
+                )}
+                {r.host && <span className="text-muted-foreground text-xs">{t(`pl.host.${r.host}`)}</span>}
+              </li>
+            );
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the name is what is being written
+            <li key={at} className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  value={r.name}
+                  maxLength={60}
+                  aria-label={t("pl.repoName")}
+                  spellCheck={false}
+                  onChange={(e) => onRename(at, e.target.value.replace(/\s/g, "-"))}
+                  className={cn(field, "h-9 min-w-40 flex-1 font-medium")}
+                />
+                <HostSelect
+                  value={r.host}
+                  onChange={(host) => onChange(making.map((x, i) => (i === at ? withHost(x, host) : x)))}
+                />
+                {(making.length > 1 || own.length > 0) && (
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t("sp.remove")}
+                    title={t("sp.remove")}
+                    onClick={() => onRemove(at)}
+                  >
+                    <Trash2 />
+                  </Button>
+                )}
+              </div>
+              <WhereField
+                name={r.name}
+                value={fullPath(r.folder, folder)}
+                onChange={(v) => patch(at, { folder: folderOf(v, folder) ?? v })}
+              />
+            </li>
+          );
+        })}
+      </ul>
+      {editable && (
+        <Button size="sm" variant="ghost" className="text-muted-foreground -ml-2.5" onClick={add}>
+          <Plus />
+          {t("pl.addRepo")}
+        </Button>
+      )}
+    </div>
+  );
+}
+export const withHost = ({ name, folder }: PlanRepo, host: string): PlanRepo => ({
+  name,
+  folder,
+  ...(host === "github" || host === "gitlab" ? { host } : {}),
+});
+/* the folder a repo is created in: any of this machine, typed or chosen in its file explorer. What is being typed stays
+   as it is written. */
+export function WhereField({
+  name,
+  value,
+  onChange,
+}: {
+  name: string;
+  value: string;
+  onChange: (path: string) => void;
+}) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const put = (v: string) => {
+    setTyped(v);
+    onChange(v.trim());
+  };
+  return (
+    <div className="flex items-center gap-2">
+      <input
+        value={typed ?? value}
+        aria-label={t("pl.repoFolder", { name })}
+        placeholder={t("pl.repoFolderPh")}
+        spellCheck={false}
+        maxLength={200}
+        onChange={(e) => put(e.target.value)}
+        onBlur={() => setTyped(null)}
+        className={cn(field, "h-9 min-w-0 flex-1 font-mono text-xs")}
+      />
+      <BrowseButton start={value} title={t("pl.repoFolder", { name })} onPick={put} />
+    </div>
+  );
+}
+/* only here, unless the user says where else */
+export function HostSelect({ value, onChange }: { value: PlanRepo["host"]; onChange: (v: string) => void }) {
+  return (
+    <Select
+      value={value ?? "here"}
+      ariaLabel={t("pl.host")}
+      menuWidth={260}
+      onChange={onChange}
+      options={["here", "github", "gitlab"].map((h) => ({ value: h, label: t(`pl.host.${h}`) }))}
+      triggerClassName="h-9"
+    />
+  );
+}
 
 function Unit({
   unit: u,

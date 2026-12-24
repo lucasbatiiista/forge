@@ -13,9 +13,10 @@ import { submitDoc } from "../src/flow/prd.ts";
 import { closeInterview } from "../src/flow/rounds.ts";
 import { decideOn } from "../src/flow/split.ts";
 import type { UnitRecord } from "../src/flow/types.ts";
-import { buildItems, readUnit } from "../src/flow/units.ts";
+import { flowEvents, readUnit } from "../src/flow/units.ts";
 import { readActivity } from "../src/projects/activity.ts";
 import { writeSettings } from "../src/projects/settings.ts";
+import { fakeClaude } from "./fake-claude.ts";
 import { PRD, SPEC } from "./prd-sample.ts";
 
 const root = mkdtempSync(join(tmpdir(), "forge-build-"));
@@ -27,49 +28,7 @@ const ui = { via: "ui" };
 const agent = { via: "claude-code" };
 const { PATH } = process.env;
 
-/* each turn takes the next move of its role: files to write, what to say, or how to fail */
-const FAKE = `#!${process.execPath}
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
-const args = process.argv.slice(2);
-if (args[0] === "mcp" || args[0] === "--version") process.exit(0);
-const root = ${JSON.stringify(root)};
-const after = (f) => args[args.indexOf(f) + 1] ?? "";
-const say = (o) => console.log(JSON.stringify({ session_id: args.includes("--resume") ? after("--resume") : "s-" + process.pid, ...o }));
-let left = "";
-process.stdin.on("data", async (d) => {
-  left += d;
-  const lines = left.split("\\n");
-  left = lines.pop();
-  for (const l of lines) {
-    const m = JSON.parse(l);
-    if (m.type === "control_request") { say({ type: "result", subtype: "success", is_error: false, result: "" }); process.exit(0); }
-    await play(m.message.content);
-  }
-});
-process.stdin.on("end", () => process.exit(0));
-async function play(text) {
-  const system = args.includes("--system-prompt") ? after("--system-prompt") : "";
-  const role = system.includes("what was agreed: does") ? "review-spec" : system.includes("is the code:") ? "review-code"
-    : system ? "review-tests" : text.includes("Write the acceptance tests of this work unit") || text.includes("The tests you wrote pass") ? "tests" : "code";
-  const plan = JSON.parse(readFileSync(root + "/plan.json", "utf8"));
-  const n = existsSync(root + "/calls.jsonl") ? readFileSync(root + "/calls.jsonl", "utf8").split("\\n").filter((l) => l && JSON.parse(l).role === role).length : 0;
-  appendFileSync(root + "/calls.jsonl", JSON.stringify({ role, text, args, cwd: process.cwd() }) + "\\n");
-  const moves = plan[role] ?? [];
-  const move = moves[Math.min(n, moves.length - 1)] ?? {};
-  say({ type: "system", subtype: "init", apiKeySource: "none" });
-  if (move.fail) return say({ type: "result", subtype: "success", is_error: true, result: move.fail });
-  if (move.wait) await Bun.sleep(20000);
-  for (const [f, body] of Object.entries(move.files ?? {})) {
-    mkdirSync(dirname(f), { recursive: true });
-    writeFileSync(f, body);
-    say({ type: "assistant", message: { content: [{ type: "tool_use", name: "Write", input: { file_path: process.cwd() + "/" + f } }] } });
-  }
-  const said = move.say ?? (role.startsWith("review") ? '{"findings": [], "risk": ""}' : "done");
-  say({ type: "assistant", message: { content: [{ type: "text", text: said }] } });
-  say({ type: "result", subtype: "success", is_error: false, result: said });
-}
-`;
+const FAKE = fakeClaude(root);
 const git = (...args: string[]) => {
   const r = Bun.spawnSync(["git", "-C", repo, ...args]);
   return r.stdout.toString().trim();
@@ -166,21 +125,23 @@ describe("the whole plan", () => {
     expect(git("show", `feat/${ref}/intent:sum.txt`)).toBe("3");
     expect(git("show", `feat/${ref}/intent:base.txt`)).toBe("base");
     expect(mine()).toBe(before);
-    expect(git("worktree", "list").split("\n")).toHaveLength(1);
+    /* only the closing's is left, for the user to try the whole */
+    expect(git("worktree", "list").split("\n")).toHaveLength(2);
+    expect(i.stage).toMatchObject({ id: "closing", state: "waiting", waitingFor: "evaluation" });
     /* one that only prepares has no acceptance tests; the other's are locked */
     expect(
       calls()
         .map((c) => c.role)
-        .filter((r) => !r.startsWith("review")),
+        .filter((r) => !/^(review|whole)/.test(r)),
     ).toEqual(["code", "tests", "code"]);
-    expect(Object.keys(unit(ref).locked)).toEqual(["sum.test.sh"]);
+    expect(Object.keys(unit(ref).parts[0]!.locked)).toEqual(["sum.test.sh"]);
     expect(unit(ref)).toMatchObject({ state: "done", attempt: 1, size: { files: 2 } });
     const kinds = readActivity(home, P, 50).map((e) => e.kind);
     expect(kinds).toContain("intent.built");
     expect(kinds.filter((k) => k === "unit.done")).toHaveLength(2);
     expect((await buildDiff(home, P, ref)).text).toContain("+base");
     expect((await buildDiff(home, P, ref, "sum")).text).not.toContain("+base");
-    expect(buildItems(home, P, ref, "sum").some((x) => x.tool === "write")).toBe(true);
+    expect(flowEvents(home, P, ref, 0, "sum").some((x) => x.tool === "write")).toBe(true);
   });
 
   test("who builds writes only in the unit's folder, with no command and no tool of Forge", async () => {
@@ -230,7 +191,7 @@ describe("a repo with a life of its own", () => {
       },
     });
     expect(i.construction).toMatchObject({ done: 2 });
-    expect(Object.keys(unit(ref).locked)).toEqual(["sum.test.sh"]);
+    expect(Object.keys(unit(ref).parts[0]!.locked)).toEqual(["sum.test.sh"]);
     expect(unit(ref).attempt).toBe(2);
     expect(files(i.construction!.branch)).toEqual([
       ".gitignore",
@@ -251,7 +212,7 @@ describe("a repo with a life of its own", () => {
     });
     const ref = planned();
     expect((await run(ref)).construction).toMatchObject({ done: 2 });
-    expect(Object.keys(unit(ref).locked)).toEqual(["sum.test.sh"]);
+    expect(Object.keys(unit(ref).parts[0]!.locked)).toEqual(["sum.test.sh"]);
     expect(unit(ref).attempt).toBe(1);
     expect(
       testFiles(["src/latest.js", "src/a_test.go", "tests/x.py", "app/FooTest.java", "manifest.json", "conftest.py"]),
@@ -415,9 +376,10 @@ describe("the user reads each one", () => {
     const ref = planned();
     expect((await run(ref)).stage.state).toBe("waiting");
     expect(unit(ref, "base").risk).toBe("It touches the balance");
-    const other = planned();
+    /* the repo is the project's by now, and the plan has to name it */
+    const other = planned(units.map((u) => ({ ...u, repos: [P] })));
     plays({ code: GOOD });
-    await run(other, { commands: { prepare: "", test: "", checks: [] } });
+    await run(other, { commands: { prepare: "", test: "", checks: ["true"] } });
     expect(unit(other, "base")).toMatchObject({ state: "waiting", untested: true });
   });
 });
@@ -474,6 +436,7 @@ describe("every way in", () => {
     const first = forge(ref, "start", "--project", P);
     expect(first.code).not.toBe(0);
     expect(first.out).toContain("--test");
+    expect(first.out).toContain("to be linked to the project");
     expect(existsSync(join(root, "calls.jsonl"))).toBe(false);
     const at = forge(ref, "start", "--project", P, "--mode", "review", "--test", TEST);
     expect(at).toMatchObject({ code: 0 });
@@ -576,12 +539,17 @@ describe("every way in", () => {
       }
       expect(existsSync(join(root, "calls.jsonl"))).toBe(false);
       const said = async (path = "") => ((x) => x.data ?? x)(await get(path));
-      expect(await said()).toMatchObject({ confirmed: false, running: false, problem: null });
+      expect(await said()).toMatchObject({
+        repos: [{ name: P, state: "link", confirmed: false }],
+        commandsFor: [P],
+        running: false,
+        problem: null,
+      });
       expect((await post({ action: "start" })).status).toBeGreaterThanOrEqual(400);
       expect((await post({ action: "start", mode: "review", commands })).status).toBe(200);
       await until(() => getIntent(home, P, ref).stage.state === "waiting");
       expect((await said("/diff?unit=base")).text).toContain("base.txt");
-      expect((await said("/acts?unit=base")).length).toBeGreaterThan(0);
+      expect((await said("/log?after=2")).length).toBeGreaterThan(0);
       const head = unit(ref, "base").head;
       expect((await post({ action: "decide", unit: "base", head, verdict: "approved" })).status).toBe(200);
       await until(() => unit(ref)?.state === "waiting");

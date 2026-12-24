@@ -59,14 +59,22 @@ Usage:
   forge plan show <intent>
                         the requirements, or what changed since version n
   forge approve <intent> prd|spec|plan --version n
-  forge build <intent> [status|stop|diff [--unit u]]
-                        the construction: where each work unit stands
+  forge build <intent> [status|stop|diff [--unit u]|log [--unit u] [--after n]]
+                        the construction: where each work unit stands, what
+                        changed and what happened, line by line
   forge build <intent> start [--mode auto|review] [--text "…"]
               [--prepare "cmd"] [--test "cmd"] [--check "cmd"]
+              [--commands f] [--repos f] [--yes] [--accept]
                         agents build the approved plan, one unit at a time;
-                        the commands are the repo's, and check their work
+                        the commands are the repo's, and check their work.
+                        --yes confirms the repos and the commands it shows;
+                        --accept goes on with what the closing found
   forge build <intent> approve | changes --text "…"
                         your decision on the unit that waits for you
+  forge build <intent> evaluate --ok | --file f
+                        what you saw when trying it, criterion by criterion
+  forge build <intent> merge [--mode local|mr] [--push]
+                        into the main branch: here, or by a merge request
   forge approve <intent> level --level all|impact|auto
   forge changes <intent> prd|spec|plan --version n --file f
                         approves that version, or says what to change in it
@@ -165,13 +173,15 @@ FORGE_HOME overrides ~/.forge.`,
   "stage.plan": "Work plan",
   "stage.construction": "Construction",
   "stage.closing": "Closing",
-  "err.buildUsage": "use: forge build <intent> [status|start|approve|changes|mode <auto|review>|diff|stop]",
+  "err.buildUsage":
+    "use: forge build <intent> [status|start|approve|changes|evaluate|merge|mode <auto|review>|diff|log|stop]",
   "build.step.prepare": "preparing",
   "build.step.tests": "acceptance tests",
   "build.step.code": "building",
   "build.step.checks": "checks",
   "build.step.review": "review",
   "build.step.merge": "ready to go in",
+  "build.step.evaluate": "for you to try",
   "build.role.tests": "writing the tests",
   "build.role.code": "building",
   "build.role.review-spec": "reviewing against the Spec",
@@ -184,7 +194,26 @@ FORGE_HOME overrides ~/.forge.`,
   "build.stopping": "Stopping. What was done stays.",
   "build.none": "(no command found)",
   "build.confirm":
-    'Forge will run these commands in the repo to check the agents\' work, with your permissions:\n{list}\nRepeat with --test "…", --prepare "…" and --check "…" to confirm them.',
+    'Before it starts, this is what Forge creates here and what it runs to check the agents\' work, with your permissions:\n{list}\nRepeat with --yes to confirm, or change the folder with --folder <path> and the commands with --test "…", --prepare "…" and --check "…".',
+  "build.repo.new": "{name}: new repo in {path}",
+  "build.repo.files": "{name}: new repo in {path}, which already has files",
+  "build.repo.link": "{name}: the repo in {path}, to be linked to the project",
+  "build.repo.missing": "{name}: no folder on this machine",
+  "build.repo.cannot": "{name}: a repo cannot go in {path}; choose another place with --folder <path>",
+  "build.repo.nowhere": "{name}: say where with --folder <path>",
+  "build.whichFolder": "--folder is for a single repo to create; for several, send them with --repos <file.json>",
+  "build.repo.inside": "{name}: {path} has another repo in it or around it",
+  "build.repoThere": "also as a private repo on {host}",
+  "build.repoFiles": "in the first commit: {list}",
+  "build.repoOut": "left out: {list}",
+  "build.whichRepo": "this plan has several repos: give the commands of each in a file, with --commands",
+  "build.evaluateHow":
+    'say --ok when every criterion is right, or --file with {"criteria": [{"id": "C1", "ok": false, "note": "…"}]}',
+  "build.tryAt": "To try it: {path}",
+  "build.failed": "failed",
+  "build.merge.open": "open",
+  "build.merge.done": "merged",
+  "build.merge.failed": "failed",
   "build.why.prepare": "The command that prepares the repo failed:",
   "build.why.agent": "The agent could not run:",
   "build.why.baseline": "The checks already fail before any change:",
@@ -192,11 +221,15 @@ FORGE_HOME overrides ~/.forge.`,
   "build.why.no-tests": "No acceptance test was written:",
   "build.why.spec": "What was agreed does not hold:",
   "build.why.attempts": "It did not pass after every attempt:",
+  "build.why.failed": "This is still wrong after the corrections:",
+  "build.why.nothing": "The agent changed nothing (--accept goes on without a change, --text says what to do):",
   "build.why.conflict": "It conflicts with the intent's branch:",
   "plan.none": "There is no work plan yet",
   "plan.head": "Version {n}, from version {spec} of the Spec",
   "plan.after": "after {list}",
   "plan.prepares": "prepares the others",
+  "plan.repo": "New repo {name}, in {folder}",
+  "plan.repoThere": "New repo {name}, in {folder}, also private on {host}",
   "plan.uncovered": "Not covered by any work unit: {list}",
   "state.pending": "pending",
   "state.running": "running",

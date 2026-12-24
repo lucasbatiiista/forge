@@ -52,6 +52,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { taskLabel } from "../src/projects/title.ts";
+import { MadeBy } from "./made-by";
 import { Modal } from "./projects";
 import { Swap } from "./swap";
 import { CreateTask } from "./task-create";
@@ -80,6 +81,7 @@ export type Task = {
   created: string;
   updated: string;
   comments?: number;
+  madeBy?: string | null; // the agent that created it
 };
 
 /* a label's color: one of eight token hues, picked from its name, so the same label looks the same everywhere */
@@ -844,7 +846,7 @@ function TaskCard({
       >
         {taskName(task)}
       </div>
-      {(!done || task.priority || due || list || task.body || !!task.comments) && (
+      {(!done || task.priority || due || list || task.body || !!task.comments || task.madeBy) && (
         <div className="text-muted-foreground mt-1.5 min-h-6 flex flex-wrap items-center gap-1.5 text-[0.7rem] [&_svg]:size-3">
           {task.priority && (
             <span className={cn("rounded-full px-1.5 py-0.5 font-medium", PRIORITY_CLS[task.priority])}>
@@ -874,6 +876,7 @@ function TaskCard({
               {task.comments}
             </span>
           )}
+          <MadeBy by={task.madeBy} />
           <TaskBolt task={task} done={done} className="-mr-1 ml-auto" />
         </div>
       )}
@@ -1453,6 +1456,7 @@ function ListView({
                             {task.labels.slice(0, 3).map((l) => (
                               <LabelChip key={l} name={l} />
                             ))}
+                            <MadeBy by={task.madeBy} />
                             {!!task.comments && (
                               <span className="inline-flex items-center gap-1">
                                 <MessageSquare />

@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Fact, IntentView, Question, Round } from "../src/flow/types.ts";
 import { base, type Changed, field, useWrite } from "./intent-split";
-import { Block, Card, InChat, PANEL, viaName } from "./intents";
+import { Block, Card, InChat, PANEL } from "./intents";
+import { viaName } from "./made-by";
 import { api } from "./tasks";
 
 /* what is picked for one question: one of the answers, their own, out of this intent, or not decided yet */

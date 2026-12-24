@@ -10,6 +10,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { MAKERS, type Maker, madeByIs, makerName } from "./made-by";
 import { type Board, CATEGORY_DOT, colName, LabelChip, PRIORITY_CLS, type Task } from "./tasks";
 
 export type DueFilter = "late" | "week" | "none" | "any";
@@ -19,8 +20,9 @@ export type TaskFilter = {
   priorities: string[];
   due: DueFilter | null;
   labels: string[];
+  madeBy: Maker | null;
 };
-export const NO_FILTER: TaskFilter = { text: "", statuses: [], priorities: [], due: null, labels: [] };
+export const NO_FILTER: TaskFilter = { text: "", statuses: [], priorities: [], due: null, labels: [], madeBy: null };
 export const NO_STATUS = ""; // a task's column when it has no status yet
 
 export const filterCount = (f: TaskFilter) =>
@@ -28,7 +30,8 @@ export const filterCount = (f: TaskFilter) =>
   (f.statuses.length ? 1 : 0) +
   (f.priorities.length ? 1 : 0) +
   (f.due ? 1 : 0) +
-  (f.labels.length ? 1 : 0);
+  (f.labels.length ? 1 : 0) +
+  (f.madeBy ? 1 : 0);
 
 export function applyFilter(tasks: Task[], f: TaskFilter): Task[] {
   if (!filterCount(f)) return tasks;
@@ -41,6 +44,7 @@ export function applyFilter(tasks: Task[], f: TaskFilter): Task[] {
     if (f.statuses.length && !f.statuses.includes(x.column)) return false;
     if (f.priorities.length && !f.priorities.includes(x.priority ?? "none")) return false;
     if (f.labels.length && !f.labels.some((l) => x.labels.includes(l))) return false;
+    if (!madeByIs(f.madeBy, x.madeBy)) return false;
     if (f.due === "none" && x.due) return false;
     if (f.due === "any" && !x.due) return false;
     if (f.due === "late" && !(x.due && days(x.due) < 0)) return false;
@@ -173,6 +177,7 @@ export function FilterButton({
               ))
             )}
           </Group>
+          <MakerGroup value={draft.madeBy} onChange={(madeBy) => setDraft((d) => ({ ...d, madeBy }))} />
         </div>
         <div className="bg-muted/30 flex shrink-0 items-center gap-2 border-t px-4 py-3">
           <button
@@ -201,6 +206,19 @@ export function Group({ title, children }: { title: string; children: ReactNode 
       <div className="text-muted-foreground text-[0.68rem] font-semibold tracking-wide uppercase">{title}</div>
       <div className="flex flex-wrap gap-1.5">{children}</div>
     </div>
+  );
+}
+
+/* who created it: one or the other, or both when none is chosen */
+export function MakerGroup({ value, onChange }: { value: Maker | null; onChange: (m: Maker | null) => void }) {
+  return (
+    <Group title={t("mb.title")}>
+      {MAKERS.map((m) => (
+        <Choice key={m} on={value === m} onClick={() => onChange(value === m ? null : m)}>
+          {makerName(m)}
+        </Choice>
+      ))}
+    </Group>
   );
 }
 
@@ -262,6 +280,8 @@ export function ActiveFilters({
   if (value.due) chips.push({ key: "due", label: t("tk.due"), values: t(`tf.due.${value.due}`), clear: { due: null } });
   if (value.labels.length)
     chips.push({ key: "lb", label: t("tk.labels"), values: value.labels.join(", "), clear: { labels: [] } });
+  if (value.madeBy)
+    chips.push({ key: "mb", label: t("mb.title"), values: makerName(value.madeBy), clear: { madeBy: null } });
   return (
     <AnimatePresence initial={false}>
       {chips.length > 0 && (

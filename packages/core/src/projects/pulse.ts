@@ -2,6 +2,7 @@
    description (the "## Summary" section), written by the AI model from the project and its tasks; there is no "next
    step". Older files are read as they are (`next` as the headline, "## State" as the summary) and are
    converted on their next save; an "## Open questions" section is dropped then too. */
+import { agentNow, madeByIn } from "./made-by.ts";
 import { type Pulse, STATUSES, type Status } from "./types.ts";
 
 export type PulseResult = { ok: true; pulse: Pulse } | { ok: false; reason: string; partial: Partial<Pulse> };
@@ -53,6 +54,7 @@ export function parsePulse(text: string): PulseResult {
     /* older files did not date the summary by itself */
     summaryAt: str(fm.summary_updated) ?? str(fm.updated),
     summaryMachine: str(fm.summary_machine) ?? str(fm.machine),
+    madeBy: madeByIn(fm.made_by),
     summary: body.summary ?? body.state ?? "",
   };
   const status = str(fm.status) ?? "active";
@@ -124,6 +126,7 @@ export function renderPulse(
     } else body = previous;
   }
   fm.schema ??= 1;
+  if (previous === null && agentNow()) fm.made_by = agentNow();
   /* older files: `next` becomes the headline, "## State" the summary */
   if ("next" in fm) {
     if (!("headline" in fm) && typeof fm.next === "string" && fm.next.trim()) fm.headline = fm.next;

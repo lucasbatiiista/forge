@@ -77,7 +77,7 @@ Forge's workspace (projects, tasks, notes) is part of Forge itself, with no sepa
 - **List:** grouped by status (every status shown, each ending with its own "Add task"); drag to reorder or move across groups; a checkbox moves a task to the first Done status (or back to the first To do).
 - **Card / row:** labels, title, priority (High/Medium/Low), due date (red when late), checklist progress from `- [ ]` items, comment count; done statuses strike the title. A "⋯" on hover and right click: Open, Move to, Delete (with Undo). Delete/Backspace on a focused card deletes it.
 - **Labels:** free words (up to 8 per task, 1–24 characters) as colored chips; the color comes from the label's name, so a label looks the same everywhere.
-- **Filter:** a "Filter" button with the active count opens a popover: text, Status, Priority, Due (Late, Next 7 days, With / No due date), Labels. Criteria combine with AND, choices within one with OR. Active ones show as removable chips with "n of total" and "Clear filters".
+- **Filter:** a "Filter" button with the active count opens a popover: text, Status, Priority, Due (Late, Next 7 days, With / No due date), Labels, Created by (AI, You). Criteria combine with AND, choices within one with OR. Active ones show as removable chips with "n of total" and "Clear filters".
 - **Create** is a dialog with every field (title, rich description, status, priority, due, labels; the cursor starts in the description; the title is optional, but one of the two is needed. Without a title, every place that shows it has the description instead, as plain text: `taskLabel` in `src/projects/title.ts`, `taskName` in the UI): "New task", the C key or a column's "Add task". Ctrl/Cmd+Enter creates; Esc keeps the draft for the project ("Draft kept"). The toast offers "Open".
 - **Viewing a task:** a click anywhere opens a **quick view modal** with everything the page has (top bar: crumbs, open full page, copy link, delete, close; Esc or a click outside closes). It opens with a uniform scale (92% → 100%) from the clicked point with a fade, 0.32 s; "Open full page" grows it over the content area into the page with no visible shift.
 - **The task page (`/projects/<id>/tasks/<task>`):** labels, title (edit in place), status picker, "updated …"; the description, formatted and read first (ticking a checklist item saves at once; a click on the text writes right there and it saves by itself, saying so; a click elsewhere, Esc or Ctrl+Enter goes back to reading; if the text changed elsewhere meanwhile, it asks which to keep; without a title, "Add a title" is in its place); comments, newest first (composer with the user's photo, Ctrl+Enter; edit and delete with Undo; "created the task …" at the end). Side "Details": status, priority, due, labels, created, updated. Fields save as soon as they change.
@@ -141,6 +141,12 @@ Forge's workspace (projects, tasks, notes) is part of Forge itself, with no sepa
 ## Updates
 
 - When a newer release exists, the page shows "Forge X is available" with **Update** and **Dismiss**, once per version until dismissed. **Update** shows its progress in the same toast, Forge restarts in place and the page reloads (D206); a failure says why and offers to try again. Forge never updates by itself. The page asks the server every 5 minutes; the server asks GitHub only on its interval.
+
+## Created by AI
+
+- What an AI agent created through Forge (tasks, comments, notes, files, intents, projects) carries a mark with the agent's name, on its card, line and page; no mark means the user made it, or it is from before Forge kept this. The mark stays when the user edits it, and an agent's edit does not add one: the activity says who did what.
+- A comment an agent writes keeps the user as its author, with the mark beside the name.
+- Tasks (a project's, `/tasks` and the Home's widget), Notes, Files and Intents can show only what AI created, or only what the user did. In Notes and Files the answer is one list, from every folder, as in a search.
 
 ## Software factory: intents
 

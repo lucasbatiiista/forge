@@ -71,6 +71,7 @@ import { RootCrumbs } from "./crumbs";
 import { FilesView } from "./files";
 import { fileOf, ImagePicker } from "./image-choice";
 import { IntentPage, IntentsView } from "./intents";
+import { MadeBy } from "./made-by";
 import { NotesView } from "./notes";
 import { ProjectOverview } from "./overview";
 import { DESCRIPTION_SHORT, ProjectSettings } from "./project-settings";
@@ -293,6 +294,7 @@ export function generalProject(area = "personal", areaLabel?: string): Project {
     summary: "",
     summaryAt: null,
     summaryMachine: null,
+    madeBy: null,
     lastSession: null,
     signals: [],
     contributions: {},
@@ -954,6 +956,7 @@ function ProjectCardItem({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="truncate text-base font-semibold tracking-tight">{p.name}</span>
+                <MadeBy by={p.madeBy} />
                 <StatusMenu p={p} onChange={onStatus} />
                 {p.signals.map((s) => (
                   <SignalBadge key={s.kind} s={s} />
@@ -1489,6 +1492,7 @@ export function ProjectPage({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="truncate text-2xl font-bold tracking-tight">{p.name}</h1>
+              <MadeBy by={p.madeBy} />
               {/* the status beside the name, as in the list */}
               <StatusMenu p={p} size="md" onChange={(s, w) => actions.change(p, s, w)} />
               {p.signals.map((s) => (

@@ -85,6 +85,7 @@ export type SplitItem = {
   type: WorkType;
   reason: string;
   depends_on: string[]; // keys of other items
+  made_by?: string; // the agent that proposed it; not there when the user added it
   created: string | null;
 };
 /* One work unit of the plan: a piece that can be demonstrated when it is done. Without criteria, it prepares others. */
@@ -220,6 +221,7 @@ export type IntentFile = {
   released?: Stamp & { who: string }; // goes on without waiting for what it depends on
   decisions: Decision[];
   created: Stamp & { who: string };
+  made_by?: string; // the agent that wrote it, when the user confirmed its creation (a delivery of a split)
   last: Stamp;
 };
 
@@ -283,6 +285,7 @@ export type IntentView = {
   children: { total: number; done: number } | null; // only for a divided intent; canceled ones do not count
   decisions: Decision[];
   created: IntentFile["created"];
+  madeBy: string | null; // the agent that created it; null: the user
   last: Stamp;
   invalid: string | null; // the file cannot be read, and why
 };

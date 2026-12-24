@@ -39,6 +39,7 @@ import {
   type DocView,
   type IntentFile,
   type IntentView,
+  isAgent,
   LEVELS,
   type Level,
   type Missing,
@@ -364,6 +365,7 @@ function view(project: string, folder: string, it: IntentFile, docs: Docs, repos
     children: null,
     decisions: it.decisions,
     created: it.created,
+    madeBy: it.made_by ?? (it.created?.via && isAgent(it.created.via) ? it.created.via : null),
     last: it.last,
     invalid: null,
   };
@@ -412,6 +414,7 @@ function invalidView(project: string, folder: string, reason: string): IntentVie
     children: null,
     decisions: [],
     created: { at: "", who: "", via: "", machine: "" },
+    madeBy: null,
     last: { at: "", via: "", machine: "" },
     invalid: reason,
   };

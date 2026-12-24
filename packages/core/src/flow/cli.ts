@@ -101,7 +101,8 @@ const stageLine = (i: IntentView) =>
         ? t("intent.deliveries", { ...i.children })
         : `${t(`stage.${i.stage.id}`)} · ${t(`state.${i.stage.state}`)}${i.stage.available ? "" : ` (${t("intent.notAvailable")})`}${isStalled(i, Date.now()) ? ` · ${t("intent.stalled")}` : ""}`;
 
-const line = (i: IntentView) => `  ${i.needsYou ? "▲" : " "} ${i.id}  ${i.title}  —  ${stageLine(i)}`;
+const line = (i: IntentView) =>
+  `  ${i.needsYou ? "▲" : " "} ${i.id}  ${i.title}  —  ${stageLine(i)}${i.madeBy ? `  [${t("intent.byAi", { agent: i.madeBy })}]` : ""}`;
 
 export function status(args: string[]) {
   const { json, all, flags, rest } = parse(args, ["project"]);
@@ -227,6 +228,7 @@ export async function intent(args: string[]) {
         const children = childrenOf(home, project, ref);
         if (json) return print(JSON.stringify(ok({ intent: i, interview, facts, children, history })));
         print(`${i.id} · ${i.title}  (${project})`);
+        if (i.madeBy) print(`  ${t("intent.byAi", { agent: i.madeBy })}`);
         if (i.invalid || i.status === "canceled") print(`  ${stageLine(i)}`);
         if (!i.invalid)
           for (const s of i.stages)

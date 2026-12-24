@@ -6,6 +6,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "
 import { basename, dirname, join, sep } from "node:path";
 import { listIntents, workDir } from "../flow/intents.ts";
 import { isLoose, looseRoot } from "./areas.ts";
+import { commentMaker } from "./comments.ts";
 import { type FileEntry, filesDir, keptAt, walk } from "./files.ts";
 import { COMMENT_RE, commentOwners, idOf, TASK_RE } from "./names.ts";
 import { listNotes, noteImages } from "./notes.ts";
@@ -83,7 +84,7 @@ export function listPlaces(home: string, id: string): PlaceEntry[] {
     if (!inside.length && !images.length) continue;
     const titled = new Map(
       place === ":notes"
-        ? listNotes(home, id).entries.flatMap((n) => (n.title ? [[n.path, n.title] as const] : []))
+        ? listNotes(home, id).entries.flatMap((n) => (n.kind === "note" ? [[n.path, n] as const] : []))
         : [],
     );
     const about =
@@ -91,7 +92,10 @@ export function listPlaces(home: string, id: string): PlaceEntry[] {
         ? tasksOf(home, id, root)
         : place === ":intents"
           ? titlesOf(home, id)
-          : (path: string) => (titled.has(path) ? { title: titled.get(path)! } : {});
+          : (path: string) => {
+              const n = titled.get(path);
+              return n ? { ...(n.title ? { title: n.title } : {}), madeBy: n.madeBy ?? null } : {};
+            };
     if (place !== ":root") out.push(top(place));
     for (const { local: _, ...e } of inside) out.push({ ...e, path: `${place}/${e.path}`, ...about(e.path) });
     if (images.length) out.push(top(":notes/.attachments"));
@@ -101,7 +105,7 @@ export function listPlaces(home: string, id: string): PlaceEntry[] {
         kind: "file",
         size,
         mtime,
-        ...(note ? { note, shownIn: titled.get(note) } : {}),
+        ...(note ? { note, shownIn: titled.get(note)?.title } : {}),
       });
   }
   if (codeRoots(home, id).size) out.push(top(":code"));
@@ -115,10 +119,13 @@ function titlesOf(home: string, id: string) {
 
 /* which task each file of `tasks/` is, or is about, with its title */
 function tasksOf(home: string, id: string, root: string) {
-  const labels = new Map(readBoard(home, id).tasks.map((x) => [x.id, taskLabel(x, 120)]));
-  const named = (task: string) => ({ task, ...(labels.get(task) ? { title: labels.get(task)! } : {}) });
+  const tasks = new Map(readBoard(home, id).tasks.map((x) => [x.id, x]));
+  const named = (task: string) => {
+    const x = tasks.get(task);
+    return { task, ...(x ? { title: taskLabel(x, 120) } : {}) };
+  };
   const folders = new Map([...commentOwners(root)].flatMap(([task, dirs]) => dirs.map((d) => [d, task] as const)));
-  return (path: string): { task?: string; title?: string; comment?: string } => {
+  return (path: string): { task?: string; title?: string; comment?: string; madeBy?: string | null } => {
     const [first, folder, comment] = path.split("/");
     if (first === "comments") {
       const task = folder && folders.get(folder);
@@ -126,11 +133,11 @@ function tasksOf(home: string, id: string, root: string) {
       if (!comment) return named(task);
       const text = readFileSync(join(root, path), "utf8");
       const id = idOf(comment, text, COMMENT_RE);
-      return { task, ...(id ? { comment: id } : {}) };
+      return { task, ...(id ? { comment: id, madeBy: commentMaker(id, text) } : {}) };
     }
     if (folder || !path.endsWith(".md")) return {};
     const task = idOf(path, readFileSync(join(root, path), "utf8"), TASK_RE);
-    return task ? named(task) : {};
+    return task ? { ...named(task), madeBy: tasks.get(task)?.madeBy ?? null } : {};
   };
 }
 

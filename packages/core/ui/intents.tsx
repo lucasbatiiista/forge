@@ -65,6 +65,7 @@ import { Answers, Facts, Questions } from "./intent-interview";
 import { LevelQuestion, LevelValue, WaitsForOthers, WorkPlan } from "./intent-plan";
 import { Deliveries, Family, IntentLink, KeepAsOne, Phases, Progress, Relations, SplitEditor } from "./intent-split";
 import { ofStage, StageRecord, Stages, useStage } from "./intent-stage";
+import { MadeBy, type Maker, MakerSelect, madeByIs, viaName } from "./made-by";
 import { FolderForm } from "./project-settings";
 import { type Project, ProjectImage, useProjects } from "./projects";
 import { RichEditor } from "./rich-editor";
@@ -115,21 +116,6 @@ export function ago(iso: string, locale: string): string {
 }
 
 /* "ui", "cli" or an agent's own name, as the user knows it */
-export function viaName(via: string): string {
-  if (via === "ui" || via === "cli") return t(`in.via.${via}`);
-  const known: Record<string, string> = {
-    "claude-code": "Claude Code",
-    opencode: "OpenCode",
-    codex: "Codex",
-    gemini: "Gemini CLI",
-    "gemini-cli-mcp-client": "Gemini CLI",
-    "codex-mcp-client": "Codex",
-    antigravity: "Antigravity",
-    "antigravity-client": "Antigravity",
-  };
-  return known[via] ?? via;
-}
-
 /* ---------- data ---------- */
 
 /* an address read now and on every live update; undefined while loading, null when it answered an error */
@@ -250,6 +236,7 @@ export function RowTitle({ intent, className }: { intent: IntentView; className?
       >
         {intent.title}
       </span>
+      <MadeBy by={intent.madeBy} className="self-center" />
     </span>
   );
 }
@@ -375,13 +362,15 @@ function IntentList({
 }) {
   const [canceled, setCanceled] = useState(false);
   const gone = list.filter((i) => i.status === "canceled").length;
-  const shown = list.filter((i) => canceled || i.status === "active");
+  const [maker, setMaker] = useState<Maker | null>(null);
+  const shown = list.filter((i) => (canceled || i.status === "active") && madeByIs(maker, i.madeBy));
   const projects = [...new Set(shown.map((i) => i.project))];
   return (
     <div className="space-y-4">
       <div className="flex min-h-8 flex-wrap items-center gap-3">
         <p className="text-muted-foreground max-w-2xl text-sm">{t("in.lead")}</p>
         <div className="ml-auto flex items-center gap-2">
+          {list.some((i) => i.madeBy) && <MakerSelect value={maker} onChange={setMaker} />}
           {gone > 0 && (
             <Button size="sm" variant="ghost" aria-pressed={canceled} onClick={() => setCanceled((v) => !v)}>
               <Ban />
@@ -419,7 +408,7 @@ function IntentList({
       ) : (
         <div className="text-muted-foreground flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-14 text-center text-sm [&>svg]:size-6">
           <Zap />
-          <p className="max-w-md">{t("in.empty")}</p>
+          <p className="max-w-md">{t(maker && list.length ? "iw.noMatch" : "in.empty")}</p>
         </div>
       )}
     </div>
@@ -698,6 +687,11 @@ function Details({
             <span className="text-muted-foreground block font-mono text-xs [overflow-wrap:anywhere]">
               {intent.requirements.location.branch}
             </span>
+          </Row>
+        )}
+        {intent.madeBy && (
+          <Row label={t("mb.title")}>
+            <MadeBy by={intent.madeBy} named />
           </Row>
         )}
         <Row label={t("in.row.last")}>

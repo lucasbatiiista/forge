@@ -1,5 +1,6 @@
 /* The activity log on screen (src/projects/activity.ts): fetching it live and turning each event into a line.
    Events from before the log existed are still derived from the files' dates by the callers, only older than `since`. */
+
 import { t } from "@forge/shared";
 import {
   ArrowRight,
@@ -38,12 +39,14 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { navTo } from "./crumbs";
 import { fileUrl } from "./files";
+import { MadeBy } from "./made-by";
 import { noteUrl, openNote } from "./notes";
 import { type Column, colName, isDone, openTask, taskPath } from "./tasks";
 
 export type ActivityEvent = {
   at: string;
   machine: string;
+  by?: string; // the agent that did it
   kind: string;
   scope: string;
   ref?: {
@@ -173,11 +176,24 @@ const FIELD_KEYS: Record<string, string> = {
 const fieldList = (fields?: string[]) =>
   fields?.length ? ` (${fields.map((f) => (FIELD_KEYS[f] ? t(FIELD_KEYS[f]!) : f)).join(", ")})` : "";
 
-/* one event as an icon and a line; `open` is where a click on the whole row goes, when it has a living target */
-export function describe(
-  ev: ActivityEvent,
-  ctx: ActivityCtx = {},
-): { icon: ReactNode; text: ReactNode; open?: () => void } {
+type Line = { icon: ReactNode; text: ReactNode; open?: () => void };
+
+/* one event as an icon and a line; `open` is where a click on the whole row goes, when it has a living target. What an
+   agent did says which; the intent's own page says it under the line, for every event. */
+export function describe(ev: ActivityEvent, ctx: ActivityCtx = {}): Line {
+  const line = lineOf(ev, ctx);
+  if (!ev.by || ctx.own) return line;
+  return {
+    ...line,
+    text: (
+      <>
+        {line.text} <MadeBy by={ev.by} did named className="text-xs whitespace-nowrap [&>svg]:size-3" />
+      </>
+    ),
+  };
+}
+
+function lineOf(ev: ActivityEvent, ctx: ActivityCtx): Line {
   const r = ev.ref ?? {};
   const icon = (I: LucideIcon, cls?: string) => <I className={cls} />;
   /* a description saves by itself while it is written: how many times says nothing */

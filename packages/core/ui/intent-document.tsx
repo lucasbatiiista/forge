@@ -20,7 +20,8 @@ import {
 } from "../src/flow/types.ts";
 import { DocumentReview } from "./intent-review";
 import { base, type Changed, field, useWrite } from "./intent-split";
-import { ago, InChat, PANEL, useLive, viaName } from "./intents";
+import { ago, InChat, PANEL, useLive } from "./intents";
+import { viaName } from "./made-by";
 import { RichEditor } from "./rich-editor";
 import { api } from "./tasks";
 

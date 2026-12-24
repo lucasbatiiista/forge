@@ -25,6 +25,7 @@ import { Popover } from "@/components/ui/popover";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { navTo } from "./crumbs";
+import { MadeBy, type Maker, MakerSelect, madeByIs, makerName } from "./made-by";
 import {
   buildTree,
   canDropIntoDir,
@@ -34,6 +35,7 @@ import {
   getNoteDrag,
   join,
   Mark,
+  makerOf,
   moveInto,
   NoteEditor,
   type NoteEntry,
@@ -106,6 +108,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
 
   const [projectId, setProjectId] = useState<string>("all");
   const [query, setQuery] = useState("");
+  const [maker, setMaker] = useState<Maker | null>(null);
   const [hitsByProject, setHitsByProject] = useState<Record<string, NoteHit[]> | null>(null);
   const [selected, setSelected] = useState<Selected | null>(null);
   const [titleFocus, setTitleFocus] = useState<Selected | null>(null);
@@ -387,6 +390,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
   const clearAll = () => {
     setProjectId("all");
     setQuery("");
+    setMaker(null);
   };
   const filterChips: { key: string; label: string; values: string; clear: () => void }[] = [];
   if (projectId !== "all") {
@@ -395,6 +399,8 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
   }
   if (query.trim())
     filterChips.push({ key: "q", label: t("tf.text"), values: `“${query.trim()}”`, clear: () => setQuery("") });
+  if (maker)
+    filterChips.push({ key: "mb", label: t("mb.title"), values: makerName(maker), clear: () => setMaker(null) });
 
   const projectOptions = [
     {
@@ -421,7 +427,23 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
 
   const frame = useFillHeight(loaded && filterChips.length >= 0);
   const selectedProject = selected ? (scopes.find((p) => p.id === selected.projectId) ?? null) : null;
-  const totalSearchHits = hitsByProject ? Object.values(hitsByProject).reduce((a, b) => a + b.length, 0) : 0;
+  /* by who created them, the notes are a list, as in a search */
+  const found: Record<string, NoteHit[]> | null = maker
+    ? Object.fromEntries(
+        visibleProjects.map((p) => [
+          p.id,
+          (trees[p.id] ?? []).flatMap((e): NoteHit[] => {
+            if (e.kind !== "note" || !madeByIs(maker, e.madeBy)) return [];
+            const hit = hitsByProject?.[p.id]?.find((h) => h.path === e.path);
+            if (hitsByProject && !hit) return [];
+            return [
+              hit ?? { path: e.path, title: e.title ?? titleOf([], e.path), line: 0, snippet: "", inTitle: true },
+            ];
+          }),
+        ]),
+      )
+    : hitsByProject;
+  const totalSearchHits = found ? Object.values(found).reduce((a, b) => a + b.length, 0) : 0;
 
   return (
     <div className="space-y-5">
@@ -503,6 +525,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
         <div className="w-56">
           <Select value={projectId} onChange={setProjectId} options={projectOptions} ariaLabel={t("gt.project")} />
         </div>
+        <MakerSelect value={maker} onChange={setMaker} />
         {filterChips.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             {filterChips.map((c) => (
@@ -541,13 +564,13 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
       >
         <aside className="bg-muted/30 flex shrink-0 flex-col max-md:max-h-60 max-md:border-b md:w-72 md:border-r">
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
-            {!loaded ? null : hitsByProject ? (
+            {!loaded ? null : found ? (
               totalSearchHits === 0 ? (
                 <p className="text-muted-foreground px-2.5 py-3 text-sm">{t("nt.noResults")}</p>
               ) : (
                 <div className="space-y-3">
                   {visibleProjects.map((p) => {
-                    const hits = hitsByProject[p.id] ?? [];
+                    const hits = found[p.id] ?? [];
                     if (!hits.length) return null;
                     return (
                       <div key={p.id} className="space-y-1">
@@ -579,6 +602,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
                                     <span className={cn("truncate", active && "font-medium")}>
                                       <Mark text={h.title} q={query} />
                                     </span>
+                                    <MadeBy by={makerOf(trees[p.id] ?? [], h.path)} />
                                   </span>
                                   {parentOf(h.path) && (
                                     <span className="text-muted-foreground block truncate pl-5.5 text-[0.7rem]">

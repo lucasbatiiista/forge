@@ -196,6 +196,29 @@ describe("saved files", () => {
 });
 
 describe("writing", () => {
+  test("what is created here says who made it, and the lists filter by it", async () => {
+    const project = "finannze";
+    const made = await call("create_task", { project, title: "From the agent" });
+    expect(made.data.made_by).toBeTruthy();
+    const c = await call("add_comment", { project, task: made.data.id, text: "hello" });
+    expect(c.data.made_by).toBe(made.data.made_by);
+    await call("create_note", { project, path: "Agent note", text: "x" });
+    const by = async (tool: string, made_by?: string) => {
+      const r = await call(tool, { project, ...(made_by ? { made_by } : {}) });
+      return (
+        (Array.isArray(r.data) ? r.data : (Object.values(r.data).find(Array.isArray) as { made_by?: string }[])) ?? []
+      );
+    };
+    for (const tool of ["list_tasks", "list_notes"]) {
+      const [ai, user] = [await by(tool, "ai"), await by(tool, "user")];
+      expect(ai.length).toBeGreaterThan(0);
+      expect(ai.every((x: { made_by?: string }) => x.made_by)).toBe(true);
+      expect(user.some((x: { made_by?: string }) => x.made_by)).toBe(false);
+    }
+    expect((await call("list_tasks", { project, made_by: "robot" })).error).toBe(true);
+    const log = await call("get_activity", { project });
+    expect(log.text).toContain(`"by":`);
+  });
   test("create a task, comment, update it, and the activity logs it", async () => {
     const c = await call("create_task", {
       project: "finannze",

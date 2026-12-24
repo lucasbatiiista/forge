@@ -1,5 +1,6 @@
 /* Large ideas (D210): the agent proposes a list of deliveries, the dev adjusts and confirms it, and each becomes an
    intent. The original stays as their parent. */
+
 import { readUserName } from "../profile/profile.ts";
 import { logActivity } from "../projects/activity.ts";
 import { ProjectError } from "../projects/projects.ts";
@@ -31,6 +32,7 @@ import {
 import { decidePlan } from "./plan.ts";
 import { decideDoc } from "./prd.ts";
 import { chooseLevel } from "./rounds.ts";
+import { isAgent } from "./types.ts";
 
 const ITEMS_MAX = 20;
 const DESCRIPTION_MAX = 4_000;
@@ -142,7 +144,11 @@ function confirmSplit(home: string, project: string, ref: unknown, input: AnyDec
     if (!split.confirmed) {
       if (input.version !== split.version)
         throw new ProjectError("stale", `the list changed: it is at version ${split.version}; look at it again`);
-      split.items = checkItems(input.items, 1);
+      const proposed = new Set(split.items.map((x) => x.key));
+      const { via } = split;
+      split.items = checkItems(input.items, 1).map((x) =>
+        proposed.has(x.key) && isAgent(via) ? { ...x, made_by: via } : x,
+      );
       split.confirmed = stamp(home, by).at;
       writeIntent(home, project, folder, it);
     }
@@ -210,6 +216,7 @@ function childOf(
     proposal: { profile, type, title, reason, at: proposed.at, via: proposed.via, machine: proposed.machine },
     decisions: [],
     created: { ...at, who },
+    ...(x.made_by ? { made_by: x.made_by } : {}),
     last: at,
   };
 }

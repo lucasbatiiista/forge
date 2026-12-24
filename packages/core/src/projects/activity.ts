@@ -4,8 +4,10 @@
    Kept forever. Repeated edits of the same item on the same machine within 10 minutes merge into one event. */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isAgent } from "../flow/types.ts";
 import { isLoose, looseRoot } from "./areas.ts";
 import { readMachineName } from "./home.ts";
+import { agentNow } from "./made-by.ts";
 import { taskLabel } from "./title.ts";
 
 export type ActivityKind =
@@ -82,6 +84,7 @@ export interface ActivityRef {
 export interface ActivityEvent {
   at: string; // ISO timestamp
   machine: string;
+  by?: string; // the agent that did it; without it, the user
   kind: ActivityKind;
   ref?: ActivityRef;
   from?: string | null;
@@ -93,6 +96,21 @@ export interface ActivityEvent {
 /* the scope id the event belongs to, added when reading */
 export type ScopedEvent = ActivityEvent & { scope: string };
 
+const USERS = new Set<ActivityKind>([
+  "intent.profile",
+  "intent.dividing",
+  "intent.kept_one",
+  "intent.answered",
+  "intent.commented",
+  "intent.level",
+  "intent.approved",
+  "intent.changes",
+  "intent.split",
+  "intent.canceled",
+  "intent.reopened",
+  "intent.released",
+  "intent.held",
+]);
 const MERGE_MS = 10 * 60_000;
 const MERGES = new Set<ActivityKind>(["task.edited", "note.edited", "comment.edited", "file.added"]);
 
@@ -118,20 +136,28 @@ const sameRef = (a?: ActivityRef, b?: ActivityRef) => (a?.task ?? a?.path) === (
 const folderOf = (r?: ActivityRef) => r?.path?.split("/").slice(0, -1).join("/");
 
 /* Writes one event. Never throws: a failed log must never undo or block the change it describes. */
-export function logActivity(home: string, id: string, ev: Omit<ActivityEvent, "at" | "machine">, now = new Date()) {
+export function logActivity(
+  home: string,
+  id: string,
+  ev: Omit<ActivityEvent, "at" | "machine" | "by">,
+  now = new Date(),
+) {
   try {
     const machine = readMachineName(home);
     const dir = activityDir(home, id);
     if (!isLoose(id) && !existsSync(scopeRoot(home, id))) return;
     mkdirSync(dir, { recursive: true });
     const file = join(dir, `${localDay(now)}-${machineSlug(machine)}.jsonl`);
-    const event: ActivityEvent = { at: now.toISOString(), machine, ...clean(ev) };
+    /* what the user decides on an intent may come through an agent's chat: its `via` says so, and it is not the agent's */
+    const by = USERS.has(ev.kind) ? null : (agentNow() ?? (ev.ref?.via && isAgent(ev.ref.via) ? ev.ref.via : null));
+    const event: ActivityEvent = { at: now.toISOString(), machine, ...(by ? { by } : {}), ...clean(ev) };
     if (MERGES.has(ev.kind) && existsSync(file)) {
       const lines = readFileSync(file, "utf8").split("\n").filter(Boolean);
       const last = parse(lines.at(-1));
       if (
         last &&
         last.kind === ev.kind &&
+        (last.by ?? null) === by &&
         (sameRef(last.ref, ev.ref) || (ev.kind === "file.added" && folderOf(last.ref) === folderOf(ev.ref))) &&
         now.getTime() - Date.parse(last.at) < MERGE_MS
       ) {
@@ -155,7 +181,7 @@ export function logActivity(home: string, id: string, ev: Omit<ActivityEvent, "a
 }
 
 /* drops empty keys so the lines stay short */
-function clean(ev: Omit<ActivityEvent, "at" | "machine">): Omit<ActivityEvent, "at" | "machine"> {
+function clean(ev: Omit<ActivityEvent, "at" | "machine" | "by">): Omit<ActivityEvent, "at" | "machine" | "by"> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(ev)) {
     if (v === undefined) continue;
@@ -167,7 +193,7 @@ function clean(ev: Omit<ActivityEvent, "at" | "machine">): Omit<ActivityEvent, "
     }
     out[k] = v;
   }
-  return out as Omit<ActivityEvent, "at" | "machine">;
+  return out as Omit<ActivityEvent, "at" | "machine" | "by">;
 }
 
 function parse(line: string | undefined): ActivityEvent | null {

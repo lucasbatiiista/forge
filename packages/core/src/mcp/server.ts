@@ -5,6 +5,7 @@
 import { createInterface } from "node:readline";
 import pkg from "../../package.json" with { type: "json" };
 import { cutResult } from "../llm/llm.ts";
+import { asAgent } from "../projects/made-by.ts";
 import { ProjectError } from "../projects/projects.ts";
 import { summaryTools } from "../projects/summary.ts";
 import { MCP_SERVER } from "../prompts/prompts.ts";
@@ -95,11 +96,8 @@ export async function handle(home: string, m: Message, session: Session = { via:
       if (!tool) return error(m.id, -32602, `unknown tool: ${String(name)}`);
       const args = m.params?.arguments;
       try {
-        const data = await tool.run(
-          home,
-          args && typeof args === "object" ? (args as Record<string, unknown>) : {},
-          session,
-        );
+        const input = args && typeof args === "object" ? (args as Record<string, unknown>) : {};
+        const data = await asAgent(session.via, () => tool.run(home, input, session));
         return reply(m.id, { content: [{ type: "text", text: JSON.stringify(data ?? null) }] });
       } catch (e) {
         const message =

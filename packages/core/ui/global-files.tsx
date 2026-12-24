@@ -16,6 +16,7 @@ import {
   dropped,
   FilesView,
   type Incoming,
+  isMadeBy,
   type Listing,
   labelOf,
   norm,
@@ -33,6 +34,7 @@ import {
   ViewToggle,
 } from "./files";
 import { useLive } from "./intents";
+import { type Maker, MakerSelect } from "./made-by";
 import { type Project, ProjectImage, useLooseProjects, useProjects } from "./projects";
 import { MenuItem } from "./tasks";
 
@@ -50,6 +52,8 @@ export function GlobalFilesPage({ tick, locale }: { tick: unknown; locale: strin
   const loose = useLooseProjects();
   const [q, setQ] = useState("");
   const query = norm(q.trim());
+  const [maker, setMaker] = useState<Maker | null>(null);
+  const finding = !!query || !!maker;
   const { data, load } = useLive<Record<string, Listing>>("/api/files", tick);
   const listings = data;
   const [view, setView] = useView();
@@ -133,9 +137,10 @@ export function GlobalFilesPage({ tick, locale }: { tick: unknown; locale: strin
   const matches = (p: Project) => {
     const l = listings[p.id] && shownIn(listings[p.id]!, system);
     if (!l) return false;
-    if (query)
+    if (finding)
       return [...l.entries, ...l.places].some(
-        (e) => !/^:[a-z]+$/.test(e.path) && norm(`${labelOf(e)} ${e.title ?? ""}`).includes(query),
+        (e) =>
+          !/^:[a-z]+$/.test(e.path) && isMadeBy(maker, e) && norm(`${labelOf(e)} ${e.title ?? ""}`).includes(query),
       );
     if (part === CODE) return !isLoose(p.id);
     return true; // every project, all alike
@@ -143,7 +148,7 @@ export function GlobalFilesPage({ tick, locale }: { tick: unknown; locale: strin
   const parts = scopes.filter((p) => (only === "all" || p.id === only) && matches(p));
   const total = scopes.reduce((n, p) => n + filesOf(p), 0);
   const withFiles = scopes.filter((p) => !isLoose(p.id) && filesOf(p) > 0).length;
-  const showSystem = (part !== CODE || !!query) && <SystemSwitch value={system} onChange={setSystem} />;
+  const showSystem = (part !== CODE || finding) && <SystemSwitch value={system} onChange={setSystem} />;
   const toggle = (id: string) => {
     const next = new Set(closed);
     if (!next.delete(id)) next.add(id);
@@ -211,9 +216,10 @@ export function GlobalFilesPage({ tick, locale }: { tick: unknown; locale: strin
 
       <div className="flex flex-wrap items-center justify-between gap-3 empty:hidden">
         <Parts
-          value={query ? null : part}
+          value={finding ? null : part}
           onChange={(c) => {
             setQ("");
+            setMaker(null);
             setPart(c);
           }}
         />
@@ -251,6 +257,7 @@ export function GlobalFilesPage({ tick, locale }: { tick: unknown; locale: strin
               ]}
             />
           </div>
+          <MakerSelect value={maker} onChange={setMaker} />
           <SortSelect value={sort} onChange={setSort} />
           <ViewToggle value={view} onChange={setView} />
         </div>
@@ -270,13 +277,14 @@ export function GlobalFilesPage({ tick, locale }: { tick: unknown; locale: strin
                   reload: load,
                   q,
                   setQ,
+                  maker,
                   view,
                   sort,
                   setSort,
                   drag,
                   setDrag,
                   others: scopes.filter((x) => x.id !== p.id),
-                  closed: !query && closed.has(p.id),
+                  closed: !finding && closed.has(p.id),
                   onToggle: () => toggle(p.id),
                 }}
               />
@@ -284,7 +292,7 @@ export function GlobalFilesPage({ tick, locale }: { tick: unknown; locale: strin
           </div>
         ) : (
           <p className="text-muted-foreground rounded-xl border border-dashed py-12 text-center text-sm">
-            {query ? t("fl.noResults") : t("gf.none")}
+            {finding ? t("fl.noResults") : t("gf.none")}
           </p>
         )}
       </>

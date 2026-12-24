@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 import type { DocKind, Finding, IntentView, ReviewView } from "../src/flow/types.ts";
 import { useLiveAgent } from "./intent-agent";
 import { base, type Changed, useWrite } from "./intent-split";
-import { ago, viaName } from "./intents";
+import { ago } from "./intents";
+import { viaName } from "./made-by";
 import { api } from "./tasks";
 
 const plain = (s: string) => s.replaceAll("`", "");

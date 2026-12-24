@@ -47,8 +47,8 @@ import {
   RowTitle,
   StateBadge,
   useLive,
-  viaName,
 } from "./intents";
+import { viaName } from "./made-by";
 import { RichEditor } from "./rich-editor";
 import { api } from "./tasks";
 

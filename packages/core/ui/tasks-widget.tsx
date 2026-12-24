@@ -27,6 +27,7 @@ import {
 } from "../src/profile/task-groups.ts";
 import { ScrollBody } from "./App";
 import type { useHomeData } from "./home-widgets";
+import { MAKERS, MadeBy, makerName } from "./made-by";
 import { type Project, ProjectImage } from "./projects";
 import { Choice, Group } from "./task-filter";
 import { CATEGORY_DOT, checklist, colName, dueLabel, LabelChip, openTask, PRIORITY_CLS, taskName } from "./tasks";
@@ -97,7 +98,7 @@ export function TasksWidgetOptions({ home, settings }: { home: Home; settings: S
   const { byId, entries } = useEntries(home);
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
-  const filters = [inView(w, byId).projects, w.priorities, w.due, w.labels].filter((x) => x.length).length;
+  const filters = [inView(w, byId).projects, w.priorities, w.due, w.labels, w.madeBy].filter((x) => x.length).length;
   const labels = [...new Set([...w.labels, ...entries.flatMap((e) => e.task.labels)])].sort((a, z) =>
     a.localeCompare(z),
   );
@@ -188,12 +189,23 @@ export function TasksWidgetOptions({ home, settings }: { home: Home; settings: S
               ))}
             </Group>
           )}
+          <Group title={t("mb.title")}>
+            {MAKERS.map((m) => (
+              <Choice
+                key={m}
+                on={w.madeBy.includes(m)}
+                onClick={() => change({ madeBy: w.madeBy.includes(m) ? [] : [m] })}
+              >
+                {makerName(m)}
+              </Choice>
+            ))}
+          </Group>
         </div>
         <div className="bg-muted/30 flex shrink-0 items-center justify-between gap-2 border-t px-4 py-2.5 text-sm">
           <button
             type="button"
             disabled={!filters}
-            onClick={() => change({ projects: [], priorities: [], due: [], labels: [] })}
+            onClick={() => change({ projects: [], priorities: [], due: [], labels: [], madeBy: [] })}
             className="text-muted-foreground hover:text-foreground cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
           >
             {t("tf.clearAll")}
@@ -526,6 +538,7 @@ function Row({
           {taskName(task)}
         </span>
         <span className="text-muted-foreground flex min-w-0 shrink-0 items-center gap-2 text-xs [&_svg]:size-3.5">
+          <MadeBy by={task.madeBy} />
           {has("labels") &&
             task.labels.slice(0, 2).map((l) => <LabelChip key={l} name={l} className="max-w-24 @max-lg:hidden" />)}
           {steps && (

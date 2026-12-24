@@ -25,7 +25,8 @@ import { cycleIn, phasesOf, removeItem } from "../src/flow/graph.ts";
 import { freeKey, mergeUnits, sameUnits, splitUnit, uncovered } from "../src/flow/plan-list.ts";
 import { type Criterion, type IntentView, LEVELS, type Level, type PlanUnit, unmet } from "../src/flow/types.ts";
 import { base, type Changed, field, IntentLink, useWrite } from "./intent-split";
-import { ago, Card, InChat, PANEL, useLive, viaName } from "./intents";
+import { ago, Card, InChat, PANEL, useLive } from "./intents";
+import { viaName } from "./made-by";
 import { api } from "./tasks";
 
 /* ---------- before the Spec ---------- */

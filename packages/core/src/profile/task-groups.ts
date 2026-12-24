@@ -1,4 +1,5 @@
 /* The Tasks widget's choices and the list they make. Pure: the page and the server both use it. */
+import { MAKERS, type Maker } from "../projects/makers.ts";
 import { taskLabel } from "../projects/title.ts";
 
 /* what it needs of a board (projects/tasks.ts), without its module: the page cannot load what reads files */
@@ -14,6 +15,7 @@ type Task = {
   body: string;
   created: string;
   updated: string;
+  madeBy?: string | null;
 };
 type Board = { columns: Column[]; tasks: Task[] };
 
@@ -34,6 +36,7 @@ export type TaskWidget = {
   priorities: (typeof PRIORITIES)[number][];
   due: (typeof DUES)[number][];
   labels: string[];
+  madeBy: Maker[]; // one of the two; both are the same as none
 };
 export const TASK_WIDGET: TaskWidget = {
   show: ["doing", "todo", "none"],
@@ -44,6 +47,7 @@ export const TASK_WIDGET: TaskWidget = {
   priorities: [],
   due: [],
   labels: [],
+  madeBy: [],
 };
 
 /* anything not known is dropped, and what is missing takes its default */
@@ -68,6 +72,7 @@ export function cleanTaskWidget(input: unknown): TaskWidget {
     priorities: some("priorities", PRIORITIES),
     due: some("due", DUES),
     labels: words("labels"),
+    madeBy: some("madeBy", MAKERS),
   };
 }
 
@@ -104,6 +109,7 @@ export function matching(entries: Entry[], w: TaskWidget, text: string, now: Dat
       any(w.projects, project) &&
       any(w.priorities, task.priority ?? "none") &&
       any(w.due, dueOf(task.due, now)) &&
+      any(w.madeBy, task.madeBy ? "ai" : "user") &&
       (!w.labels.length || w.labels.some((l) => task.labels.includes(l))) &&
       (!q || task.title.toLowerCase().includes(q) || task.body.toLowerCase().includes(q)),
   );

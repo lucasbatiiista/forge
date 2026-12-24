@@ -67,6 +67,7 @@ import { cn } from "@/lib/utils";
 import { isLoose } from "./areas";
 import { navTo } from "./crumbs";
 import { intentPath, NewIntent, useLive } from "./intents";
+import { MadeBy, type Maker, MakerSelect, madeByIs } from "./made-by";
 import { freeNote, openNote } from "./notes";
 import { Switch } from "./profile";
 import { type Project, ProjectImage } from "./projects";
@@ -84,6 +85,7 @@ type Entry = {
   task?: string;
   comment?: string;
   shownIn?: string; // the title of a note that shows it
+  madeBy?: string | null; // the agent that created it; null: the user; without it, not known
 };
 export type Listing = {
   entries: Entry[];
@@ -103,8 +105,13 @@ type Item = {
   src: string;
   local?: boolean;
   path: string;
+  madeBy?: string | null;
   about: string; // the title of what it is, or a place's own name on the disk
 };
+
+/* only what someone creates counts: not folders, nor what Forge keeps for itself */
+export const isMadeBy = (maker: Maker | null, e: Entry) =>
+  !maker || (e.kind === "file" && (!e.path.startsWith(":") || e.madeBy !== undefined) && madeByIs(maker, e.madeBy));
 
 /* What is not kept in this tab but shown in it. Its paths start with ":", which a kept file cannot have. */
 const isPlace = (path: string) => path.startsWith(":");
@@ -368,6 +375,7 @@ export type Shared = {
   reload: () => Promise<void>;
   q: string;
   setQ: (q: string) => void;
+  maker: Maker | null;
   view: View;
   sort: Sort;
   setSort: (s: Sort) => void;
@@ -397,6 +405,8 @@ export function FilesView({
   const load = shared?.reload ?? own.load;
   const [ownQ, setOwnQ] = useState("");
   const [q, setQ] = shared ? [shared.q, shared.setQ] : [ownQ, setOwnQ];
+  const [ownMaker, setMaker] = useState<Maker | null>(null);
+  const maker = shared ? shared.maker : ownMaker;
   const [local, setLocal] = useState(""); // among other projects, what is open is not in the address
   const start = shared?.part ?? PROJECT;
   const path = shared ? local || start : address;
@@ -489,6 +499,7 @@ export function FilesView({
   };
 
   const query = norm(q.trim());
+  const finding = !!query || !!maker; // a list of what fits, from every folder
   const item = (e: Entry): Item => ({
     key: e.path,
     name: labelOf(e),
@@ -498,6 +509,7 @@ export function FilesView({
     src: `${base}/raw?path=${encodeURIComponent(e.path)}&v=${Math.round(e.mtime)}`,
     local: !!e.local && !!data?.synced,
     path: e.path,
+    madeBy: e.madeBy,
   });
   /* the user's order; what was added after it was made comes first, the newest on top */
   const byName = (a: Entry, b: Entry) => labelOf(a).localeCompare(labelOf(b), locale, { numeric: true });
@@ -505,8 +517,8 @@ export function FilesView({
     /* the project's own places first, always the same */
     const [p, k] = [PLACES.indexOf(a.path), PLACES.indexOf(b.path)];
     if (p !== k) return p < 0 ? 1 : k < 0 ? -1 : p - k;
-    if (!query && isPlace(a.path) !== isPlace(b.path)) return isPlace(a.path) ? 1 : -1; // Forge's own, last
-    if (sort === "mine" && !query) {
+    if (!finding && isPlace(a.path) !== isPlace(b.path)) return isPlace(a.path) ? 1 : -1; // Forge's own, last
+    if (sort === "mine" && !finding) {
       const order = data?.order[parentOf(a.path)] ?? [];
       const [i, j] = [order.indexOf(nameOf(a.path)), order.indexOf(nameOf(b.path))];
       if (i !== j) return i - j;
@@ -524,11 +536,12 @@ export function FilesView({
           e.kind === kind &&
           !isCode(e.path) &&
           !PLACES.includes(e.path) &&
+          isMadeBy(maker, e) &&
           norm(`${labelOf(e)} ${e.title ?? ""}`).includes(query),
       )
       .sort(compare);
-  const folders = query ? found("folder") : childrenOf(folder, "folder");
-  const files = (query ? found("file") : childrenOf(folder, "file")).map(item);
+  const folders = finding ? found("folder") : childrenOf(folder, "folder");
+  const files = (finding ? found("file") : childrenOf(folder, "file")).map(item);
   /* the list, with what is inside the folders opened in it */
   type Row = { entry: Entry; depth: number };
   const rowsIn = (dir: string, depth: number): Row[] => [
@@ -541,7 +554,7 @@ export function FilesView({
   const rows: Row[] =
     view === "grid"
       ? []
-      : query
+      : finding
         ? [...folders, ...found("file")].map((entry) => ({ entry, depth: 0 }))
         : rowsIn(folder, 0);
   /* what is saved lands here: the places are not for that */
@@ -587,7 +600,7 @@ export function FilesView({
     void move(e.path, inside(dir, nameOf(e.path)), names, scope);
   };
   const step = (e: Entry, by: -1 | 1) => {
-    if (query) return;
+    if (finding) return;
     const list = childrenOf(homeOf(e.path), e.kind).filter((x) => !isPlace(x.path));
     const next = list[list.findIndex((x) => x.path === e.path) + by];
     if (next) place(mine(e), next, by < 0 ? "before" : "after");
@@ -606,11 +619,11 @@ export function FilesView({
         ? (ev.clientY - box.top) / box.height
         : (ev.clientX - box.left) / box.width;
     if (e.kind === "folder") {
-      if (it.kind === "folder" && !query && along < 0.25) return "before";
-      if (it.kind === "folder" && !query && along > 0.75) return "after";
+      if (it.kind === "folder" && !finding && along < 0.25) return "before";
+      if (it.kind === "folder" && !finding && along > 0.75) return "after";
       return here && parentOf(it.path) === e.path ? null : "into";
     }
-    return it.kind === "folder" || query ? null : along < 0.5 ? "before" : "after";
+    return it.kind === "folder" || finding ? null : along < 0.5 ? "before" : "after";
   };
   const endDrag = () => {
     setDrag(null);
@@ -671,6 +684,7 @@ export function FilesView({
   });
   const openFolder = (p: string) => {
     setQ("");
+    setMaker(null);
     go(p);
   };
   const toggle = (p: string) => {
@@ -744,12 +758,12 @@ export function FilesView({
 
   /* what a place is filled with, from here */
   const [making, setMaking] = useState<{ intent: true } | { board: Board } | null>(null);
-  const makerOf = (place: string): Maker | undefined => {
+  const makerOf = (place: string): ItemMaker | undefined => {
     const m = makes(place);
     /* what is made shows, also in a folder that was closed */
     return m && { ...m, run: () => (setExpanded((was) => new Set(was).add(place)), m.run()) };
   };
-  const makes = (place: string): Maker | undefined => {
+  const makes = (place: string): ItemMaker | undefined => {
     if (place === KEPT) return { label: t("fl.add"), run: () => picker.current?.click() };
     if (place === ":intents") return { label: t("in.new"), run: () => setMaking({ intent: true }) };
     if (place === ":tasks")
@@ -870,7 +884,7 @@ export function FilesView({
   );
 
   /* at the top, what is kept is a group among the places */
-  const grouped = !folder && !query;
+  const grouped = !folder && !finding;
   const showSystem = !isCode(folder) && <SystemSwitch value={system} onChange={setSystem} />;
   const namingRow = (
     <div className={cn(ROW, "h-12 not-last:border-b")}>
@@ -897,7 +911,7 @@ export function FilesView({
             count={isCode(f.path) ? undefined : countIn(f.path)}
             onOpen={() => openFolder(f.path)}
             rename={renaming === f.path ? rename(f.path) : undefined}
-            maker={query ? undefined : makerOf(f.path)}
+            maker={finding ? undefined : makerOf(f.path)}
             handles={handles(f)}
           />
         ))}
@@ -911,7 +925,7 @@ export function FilesView({
             key={i.key}
             item={i}
             locale={locale}
-            where={query ? whereIs(i.path) : ""}
+            where={finding ? whereIs(i.path) : ""}
             onOpen={() => go(i.path)}
             rename={renaming === i.path ? rename(i.path) : undefined}
             handles={handles(entries.find((e) => e.path === i.path)!)}
@@ -1023,7 +1037,7 @@ export function FilesView({
       )}
       {!shared && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Parts value={query ? null : isCode(folder) ? CODE : PROJECT} onChange={openFolder} />
+          <Parts value={finding ? null : isCode(folder) ? CODE : PROJECT} onChange={openFolder} />
           {showSystem}
         </div>
       )}
@@ -1032,8 +1046,8 @@ export function FilesView({
           {!shared && (
             <div className="flex flex-wrap items-center gap-2">
               <nav className="flex min-w-0 flex-1 items-center gap-1 text-sm">
-                {query ? null : trail || <Where path={data.roots[folder]} />}
-                {!query && reveal(folder) && (
+                {finding ? null : trail || <Where path={data.roots[folder]} />}
+                {!finding && reveal(folder) && (
                   <Button
                     size="icon-sm"
                     variant="ghost"
@@ -1047,6 +1061,7 @@ export function FilesView({
                 )}
               </nav>
               <SearchBox value={q} onChange={setQ} />
+              <MakerSelect value={maker} onChange={setMaker} />
               <SortSelect value={sort} onChange={setSort} />
               <ViewToggle value={view} onChange={setView} />
               {canAdd && (
@@ -1061,7 +1076,7 @@ export function FilesView({
                   </Button>
                 </>
               )}
-              {!canAdd && !query && !isCode(folder) && !isEmpty(folder) && makerOf(folder) && (
+              {!canAdd && !finding && !isCode(folder) && !isEmpty(folder) && makerOf(folder) && (
                 <Button size="sm" onClick={makerOf(folder)!.run}>
                   <Plus />
                   {makerOf(folder)!.label}
@@ -1089,19 +1104,19 @@ export function FilesView({
                       item={item(e)}
                       depth={depth}
                       locale={locale}
-                      where={query ? whereIs(e.path) : ""}
+                      where={finding ? whereIs(e.path) : ""}
                       count={e.kind === "folder" && !isCode(e.path) ? countIn(e.path) : undefined}
                       expanded={expanded.has(e.path)}
-                      onToggle={e.kind === "folder" && !query ? () => toggle(e.path) : undefined}
+                      onToggle={e.kind === "folder" && !finding ? () => toggle(e.path) : undefined}
                       onOpen={() =>
-                        e.kind === "file" ? go(e.path) : shared && !query ? toggle(e.path) : openFolder(e.path)
+                        e.kind === "file" ? go(e.path) : shared && !finding ? toggle(e.path) : openFolder(e.path)
                       }
                       rename={renaming === e.path ? rename(e.path) : undefined}
-                      maker={query ? undefined : makerOf(e.path)}
+                      maker={finding ? undefined : makerOf(e.path)}
                       handles={handles(e)}
                     />
                     {naming && grouped && e.path === KEPT && namingRow}
-                    {!query && expanded.has(e.path) && isEmpty(e.path) && !(naming && e.path === KEPT) && (
+                    {!finding && expanded.has(e.path) && isEmpty(e.path) && !(naming && e.path === KEPT) && (
                       <AddLine maker={makerOf(e.path)} place={e.path} className="pl-14 not-last:border-b" />
                     )}
                   </Fragment>
@@ -1128,12 +1143,13 @@ export function FilesView({
           {!folders.length &&
             !files.length &&
             !naming &&
-            (query || folder) &&
+            (finding || folder) &&
             !reading &&
             (() => {
-              const maker = query ? undefined : makerOf(canAdd ? KEPT : folder);
+              const maker = finding ? undefined : makerOf(canAdd ? KEPT : folder);
               const place = canAdd ? KEPT : folder;
-              if (query) return <p className="text-muted-foreground py-12 text-center text-sm">{t("fl.noResults")}</p>;
+              if (finding)
+                return <p className="text-muted-foreground py-12 text-center text-sm">{t("fl.noResults")}</p>;
               return view === "grid" ? (
                 <AddTile maker={maker} place={place} />
               ) : (
@@ -1546,7 +1562,7 @@ function EntryActions({
   owner?: { label: string; open: () => void };
   onReveal?: () => void;
   revealName: string;
-  maker?: Maker;
+  maker?: ItemMaker;
   fixed: boolean; // only to look at here
   top: string; // what is outside every folder is called this
   folders: string[];
@@ -1721,7 +1737,7 @@ function ListRow({
   onToggle?: () => void;
   onOpen: () => void;
   rename?: (name: string) => void;
-  maker?: Maker; // what it can be filled with
+  maker?: ItemMaker; // what it can be filled with
   handles: Handles;
 }) {
   const isFolder = entry.kind === "folder";
@@ -1769,6 +1785,7 @@ function ListRow({
               {item.name}
             </span>
             {where && <span className="text-muted-foreground min-w-12 truncate text-xs">{where}</span>}
+            <MadeBy by={item.madeBy} />
             {item.local && <LocalOnly className="text-muted-foreground" />}
             {isSystem(item.path) && <OfSystem className="text-muted-foreground" />}
           </button>
@@ -1789,8 +1806,8 @@ function ListRow({
 }
 
 /* what a place is filled with: a discreet "+" on it, always, and the only line in it while it is empty */
-type Maker = { label: string; run: () => void };
-const AddButton = ({ maker, className }: { maker?: Maker; className?: string }) =>
+type ItemMaker = { label: string; run: () => void };
+const AddButton = ({ maker, className }: { maker?: ItemMaker; className?: string }) =>
   maker && (
     <Button
       size="icon-sm"
@@ -1803,11 +1820,11 @@ const AddButton = ({ maker, className }: { maker?: Maker; className?: string }) 
       <Plus />
     </Button>
   );
-const addText = (place: string, maker?: Maker) =>
+const addText = (place: string, maker?: ItemMaker) =>
   place === KEPT
     ? t("fl.addOrDrop")
     : (maker?.label ?? t(place === ":activity" ? "fl.none.activity" : "nt.emptyFolder"));
-const AddLine = ({ maker, place, className }: { maker?: Maker; place: string; className?: string }) =>
+const AddLine = ({ maker, place, className }: { maker?: ItemMaker; place: string; className?: string }) =>
   maker ? (
     <button
       type="button"
@@ -1826,7 +1843,7 @@ const AddLine = ({ maker, place, className }: { maker?: Maker; place: string; cl
       {addText(place)}
     </p>
   );
-const AddTile = ({ maker, place }: { maker?: Maker; place: string }) => (
+const AddTile = ({ maker, place }: { maker?: ItemMaker; place: string }) => (
   <div className="w-fit max-w-full min-w-60 overflow-hidden rounded-xl border border-dashed">
     <AddLine maker={maker} place={place} className="px-3 whitespace-nowrap" />
   </div>
@@ -1848,7 +1865,7 @@ function FolderTile({
   count?: number;
   onOpen: () => void;
   rename?: (name: string) => void;
-  maker?: Maker;
+  maker?: ItemMaker;
   handles: Handles;
 }) {
   return (
@@ -1938,8 +1955,11 @@ function FileTile({
         {rename ? (
           <NameInput value={item.name} onDone={rename} label={t("nt.rename")} />
         ) : (
-          <p className="truncate text-sm font-medium" title={item.about}>
-            {item.name}
+          <p className="flex items-center gap-1.5 text-sm font-medium">
+            <span className="truncate" title={item.about}>
+              {item.name}
+            </span>
+            <MadeBy by={item.madeBy} />
           </p>
         )}
         <p className="text-muted-foreground truncate text-xs">
@@ -2048,6 +2068,7 @@ function Viewer({
             <p className="text-muted-foreground flex items-center gap-1.5 truncate text-xs">
               {dateOf(item.mtime, locale)} · {sizeOf(item.size, locale)}
               {item.local && ` · ${t("fl.localOnlyHint", { max: Math.round(syncMax / 1024 / 1024) })}`}
+              <MadeBy by={item.madeBy} named className="ml-1" />
             </p>
           </div>
           {owner && (

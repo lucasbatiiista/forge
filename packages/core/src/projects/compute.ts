@@ -70,6 +70,7 @@ export function computeHome({
       summary: p.summary ?? "",
       summaryAt: p.summaryAt ?? null,
       summaryMachine: p.summaryMachine ?? null,
+      madeBy: p.madeBy ?? null,
       lastSession,
       signals,
       contributions: {},

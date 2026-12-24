@@ -44,10 +44,11 @@ import { Popover } from "@/components/ui/popover";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { navTo } from "./crumbs";
+import { MadeBy, type Maker, madeByIs, makerName } from "./made-by";
 import { isGeneral, type Project, ProjectImage, STATUS_DOT, useLooseProjects, useProjects } from "./projects";
 import { Swap } from "./swap";
 import { CreateTask } from "./task-create";
-import type { DueFilter } from "./task-filter";
+import { type DueFilter, MakerGroup } from "./task-filter";
 import { TaskBolt, TaskIntents } from "./task-intent";
 import { TaskModal } from "./task-page";
 import {
@@ -72,8 +73,14 @@ const SORT_MODES: SortMode[] = ["manual", "status", "priority", "due", "updated"
 const STATUS_SORT_RANK: Record<StatusCat, number> = { doing: 0, todo: 1, none: 2, done: 3 };
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
 type StatusCat = "none" | Category;
-type GlobalFilter = { categories: StatusCat[]; priorities: string[]; due: DueFilter | null; labels: string[] };
-const EMPTY_FILTER: GlobalFilter = { categories: [], priorities: [], due: null, labels: [] };
+type GlobalFilter = {
+  categories: StatusCat[];
+  priorities: string[];
+  due: DueFilter | null;
+  labels: string[];
+  madeBy: Maker | null;
+};
+const EMPTY_FILTER: GlobalFilter = { categories: [], priorities: [], due: null, labels: [], madeBy: null };
 const CAT_ORDER: StatusCat[] = ["none", "doing", "todo", "done"];
 const CAT_DOT: Record<StatusCat, string> = {
   none: "border border-dashed border-muted-foreground/60",
@@ -235,6 +242,7 @@ export function GlobalTasksPage({ tick, locale }: { tick: unknown; locale: strin
       if (filter.categories.length && !filter.categories.includes(cat)) return false;
       if (filter.priorities.length && !filter.priorities.includes(task.priority ?? "none")) return false;
       if (filter.labels.length && !filter.labels.some((l) => task.labels.includes(l))) return false;
+      if (!madeByIs(filter.madeBy, task.madeBy)) return false;
       if (filter.due === "none" && task.due) return false;
       if (filter.due === "any" && !task.due) return false;
       if (filter.due === "late" && !(task.due && cat !== "done" && days(task.due) < 0)) return false;
@@ -372,7 +380,8 @@ export function GlobalTasksPage({ tick, locale }: { tick: unknown; locale: strin
     filter.categories.length > 0 ||
     filter.priorities.length > 0 ||
     filter.due !== null ||
-    filter.labels.length > 0;
+    filter.labels.length > 0 ||
+    filter.madeBy !== null;
 
   const filterChips: { key: string; label: string; values: string; clear: () => void }[] = [];
   if (projectId !== "all") {
@@ -408,6 +417,13 @@ export function GlobalTasksPage({ tick, locale }: { tick: unknown; locale: strin
       label: t("tk.labels"),
       values: filter.labels.join(", "),
       clear: () => setFilter((f) => ({ ...f, labels: [] })),
+    });
+  if (filter.madeBy)
+    filterChips.push({
+      key: "mb",
+      label: t("mb.title"),
+      values: makerName(filter.madeBy),
+      clear: () => setFilter((f) => ({ ...f, madeBy: null })),
     });
 
   const projectOptions = [
@@ -1030,6 +1046,7 @@ function TaskRow({
         >
           {taskName(task)}
         </span>
+        <MadeBy by={task.madeBy} />
         {task.labels.map((l) => (
           <LabelChip key={l} name={l} />
         ))}
@@ -1095,12 +1112,14 @@ function GlobalFilterButton({
     (value.categories.length ? 1 : 0) +
     (value.priorities.length ? 1 : 0) +
     (value.due ? 1 : 0) +
-    (value.labels.length ? 1 : 0);
+    (value.labels.length ? 1 : 0) +
+    (value.madeBy ? 1 : 0);
   const draftCount =
     (draft.categories.length ? 1 : 0) +
     (draft.priorities.length ? 1 : 0) +
     (draft.due ? 1 : 0) +
-    (draft.labels.length ? 1 : 0);
+    (draft.labels.length ? 1 : 0) +
+    (draft.madeBy ? 1 : 0);
   const apply = () => {
     onChange(draft);
     setOpen(false);
@@ -1185,6 +1204,7 @@ function GlobalFilterButton({
               ))
             )}
           </FilterGroup>
+          <MakerGroup value={draft.madeBy} onChange={(madeBy) => setDraft((d) => ({ ...d, madeBy }))} />
         </div>
         <div className="bg-muted/30 flex shrink-0 items-center gap-2 border-t px-4 py-3">
           <button

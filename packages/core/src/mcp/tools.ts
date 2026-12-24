@@ -190,6 +190,16 @@ function columnOf(b: Board, status: string): string {
   return hit.id;
 }
 
+/* an item an agent created says which one; without it, the user created it */
+const made = (by: string | null | undefined) => (by ? { made_by: by } : {});
+/* `made_by` of the lists: only what agents created, or only what the user did */
+const madeByArg = s("Only what an AI agent created, or only what the user did", { enum: ["ai", "user"] });
+function madeByFilter(args: Record<string, unknown>) {
+  const who = text(args, "made_by");
+  if (who !== undefined && who !== "ai" && who !== "user") throw new ProjectError("invalid", "made_by is ai or user");
+  return (by: string | null | undefined) => !who || !!by === (who === "ai");
+}
+
 function taskView(b: Board, t: Task, withBody = false) {
   const check = checklistOf(t.body);
   return {
@@ -205,6 +215,7 @@ function taskView(b: Board, t: Task, withBody = false) {
     comments: t.comments ?? 0,
     created: t.created,
     updated: t.updated,
+    ...made(t.madeBy),
     /* without a title, the start of the description is what tells it apart in a list */
     ...(withBody ? { description: t.body } : t.title ? {} : { excerpt: taskLabel(t, 200) }),
   };
@@ -311,6 +322,7 @@ const intentView = (home: string, i: IntentView) => ({
   ...(i.plan ? { plan: { version: i.plan.version, approved: !!i.planApproved, work_units: i.plan.units.length } } : {}),
   may_have_stopped: isStalled(i, Date.now()),
   last_activity: i.last,
+  ...made(i.madeBy),
   ...(i.invalid ? { invalid: i.invalid } : {}),
 });
 
@@ -434,6 +446,7 @@ export const TOOLS: Tool[] = [
             area: projectArea(home, p.id, areas),
             description,
             headline: p.headline,
+            ...made(p.madeBy),
             deadline: p.deadline,
             waiting_on: p.waitingOn,
             signals: p.signals,
@@ -474,6 +487,7 @@ export const TOOLS: Tool[] = [
         area: projectArea(home, id),
         description: settings.description,
         headline: p.headline,
+        ...made(p.madeBy),
         summary: p.summary,
         summary_updated: p.summaryAt,
         summary_expired: summaryState(home, id, p).expired,
@@ -522,6 +536,7 @@ export const TOOLS: Tool[] = [
         status: s("Only this status (column id or name); needs project"),
         label: s("Only tasks with this label"),
         query: s("Only tasks whose title or description contains this text"),
+        made_by: madeByArg,
         include_done: { type: "boolean", description: "Include done tasks (default false)" },
         limit: { type: "integer", description: "At most this many tasks (default 100, max 500)" },
       },
@@ -534,6 +549,7 @@ export const TOOLS: Tool[] = [
       if (status && scopes.length > 1) throw new ProjectError("invalid", "status needs a project");
       const label = text(args, "label")?.toLowerCase();
       const query = text(args, "query")?.toLowerCase();
+      const mine = madeByFilter(args);
       const includeDone = args.include_done === true || category === "done";
       const limit = int(args, "limit", 100, 500);
       const out: unknown[] = [];
@@ -549,6 +565,7 @@ export const TOOLS: Tool[] = [
         for (const t of ordered(b)) {
           const cat = categoryOf(b, t.column);
           if (!includeDone && cat === "done") continue;
+          if (!mine(t.madeBy)) continue;
           if (category && (category === "none" ? cat !== null : cat !== category)) continue;
           if (column !== undefined && t.column !== column) continue;
           if (label && !t.labels.some((l) => l.toLowerCase() === label)) continue;
@@ -586,6 +603,7 @@ export const TOOLS: Tool[] = [
           machine: c.machine,
           created: c.created,
           edited: c.edited,
+          ...made(c.madeBy),
           text: c.body,
         })),
         statuses: b.columns.map((c) => ({ id: c.id, name: columnName(b, c.id), category: c.category })),
@@ -618,14 +636,22 @@ export const TOOLS: Tool[] = [
     title: "List notes",
     description:
       "The notes and folders of a project (or a loose scope), with their paths, titles and when each changed.",
-    inputSchema: { type: "object", properties: { project: projectArg }, required: ["project"] },
+    inputSchema: {
+      type: "object",
+      properties: { project: projectArg, made_by: madeByArg },
+      required: ["project"],
+    },
     annotations: read,
     run(home, args) {
       const id = scopeOf(home, args.project);
-      return listNotes(home, id).entries.map((e) => ({
+      const mine = madeByFilter(args);
+      const all = args.made_by === undefined;
+      const entries = listNotes(home, id).entries.filter((e) => all || (e.kind === "note" && mine(e.madeBy)));
+      return entries.map((e) => ({
         path: e.path,
         title: e.title,
         kind: e.kind,
+        ...made(e.madeBy),
         modified: new Date(e.mtime).toISOString(),
       }));
     },
@@ -647,6 +673,7 @@ export const TOOLS: Tool[] = [
         project: id,
         path: n.path,
         title: n.title,
+        ...made(n.madeBy),
         modified: new Date(n.mtime).toISOString(),
         version: n.mtime,
         text: n.body,
@@ -755,7 +782,8 @@ export const TOOLS: Tool[] = [
   {
     name: "add_comment",
     title: "Comment on a task",
-    description: "Add a comment (markdown) to a task, signed with the user's name and this machine.",
+    description:
+      "Add a comment (markdown) to a task, signed with the user's name and this machine, and marked as written by you.",
     inputSchema: {
       type: "object",
       properties: { project: projectArg, task: s("Task id"), text: s("Comment in markdown") },
@@ -766,7 +794,15 @@ export const TOOLS: Tool[] = [
       const id = scopeOf(home, args.project);
       const t = findTask(readBoard(home, id), args.task);
       const c = addComment(home, id, t.id, { body: text(args, "text", true) });
-      return { project: id, task: t.id, id: c.id, author: c.author, machine: c.machine, created: c.created };
+      return {
+        project: id,
+        task: t.id,
+        id: c.id,
+        author: c.author,
+        machine: c.machine,
+        created: c.created,
+        ...made(c.madeBy),
+      };
     },
   },
   {
@@ -783,7 +819,13 @@ export const TOOLS: Tool[] = [
     run(home, args) {
       const id = scopeOf(home, args.project);
       const n = createNote(home, id, { path: noteName(text(args, "path", true)!), body: text(args, "text") ?? "" });
-      return { project: id, path: n.path, title: n.title, modified: new Date(n.mtime).toISOString() };
+      return {
+        project: id,
+        path: n.path,
+        title: n.title,
+        modified: new Date(n.mtime).toISOString(),
+        ...made(n.madeBy),
+      };
     },
   },
   {
@@ -827,23 +869,25 @@ export const TOOLS: Tool[] = [
       "The files the user keeps with a project in Forge (reference images, documents, models), newest first, and the images inside its notes. Each has its full path on this machine: open it with your own tool. Not the project's source code.",
     inputSchema: {
       type: "object",
-      properties: { project: projectArg, query: s("Only files whose path contains this text") },
+      properties: { project: projectArg, query: s("Only files whose path contains this text"), made_by: madeByArg },
       required: ["project"],
     },
     annotations: read,
     run(home, args) {
       const id = scopeOf(home, args.project);
       const q = text(args, "query")?.toLowerCase();
+      const mine = madeByFilter(args);
       const root = filesDir(home, id);
       const { entries, order } = savedFiles(home, id);
       const files = entries
-        .filter((e) => e.kind === "file" && (!q || e.path.toLowerCase().includes(q)))
+        .filter((e) => e.kind === "file" && mine(e.madeBy) && (!q || e.path.toLowerCase().includes(q)))
         .sort((a, b) => b.mtime - a.mtime);
       return {
         files: files.slice(0, 200).map((e) => ({
           path: e.path,
           file: join(root, e.path),
           size: e.size,
+          ...made(e.madeBy),
           modified: new Date(e.mtime).toISOString(),
         })),
         total: files.length,
@@ -1136,6 +1180,7 @@ export const TOOLS: Tool[] = [
       properties: {
         project: s("Project id or name. Leave out for every project."),
         include_canceled: { type: "boolean", description: "Include canceled intents (default false)" },
+        made_by: madeByArg,
       },
     },
     annotations: read,
@@ -1147,7 +1192,9 @@ export const TOOLS: Tool[] = [
               home,
               liveScopes(home).filter((id) => !isLoose(id)),
             );
+      const mine = madeByFilter(args);
       return list
+        .filter((i) => mine(i.madeBy))
         .filter((i) => args.include_canceled === true || i.status === "active")
         .map((i) => intentView(home, i));
     },

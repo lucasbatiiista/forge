@@ -22,12 +22,13 @@ import {
 import { basename, dirname, join } from "node:path";
 import { logActivity } from "./activity.ts";
 import { isLoose, looseRoot } from "./areas.ts";
+import { agentNow, madeByIn } from "./made-by.ts";
 import { extOf, freeName as freeFile, freeSlug, isCalled, slugOf } from "./names.ts";
 import { depthOf, filesIn, notesUnder, repoint, repointAll, rewrite } from "./note-links.ts";
 import { isoNow, ProjectError, pulseFile } from "./projects.ts";
 
-export type NoteEntry = { path: string; kind: "note" | "folder"; mtime: number; title?: string }; // title: a note's
-export type NoteFile = { path: string; title: string; body: string; mtime: number };
+export type NoteEntry = { path: string; kind: "note" | "folder"; mtime: number; title?: string; madeBy?: string }; // title, madeBy: a note's
+export type NoteFile = { path: string; title: string; body: string; mtime: number; madeBy: string | null };
 export type NoteHit = { path: string; title: string; line: number; snippet: string; inTitle: boolean };
 
 const PART_MAX = 120;
@@ -66,14 +67,19 @@ function clean(path: unknown, kind: "note" | "folder"): string {
 const HEAD = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 const stemOf = (p: string) => p.split("/").at(-1)!.replace(/\.md$/i, "");
 /* the frontmatter is Forge's to keep only when it has a title: other text between "---" is the user's */
-function partsOf(text: string): { head: string; title: string | null; body: string } {
-  const none = { head: "", title: null, body: text };
+function partsOf(text: string): { head: string; title: string | null; madeBy: string | null; body: string } {
+  const none = { head: "", title: null, madeBy: null, body: text };
   const m = HEAD.exec(text);
   if (!m || !/^title:/m.test(m[1]!)) return none;
   try {
-    const title = (Bun.YAML.parse(m[1]!) as { title?: unknown } | null)?.title;
+    const { title, made_by } = (Bun.YAML.parse(m[1]!) ?? {}) as { title?: unknown; made_by?: unknown };
     if (title === undefined || title === null || typeof title === "object") return none;
-    return { head: m[0], title: String(title).trim() || null, body: text.slice(m[0].length) };
+    return {
+      head: m[0],
+      title: String(title).trim() || null,
+      madeBy: madeByIn(made_by),
+      body: text.slice(m[0].length),
+    };
   } catch {
     return none;
   }
@@ -102,15 +108,18 @@ function titleIn(raw: unknown): string {
   return title;
 }
 /* read again only when the file changed */
-const titles = new Map<string, { at: string; title: string }>();
-function titleAt(file: string): string {
+type Known = { at: string; title: string; madeBy: string | null };
+const titles = new Map<string, Known>();
+const titleAt = (file: string): string => knownOf(file).title;
+function knownOf(file: string): Known {
   const { ctimeMs, mtimeMs, size } = statSync(file);
   const at = `${ctimeMs}:${mtimeMs}:${size}`;
   const kept = titles.get(file);
-  if (kept?.at === at) return kept.title;
-  const title = partsOf(readFileSync(file, "utf8")).title ?? stemOf(file);
-  titles.set(file, { at, title });
-  return title;
+  if (kept?.at === at) return kept;
+  const { title, madeBy } = partsOf(readFileSync(file, "utf8"));
+  const now = { at, title: title ?? stemOf(file), madeBy };
+  titles.set(file, now);
+  return now;
 }
 const sameTitle = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /* the file for a note called `title` in a folder: a free name, unless another note there is already called that */
@@ -214,7 +223,10 @@ export function listNotes(home: string, id: string): { entries: NoteEntry[]; ord
       if (st.isDirectory()) {
         entries.push({ path, kind: "folder", mtime: st.mtimeMs });
         walk(full, path, depth + 1);
-      } else if (/\.md$/i.test(name)) entries.push({ path, kind: "note", mtime: st.mtimeMs, title: titleAt(full) });
+      } else if (/\.md$/i.test(name)) {
+        const { title, madeBy } = knownOf(full);
+        entries.push({ path, kind: "note", mtime: st.mtimeMs, title, ...(madeBy ? { madeBy } : {}) });
+      }
     }
   };
   walk(root, "", 1);
@@ -245,8 +257,8 @@ export function readNote(home: string, id: string, path: unknown): NoteFile {
   const p = found(root, clean(path, "note"));
   const file = join(root, p);
   if (!existsSync(file)) throw new ProjectError("not-found", "no such note");
-  const { title, body } = partsOf(readFileSync(file, "utf8"));
-  return { path: p, title: title ?? stemOf(p), body, mtime: statSync(file).mtimeMs };
+  const { title, madeBy, body } = partsOf(readFileSync(file, "utf8"));
+  return { path: p, title: title ?? stemOf(p), body, madeBy, mtime: statSync(file).mtimeMs };
 }
 
 /* create, in the folder of `path`, called `title` or else like the path's last part (fails when a note there already is);
@@ -264,9 +276,12 @@ export function createNote(
   const body = typeof input.body === "string" ? input.body : "";
   if (body.length > BODY_MAX) throw new ProjectError("invalid", "the note is too long");
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, withTitle(body, title));
+  const madeBy = agentNow();
+  const text = withTitle(body, title);
+  /* in the lines on top, which a save, a rename and a move keep */
+  writeFileSync(file, madeBy ? text.replace(/^title:.*$/m, (x) => `${x}\nmade_by: ${JSON.stringify(madeBy)}`) : text);
   logActivity(home, id, { kind: "note.created", ref: { path: p, title } });
-  return { path: p, title, body, mtime: statSync(file).mtimeMs };
+  return { path: p, title, body, madeBy, mtime: statSync(file).mtimeMs };
 }
 
 /* save; `base` is the mtime the page read, so a change made elsewhere is never overwritten silently (409 stale) */

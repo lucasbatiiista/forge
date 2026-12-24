@@ -27,6 +27,7 @@ import { DatePicker, formatDate } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { navTo, RootCrumbs } from "./crumbs";
+import { MadeBy } from "./made-by";
 import { SaveBadge, type SaveState } from "./notes";
 import { Avatar, useProfile } from "./profile";
 import { RichEditor } from "./rich-editor";
@@ -49,7 +50,15 @@ import {
   useBoard,
 } from "./tasks";
 
-type Comment = { id: string; author: string; machine: string; created: string; edited: string | null; body: string };
+type Comment = {
+  id: string;
+  author: string;
+  machine: string;
+  created: string;
+  edited: string | null;
+  body: string;
+  madeBy?: string | null;
+};
 
 function when(iso: string, locale: string): string {
   const d = new Date(iso);
@@ -1166,8 +1175,9 @@ function CommentItem({
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
+        <div className="flex flex-wrap items-center gap-x-2 text-sm">
           <span className="font-medium">{author}</span>
+          <MadeBy by={c.madeBy} named className="text-xs" />
           <span className="text-muted-foreground text-xs" title={fullDate(c.created, locale)}>
             {when(c.created, locale)}
             {c.machine && ` · ${c.machine}`}
@@ -1232,7 +1242,11 @@ function CommentItem({
 }
 
 /* also used by the create dialog, for a task that does not exist yet (no created/updated dates) */
-export type DetailsTask = Pick<Task, "column" | "priority" | "due" | "labels"> & { created?: string; updated?: string };
+export type DetailsTask = Pick<Task, "column" | "priority" | "due" | "labels"> & {
+  created?: string;
+  updated?: string;
+  madeBy?: string | null;
+};
 export function Details({
   task,
   columns,
@@ -1362,6 +1376,12 @@ export function Details({
             <span>{t("tp.created")}</span>
             <span className="text-foreground/80">{fullDate(task.created, locale)}</span>
           </div>
+          {task.madeBy && (
+            <div className="flex justify-between gap-3">
+              <span>{t("mb.title")}</span>
+              <MadeBy by={task.madeBy} named />
+            </div>
+          )}
           <div className="flex justify-between gap-3">
             <span>{t("tp.updated")}</span>
             <span className="text-foreground/80">{fullDate(task.updated, locale)}</span>

@@ -9,6 +9,7 @@ import { readUserName } from "../profile/profile.ts";
 import { logActivity, taskTitleIn } from "./activity.ts";
 import { isLoose, looseRoot } from "./areas.ts";
 import { readMachineName } from "./home.ts";
+import { agentNow, madeByIn } from "./made-by.ts";
 import {
   COMMENT_RE,
   commentFolders,
@@ -28,6 +29,7 @@ export type Comment = {
   machine: string;
   created: string;
   edited: string | null;
+  madeBy: string | null; // the agent that wrote it, for the author; null: the author
   body: string;
 };
 
@@ -63,12 +65,16 @@ function parse(cid: string, text: string): Comment | null {
     machine: s(fm.machine),
     created: s(fm.created),
     edited: s(fm.edited) || null,
+    madeBy: madeByIn(fm.made_by),
     body: m[2]!.replace(/^\n+/, "").replace(/\s+$/, ""),
   };
 }
+/* who wrote a comment whose file is already read */
+export const commentMaker = (cid: string, text: string) => parse(cid, text)?.madeBy ?? null;
 function render(c: Comment, task: string): string {
   const fm: Record<string, string> = { id: c.id, task, author: c.author, machine: c.machine, created: c.created };
   if (c.edited) fm.edited = c.edited;
+  if (c.madeBy) fm.made_by = c.madeBy;
   return `---\n${Object.entries(fm)
     .map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
     .join("\n")}\n---\n\n${c.body}\n`;
@@ -114,7 +120,7 @@ export function addComment(
   home: string,
   id: string,
   tid: string,
-  input: { body?: unknown; id?: unknown; created?: unknown; author?: unknown; machine?: unknown },
+  input: { body?: unknown; id?: unknown; created?: unknown; author?: unknown; machine?: unknown; madeBy?: unknown },
 ): Comment {
   const tasks = tasksDir(home, id, tid);
   const taskPath = findTaskFile(tasks, tid);
@@ -128,6 +134,7 @@ export function addComment(
     machine: str(input.machine, readMachineName(home)),
     created: str(input.created, isoNow()),
     edited: null,
+    madeBy: agentNow() ?? (restore ? madeByIn(input.madeBy) : null),
     body: cleanBody(input.body),
   };
   const root = join(tasks, "comments");
@@ -161,7 +168,7 @@ export function deleteComment(home: string, id: string, tid: string, cid: string
   } catch {
     /* already gone */
   }
-  return c ?? { id: cid, author: "", machine: "", created: "", edited: null, body: "" };
+  return c ?? { id: cid, author: "", machine: "", created: "", edited: null, madeBy: null, body: "" };
 }
 
 /* for the live updates: changes when any task's comments change */

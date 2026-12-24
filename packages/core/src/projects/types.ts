@@ -14,6 +14,7 @@ export interface Pulse {
   summary: string;
   summaryAt: string | null; // when and where the summary was written
   summaryMachine: string | null;
+  madeBy?: string | null; // the agent that created the project
 }
 
 /* where a summary stands against its validity (summary-run.ts) */
@@ -41,6 +42,7 @@ export interface ProjectView {
   summary: string;
   summaryAt: string | null;
   summaryMachine: string | null;
+  madeBy: string | null; // the agent that created it; null: the user
   summaryState?: SummaryState; // only from the UI server, which writes it
   lastSession: { at: string; source: "pulse"; days: number } | null;
   signals: Signal[];

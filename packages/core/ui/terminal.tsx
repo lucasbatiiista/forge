@@ -1,6 +1,7 @@
 "use client";
 /* The agent's own terminal inside the page (D215): a panel under whatever page is open, since these programs need the
    width of a screen. It goes on while the user walks around Forge; the server keeps it until it ends. */
+import { viaName } from "./made-by";
 import "@xterm/xterm/css/xterm.css";
 import { t } from "@forge/shared";
 import type { FitAddon } from "@xterm/addon-fit";
@@ -12,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { IntentView, TerminalEvent } from "../src/flow/types.ts";
 import { navTo } from "./crumbs";
-import { intentPath, type Opened, openOn, viaName } from "./intents";
+import { intentPath, type Opened, openOn } from "./intents";
 import { api } from "./tasks";
 
 /* ---------- which one is shown ---------- */

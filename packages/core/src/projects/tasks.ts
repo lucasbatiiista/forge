@@ -14,6 +14,7 @@ import { basename, join } from "node:path";
 import { logActivity } from "./activity.ts";
 import { isLoose, looseRoot } from "./areas.ts";
 import { commentCounts, commentsSignature } from "./comments.ts";
+import { agentNow, madeByIn } from "./made-by.ts";
 import { findTaskFile, freeSlug, idOf, nameOldFiles, nameTask, TASK_RE, taskSlug } from "./names.ts";
 import { isoNow, ProjectError, pulseFile } from "./projects.ts";
 import { taskLabel } from "./title.ts";
@@ -34,6 +35,7 @@ export type Task = {
   body: string;
   created: string;
   updated: string;
+  madeBy: string | null; // the agent that created it; null: the user
   comments?: number;
 };
 
@@ -143,6 +145,7 @@ function parseTask(tid: string, text: string): Task | null {
     body: m[2]!.replace(/^\n+/, "").replace(/\s+$/, ""),
     created: typeof fm.created === "string" ? fm.created : "",
     updated: typeof fm.updated === "string" ? fm.updated : "",
+    madeBy: madeByIn(fm.made_by),
   };
 }
 
@@ -189,6 +192,7 @@ function renderTask(t: Task): string {
   if (t.labels.length) fm.labels = t.labels;
   fm.created = t.created;
   fm.updated = t.updated;
+  if (t.madeBy) fm.made_by = t.madeBy;
   const yaml = Object.entries(fm)
     .map(([k, v]) => `${k}: ${typeof v === "number" ? v : JSON.stringify(v)}`)
     .join("\n");
@@ -205,6 +209,7 @@ export type TaskInput = {
   labels?: unknown;
   body?: unknown;
   created?: unknown;
+  madeBy?: unknown; // only with an id, to restore
   base_body?: unknown; // the description the change was written on: refused when it is another one by now
 };
 
@@ -293,6 +298,7 @@ export function createTask(home: string, id: string, input: TaskInput): Task {
     body: fields.body ?? "",
     created: typeof input.created === "string" && input.created ? input.created : now,
     updated: now,
+    madeBy: agentNow() ?? (input.id === tid ? madeByIn(input.madeBy) : null),
   };
   checkText(task);
   mkdirSync(dir, { recursive: true });

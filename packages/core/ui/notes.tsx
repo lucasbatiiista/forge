@@ -28,12 +28,20 @@ import { cn } from "@/lib/utils";
 import { decodePath, encodePath, slugOf } from "../src/projects/slug.ts";
 import { navTo, RootCrumbs } from "./crumbs";
 import { fileOf, ImagePicker, type Picked } from "./image-choice";
+import { MadeBy } from "./made-by";
 import { altOf, RichEditor } from "./rich-editor";
 
-export type NoteEntry = { path: string; kind: "note" | "folder"; mtime: number; title?: string };
+export type NoteEntry = { path: string; kind: "note" | "folder"; mtime: number; title?: string; madeBy?: string };
 export type NoteOrder = Record<string, string[]>;
 export type NoteHit = { path: string; title: string; line: number; snippet: string; inTitle: boolean };
-export type NoteNode = { name: string; path: string; kind: "note" | "folder"; mtime: number; children: NoteNode[] };
+export type NoteNode = {
+  name: string;
+  path: string;
+  kind: "note" | "folder";
+  mtime: number;
+  madeBy?: string;
+  children: NoteNode[];
+};
 export type NoteDrag = { projectId: string; path: string; kind: "note" | "folder" };
 type Entry = NoteEntry;
 type Hit = NoteHit;
@@ -76,6 +84,7 @@ export const noteTitle = (path: string) => path.split("/").at(-1)!.replace(/\.md
 const title = noteTitle;
 export const titleOf = (entries: Entry[], path: string) =>
   entries.find((e) => e.path === path)?.title ?? noteTitle(path);
+export const makerOf = (entries: Entry[], path: string) => entries.find((e) => e.path === path)?.madeBy;
 export const parentOf = (path: string) => path.split("/").slice(0, -1).join("/");
 export const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);
 export const noteUrl = (projectId: string, path?: string) =>
@@ -112,7 +121,14 @@ export function buildTree(entries: Entry[], locale: string, order: NoteOrder = {
   const root: Node[] = [];
   const byPath = new Map<string, Node>();
   for (const e of [...entries].sort((a, z) => a.path.split("/").length - z.path.split("/").length)) {
-    const node: Node = { name: e.title ?? title(e.path), path: e.path, kind: e.kind, mtime: e.mtime, children: [] };
+    const node: Node = {
+      name: e.title ?? title(e.path),
+      path: e.path,
+      kind: e.kind,
+      mtime: e.mtime,
+      madeBy: e.madeBy,
+      children: [],
+    };
     byPath.set(e.path, node);
     (byPath.get(parentOf(e.path))?.children ?? root).push(node);
   }
@@ -541,6 +557,7 @@ function Sidebar({
                       <span className="truncate">
                         <Mark text={h.title} q={q} />
                       </span>
+                      <MadeBy by={makerOf(entries, h.path)} />
                     </span>
                     {parentOf(h.path) && (
                       <span className="text-muted-foreground block truncate pl-5.5 text-[0.7rem]">
@@ -916,6 +933,7 @@ function Row({
         ) : null}
         <Icon className={cn("size-4 shrink-0", active ? "text-primary" : "text-muted-foreground")} />
         <span className="truncate">{n.name}</span>
+        <MadeBy by={n.madeBy} />
       </button>
       <button
         ref={anchor}
@@ -1320,6 +1338,7 @@ export function NoteEditor({
               </span>
             ))}
           </nav>
+          <MadeBy by={makerOf(entries, path)} named className="text-xs" />
           <SaveBadge state={state} />
           {extraActions}
           <Button size="icon-sm" variant="ghost" title={t("tk.delete")} aria-label={t("tk.delete")} onClick={onDelete}>
@@ -1561,6 +1580,7 @@ export function NoteModal({
               </span>
             ))}
           </nav>
+          <MadeBy by={makerOf(entries, path)} named className="text-xs" />
           {made && <SaveBadge state={saveState} />}
           <span className="flex items-center gap-0.5">
             {made && !projectId.startsWith("_") && (

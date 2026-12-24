@@ -12,6 +12,7 @@ import { ScrollBody } from "./App";
 import type { useHomeData } from "./home-widgets";
 import { Progress, STANDING_BAR, STANDINGS } from "./intent-split";
 import { ago, grouped, NewIntent, RowLink, RowTitle, StateBadge } from "./intents";
+import { madeByIs } from "./made-by";
 import { ProjectImage } from "./projects";
 import { QuickFilter, toggled, WidgetSearch } from "./tasks-widget";
 
@@ -64,6 +65,7 @@ export function NewIntentAction({ home, locale }: { home: Home; locale: string }
 export function IntentsWidget({ home, locale }: { home: Home; locale: string }) {
   const [show, setShow] = useKept(SHOW, ["waiting", "running", "ready", "later"] satisfies Standing[]);
   const [opened, setOpened] = useKept(OPENED, []);
+  const [ai, setAi] = useState(false); // only what an agent created
   const [text, setText] = useState("");
   if (!home.intents || !home.d) return null;
   const projects = new Map(home.d.live.map((p) => [p.id, p]));
@@ -79,9 +81,11 @@ export function IntentsWidget({ home, locale }: { home: Home; locale: string }) 
   }));
   const works = groups.flatMap((g) => (g.all.length ? g.found : says(g.intent) ? [g.intent] : []));
   /* only the filters there are: one with no intent has no button, and would be on out of sight */
+  const made = works.filter((i) => i.madeBy).length;
+  const byAi = ai && made > 0;
   const filters = STANDINGS.filter((s) => active.some((i) => !i.children && standing(i) === s));
   const on = filters.filter((s) => show.includes(s));
-  const isShown = (i: IntentView) => !on.length || on.includes(standing(i));
+  const isShown = (i: IntentView) => madeByIs(byAi ? "ai" : null, i.madeBy) && (!on.length || on.includes(standing(i)));
   const rows = groups.flatMap((g) => {
     if (!g.all.length) return says(g.intent) && isShown(g.intent) ? [{ ...g, under: [] }] : [];
     const under = g.found.filter(isShown);
@@ -111,6 +115,7 @@ export function IntentsWidget({ home, locale }: { home: Home; locale: string }) 
             />
           );
         })}
+        {made > 0 && <QuickFilter on={byAi} dot="bg-primary" name={t("mb.only")} n={made} onClick={() => setAi(!ai)} />}
         <WidgetSearch value={text} onChange={setText} label={t("iw.search")} />
       </div>
       <ScrollBody>

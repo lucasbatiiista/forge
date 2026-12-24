@@ -2,12 +2,24 @@
      projects/<id>/files/<folder>/<name>     (files/ and areas/<id>/files/ for those without a project)
    Nothing else is stored but the order the user gave each folder (.order.json, as in the notes): any program can open the folder, and a file put there by hand shows too. Names are checked so
    that a synced folder works on every machine, and links are never followed.
+   Who saved a file, when an agent did, is in a hidden one beside it (`.<name>.made-by`), which moves with its folder.
    Sync goes through git, which keeps every version forever: a file above SYNC_MAX stays on this machine (left
    out by src/sync/sync.ts). Deleting moves to local/trash/files/<project>/<stamp>/, so it can be undone. */
-import { createReadStream, existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import {
+  createReadStream,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { logActivity } from "./activity.ts";
 import { isLoose, looseRoot } from "./areas.ts";
+import { agentNow, madeByIn } from "./made-by.ts";
 import { BAD, extOf, freeName, safeName, WINDOWS } from "./names.ts";
 import { repointAll } from "./note-links.ts";
 import { keepShown, type NoteOrder, readOrder, writeOrder } from "./notes.ts";
@@ -24,6 +36,7 @@ export type FileEntry = {
   kind: "file" | "folder";
   size: number;
   mtime: number;
+  madeBy?: string | null; // the agent that saved it; null: the user, where it is known
   local?: true; // too big to sync: only on this machine
 };
 
@@ -64,6 +77,19 @@ function placeOf(root: string, path: string): { at: string; kind: "file" | "fold
   return { at, kind };
 }
 
+/* the hidden file that says which agent saved the one at `at` */
+const markOf = (at: string) => join(dirname(at), `.${basename(at)}.made-by`);
+function markFile(at: string, agent: string | null) {
+  if (agent) writeFileSync(markOf(at), `${agent}\n`);
+  else rmSync(markOf(at), { force: true });
+}
+/* to where the file went; one left there by a file that is gone does not stay */
+function moveMark(from: string, to: string) {
+  if (existsSync(markOf(from))) renameSync(markOf(from), markOf(to));
+  else rmSync(markOf(to), { force: true });
+}
+const markAt = (at: string) => (existsSync(markOf(at)) ? madeByIn(readFileSync(markOf(at), "utf8").trim()) : null);
+
 function needFolder(root: string, folder: string) {
   if (placeOf(root, folder)?.kind !== "folder") throw new ProjectError("not-found", `no folder "${folder}"`);
 }
@@ -72,7 +98,9 @@ export function walk(root: string): FileEntry[] {
   const out: FileEntry[] = [];
   const go = (dir: string, prefix: string, depth: number) => {
     if (depth > DEPTH_MAX || !existsSync(dir)) return;
-    for (const name of readdirSync(dir)) {
+    const names = readdirSync(dir);
+    const marks = new Set(names.filter((n) => n.endsWith(".made-by")));
+    for (const name of names) {
       if (name.startsWith(".") || out.length >= LIST_MAX) continue;
       const s = lstatSync(join(dir, name), { throwIfNoEntry: false });
       if (!s) continue; // removed meanwhile
@@ -80,14 +108,17 @@ export function walk(root: string): FileEntry[] {
       if (s.isDirectory()) {
         out.push({ path, kind: "folder", size: 0, mtime: s.mtimeMs });
         go(join(dir, name), `${path}/`, depth + 1);
-      } else if (s.isFile())
+      } else if (s.isFile()) {
+        const madeBy = marks.has(`.${name}.made-by`) ? markAt(join(dir, name)) : null;
         out.push({
           path,
           kind: "file",
           size: s.size,
           mtime: s.mtimeMs,
+          ...(madeBy ? { madeBy } : {}),
           ...(s.size > SYNC_MAX ? { local: true as const } : {}),
         });
+      }
     }
   };
   go(root, "", 1);
@@ -116,7 +147,7 @@ export function filesSignature(projectDir: string): string {
   const root = join(projectDir, "files");
   const top = lstatSync(root, { throwIfNoEntry: false });
   if (!top) return "";
-  const all = walk(root).map((e) => `${e.path}|${e.mtime}|${e.size}`);
+  const all = walk(root).map((e) => `${e.path}|${e.mtime}|${e.size}|${e.madeBy ?? ""}`);
   all.push(JSON.stringify(readOrder(root)));
   return `${all.length}:${top.mtimeMs}:${Bun.hash(all.join("\n")).toString(36)}`;
 }
@@ -166,6 +197,7 @@ export async function addFile(
     mkdirSync(dir, { recursive: true });
     const free = freeName(dir, name);
     renameSync(tmp, join(dir, free));
+    markFile(join(dir, free), agentNow());
     const path = folder ? `${folder}/${free}` : free;
     logActivity(home, id, { kind: "file.added", ref: { path } });
     return { path, size };
@@ -257,6 +289,7 @@ export function moveFile(
     if (isTaken(dst)) throw new ProjectError("exists", "something with this name already exists there");
     renameSync(src.at, dst);
   }
+  if (src.kind === "file") moveMark(src.at, dst);
   keepOrder(root, from, to);
   /* the notes that show it, or something in it, follow */
   repointAll(join(dirname(root), "notes"), (f) =>
@@ -295,6 +328,7 @@ export function transferFile(
   );
   mkdirSync(dirname(dst), { recursive: true });
   renameSync(src.at, dst);
+  if (src.kind === "file") moveMark(src.at, dst);
   /* the order inside a folder goes with it; its own place in the old one is dropped */
   const [old, next] = [readOrder(root), readOrder(toRoot)];
   for (const [dir, names] of Object.entries(old)) {
@@ -322,6 +356,7 @@ export function deleteFile(home: string, id: string, input: { path?: unknown }):
   const dst = join(trashOf(home, id), stamp, p);
   mkdirSync(dirname(dst), { recursive: true });
   renameSync(src.at, dst);
+  if (src.kind === "file") moveMark(src.at, dst);
   logActivity(home, id, { kind: `${src.kind}.deleted`, ref: { path: p } });
   return { trash: stamp, path: p };
 }
@@ -337,6 +372,7 @@ export function restoreFile(home: string, id: string, input: { trash?: unknown; 
   if (isTaken(dst)) throw new ProjectError("exists", "something with this name is there again");
   mkdirSync(dirname(dst), { recursive: true });
   renameSync(src.at, dst);
+  if (src.kind === "file") moveMark(src.at, dst);
   logActivity(home, id, { kind: `${src.kind}.restored`, ref: { path: p } });
   return { path: p };
 }

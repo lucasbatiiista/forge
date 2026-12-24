@@ -18,7 +18,8 @@ import {
 import { IntentDocument } from "./intent-document";
 import { Answers, Facts } from "./intent-interview";
 import { WorkPlan } from "./intent-plan";
-import { ago, PANEL, PROFILE_ICON, Row, STATE_CLS, STATE_ICON, viaName } from "./intents";
+import { ago, PANEL, PROFILE_ICON, Row, STATE_CLS, STATE_ICON } from "./intents";
+import { viaName } from "./made-by";
 
 const read = () => new URLSearchParams(location.search).get("stage");
 

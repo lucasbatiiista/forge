@@ -225,6 +225,7 @@ export type LiveChange =
   { type: "item"; item: LiveItem } | { type: "partial"; text: string } | { type: "view"; view: LiveView };
 
 const turns = new Map<string, Turn>();
+export const liveTurns = () => turns.size;
 const listeners = new Map<string, Set<(c: LiveChange) => void>>();
 export const keyOf = (home: string, project: string, ref: string) => `${home}\n${project}/${ref}`;
 const tell = (key: string, c: LiveChange) => {

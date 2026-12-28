@@ -1,0 +1,10 @@
+{
+  "name": "@forge/desktop",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "bun scripts/desktop.ts dev",
+    "build": "bun scripts/desktop.ts build"
+  }
+}

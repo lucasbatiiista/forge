@@ -49,6 +49,7 @@ function showHome(args: string[], bare: boolean) {
 async function ui(args: string[]) {
   let port = DEFAULT_PORT;
   let open = true;
+  let app = false;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--port") {
       const v = Number(args[++i]);
@@ -56,6 +57,8 @@ async function ui(args: string[]) {
         usage(false, "BAD_PORT", t("err.badPort", { port: String(args[i]) }));
       port = v;
     } else if (args[i] === "--no-open") open = false;
+    else if (args[i] === "--app")
+      app = true; // started by the desktop app: ends with it
     else usage(false, "UNKNOWN_FLAG", t("err.unknownFlag", { flag: args[i]! }));
   }
   const { openBrowser, probeUi } = await import("./ui-server/launch.ts");
@@ -72,7 +75,7 @@ async function ui(args: string[]) {
   }
   const { startUi } = await import("./ui-server/server.ts");
   try {
-    const server = startUi(home, port);
+    const server = startUi(home, port, app);
     const url = `http://127.0.0.1:${server.port}/`;
     print(t("ui.listening", { url }));
     if (open) openBrowser(url);

@@ -88,6 +88,9 @@ let version = 0;
 /* goes up with every change here, for the page's live updates */
 export const buildVersion = () => version;
 
+/* the ones this process runs */
+export const runningBuilds = () => mine.size;
+
 export function setBuildMark(home: string, project: string, ref: string, mark: Mark) {
   mine.add(keyOf(home, project, ref));
   put(`${base(home, project, ref)}.json`, `${JSON.stringify(mark)}\n`);

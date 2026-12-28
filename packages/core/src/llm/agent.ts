@@ -35,6 +35,7 @@ export type AgentJob = {
 export type AgentServer = { args: string[]; tools: string[] }; // `forge mcp <args>`, and what it offers
 
 const running = new Set<Driver>();
+export const runningAnswers = () => running.size;
 let hooked = false;
 /* `exit` covers a closed Forge; one that becomes its new version (update) says so itself */
 export function stopAgentAnswers() {

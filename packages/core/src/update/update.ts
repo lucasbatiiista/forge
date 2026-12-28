@@ -214,9 +214,9 @@ export function applyUpdate(onInstall?: (latest: string) => void): Promise<Updat
 export const canRestart = (): boolean =>
   isCompiled() && process.platform !== "win32" && typeof process.execve === "function";
 
-export function restartUi(port: number): void {
+export function restartUi(port: number, app = false): void {
   const env = Object.fromEntries(Object.entries(process.env).filter(([, v]) => v !== undefined)) as NodeJS.ProcessEnv;
-  process.execve!(EXEC_PATH, [EXEC_PATH, "ui", "--port", String(port), "--no-open"], env);
+  process.execve!(EXEC_PATH, [EXEC_PATH, "ui", "--port", String(port), "--no-open", ...(app ? ["--app"] : [])], env);
 }
 
 /* ---------- the periodic check for forge ui ---------- */

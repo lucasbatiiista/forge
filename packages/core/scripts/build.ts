@@ -17,7 +17,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 
 const root = join(import.meta.dir, "..");
 const ui = join(root, "ui");
@@ -78,18 +78,30 @@ async function compile(file: string, target?: Bun.Build.CompileTarget) {
   console.log(`built ${file} (UI: ${files.length} files)`);
 }
 
+const TARGETS: [string, Bun.Build.CompileTarget][] = [
+  ["forge-linux-x64", "bun-linux-x64"],
+  ["forge-linux-arm64", "bun-linux-arm64"],
+  ["forge-darwin-x64", "bun-darwin-x64"],
+  ["forge-darwin-arm64", "bun-darwin-arm64"],
+  ["forge-windows-x64.exe", "bun-windows-x64"],
+];
+/* one release platform, into the file named: the desktop app carries it (packages/desktop) */
+const only = process.argv.indexOf("--only");
+if (only > 0) {
+  const [name, file] = process.argv.slice(only + 1);
+  const target = TARGETS.find(([n]) => n === name)?.[1];
+  if (!target || !file) {
+    console.error(`--only <${TARGETS.map(([n]) => n).join(" | ")}> <file>`);
+    process.exit(2);
+  }
+  await compile(resolve(file), target);
+  process.exit(0);
+}
 if (process.argv.includes("--all")) {
   const release = join(dist, "release");
   mkdirSync(release, { recursive: true });
-  const targets: [string, Bun.Build.CompileTarget][] = [
-    ["forge-linux-x64", "bun-linux-x64"],
-    ["forge-linux-arm64", "bun-linux-arm64"],
-    ["forge-darwin-x64", "bun-darwin-x64"],
-    ["forge-darwin-arm64", "bun-darwin-arm64"],
-    ["forge-windows-x64.exe", "bun-windows-x64"],
-  ];
   const sums: string[] = [];
-  for (const [name, target] of targets) {
+  for (const [name, target] of TARGETS) {
     await compile(join(release, name), target);
     sums.push(
       `${createHash("sha256")

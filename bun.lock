@@ -61,6 +61,10 @@
         "typescript": "^7.1.2",
       },
     },
+    "packages/desktop": {
+      "name": "@forge/desktop",
+      "version": "0.1.0",
+    },
     "shared": {
       "name": "@forge/shared",
       "version": "0.0.0",
@@ -112,6 +116,8 @@
     "@floating-ui/utils": ["@floating-ui/utils@0.2.13", "", {}, "sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg=="],
 
     "@forge/core": ["@forge/core@workspace:packages/core"],
+
+    "@forge/desktop": ["@forge/desktop@workspace:packages/desktop"],
 
     "@forge/shared": ["@forge/shared@workspace:shared"],
 

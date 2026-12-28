@@ -12,6 +12,7 @@ This repository holds the code. Product decisions (D-numbers), flows and contrac
 | `packages/core/ui/` | The UI: Next.js 16 static export, React 19, Tailwind v4 |
 | `packages/core/scripts/build.ts` | Build, local install, release binaries |
 | `packages/core/test/` | Tests and the demo home (`fixtures/home`) |
+| `packages/desktop/` | The desktop app: a Tauri window around `forge ui --app` |
 | `shared/` | Code shared by every binary: the JSON envelope, i18n |
 | `scripts/forge-dev` | Development shortcut (not shipped) |
 | `install.sh`, `install.ps1`, `.github/workflows/` | Install scripts, CI and release |
@@ -48,4 +49,5 @@ bun run build --all         # release binaries for every platform + SHA256SUMS
 | `.claude/rules/ui.md` | UI stack, routing, components, design system, motion, Home grid |
 | `.claude/rules/product.md` | How the product behaves, screen by screen |
 | `.claude/rules/development.md` | Dev servers, checks, build, release, install scripts |
+| `.claude/rules/desktop.md` | The desktop app: how it starts and ends the engine, building it |
 | `.claude/rules/backlog.md` | Known work not done yet |

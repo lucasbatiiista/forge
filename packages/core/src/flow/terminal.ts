@@ -29,6 +29,7 @@ type Terminal = {
   stopped: boolean;
 };
 const open = new Map<string, Terminal>();
+export const openTerminals = () => open.size;
 
 /* Bun has no pseudo-terminal on Windows */
 export const canTerminal = process.platform !== "win32";

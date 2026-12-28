@@ -43,7 +43,6 @@ import {
   liveView,
   startLive,
   startReview,
-  stopAllLive,
   stopLive,
   subscribe,
 } from "../flow/live.ts";
@@ -64,7 +63,7 @@ import {
 } from "../flow/terminal.ts";
 import type { DocKind } from "../flow/types.ts";
 import { buildVersion, flowEvents } from "../flow/units.ts";
-import { answeringAgents, stopAgentAnswers, usableAgents } from "../llm/agent.ts";
+import { answeringAgents, usableAgents } from "../llm/agent.ts";
 import {
   connection,
   detectLocal,
@@ -179,7 +178,6 @@ import {
   runSync,
   SyncError,
   startAutoSync,
-  syncIdle,
   syncStatus,
   writeSyncPrefs,
 } from "../sync/sync.ts";
@@ -192,6 +190,7 @@ import {
   updateStatus,
   writeUpdatePrefs,
 } from "../update/update.ts";
+import { endWithApp, heldByApp, isBusy, windDown } from "./app.ts";
 import { fileManager, reveal } from "./launch.ts";
 import { canPick, pickFolder } from "./pick-folder.ts";
 import { staticHandler } from "./static.ts";
@@ -317,7 +316,7 @@ async function llmCall(fn: () => Promise<unknown>): Promise<Response> {
 
 const UI: Actor = { via: "ui" };
 
-export function startUi(home: string, port: number) {
+export function startUi(home: string, port: number, app = false) {
   endLeftovers(home);
   const scopes = [...looseIds(home), ...readProjects(home).map((p) => p.id)];
   nameOldTasks(home, scopes);
@@ -370,14 +369,17 @@ export function startUi(home: string, port: number) {
     },
   });
 
-  return Bun.serve({
+  const server = Bun.serve({
     hostname: "127.0.0.1",
     port,
     idleTimeout: 0, // SSE connections stay open
     maxRequestBodySize: FILE_MAX + 1024,
     routes: {
       /* identity, so a second `forge ui` can reuse this one instead of failing (D192) */
-      "/api/forge": () => Response.json(ok({ app: "forge-ui", home, version: pkg.version })),
+      "/api/forge": () =>
+        Response.json(
+          ok({ app: "forge-ui", home, version: pkg.version, pid: process.pid, held: heldByApp(), busy: isBusy() }),
+        ),
       /* updates (D193): the state, "Check now", and the automatic check's preferences */
       "/api/update": async () => Response.json(ok(await updateStatus(home))),
       "/api/update/check": { POST: async () => Response.json(ok(await updateStatus(home, true))) },
@@ -394,13 +396,10 @@ export function startUi(home: string, port: number) {
             if (restarting && !restartPending) {
               restartPending = true;
               setTimeout(async () => {
-                stopAllLive();
-                stopAgentAnswers();
-                stopAutoSync();
-                await syncIdle(home); // never cut a git run in half
+                await windDown(home, stopAutoSync);
                 const port = server.port!;
                 await server.stop(true);
-                restartUi(port);
+                restartUi(port, heldByApp());
               }, 300); // the answer goes out first
             }
             return Response.json(ok({ ...done, restarting }));
@@ -1347,4 +1346,6 @@ export function startUi(home: string, port: number) {
       return page(decodeURIComponent(path));
     },
   });
+  if (app) endWithApp(home, stopAutoSync); // only once the port is ours
+  return server;
 }

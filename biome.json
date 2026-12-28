@@ -14,6 +14,8 @@
       "!**/.next*",
       "!**/out",
       "!**/dist",
+      "!packages/desktop/page",
+      "!packages/desktop/src-tauri",
       "!**/*.tsbuildinfo",
       "!**/next-env.d.ts",
       "!packages/core/test/fixtures",

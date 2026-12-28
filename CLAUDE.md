@@ -30,7 +30,8 @@ bun run build --all         # release binaries for every platform + SHA256SUMS
 
 ## Conventions
 
-- Code, comments, docs and UI strings in English; the UI also ships Portuguese (`ui/messages.ts`). Commit messages follow Conventional Commits.
+- **Everything written in the repository is in English**, in every language and package (D159): names of files and identifiers, comments, tests, log and error messages, prompts, commands and flags, docs, branches and commits (Conventional Commits). This holds even when the conversation with the user is in another language.
+- Portuguese appears only as a translation of an interface text, in the translation files (`ui/messages.ts`, the desktop app's `texts.rs`), never written in the code, and as test data where accents are what is being tested. A new interface text gets both languages.
 - Servers bind to `127.0.0.1` only. CLI output follows the D156 envelope.
 - User data stays in open formats in `~/.forge`; `local/` never syncs. Secrets (API keys, git credentials) are never written to files.
 - The core write functions are the only writers of their data (they validate and log activity); the API, the CLI and the MCP server call them.

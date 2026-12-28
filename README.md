@@ -141,4 +141,4 @@ The git hooks run Biome on staged files before a commit, and the type checks and
 | `.github/workflows/` | CI and release |
 | `.claude/rules/` | Working rules and decisions for coding agents |
 
-Code, comments and docs are in English. Commit messages follow Conventional Commits.
+Everything in the repository is in English: code, names, comments, tests, messages, docs and commits (Conventional Commits). Portuguese appears only in the interface translations.

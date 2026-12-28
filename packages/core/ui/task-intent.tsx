@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import type { IntentView } from "../src/flow/types.ts";
 import { navTo } from "./crumbs";
 import { intentPath, NewIntent, StateBadge, useLive } from "./intents";
+import { stageName } from "./stage-name";
 import { taskName } from "./tasks";
 
 /* Starting an intent from a task, wherever tasks are: the board, the lists and the task itself. The dialog is the one
@@ -85,7 +86,7 @@ export function TaskBolt({
   if (!x) return null;
   /* what is done starts nothing by itself; its menu and its page still can */
   if (done && !x.intent) return <span aria-hidden className={cn("size-6 shrink-0", className)} />;
-  const label = x.intent ? `${x.label} · ${t(`in.stage.${x.intent.stage.id}`)}` : x.label;
+  const label = x.intent ? `${x.label} · ${stageName(x.intent)}` : x.label;
   return (
     <button
       type="button"

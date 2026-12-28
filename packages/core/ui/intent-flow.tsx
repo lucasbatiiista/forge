@@ -2,27 +2,7 @@
 /* The construction as it happens, and again afterwards: the path of each work unit, who is on it and what each one does.
    All of it comes from the log (src/flow/flow-state.ts): nothing moves on the page that did not happen. */
 import { t } from "@forge/shared";
-import {
-  Bot,
-  Check,
-  Download,
-  FlaskConical,
-  FolderGit2,
-  GitMerge,
-  Hammer,
-  History,
-  ListChecks,
-  type LucideIcon,
-  PackageCheck,
-  Pause,
-  Play,
-  Radio,
-  ScanSearch,
-  Terminal,
-  Undo2,
-  UserCheck,
-  X,
-} from "lucide-react";
+import { Download, FolderGit2, History, Pause, Play, Radio, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -30,7 +10,6 @@ import { cn } from "@/lib/utils";
 import {
   type Clock,
   clockOf,
-  type FlowActor,
   type FlowState,
   type FlowStep,
   type FlowTrail,
@@ -40,14 +19,13 @@ import {
   shownAt,
   steady,
 } from "../src/flow/flow-state.ts";
-import { ATTEMPTS, CLOSING, type FlowEvent, type IntentView, type State } from "../src/flow/types.ts";
+import type { FlowEvent, IntentView, State } from "../src/flow/types.ts";
 import { base } from "./intent-split";
 import { api } from "./tasks";
 
 const POLL_MS = 1_500;
 const TICK_MS = 100;
 const SPEEDS = [1, 5, 20, 60];
-const ACTS_SHOWN = 36;
 export const seconds = (n: number) =>
   n < 60
     ? t("rv.seconds", { n: Math.round(n) })
@@ -297,167 +275,40 @@ export function MadeRepos({ flow }: { flow: Flow }) {
       made.set(e.repo, [...(made.get(e.repo) ?? []), e.text]);
   if (!made.size) return null;
   return (
-    <div className="flex items-start gap-3 px-5 py-4">
-      <span className="border-success/40 text-success bg-success/10 grid size-7 shrink-0 place-items-center rounded-full border [&>svg]:size-3.5">
-        <FolderGit2 />
-      </span>
-      <div className="min-w-0 text-sm">
-        <p className="font-medium">{t("fl.repos")}</p>
-        <ul className="text-muted-foreground text-xs">
-          {[...made].map(([name, what]) => (
-            <li key={name}>
-              <span className="text-foreground font-mono">{name}</span> ·{" "}
-              {what.map((w) => t(`fl.repo.${w}`)).join(", ")}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
-/* ---------- the path of a unit ---------- */
-
-const STEP_ICON: Record<FlowStep, LucideIcon> = {
-  prepare: PackageCheck,
-  tests: FlaskConical,
-  code: Hammer,
-  checks: ListChecks,
-  review: ScanSearch,
-  merge: GitMerge,
-  evaluate: UserCheck,
-};
-type Look = "done" | "now" | "waiting" | "failed" | "todo";
-const LOOK: Record<Look, string> = {
-  done: "border-success/50 bg-success/10 text-success",
-  now: "border-info bg-info/15 text-info ring-info/20 ring-4",
-  waiting: "border-warning bg-warning/15 text-warning ring-warning/20 ring-4",
-  failed: "border-destructive bg-destructive/10 text-destructive",
-  todo: "border-border bg-card text-muted-foreground",
-};
-
-/* `steps`: those of this unit, in order; the ones it went through anyway are there too */
-export function Trail({
-  trail,
-  steps,
-  state,
-  now,
-}: {
-  trail: FlowTrail;
-  steps: FlowStep[];
-  state: State;
-  now: number;
-}) {
-  const at = state === "done" ? steps.length : trail.step ? steps.indexOf(trail.step) : 0;
-  const lookOf = (s: FlowStep, i: number): Look => {
-    if (i < at) return "done";
-    if (i > at) return trail.steps[s]?.failed ? "failed" : "todo";
-    if (state === "running") return "now";
-    return state === "waiting" || state === "changes" ? "waiting" : state === "blocked" ? "failed" : "todo";
-  };
-  const took = (s: FlowStep) => {
-    const x = trail.steps[s];
-    if (!x) return 0;
-    return (x.ms + (x.since && state === "running" ? Math.max(0, now - x.since) : 0)) / 1000;
-  };
-  const cols = { gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` };
-  const back = trail.backs.at(-1);
-  const from = back?.from ? steps.indexOf(back.from) : -1;
-  const to = steps.indexOf("code");
-  const center = (i: number) => ((i + 0.5) / steps.length) * 100;
-  return (
-    <div>
-      <ol className="grid" style={cols}>
-        {steps.map((s, i) => {
-          const look = lookOf(s, i);
-          const Icon = look === "done" ? Check : STEP_ICON[s];
-          const time = took(s);
-          return (
-            <li
-              key={s}
-              aria-current={i === at ? "step" : undefined}
-              className="relative flex min-w-0 flex-col items-center text-center"
-            >
-              {i > 0 && (
-                <span
-                  aria-hidden
-                  className={cn(
-                    "absolute top-4 right-[calc(50%+1rem)] h-0.5 w-[calc(100%-2rem)] -translate-y-1/2 transition-colors duration-500",
-                    i <= at ? "bg-success/50" : "bg-border",
-                  )}
-                />
-              )}
-              <span
-                className={cn(
-                  "bg-card relative grid size-8 place-items-center rounded-full border transition-colors duration-300 [&>svg]:size-4",
-                )}
-              >
-                <span
-                  className={cn(
-                    "absolute inset-0 grid place-items-center rounded-full border [&>svg]:size-4",
-                    LOOK[look],
-                  )}
-                >
-                  <Icon />
-                </span>
-              </span>
-              <span
-                className={cn(
-                  "mt-2 w-full px-0.5 text-[11px] leading-tight sm:text-xs",
-                  look === "todo" ? "text-muted-foreground" : "font-medium",
-                  i !== at && "max-sm:sr-only",
-                )}
-              >
-                {t(`bd.step.${s}`)}
-              </span>
-              <span className="text-muted-foreground mt-0.5 h-4 text-[11px] tabular-nums max-sm:hidden">
-                {time >= 1 ? seconds(time) : ""}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-      {back && from > to && to >= 0 && (
-        <div className="text-destructive relative mt-1 h-7">
-          <span
-            aria-hidden
-            style={{ left: `${center(to)}%`, width: `${center(from) - center(to)}%` }}
-            className="border-destructive/60 absolute top-0 h-3 rounded-b-lg border-x border-b"
-          />
-          <span
-            aria-hidden
-            style={{ left: `${center(to)}%` }}
-            className="border-b-destructive/80 absolute -top-1 -translate-x-1/2 border-x-4 border-b-[5px] border-x-transparent"
-          />
-          <span
-            style={{ left: `${(center(to) + center(from)) / 2}%` }}
-            className="bg-card absolute top-1 flex -translate-x-1/2 items-center gap-1 px-1.5 text-[11px] whitespace-nowrap"
-          >
-            <Undo2 className="size-3" />
-            {t("bd.attempt", { n: Math.max(2, trail.attempt), of: ATTEMPTS })}
+    <div className="text-muted-foreground flex items-start gap-2 text-xs">
+      <FolderGit2 className="mt-0.5 size-3.5 shrink-0" />
+      <p>
+        {t("fl.repos")}:{" "}
+        {[...made].map(([name, what], i) => (
+          <span key={name}>
+            {i > 0 && ", "}
+            <span className="text-foreground font-mono">{name}</span> ({what.map((w) => t(`fl.repo.${w}`)).join(", ")})
           </span>
-        </div>
-      )}
-      {back && (
-        <p className="text-muted-foreground mt-2 line-clamp-2 text-xs" title={back.why}>
-          {trail.key === CLOSING ? t("fl.fixWhy") : t("fl.backWhy")}{" "}
-          <span className="text-foreground">{back.why.replaceAll("locked", t("bd.unlockedShort"))}</span>
-        </p>
-      )}
+        ))}
+      </p>
     </div>
   );
 }
 
-/* the same path, small, for a row that is closed */
+/* the path of a unit, small, for the list of them */
 export function MiniTrail({ steps, trail, state }: { steps: FlowStep[]; trail: FlowTrail | null; state: State }) {
   const at = state === "done" ? steps.length : trail?.step ? steps.indexOf(trail.step) : -1;
   return (
-    <span aria-hidden className="hidden shrink-0 items-center gap-1 sm:flex">
+    <span className="flex min-w-0 items-center gap-1">
+      {!!trail?.backs.length && (
+        <span
+          className="text-warning order-last ml-1 inline-flex items-center gap-1 text-xs tabular-nums"
+          title={t(trail.backs.length > 1 ? "fl.backs" : "fl.back", { n: trail.backs.length })}
+        >
+          <Undo2 aria-hidden className="size-3" />
+          {trail.backs.length}×
+        </span>
+      )}
       {steps.map((s, i) => (
         <span
           key={s}
           className={cn(
-            "h-1.5 w-4 rounded-full transition-colors duration-300",
+            "h-1 max-w-5 flex-1 rounded-full transition-colors duration-300",
             i < at
               ? "bg-success"
               : i > at || state === "pending"
@@ -471,201 +322,5 @@ export function MiniTrail({ steps, trail, state }: { steps: FlowStep[]; trail: F
         />
       ))}
     </span>
-  );
-}
-
-/* ---------- who is on it ---------- */
-
-const known = (tool: string) => (["read", "search", "write"].includes(tool) ? tool : "other");
-const actText = (tool: string, text: string) =>
-  tool === "run" ? <span className="font-mono">{text}</span> : `${t(`bd.act.${known(tool)}`)} ${text}`;
-const ACT_CLS: Record<string, string> = {
-  read: "bg-info/50 h-1.5",
-  search: "bg-info/50 h-1.5",
-  write: "bg-success h-3",
-  run: "bg-warning h-3",
-  other: "bg-muted-foreground/50 h-1.5",
-};
-
-/* those at work, or in the last thing that happened: a review shows its three side by side */
-export function Actors({ trail, events, now }: { trail: FlowTrail; events: FlowEvent[]; now: number }) {
-  const actors = Object.values(trail.actors).filter((a) => a.active);
-  if (!actors.length) return null;
-  return (
-    <ul className={cn("grid gap-2", actors.length > 1 && "lg:grid-cols-3")} aria-live="polite">
-      {actors.map((a) => (
-        <Actor key={a.role} actor={a} now={now} events={events} />
-      ))}
-    </ul>
-  );
-}
-function Actor({ actor: a, now, events }: { actor: FlowActor; now: number; events: FlowEvent[] }) {
-  const acts = events.filter((e) => e.role === a.role && e.kind === "tool" && Date.parse(e.at) >= a.since);
-  return (
-    <li className="bg-muted/40 min-w-0 rounded-lg p-3 text-sm">
-      <div className="flex items-center gap-2">
-        <span className="bg-info/10 text-info grid size-6 shrink-0 place-items-center rounded-md [&>svg]:size-3.5">
-          {a.role === "forge" ? <Terminal /> : <Bot />}
-        </span>
-        <span className="min-w-0 flex-1 truncate font-medium">{t(`bd.role.${a.role}`)}</span>
-        <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-          {seconds(Math.max(0, (now - a.since) / 1000))}
-        </span>
-      </div>
-      <p className="text-muted-foreground mt-1.5 truncate text-xs">
-        {a.tool ? (
-          actText(a.tool, a.doing)
-        ) : a.role === "forge" ? (
-          <span className="font-mono">{a.doing}</span>
-        ) : (
-          t("bd.thinking")
-        )}
-      </p>
-      {/* one mark for each thing it did */}
-      {a.role !== "forge" && acts.length > 0 && (
-        <div className="mt-2 flex h-3 items-end gap-0.5" title={t("fl.acts", { n: acts.length })}>
-          {acts.slice(-ACTS_SHOWN).map((e) => (
-            <span key={e.n} className={cn("w-1 rounded-sm", ACT_CLS[e.tool ?? ""] ?? ACT_CLS.other)} />
-          ))}
-        </div>
-      )}
-    </li>
-  );
-}
-
-/* ---------- what happened ---------- */
-
-const LONG = 280;
-function Line({ e }: { e: FlowEvent }) {
-  const [all, setAll] = useState(false);
-  const why = "text-muted-foreground";
-  switch (e.kind) {
-    case "text": {
-      const long = e.text.length > LONG;
-      return (
-        <span className="leading-relaxed whitespace-pre-wrap">
-          {long && !all ? `${e.text.slice(0, LONG)}… ` : e.text}
-          {long && (
-            <button
-              type="button"
-              onClick={() => setAll(!all)}
-              className="text-primary cursor-pointer text-xs underline-offset-2 hover:underline"
-            >
-              {t(all ? "fl.less" : "fl.more")}
-            </button>
-          )}
-        </span>
-      );
-    }
-    case "tool":
-      return <span className={cn(why, "text-xs")}>{actText(e.tool ?? "", e.text)}</span>;
-    case "step":
-      return <b className="font-medium">{t(`bd.step.${e.step}`)}</b>;
-    case "back":
-      return (
-        <span className="text-destructive">
-          {t("fl.wentBack")}{" "}
-          <span className="whitespace-pre-wrap">{e.text.replaceAll("locked", t("bd.unlockedShort"))}</span>
-        </span>
-      );
-    case "check":
-      return (
-        <span className="inline-flex items-center gap-1.5">
-          {e.ok === false ? <X className="text-destructive size-3.5" /> : <Check className="text-success size-3.5" />}
-          {e.text === "locked"
-            ? t(e.ok === false ? "bd.unlocked" : "bd.locked")
-            : `${e.text === "test" ? t("fl.tests") : e.text}${e.repo ? ` · ${e.repo}` : ""}`}
-        </span>
-      );
-    case "finding":
-      return (
-        <span>
-          <span className={e.ok === false ? "text-warning" : why}>
-            {t(e.ok === false ? "rv.serious" : "fl.remark")} ·{" "}
-          </span>
-          {e.text}
-        </span>
-      );
-    case "commit":
-    case "merge":
-      return (
-        <span className={why}>
-          {t(`fl.${e.kind}`)}{" "}
-          <span className="font-mono text-xs">{/^[0-9a-f]{12,}$/.test(e.text) ? e.text.slice(0, 9) : e.text}</span>
-          {e.repo ? ` · ${e.repo}` : ""}
-        </span>
-      );
-    case "state":
-      return (
-        <b
-          className={cn(
-            "font-medium",
-            e.state === "blocked" && "text-destructive",
-            e.state === "waiting" && "text-warning",
-          )}
-        >
-          {t(`bd.state.${e.state}`)}
-        </b>
-      );
-    case "decision":
-      return <span className="text-warning">{t(`fl.decision.${e.text}`)}</span>;
-    case "note":
-      return <span className={why}>{t(`bd.note.${e.text}`)}</span>;
-    default:
-      return null;
-  }
-}
-
-/* A click goes to that moment. It stays at the end while things happen, unless the user is reading above. */
-export function Feed({ flow, unit, locale }: { flow: Flow; unit: string; locale: string }) {
-  const list = useRef<HTMLOListElement>(null);
-  const stuck = useRef(true);
-  const events = useMemo(
-    () =>
-      flow.shown.filter(
-        (e) =>
-          e.unit === unit && e.kind !== "begin" && e.kind !== "end" && !(e.kind === "state" && e.state === "running"),
-      ),
-    [flow.shown, unit],
-  );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new line is what moves it
-  useEffect(() => {
-    const el = list.current;
-    if (el && stuck.current) el.scrollTop = el.scrollHeight;
-  }, [events.length]);
-  if (!events.length) return <p className="text-muted-foreground text-sm">{t("bd.noActs")}</p>;
-  return (
-    <ol
-      ref={list}
-      onScroll={(e) => {
-        const el = e.currentTarget;
-        stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
-      }}
-      className="max-h-88 overflow-y-auto rounded-lg border py-1 text-sm"
-    >
-      {events.map((e, i) => {
-        const before = events[i - 1];
-        const other = !before || before.role !== e.role || before.kind === "step";
-        const agent = e.role !== "forge";
-        return (
-          <li key={e.n} className={cn("flex gap-3 px-3 py-1", e.kind === "step" && i > 0 && "mt-1 border-t pt-2")}>
-            <button
-              type="button"
-              onClick={() => flow.seekTo(e)}
-              title={t("fl.goTo")}
-              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/40 h-fit shrink-0 cursor-pointer rounded pt-0.5 text-[11px] tabular-nums outline-none focus-visible:ring-2"
-            >
-              {new Date(e.at).toLocaleTimeString(locale)}
-            </button>
-            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-              {agent && other && (
-                <span className="text-muted-foreground block text-xs font-medium">{t(`bd.role.${e.role}`)}</span>
-              )}
-              <Line e={e} />
-            </span>
-          </li>
-        );
-      })}
-    </ol>
   );
 }

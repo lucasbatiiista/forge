@@ -5,6 +5,14 @@ import type { DiffLine, DocProblem } from "./prd-text.ts";
 export const PROFILES = ["bugfix", "express", "refactor", "feature", "exploration"] as const;
 export type Profile = (typeof PROFILES)[number];
 
+/* These go through one document, written and read in one go: the diagnosis of a Bugfix, the mini-spec of the others. It
+   takes the place of the Spec, holds its own acceptance criteria, and is built as a single work unit (D233). */
+export const SHORT = ["bugfix", "express", "refactor"] as const;
+export const isShort = (p: Profile | null | undefined): boolean => SHORT.includes(p as (typeof SHORT)[number]);
+
+/* the work unit Forge makes from that document; with a number when an earlier one is already built */
+export const SHORT_UNIT = "change";
+
 export const TYPES = ["feat", "fix", "refactor", "perf", "docs", "test", "build", "chore"] as const;
 export type WorkType = (typeof TYPES)[number];
 
@@ -174,7 +182,17 @@ export type BuildRole = "tests" | "code" | `review-${Lens}` | "forge";
    before the work · spec: what was agreed does not hold · attempts: out of them · conflict: with the intent's branch.
    Of the closing: failed: what the review or the checks found is still there after the corrections. */
 export type BlockWhy =
-  "prepare" | "agent" | "baseline" | "green" | "no-tests" | "spec" | "attempts" | "conflict" | "failed" | "nothing";
+  | "prepare"
+  | "agent"
+  | "baseline"
+  | "green"
+  | "no-tests"
+  | "spec"
+  | "not-reproduced"
+  | "attempts"
+  | "conflict"
+  | "failed"
+  | "nothing";
 /* `repo`: its name, when there is more than one */
 export type UnitCheck = { name: string; ok: boolean; seconds: number; output?: string; repo?: string };
 export type UnitFinding = {
@@ -220,6 +238,10 @@ export type UnitRecord = {
   findings: UnitFinding[];
   risk?: string; // what the Spec marks as risky and it touches: it waits for the user in any mode
   untested?: boolean; // no command for tests, or no acceptance tests: it waits for the user too
+  /* a red test alone proves nothing here, and it waits for the user too: the repo's tests already failed (what came
+     out), or part of the work was there before it */
+  failing?: string;
+  partly?: boolean;
   /* repos that had no code: this unit starts them, and their commands wait for the user, by repo, as suggested */
   founding?: Record<string, Commands>;
   back?: string; // what the agent has to correct in this attempt
@@ -541,6 +563,13 @@ export type IntentView = {
 export const STALLED_MS = 15 * 60_000;
 export const isStalled = (i: IntentView, now: number): boolean =>
   !i.invalid && i.status === "active" && i.stage.state === "running" && now - Date.parse(i.last.at) >= STALLED_MS;
+
+/* its name, on the page and in the terminal: `stage` when it is the usual one */
+export const stageKey = (profile: Profile | null, id: StageId): string =>
+  id === "spec" && isShort(profile) ? (profile === "bugfix" ? "diagnosis" : "mini") : id;
+/* C24: another type fits better, and nothing was built yet */
+export const canRetype = (i: { profile: Profile | null; construction?: unknown; split?: boolean }): boolean =>
+  !!i.profile && i.profile !== "feature" && !i.construction && !i.split;
 
 /* what an intent still waits for before its Spec, whatever stage it is in */
 export const unmet = (i: IntentView): Related[] => (i.released ? [] : i.dependsOn.filter((d) => !d.done));

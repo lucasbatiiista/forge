@@ -4,8 +4,9 @@
 import { t } from "@forge/shared";
 import {
   Check,
-  ChevronDown,
+  ChevronRight,
   FileDiff,
+  Flag,
   FolderGit2,
   GitBranch,
   GitMerge,
@@ -14,7 +15,6 @@ import {
   MessageSquare,
   Play,
   RotateCcw,
-  ScrollText,
   Square,
   Terminal,
   X,
@@ -23,7 +23,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import type { FlowTrail } from "../src/flow/flow-state.ts";
+import type { FlowStep, FlowTrail } from "../src/flow/flow-state.ts";
 import {
   ATTEMPTS,
   BUILD_MODES,
@@ -37,8 +37,10 @@ import {
   type Commands,
   type Criterion,
   type IntentView,
+  isShort,
   type PlanRepo,
   type PlanUnit,
+  type Profile,
   type State,
   type UnitCheck,
   type UnitFinding,
@@ -46,22 +48,12 @@ import {
 } from "../src/flow/types.ts";
 import { Ask, Output, post } from "./intent-build-parts";
 import { ClosingCard } from "./intent-close";
-import {
-  Actors,
-  Feed,
-  type Flow,
-  MadeRepos,
-  MiniTrail,
-  Replay,
-  ReplayButton,
-  seconds,
-  Took,
-  Trail,
-  useFlow,
-} from "./intent-flow";
+import { type Flow, MadeRepos, MiniTrail, Replay, ReplayButton, seconds, Took, useFlow } from "./intent-flow";
 import { HostSelect, WhereField, withHost } from "./intent-plan";
 import { base, type Changed, field, useWrite } from "./intent-split";
+import { Steps } from "./intent-steps";
 import { ago, Card, PANEL, STATE_CLS, STATE_ICON } from "./intents";
+import { stageName } from "./stage-name";
 import { api } from "./tasks";
 import { MissingTool, useMissing } from "./tools";
 
@@ -122,19 +114,22 @@ export function Construction({
   if (failed) return <p className="text-muted-foreground text-sm">{failed}</p>;
   if (!view) return null;
   if (!intent.construction) return <Start intent={intent} view={view} onChanged={changed} />;
-  const replaying = flow.at !== null;
+  const items = itemsOf(intent, view, flow, locale);
+  const active = activeOf(items, flow);
   return (
     <div className="space-y-4">
-      <Status intent={intent} view={view} flow={flow} onChanged={changed} />
+      <Status intent={intent} view={view} flow={flow} active={active} onChanged={changed} />
       <Replay flow={flow} locale={locale} running={view.running} />
-      {!replaying && <ClosingCard intent={intent} view={view} criteria={criteria} onChanged={changed} />}
-      <ol aria-label={t("bd.units")} className={cn(PANEL, "divide-y")}>
-        <MadeRepos flow={flow} />
-        {view.units.map((u) => (
-          <Unit key={u.unit.key} intent={intent} view={view} flow={flow} {...u} locale={locale} onChanged={changed} />
-        ))}
-        <Whole intent={intent} view={view} flow={flow} locale={locale} />
-      </ol>
+      <Parts
+        intent={intent}
+        view={view}
+        flow={flow}
+        items={items}
+        active={active}
+        criteria={criteria}
+        locale={locale}
+        onChanged={changed}
+      />
     </div>
   );
 }
@@ -355,6 +350,7 @@ const PLACE = ["no-folder", "inside", "cannot"];
 const LOOK_MS = 400;
 
 function Start({ intent, view: first, onChanged }: { intent: IntentView; view: BuildView; onChanged: Changed }) {
+  const short = isShort(intent.profile);
   /* how it would be with the folders the user is choosing */
   const [looked, setLooked] = useState<BuildView | null>(null);
   const [wrong, setWrong] = useState("");
@@ -410,10 +406,12 @@ function Start({ intent, view: first, onChanged }: { intent: IntentView; view: B
     );
   return (
     <Card>
-      <div>
-        <h2 className="text-base font-semibold">{t("bd.start")}</h2>
+      <div id="start" className="scroll-mt-6">
+        <h2 className="text-base font-semibold">{t(short ? `bd.start.${intent.profile}` : "bd.start")}</h2>
         <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
-          {t(view.review ? "bd.startHint" : "bd.startHintNoReview")}
+          {short
+            ? `${t(`bd.startHint.${intent.profile}`)} ${t(view.review ? "bd.goesReview" : "bd.goesOn")}`
+            : t(view.review ? "bd.startHint" : "bd.startHintNoReview")}
         </p>
       </div>
       {view.problem && !place && <Problem problem={view.problem} />}
@@ -422,7 +420,8 @@ function Start({ intent, view: first, onChanged }: { intent: IntentView; view: B
         <>
           {fresh && <p className="text-muted-foreground -mt-2 text-xs leading-relaxed">{t("bd.repo.commandsLater")}</p>}
           <CommandsOf view={view} value={commands} onChange={setCommands} />
-          <Modes value={mode} onChange={setMode} />
+          {/* with a single work unit there is nothing to stop between: the closing shows it all */}
+          {!short && <Modes value={mode} onChange={setMode} />}
           {files && (
             <label className="flex cursor-pointer items-start gap-2.5 text-sm">
               <input
@@ -442,7 +441,15 @@ function Start({ intent, view: first, onChanged }: { intent: IntentView; view: B
           </p>
           <Button disabled={busy || looking || !!wrong || !!view.problem || (files && !seen)} onClick={go}>
             {busy ? <Loader2 className="animate-spin" /> : <Hammer />}
-            {t(makes === 0 ? "bd.startButton" : makes === 1 ? "bd.startMakes" : "bd.startMakesMany")}
+            {t(
+              makes === 0
+                ? short
+                  ? `bd.start.${intent.profile}`
+                  : "bd.startButton"
+                : makes === 1
+                  ? "bd.startMakes"
+                  : "bd.startMakesMany",
+            )}
           </Button>
         </>
       )}
@@ -456,11 +463,13 @@ function Status({
   intent,
   view,
   flow,
+  active: now,
   onChanged,
 }: {
   intent: IntentView;
   view: BuildView;
   flow: Flow;
+  active: Item;
   onChanged: Changed;
 }) {
   const { busy, run } = useWrite(onChanged);
@@ -494,7 +503,6 @@ function Status({
             {over && <Check className="text-success size-4" />}
             {t(title)}
           </h2>
-          <p className="text-muted-foreground mt-0.5 text-sm">{t("bd.progress", { n: done, total })}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ReplayButton flow={flow} />
@@ -504,7 +512,7 @@ function Status({
               {t(diff ? "bd.hideDiff" : "bd.allDiff")}
             </Button>
           )}
-          {!over && active && (
+          {!over && active && !isShort(intent.profile) && (
             <Select
               value={mode}
               ariaLabel={t("bd.mode")}
@@ -536,6 +544,7 @@ function Status({
           )}
         </div>
       </div>
+      {!over && <Where item={now} total={total} done={done} />}
       <div role="presentation" className="bg-muted h-1.5 overflow-hidden rounded-full">
         <div className="bg-success h-full rounded-full" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
       </div>
@@ -544,20 +553,53 @@ function Status({
       )}
       {view.problem && !over && <Problem problem={view.problem} />}
       {over && view.closing.record && <Closed c={view.closing.record} />}
-      <Took flow={flow} intent={intent} />
-      {!over && stage.waitingFor !== "merge" && (
-        <p className="text-muted-foreground flex items-start gap-2 text-xs leading-relaxed">
-          <GitBranch className="mt-0.5 size-3.5 shrink-0" />
-          <span>
-            {t("bd.branchHint")} <span className="font-mono [overflow-wrap:anywhere]">{view.branch}</span>
-          </span>
-        </p>
-      )}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+        <Took flow={flow} intent={intent} />
+        <MadeRepos flow={flow} />
+        {!over && stage.waitingFor !== "merge" && (
+          <p title={t("bd.branchHint")} className="text-muted-foreground flex items-start gap-2 text-xs">
+            <GitBranch className="mt-0.5 size-3.5 shrink-0" />
+            <span className="font-mono [overflow-wrap:anywhere]">
+              <span className="sr-only">{t("bd.branchHint")} </span>
+              {view.branch}
+            </span>
+          </p>
+        )}
+      </div>
       {!over && !view.running && active && (
         <EditCommands intent={intent} view={view} open={editing} onOpen={setEditing} onChanged={onChanged} />
       )}
       {diff && <Diff url={`${base(intent)}/construction/diff`} of={done} />}
     </section>
+  );
+}
+
+/* where it is, from the outside in: the unit, the step of it and who is at work */
+function Where({ item, total, done }: { item: Item; total: number; done: number }) {
+  const live = LIVE.includes(item.state);
+  const who = Object.values(item.trail?.actors ?? {}).filter((a) => a.active);
+  const path = live
+    ? [
+        item.title,
+        item.trail?.step ? t(`bd.step.${item.trail.step}`) : null,
+        who.length ? who.map((a) => t(`bd.role.${a.role}`)).join(", ") : null,
+      ].filter(Boolean)
+    : [];
+  return (
+    <p className="text-muted-foreground -mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm">
+      {path.map((x, i) => (
+        <span key={x} className={cn("inline-flex items-center gap-1.5", i === path.length - 1 && "text-foreground")}>
+          {i > 0 && <ChevronRight aria-hidden className="text-muted-foreground size-3.5" />}
+          {x}
+        </span>
+      ))}
+      {total > 1 && (
+        <span>
+          {path.length > 0 && "· "}
+          {t("bd.progress", { n: done, total })}
+        </span>
+      )}
+    </p>
   );
 }
 
@@ -639,7 +681,6 @@ function Founded({
         <p className="text-muted-foreground mt-0.5 leading-relaxed">{t("bd.foundedHint")}</p>
       </div>
       <CommandsOf view={view} value={commands} onChange={setCommands} />
-      <Diff url={`${base(intent)}/construction/diff?unit=${r.key}`} of={r.head} />
       <Button
         size="sm"
         disabled={busy}
@@ -648,6 +689,7 @@ function Founded({
         {busy ? <Loader2 className="animate-spin" /> : <Play />}
         {t("bd.foundedGo")}
       </Button>
+      <Diff url={`${base(intent)}/construction/diff?unit=${r.key}`} of={r.head} />
     </div>
   );
 }
@@ -655,10 +697,16 @@ function Founded({
 /* ---------- a work unit ---------- */
 
 /* the steps it has, and any other it went through: what does not apply to a unit is not there */
-function stepsFor(unit: PlanUnit, r: UnitRecord | null, review: boolean, trail: FlowTrail | null): BuildStep[] {
-  const has = (s: BuildStep) =>
-    trail?.seen.includes(s) ||
-    ((s !== "tests" || (unit.criteria.length > 0 && !r?.untested && !r?.founding)) && (s !== "review" || review));
+function stepsFor(
+  unit: PlanUnit,
+  r: UnitRecord | null,
+  review: boolean,
+  trail: FlowTrail | null,
+  profile: Profile | null,
+): BuildStep[] {
+  /* a refactor is held by the tests there already are */
+  const tests = profile !== "refactor" && unit.criteria.length > 0 && !r?.untested && !r?.founding;
+  const has = (s: BuildStep) => trail?.seen.includes(s) || ((s !== "tests" || tests) && (s !== "review" || review));
   return BUILD_STEPS.filter(has);
 }
 /* what the log does not have: written before there was one, or on another machine */
@@ -671,173 +719,286 @@ function trailOf(flow: Flow, key: string, r: UnitRecord | ClosingRecord | null):
   return { ...none, key, title: "", state, step: r.step, attempt: "attempt" in r ? r.attempt : 1 };
 }
 
-function Row({
-  title,
-  about,
-  state,
-  open,
-  onOpen,
-  mini,
-  children,
-}: {
+type UnitOf = BuildView["units"][number];
+/* A work unit, or the closing, as the list and its own panel show it: now, or at the moment of the replay */
+type Item = {
+  key: string;
   title: string;
-  about: string;
+  layer: string; // what it is, for who reads the panel
+  number: number | null;
   state: State;
-  open: boolean;
-  onOpen?: () => void;
-  mini?: ReactNode;
-  children: ReactNode;
-}) {
-  const Icon = STATE_ICON[state];
-  return (
-    <li>
-      <button
-        type="button"
-        disabled={!onOpen}
-        aria-expanded={open}
-        onClick={onOpen}
-        className="focus-visible:ring-ring/40 flex w-full cursor-pointer items-center gap-3 px-5 py-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-inset disabled:cursor-default"
-      >
-        <span
-          className={cn(
-            "grid size-7 shrink-0 place-items-center rounded-full border [&>svg]:size-3.5",
-            STATE_CLS[state],
-          )}
-        >
-          <Icon className={cn(state === "running" && "animate-spin")} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium">{title}</span>
-          <span className="text-muted-foreground block text-xs">{about}</span>
-        </span>
-        {!open && mini}
-        {onOpen && (
-          <ChevronDown className={cn("text-muted-foreground size-4 transition-transform", open && "rotate-180")} />
-        )}
-      </button>
-      {open && <div className="space-y-5 px-5 pb-5 sm:pl-15">{children}</div>}
-    </li>
-  );
-}
+  trail: FlowTrail | null;
+  steps: FlowStep[];
+  about: string;
+  unit: UnitOf | null; // null for the closing
+};
+const EMPTY = { title: "", state: "pending" as State, step: null, seen: [], attempt: 1, backs: [], steps: {} };
+const noTrail = (key: string): FlowTrail => ({
+  ...EMPTY,
+  key,
+  actors: {},
+  checks: [],
+  findings: 0,
+  started: 0,
+  last: 0,
+});
 
-function Unit({
+function itemsOf(intent: IntentView, view: BuildView, flow: Flow, locale: string): Item[] {
+  const replaying = flow.at !== null;
+  const planned = view.units.filter((u) => !u.fix).length;
+  let n = 0;
+  const units = view.units.map((u): Item => {
+    const { unit, record: r } = u;
+    const trail = trailOf(flow, unit.key, r);
+    /* the file says running, and nothing runs: Forge ended in the middle */
+    const kept = r ? (r.state === "running" && !view.running ? "pending" : r.state) : "pending";
+    const state: State = replaying ? (trail?.state ?? "pending") : kept;
+    const live = state !== "done" && state !== "pending";
+    const attempt = replaying ? (trail?.attempt ?? 1) : (r?.attempt ?? 1);
+    const after = unit.depends_on.map((k) => view.units.find((x) => x.unit.key === k)?.unit.title ?? k);
+    if (!u.fix) n++;
+    const about = [
+      t(trail ? `bd.state.${state}` : "bd.notStarted"),
+      trail?.step && live ? t(`bd.step.${trail.step}`) : null,
+      live && attempt > 1 ? t("bd.attempt", { n: attempt, of: ATTEMPTS }) : null,
+      !trail && after.length ? t("bd.after", { list: after.join(", ") }) : null,
+      view.repos.length > 1 && unit.repos.length ? unit.repos.join(", ") : null,
+      !replaying && r?.size && state === "done"
+        ? t(r.size.files === 1 ? "bd.sizeOne" : "bd.size", { ...r.size })
+        : null,
+      !replaying && r?.ended ? ago(r.ended, locale) : null,
+    ];
+    return {
+      key: unit.key,
+      title: unit.title,
+      layer: u.fix ? t("cl.fix") : planned > 1 ? t("bd.unitOf", { n, total: planned }) : t("bd.unit"),
+      number: u.fix ? null : n,
+      state,
+      trail,
+      steps: stepsFor(unit, r, view.review, trail, intent.profile),
+      about: about.filter(Boolean).join(" · "),
+      unit: u,
+    };
+  });
+  const c = view.closing.record;
+  const trail = trailOf(flow, CLOSING, c);
+  const { stage } = intent;
+  const state: State = replaying ? (trail?.state ?? "pending") : stage.id !== "closing" ? "pending" : stage.state;
+  const live = state !== "done" && state !== "pending";
+  return [
+    ...units,
+    {
+      key: CLOSING,
+      title: t("in.stage.closing"),
+      layer: t("bd.lastPart"),
+      number: null,
+      state,
+      trail,
+      steps: CLOSE_STEPS.filter((s) => s !== "review" || view.review || trail?.seen.includes(s)),
+      about: [
+        t(trail ? `bd.state.${state}` : "bd.notStarted"),
+        trail?.step && live ? t(`bd.step.${trail.step}`) : null,
+        trail ? null : t("cl.after"),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      unit: null,
+    },
+  ];
+}
+/* where the work is: what the page shows until the user picks another one */
+const LIVE: State[] = ["running", "waiting", "changes", "blocked"];
+const activeOf = (items: Item[], flow: Flow) =>
+  (flow.at !== null ? items.find((x) => x.key === flow.state.now) : undefined) ??
+  items.find((x) => LIVE.includes(x.state)) ??
+  items.find((x) => x.trail && x.state === "pending") ??
+  (items.every((x) => x.state === "done") ? items.at(-1)! : (items.find((x) => x.state !== "done") ?? items[0]!));
+
+/* The list on one side, and what is inside the chosen one on the other: a unit is part of the construction, and has a
+   path of its own */
+function Parts({
   intent,
   view,
   flow,
-  unit,
-  record: r,
-  fix,
+  items,
+  active,
+  criteria,
   locale,
   onChanged,
 }: {
   intent: IntentView;
   view: BuildView;
   flow: Flow;
-  unit: PlanUnit;
-  record: UnitRecord | null;
-  fix: boolean;
+  items: Item[];
+  active: Item;
+  criteria: Criterion[];
   locale: string;
   onChanged: Changed;
 }) {
-  const replaying = flow.at !== null;
-  const trail = trailOf(flow, unit.key, r);
-  /* the file says running, and nothing runs: Forge ended in the middle */
-  const kept = r ? (r.state === "running" && !view.running ? "pending" : r.state) : "pending";
-  const state: State = replaying ? (trail?.state ?? "pending") : kept;
-  const live = state !== "done" && state !== "pending";
-  const [open, setOpen] = useState<boolean | null>(null);
-  /* a replay follows the one at work */
-  const shown = !!trail && (open ?? (replaying ? flow.state.now === unit.key : live));
-  const after = unit.depends_on.map((k) => view.units.find((u) => u.unit.key === k)?.unit.title ?? k);
-  const steps = stepsFor(unit, r, view.review, trail);
-  const attempt = replaying ? (trail?.attempt ?? 1) : (r?.attempt ?? 1);
-  const several = view.repos.length > 1 && unit.repos.length > 0;
-  const about = [
-    fix ? t("cl.fix") : null,
-    t(trail ? `bd.state.${state}` : "bd.notStarted"),
-    trail?.step && live && state !== "waiting" ? t(`bd.step.${trail.step}`) : null,
-    live && attempt > 1 ? t("bd.attempt", { n: attempt, of: ATTEMPTS }) : null,
-    !trail && after.length ? t("bd.after", { list: after.join(", ") }) : null,
-    several ? unit.repos.join(", ") : null,
-    !replaying && r?.size && state === "done" ? t("bd.size", { ...r.size }) : null,
-    !replaying && r?.ended ? ago(r.ended, locale) : null,
-  ];
+  const [picked, setPicked] = useState<string | null>(null);
+  const shown = items.find((x) => x.key === picked) ?? active;
   return (
-    <Row
-      title={unit.title}
-      about={about.filter(Boolean).join(" · ")}
-      state={state}
-      open={shown}
-      onOpen={trail ? () => setOpen(!shown) : undefined}
-      mini={<MiniTrail steps={steps} trail={trail} state={state} />}
-    >
-      {!fix && <p className="text-sm leading-relaxed">{unit.description}</p>}
-      {trail && <Trail trail={trail} steps={steps} state={state} now={flow.now} />}
-      {trail && live && <Actors trail={trail} events={flow.shown.filter((e) => e.unit === unit.key)} now={flow.now} />}
-      {!replaying && r && (
-        <>
-          {state === "waiting" &&
-            (intent.stage.waitingFor === "commands" ? (
-              <Founded intent={intent} view={view} r={r} onChanged={onChanged} />
-            ) : (
-              <Decision intent={intent} r={r} onChanged={onChanged} />
-            ))}
-          {state === "blocked" && <Blocked intent={intent} r={r} onChanged={onChanged} />}
-          {r.checks.length > 0 && <Checks checks={r.checks} open={r.state === "blocked"} view={view} />}
-          {r.findings.length > 0 && <Findings findings={r.findings} />}
-        </>
-      )}
-      <More
-        key={String(replaying)}
-        flow={flow}
-        unit={unit.key}
-        locale={locale}
-        start={replaying || state === "running"}
-        diff={!replaying && r?.head && r.state !== "waiting" ? r.head : null}
-        url={`${base(intent)}/construction/diff?unit=${unit.key}`}
-      />
-    </Row>
+    <div className="@container">
+      <div className={cn(PANEL, "@3xl:grid @3xl:grid-cols-[18rem_minmax(0,1fr)]")}>
+        <nav aria-label={t("bd.units")} className="border-b p-3 @3xl:border-r @3xl:border-b-0">
+          <h3 className="text-muted-foreground px-2 pt-1 pb-3 text-xs font-medium">{t("bd.units")}</h3>
+          <ol>
+            {items.map((x, i) => {
+              const Icon = x.key === CLOSING && x.state === "pending" ? Flag : STATE_ICON[x.state];
+              const on = x.key === shown.key;
+              return (
+                <li key={x.key} className="relative">
+                  {i < items.length - 1 && (
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "absolute top-9 -bottom-2 left-[21px] w-0.5",
+                        x.state === "done" ? "bg-success/50" : "bg-border",
+                      )}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    aria-current={on ? "true" : undefined}
+                    /* back on the one at work, it follows it again */
+                    onClick={() => setPicked(x.key === active.key ? null : x.key)}
+                    className={cn(
+                      "focus-visible:ring-ring/40 relative flex w-full cursor-pointer gap-3 rounded-lg p-2 text-left transition-colors outline-none focus-visible:ring-2",
+                      on ? "bg-muted" : "hover:bg-muted/50",
+                    )}
+                  >
+                    <span className="bg-card relative h-fit rounded-full">
+                      <span
+                        className={cn(
+                          "grid size-7 shrink-0 place-items-center rounded-full border text-xs tabular-nums [&>svg]:size-3.5",
+                          STATE_CLS[x.state],
+                        )}
+                      >
+                        {x.state === "pending" && x.number ? (
+                          x.number
+                        ) : (
+                          <Icon className={cn(x.state === "running" && "motion-safe:animate-spin")} />
+                        )}
+                      </span>
+                    </span>
+                    <span className="min-w-0 flex-1 space-y-1">
+                      <span
+                        className={cn("block text-sm leading-snug", (on || x.state !== "pending") && "font-medium")}
+                      >
+                        {x.title}
+                      </span>
+                      <span
+                        className={cn(
+                          "block text-xs",
+                          x.state === "waiting"
+                            ? "text-warning"
+                            : x.state === "blocked"
+                              ? "text-destructive"
+                              : x.state === "running"
+                                ? "text-info"
+                                : "text-muted-foreground",
+                        )}
+                      >
+                        {x.about}
+                      </span>
+                      {x.trail && x.state !== "done" && <MiniTrail steps={x.steps} trail={x.trail} state={x.state} />}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+        <section aria-label={shown.title} className="min-w-0 p-5">
+          <Part
+            key={`${shown.key} ${flow.at !== null}`}
+            item={shown}
+            intent={intent}
+            view={view}
+            flow={flow}
+            criteria={criteria}
+            locale={locale}
+            onChanged={onChanged}
+          />
+        </section>
+      </div>
+    </div>
   );
 }
 
-/* the closing has a path of its own, after the last unit */
-function Whole({ intent, view, flow, locale }: { intent: IntentView; view: BuildView; flow: Flow; locale: string }) {
-  const c = view.closing.record;
+function Part({
+  item,
+  intent,
+  view,
+  flow,
+  criteria,
+  locale,
+  onChanged,
+}: {
+  item: Item;
+  intent: IntentView;
+  view: BuildView;
+  flow: Flow;
+  criteria: Criterion[];
+  locale: string;
+  onChanged: Changed;
+}) {
+  const [diff, setDiff] = useState(false);
   const replaying = flow.at !== null;
-  const trail = trailOf(flow, CLOSING, c);
-  const { stage } = intent;
-  const now: State = stage.id !== "closing" ? "pending" : stage.state;
-  const state: State = replaying ? (trail?.state ?? "pending") : now;
-  const [open, setOpen] = useState<boolean | null>(null);
-  const live = state !== "done" && state !== "pending";
-  const shown = !!trail && (open ?? (replaying ? flow.state.now === CLOSING : live));
-  const steps = CLOSE_STEPS.filter((s) => s !== "review" || view.review || trail?.seen.includes(s));
-  const about = [
-    t(trail ? `bd.state.${state}` : "bd.notStarted"),
-    trail?.step && live ? t(`bd.step.${trail.step}`) : null,
-    trail ? null : t("cl.after"),
-  ];
+  const r = replaying ? null : (item.unit?.record ?? null);
+  const c = replaying || item.unit ? null : view.closing.record;
+  const checks = r?.checks ?? c?.checks ?? [];
+  const findings = r?.findings ?? (c?.block ? [] : c?.findings) ?? [];
+  const blocked = item.state === "blocked" || !!c?.block;
+  const here = c ? (
+    <ClosingCard intent={intent} view={view} criteria={criteria} onChanged={onChanged} />
+  ) : r && item.state === "waiting" ? (
+    intent.stage.waitingFor === "commands" ? (
+      <Founded intent={intent} view={view} r={r} onChanged={onChanged} />
+    ) : (
+      <Decision intent={intent} r={r} onChanged={onChanged} />
+    )
+  ) : r && item.state === "blocked" ? (
+    <Blocked intent={intent} r={r} onChanged={onChanged} />
+  ) : null;
+  const head = r && r.head && item.state !== "waiting" ? r.head : null;
   return (
-    <Row
-      title={t("in.stage.closing")}
-      about={about.filter(Boolean).join(" · ")}
-      state={state}
-      open={shown}
-      onOpen={trail ? () => setOpen(!shown) : undefined}
-      mini={<MiniTrail steps={steps} trail={trail} state={state} />}
-    >
-      {trail && <Trail trail={trail} steps={steps} state={state} now={flow.now} />}
-      {trail && live && <Actors trail={trail} events={flow.shown.filter((e) => e.unit === CLOSING)} now={flow.now} />}
-      {!replaying && c && c.checks.length > 0 && <Checks checks={c.checks} open={!!c.block} view={view} />}
-      {!replaying && c && c.findings.length > 0 && !c.block && <Findings findings={c.findings} />}
-      <More
-        key={String(replaying)}
+    <div className="space-y-5">
+      <header className="space-y-1">
+        <p className="text-muted-foreground text-xs font-medium">{item.layer}</p>
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <h3 className="min-w-0 flex-1 basis-60 text-base font-semibold text-balance">{item.title}</h3>
+          {head && (
+            <Button size="sm" variant="ghost" className="-my-1" aria-expanded={diff} onClick={() => setDiff(!diff)}>
+              <FileDiff />
+              {t(diff ? "bd.hideDiff" : "bd.diff")}
+            </Button>
+          )}
+        </div>
+        {item.unit && !item.unit.fix && (
+          <p className="text-muted-foreground max-w-prose text-sm leading-relaxed">{item.unit.unit.description}</p>
+        )}
+        {!item.unit && <p className="text-muted-foreground max-w-prose text-sm leading-relaxed">{t("bd.closingIs")}</p>}
+      </header>
+      {diff && head && <Diff url={`${base(intent)}/construction/diff?unit=${item.key}`} of={head} />}
+      <Steps
+        trail={item.trail ?? noTrail(item.key)}
+        steps={item.steps}
+        state={item.state}
         flow={flow}
-        unit={CLOSING}
         locale={locale}
-        start={replaying || state === "running"}
+        here={here}
+        inside={{
+          ...(checks.length
+            ? { checks: { body: <Checks checks={checks} open={blocked} view={view} />, instead: "check" } }
+            : {}),
+          ...(findings.length ? { review: { body: <Findings findings={findings} />, instead: "finding" } } : {}),
+        }}
       />
-    </Row>
+      {item.trail?.step && flow.events && !flow.shown.some((e) => e.unit === item.key) && (
+        <p className="text-muted-foreground text-xs">{t("bd.noActs")}</p>
+      )}
+    </div>
   );
 }
 
@@ -875,7 +1036,17 @@ function Decision({ intent, r, onChanged }: { intent: IntentView; r: UnitRecord;
       <div className="text-sm">
         <p className="font-medium">{t("bd.read")}</p>
         <p className="text-muted-foreground mt-0.5">
-          {r.risk ? t("bd.readRisk", { risk: r.risk }) : t(r.untested ? "bd.readUntested" : "bd.readHint")}
+          {r.risk
+            ? t("bd.readRisk", { risk: r.risk })
+            : t(
+                r.untested
+                  ? "bd.readUntested"
+                  : r.failing
+                    ? "bd.readFailing"
+                    : r.partly
+                      ? "bd.readPartly"
+                      : "bd.readHint",
+              )}
         </p>
       </div>
       <Diff url={`${base(intent)}/construction/diff?unit=${r.key}`} of={r.head} />
@@ -914,7 +1085,9 @@ function Blocked({ intent, r, onChanged }: { intent: IntentView; r: UnitRecord; 
     <div className="border-destructive/40 space-y-3 rounded-xl border p-4 text-sm">
       <div>
         <p className="font-medium">{t(`bd.why.${why}`)}</p>
-        <p className="text-muted-foreground mt-0.5 leading-relaxed">{t(`bd.whyHint.${why}`)}</p>
+        <p className="text-muted-foreground mt-0.5 leading-relaxed">
+          {t(`bd.whyHint.${why}`, { stage: stageName(intent, "spec") })}
+        </p>
       </div>
       {why !== "attempts" &&
         detail &&
@@ -1023,44 +1196,6 @@ function Findings({ findings }: { findings: UnitFinding[] }) {
           </li>
         ))}
       </ul>
-    </div>
-  );
-}
-
-/* the rest, for who wants it: the change, and what happened, line by line */
-function More({
-  flow,
-  unit,
-  locale,
-  start,
-  diff,
-  url,
-}: {
-  flow: Flow;
-  unit: string;
-  locale: string;
-  start: boolean;
-  diff?: string | null;
-  url?: string;
-}) {
-  const [open, setOpen] = useState<"diff" | "feed" | null>(start ? "feed" : null);
-  const toggle = (what: "diff" | "feed") => setOpen(open === what ? null : what);
-  return (
-    <div className="space-y-3">
-      <div className="-ml-2.5 flex flex-wrap gap-1">
-        <Button size="sm" variant="ghost" aria-expanded={open === "feed"} onClick={() => toggle("feed")}>
-          <ScrollText />
-          {t(open === "feed" ? "bd.hideActs" : "bd.acts")}
-        </Button>
-        {diff && url && (
-          <Button size="sm" variant="ghost" aria-expanded={open === "diff"} onClick={() => toggle("diff")}>
-            <FileDiff />
-            {t(open === "diff" ? "bd.hideDiff" : "bd.diff")}
-          </Button>
-        )}
-      </div>
-      {open === "diff" && diff && url && <Diff url={url} of={diff} />}
-      {open === "feed" && <Feed flow={flow} unit={unit} locale={locale} />}
     </div>
   );
 }

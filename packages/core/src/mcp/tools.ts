@@ -1354,7 +1354,7 @@ export const TOOLS: Tool[] = [
     name: "propose_profile",
     title: "Propose the workflow profile",
     description:
-      "In an intent's triage: suggest the workflow profile, the type of change and a short title, with the reason. The intent then waits for the user to confirm or change it; a new proposal replaces the one still open.",
+      "In an intent's triage, or later when a Bugfix, Express or Refactor turns out to be another kind of work and nothing was built yet: suggest the workflow profile, the type of change and a short title, with the reason. The intent then waits for the user to confirm or change it; a new proposal replaces the one still open.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1607,7 +1607,7 @@ export const TOOLS: Tool[] = [
     name: "submit_spec",
     title: "Submit the Spec",
     description:
-      "Send the Spec of an intent (its technical design), whole, for the user to approve; or a new version of it. Forge checks the sections and that every acceptance criterion says where it is tested, and refuses with everything to fix. Also when the user asked for a change in this conversation. A new version of an approved Spec drops its approval and the work plan's: only when the user asked for it.",
+      "Send the Spec of an intent (its technical design), whole, for the user to approve; or a new version of it. For a Bugfix it is the diagnosis, and for an Express or a Refactor the mini-spec. Forge checks the sections and that every acceptance criterion says where it is tested, and refuses with everything to fix. Also when the user asked for a change in this conversation. A new version of an approved Spec drops its approval and the work plan's: only when the user asked for it.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1615,16 +1615,25 @@ export const TOOLS: Tool[] = [
         project: intentProjectArg,
         text: s("The whole document in markdown, in the user's language, with the sections next_step describes"),
         base: { type: "integer", description: "The version of the Spec it was made from; 0 for the first" },
-        requirements: { type: "integer", description: "The version of the approved requirements it answers to" },
+        requirements: {
+          type: "integer",
+          description: "The version of the approved requirements it answers to; not for a diagnosis or a mini-spec",
+        },
+        repos: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "For a diagnosis or a mini-spec, in a project with more than one repo: the names of those it touches",
+        },
         note: s("What changed from that version, in one or two sentences for the user"),
       },
-      required: ["intent", "text", "base", "requirements"],
+      required: ["intent", "text", "base"],
     },
     annotations: write,
     run(home, args, by) {
       const { project, ref } = intentOf(home, args);
-      const { text, base, note, requirements } = args;
-      return intentView(home, submitDoc(home, project, ref, "spec", { text, base, note, requirements }, by));
+      const { text, base, note, requirements, repos } = args;
+      return intentView(home, submitDoc(home, project, ref, "spec", { text, base, note, requirements, repos }, by));
     },
   },
   {

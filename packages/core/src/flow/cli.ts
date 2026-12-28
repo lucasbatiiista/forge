@@ -34,7 +34,7 @@ import { DocError, readCriteria, readDoc, submitDoc } from "./prd.ts";
 import { problemText } from "./prd-text.ts";
 import { answerQuestions, askQuestions, closeInterview, readInterview, recordFacts } from "./rounds.ts";
 import { type AnyDecision, decideOn, proposeSplit, setRelations } from "./split.ts";
-import type { DocKind } from "./types.ts";
+import { type DocKind, stageKey } from "./types.ts";
 
 const CLI: Actor = { via: "cli" };
 
@@ -101,7 +101,7 @@ const stageLine = (i: IntentView) =>
       ? t("intent.canceled")
       : i.children
         ? t("intent.deliveries", { ...i.children })
-        : `${t(`stage.${i.stage.id}`)} · ${t(`state.${i.stage.state}`)}${i.stage.available ? "" : ` (${t("intent.notAvailable")})`}${isStalled(i, Date.now()) ? ` · ${t("intent.stalled")}` : ""}`;
+        : `${t(`stage.${stageKey(i.profile, i.stage.id)}`)} · ${t(`state.${i.stage.state}`)}${i.stage.available ? "" : ` (${t("intent.notAvailable")})`}${isStalled(i, Date.now()) ? ` · ${t("intent.stalled")}` : ""}`;
 
 const line = (i: IntentView) =>
   `  ${i.needsYou ? "▲" : " "} ${i.id}  ${i.title}  —  ${stageLine(i)}${i.madeBy ? `  [${t("intent.byAi", { agent: i.madeBy })}]` : ""}`;
@@ -236,7 +236,7 @@ export async function intent(args: string[]) {
         if (!i.invalid)
           for (const s of i.stages)
             print(
-              `  ${t(`stage.${s.id}`).padEnd(14)} ${s.available ? t(`state.${s.state}`) : t("intent.notAvailable")}`,
+              `  ${t(`stage.${stageKey(i.profile, s.id)}`).padEnd(14)} ${s.available ? t(`state.${s.state}`) : t("intent.notAvailable")}`,
             );
         if (i.parent) print(`  ${t("intent.parent", { id: i.parent.id, title: i.parent.title })}`);
         for (const d of i.dependsOn)
@@ -330,7 +330,7 @@ export function document(kind: DocKind, args: string[]) {
     "note",
     "version",
     "compare",
-    ...(kind === "spec" ? ["requirements"] : []),
+    ...(kind === "spec" ? ["requirements", "repos"] : []),
   ]);
   const ref = rest[0];
   if ((sub !== "submit" && sub !== "show") || !ref || rest.length > 1)
@@ -340,8 +340,11 @@ export function document(kind: DocKind, args: string[]) {
     const at = flags.project ? { project: flags.project, ref } : findIntent(home, ref);
     if (sub === "submit") {
       const base = numberOf(json, flags.base, "--base");
-      const requirements = kind === "spec" ? numberOf(json, flags.requirements, "--requirements") : undefined;
-      const input = { text: textFrom(json, flags.file), base, note: flags.note, requirements };
+      /* a diagnosis or a mini-spec is made from none, and says the repos instead */
+      const requirements =
+        flags.requirements === undefined ? undefined : numberOf(json, flags.requirements, "--requirements");
+      const repos = flags.repos?.split(",").flatMap((r) => r.trim() || []);
+      const input = { text: textFrom(json, flags.file), base, note: flags.note, requirements, repos };
       const i = submitDoc(home, at.project, at.ref, kind, input, CLI);
       return print(json ? JSON.stringify(ok({ intent: i })) : line(i));
     }

@@ -47,6 +47,7 @@ import {
   type IntentView,
   type IssueRepo,
   isClosed,
+  isShort,
   isStalled,
   PROFILES,
   type Profile,
@@ -54,6 +55,7 @@ import {
   reviewing,
   type StageId,
   type State,
+  stageKey,
   TYPES,
   unmet,
   type WorkType,
@@ -63,7 +65,7 @@ import { type ActivityEvent, describe } from "./activity";
 import { navTo, RootCrumbs, Sep } from "./crumbs";
 import { AgentPanel, InTerminal, type Live, LiveAgent, Paused, useLiveAgent, Working } from "./intent-agent";
 import { Construction } from "./intent-build";
-import { IntentDocument, MissingText } from "./intent-document";
+import { docKey, IntentDocument, MissingText } from "./intent-document";
 import { Answers, Facts, Questions } from "./intent-interview";
 import { LevelQuestion, LevelValue, WaitsForOthers, WorkPlan } from "./intent-plan";
 import { Deliveries, Family, IntentLink, KeepAsOne, Phases, Progress, Relations, SplitEditor } from "./intent-split";
@@ -72,6 +74,7 @@ import { MadeBy, type Maker, MakerSelect, madeByIs, viaName } from "./made-by";
 import { FolderForm } from "./project-settings";
 import { type Project, ProjectImage, useProjects } from "./projects";
 import { RichEditor } from "./rich-editor";
+import { stageName } from "./stage-name";
 import { applyFilter, NO_FILTER, NO_STATUS } from "./task-filter";
 import {
   api,
@@ -169,7 +172,7 @@ export function StateBadge({ intent, quiet }: { intent: IntentView; quiet?: bool
       )}
     >
       <Icon />
-      {t(`in.stage.${id}`)} ·{" "}
+      {stageName(intent)} ·{" "}
       {available ? t(inReview ? "in.state.reviewing" : `in.state.${state}`) : t("in.notAvailable")}
     </span>
   );
@@ -502,6 +505,9 @@ export function IntentPage({
     );
   /* a divided intent has no line of stages: everything of it is on one page */
   const other = !intent.invalid && !intent.children && shown && shown.id !== intent.stage.id ? shown : null;
+  /* the construction has a list and a panel of its own: what is beside the rest goes under it */
+  const wide =
+    !intent.invalid && !!intent.construction && ["construction", "closing"].includes((other ?? intent.stage).id);
   const own = intent.children ? data : ofStage(intent, intent.stage.id, data.rounds, data.facts);
   return (
     <LiveAgent key={`${intent.project}/${intent.ref}`} intent={intent}>
@@ -551,7 +557,12 @@ export function IntentPage({
           )}
         </header>
 
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div
+          className={cn(
+            "grid items-start gap-6",
+            !wide && "lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]",
+          )}
+        >
           {other && (
             <div className="min-w-0 space-y-6">
               <StageRecord
@@ -586,7 +597,7 @@ export function IntentPage({
                 {(["prd", "spec"] as const).map(
                   (kind) =>
                     intent.stage.id === kind &&
-                    (kind === "prd" ? intent.requirements : intent.spec) && (
+                    (kind === "prd" ? intent.requirements : ownSpec(intent)) && (
                       <IntentDocument
                         key={`${kind}-${intent.ref}`}
                         kind={kind}
@@ -599,6 +610,22 @@ export function IntentPage({
                       />
                     ),
                 )}
+                {/* nobody was asked to approve it: it is read here, before starting the correction */}
+                {intent.profile === "bugfix" &&
+                  intent.stage.id === "construction" &&
+                  !intent.construction &&
+                  intent.spec && (
+                    <IntentDocument
+                      key={`diagnosis-${intent.ref}`}
+                      kind="spec"
+                      title
+                      intent={intent}
+                      criteria={data.criteria}
+                      tick={tick}
+                      locale={locale}
+                      onChanged={load}
+                    />
+                  )}
                 {built(intent) && (
                   <Construction intent={intent} criteria={data.criteria} tick={tick} locale={locale} onChanged={load} />
                 )}
@@ -622,7 +649,9 @@ export function IntentPage({
             </Block>
           </div>
           {!intent.invalid && (
-            <aside className="min-w-0 space-y-4 lg:sticky lg:top-6">
+            <aside
+              className={cn("min-w-0", wide ? "grid items-start gap-4 md:grid-cols-2" : "space-y-4 lg:sticky lg:top-6")}
+            >
               {/* the construction has agents of its own, shown on each work unit */}
               {!built(intent) && <AgentPanel intent={intent} />}
               <OriginCard intent={intent} issue={data.issue} locale={locale} />
@@ -1124,12 +1153,10 @@ function NextAction({
         <div className="space-y-1">
           <p className="text-sm font-medium">{t("in.upToHere")}</p>
           <p className="text-muted-foreground text-sm">
-            {t(
-              intent.profile && intent.profile !== "feature" && stage.id === "interview"
-                ? "in.profileLater"
-                : "in.stageLater",
-              { profile: profileText(intent), stage: t(`in.stage.${stage.id}`) },
-            )}
+            {t(intent.profile === "exploration" ? "in.profileLater" : "in.stageLater", {
+              profile: profileText(intent),
+              stage: stageName(intent),
+            })}
           </p>
           {intent.planApproved && (
             <Button size="sm" variant="outline" className="mt-2" onClick={() => onStage("plan")}>
@@ -1190,10 +1217,10 @@ function NextAction({
           : changes
             ? t("rq.toChangeHint")
             : rounds.some((r) => r.stage === stage.id)
-              ? t(stage.id === "spec" ? "sc.readyAnswered" : "sp.readyAnswered")
+              ? t(stage.id === "spec" ? docKey(intent, "spec", "readyAnswered") : "sp.readyAnswered")
               : stage.id === "split"
                 ? t("sp.ready")
-                : t(`in.about.${stage.id}`)}
+                : t(`in.about.${stageKey(intent.profile, stage.id)}`)}
       </p>
       <OpenAgent intent={intent} label={t(stalled ? "in.continue" : "in.openAgent")} />
       {stage.id === "split" && (
@@ -1237,10 +1264,10 @@ function ProfilePicker({
   onChange,
 }: {
   value: Profile;
-  suggested: Profile;
+  suggested?: Profile;
   onChange: (p: Profile) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!suggested); // with no suggestion, one came to change it
   return (
     <fieldset>
       <legend className="sr-only">{t("in.profileLabel")}</legend>
@@ -1305,6 +1332,58 @@ function ProfilePicker({
 }
 
 /* the agent's suggestion, to confirm as it is or changed (C23). What is sent is what is on screen. */
+/* the Spec, but not the diagnosis or the mini-spec of when the intent was of a smaller type */
+const ownSpec = (i: IntentView) => (isShort(i.profile) || i.spec?.versions.at(-1)?.requirements ? i.spec : undefined);
+
+/* another type fits better: what was asked, found and written stays */
+export function ChangeType({ intent, onChanged }: { intent: IntentView; onChanged: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [profile, setProfile] = useState<Profile>(intent.profile!);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api(`/api/projects/${intent.project}/intents/${intent.ref}/decisions`, "POST", {
+        what: "triage",
+        profile,
+        /* one that grows is still what it was: a problem corrected as a Feature stays a "fix" (FL-TRACK-01) */
+        type: isShort(profile) ? typeFor(profile, { profile: intent.profile!, type: intent.type! }) : intent.type,
+      });
+      toast.success(t("in.confirmedToast", { profile: t(`in.profile.${profile}`) }));
+      setOpen(false);
+      await onChanged();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+    setBusy(false);
+  };
+  if (!open)
+    return (
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        {t("in.retype")}
+      </Button>
+    );
+  return (
+    <Card>
+      <div>
+        <h3 className="text-sm font-semibold">{t("in.retype")}</h3>
+        <p className="text-muted-foreground mt-1 text-sm">{t("in.retypeHint")}</p>
+      </div>
+      <ProfilePicker value={profile} onChange={setProfile} />
+      {profile === "exploration" && <p className="text-muted-foreground text-xs">{t("in.notYet")}</p>}
+      <div className="flex gap-2">
+        <Button size="sm" disabled={busy || profile === intent.profile} onClick={save}>
+          {busy ? <Loader2 className="animate-spin" /> : <Check />}
+          {t("in.retypeSave")}
+        </Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => setOpen(false)}>
+          {t("rq.cancel")}
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
 function Triage({ intent, onChanged }: { intent: IntentView; onChanged: () => Promise<void> }) {
   const p = intent.proposal!;
   const [title, setTitle] = useState(p.title);
@@ -1347,7 +1426,8 @@ function Triage({ intent, onChanged }: { intent: IntentView; onChanged: () => Pr
     }
   };
   const label = "mb-1.5 block text-sm font-medium";
-  const next = profile === "feature" ? intent.stages.find((s) => s.id === "interview") : undefined;
+  const next = profile !== "exploration";
+  const go = isShort(profile) ? `in.go.${stageKey(profile, "spec")}` : "in.goInterview";
   return (
     <Card tone={intent.needsYou ? "warning" : undefined}>
       <div className="flex flex-col gap-5">
@@ -1400,7 +1480,17 @@ function Triage({ intent, onChanged }: { intent: IntentView; onChanged: () => Pr
         <div className="flex flex-wrap items-center gap-2 border-t pt-4">
           <Button onClick={confirm} variant={large ? "outline" : "default"} disabled={busy || !title.trim()}>
             {next ? <ArrowRight /> : <Check />}
-            {t(large ? (next ? "sp.oneAndGo" : "sp.confirmOne") : next ? "in.goInterview" : "in.finishTriage")}
+            {t(
+              large
+                ? next
+                  ? isShort(profile)
+                    ? "sp.oneAndOn"
+                    : "sp.oneAndGo"
+                  : "sp.confirmOne"
+                : next
+                  ? go
+                  : "in.finishTriage",
+            )}
           </Button>
           {!large && !intent.parent && (
             <Button onClick={divide} variant="ghost" disabled={busy} title={t("sp.divideHint")}>
@@ -1409,7 +1499,7 @@ function Triage({ intent, onChanged }: { intent: IntentView; onChanged: () => Pr
             </Button>
           )}
         </div>
-        {!next && <p className="text-muted-foreground text-xs">{t("in.onlyFeature")}</p>}
+        {!next && <p className="text-muted-foreground text-xs">{t("in.notYet")}</p>}
         <InChat intent={intent} />
       </div>
     </Card>
@@ -2019,7 +2109,7 @@ function NewIntentModal({ projectId, projects, locale, onClose, parent, task: pr
                 <p className="text-muted-foreground mt-2 text-xs">
                   {t(profile ? `in.profileHelp.${profile}` : "in.profileByAgentHint")}
                 </p>
-                {profile && profile !== "feature" && <p className="text-warning mt-1 text-xs">{t("in.onlyFeature")}</p>}
+                {profile === "exploration" && <p className="text-warning mt-1 text-xs">{t("in.notYet")}</p>}
               </div>
               {loaded && !agents.length && <NoAgents />}
               {askAgent && (

@@ -102,6 +102,18 @@ function withoutOpen(rounds: Round[], stage: StageId): Round[] {
   return rounds.filter((x) => x.questions.length || x.comments?.length);
 }
 
+/* A diagnosis or a mini-spec asks and finds in its own stage. When the intent becomes a larger type, that is what is
+   known of the product, for the interview to start from. */
+export function toInterview(home: string, project: string, ref: unknown, by: Actor): IntentView {
+  return change(home, project, ref, by, (_it, folder) => {
+    const all = read(home, project, folder);
+    const rounds = withoutOpen(all.rounds, "spec");
+    for (const x of [...rounds, ...all.facts]) if (x.stage === "spec") x.stage = "interview";
+    write(home, project, folder, { rounds, facts: all.facts });
+    return undefined;
+  }).view;
+}
+
 /* How much of the technical decisions goes through the dev (R1). It can change while the Spec is being made and holds
    from there on (C4): with less asked, what was still open goes back to the agent. */
 export function chooseLevel(home: string, project: string, ref: unknown, level: unknown, by: Actor): IntentView {

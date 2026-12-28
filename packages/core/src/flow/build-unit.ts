@@ -27,6 +27,7 @@ import {
   putBack,
   sizeOf,
   tidy,
+  trackedFiles,
 } from "./build-git.ts";
 import { folderIn, type Place, reposOfUnit } from "./build-repos.ts";
 import {
@@ -58,9 +59,12 @@ import {
   ATTEMPTS,
   type BuildStep,
   type Commands,
+  isShort,
   LENSES,
   type Lens,
   type PlanUnit,
+  type Profile,
+  SHORT_UNIT,
   type UnitFinding,
   type UnitPart,
   type UnitRecord,
@@ -76,7 +80,15 @@ const NOTES = ["list_notes", "read_note", "search_notes"];
 const BLOCKED_RE = /^\W*BLOCKED:\s*(.+)$/ms;
 
 export type Site = Bench & { place: Place; part: UnitPart };
-type Work = { r: Run; u: UnitRecord; unit: PlanUnit; job: Job; root: string; sites: Site[] };
+type Work = {
+  r: Run;
+  u: UnitRecord;
+  unit: PlanUnit;
+  job: Job;
+  root: string;
+  sites: Site[];
+  profile: Profile | null;
+};
 
 export const jobOf = (r: Run, u: UnitRecord): Job => ({
   key: u.key,
@@ -158,9 +170,17 @@ function about(w: Work): string {
       "Its criteria",
       mine.map((c) => `- **${c.id}** · ${c.text}`),
     ),
+    list("What is already there", [
+      ...(w.u.partly ? [BUILD.profiles.later!] : []),
+      ...(w.u.failing ? [fill(BUILD.profiles.failing, { output: w.u.failing })] : []),
+    ]),
+    list("What kind of work it is", w.profile === "refactor" ? [BUILD.profiles["refactor-review"]!] : []),
     list(
       "The locked acceptance tests",
-      w.sites.flatMap((s) => Object.keys(s.part.locked).map((f) => `- ${under(w, s) ? `${s.name}/` : ""}${f}`)),
+      /* of a refactor they are all the tests of the repo */
+      (w.profile === "refactor" ? [] : w.sites).flatMap((s) =>
+        Object.keys(s.part.locked).map((f) => `- ${under(w, s) ? `${s.name}/` : ""}${f}`),
+      ),
     ),
     list(
       "The other work units, which are not part of this one",
@@ -225,18 +245,25 @@ async function prepare(w: Work) {
   u.checks = [];
   for (const s of w.sites) {
     if (r.passed.has(s.part.base!)) continue;
+    let broken = false;
     for (const [name, line] of linesOf(commandsOf(r, s.repo))) {
       const c = await command(r, job, s, name, line, several(w));
-      if (!c.ok) throw new Blocked("baseline", `${line}\n\n${c.output}`);
+      if (c.ok) continue;
+      /* a test that fails already can be the very thing to correct */
+      if (w.profile !== "bugfix" || name !== "test") throw new Blocked("baseline", `${line}\n\n${c.output}`);
+      broken = true;
+      u.failing = `${several(w) ? `${s.name}: ` : ""}${line}\n\n${c.output}`.slice(0, TEXT_MAX);
+      log(r, u.key, { kind: "note", text: "failing", ...(several(w) ? { repo: s.name } : {}) });
     }
-    r.passed.add(s.part.base!);
+    if (!broken) r.passed.add(s.part.base!);
   }
 }
 
 async function writeTests(w: Work) {
   const { r, u, job } = w;
   for (let left = 1; ; left--) {
-    await writes(w, "tests", BUILD.tests);
+    const bug = w.profile === "bugfix";
+    await writes(w, "tests", bug ? `${BUILD.tests}\n\n${BUILD.profiles["bugfix-tests"]}` : BUILD.tests);
     await commit(w, subject("test", w.unit.title));
     const wrote = await Promise.all(w.sites.map((s) => changedFiles(s.cwd, s.part.base!, s.part.head!)));
     let red = false;
@@ -250,17 +277,39 @@ async function writeTests(w: Work) {
         s.part.tests = s.part.head;
         s.part.locked = await hashesOf(s.cwd, s.part.head!, wrote[n]!.length ? testFiles(wrote[n]!) : []);
       }
-      log(r, u.key, { kind: "note", text: "locked" });
+      log(r, u.key, { kind: "note", text: u.failing ? "locked-failing" : "locked" });
+      delete u.back;
+      return;
+    }
+    /* what changed in the document may be there already: who builds says it, and the user reads it */
+    if (!left && u.partly) {
+      for (const [n, s] of w.sites.entries()) {
+        s.part.tests = s.part.head;
+        s.part.locked = await hashesOf(s.cwd, s.part.head!, wrote[n]!.length ? testFiles(wrote[n]!) : []);
+      }
+      log(r, u.key, { kind: "note", text: "there" });
       delete u.back;
       return;
     }
     if (!left)
       throw files.length
-        ? new Blocked("green", files.join("\n"))
+        ? new Blocked(bug ? "not-reproduced" : "green", files.join("\n"))
         : new Blocked("no-tests", "the agent left no acceptance test");
-    u.back = files.length ? BUILD.back.green! : BUILD.back["no-tests"]!;
+    u.back = files.length ? (bug ? BUILD.profiles["bugfix-green"]! : BUILD.back.green!) : BUILD.back["no-tests"]!;
     job.save();
   }
+}
+
+/* a refactor is held by the tests there already are: they pass now, and nobody changes them (FL-TRACK-03) */
+async function lockAll(w: Work) {
+  for (const s of w.sites) {
+    const files = await trackedFiles(s.cwd, s.part.base!);
+    const found = testFiles(files);
+    s.part.tests = s.part.base;
+    /* with no test in it, `testFiles` gives everything back */
+    s.part.locked = found.length < files.length ? await hashesOf(s.cwd, s.part.base!, found) : {};
+  }
+  if (w.sites.some((s) => Object.keys(s.part.locked).length)) log(w.r, w.u.key, { kind: "note", text: "kept" });
 }
 
 async function check(w: Work): Promise<boolean> {
@@ -470,7 +519,7 @@ export async function buildUnit(
     const cwd = folderIn(root, place.name, u.parts.length > 1);
     return { repo: place.key, name: place.name, cwd, place, part, left: part.left };
   });
-  const w: Work = { r, u, unit, job: jobOf(r, u), root, sites };
+  const w: Work = { r, u, unit, job: jobOf(r, u), root, sites, profile: i.profile };
   const { save } = w.job;
   u.state = "running";
   u.started ??= isoNow();
@@ -495,12 +544,15 @@ export async function buildUnit(
   const tested = sites.some((s) => commandsOf(r, s.repo).test);
   /* a repo whose commands nobody confirmed has no code: this is the unit that starts it */
   if (u.step === "prepare") {
+    if (isShort(i.profile) && unit.key.startsWith(`${SHORT_UNIT}-`)) u.partly = true;
     const starts = sites.filter((s) => !savedCommands(r.home, r.project, s.repo));
     if (starts.length) u.founding = Object.fromEntries(starts.map((s) => [s.name, commandsOf(r, s.repo)]));
-    step(w, unit.criteria.length && tested && !starts.length ? "tests" : "code");
+    const holds = i.profile === "refactor" && tested && !starts.length;
+    if (holds) await lockAll(w);
+    step(w, unit.criteria.length && tested && !starts.length && !holds ? "tests" : "code");
   }
   const written = () => sites.some((s) => Object.keys(s.part.locked).length > 0);
-  u.untested = !tested || (!!u.founding && unit.criteria.length > 0 && !written());
+  u.untested = !tested || ((!!u.founding || i.profile === "refactor") && unit.criteria.length > 0 && !written());
   const starting = () => sites.filter((s) => !savedCommands(r.home, r.project, s.repo));
   for (;;) {
     go(r);
@@ -510,9 +562,10 @@ export async function buildUnit(
       step(w, "code");
     } else if (u.step === "code") {
       const first = starting().map((s) => s.name);
-      const task = first.length
-        ? `${BUILD.code}\n\n${tell(BUILD.founding, several(w) ? first.join(", ") : "this one")}`
-        : BUILD.code;
+      const kind = first.length ? undefined : BUILD.profiles[`${i.profile}-code`];
+      const task = [BUILD.code, first.length && tell(BUILD.founding, several(w) ? first.join(", ") : "this one"), kind]
+        .filter(Boolean)
+        .join("\n\n");
       const said = await writes(w, "code", task);
       const before = headOf(sites.map((s) => s.part));
       const again = sites.some(({ part: x }) => x.head && x.head !== (x.tests ?? x.base));
@@ -545,7 +598,7 @@ export async function buildUnit(
     } else if (u.step === "review") step(w, (await review(w)) ? "merge" : "code");
     else {
       const { mode } = getIntent(r.home, r.project, r.ref).construction!;
-      if ((mode === "review" || u.risk || u.untested) && u.approved !== u.head) return "read";
+      if ((mode === "review" || u.risk || u.untested || u.failing || u.partly) && u.approved !== u.head) return "read";
       await goIn(w);
       Object.assign(u, { state: "done", ended: isoNow() });
       save();

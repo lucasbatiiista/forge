@@ -15,6 +15,7 @@ import buildCode from "./build/code.md" with { type: "text" };
 import buildFix from "./build/fix.md" with { type: "text" };
 import buildFounding from "./build/founding.md" with { type: "text" };
 import buildMaterial from "./build/material.md" with { type: "text" };
+import buildProfiles from "./build/profiles.md" with { type: "text" };
 import buildRepos from "./build/repos.md" with { type: "text" };
 import buildReviewAnswer from "./build/review-answer.md" with { type: "text" };
 import buildReviewCode from "./build/review-code.md" with { type: "text" };
@@ -28,9 +29,11 @@ import wholeCode from "./build/whole-code.md" with { type: "text" };
 import wholeMaterial from "./build/whole-material.md" with { type: "text" };
 import wholeSpec from "./build/whole-spec.md" with { type: "text" };
 import answers from "./intents/answers.md" with { type: "text" };
+import diagnosis from "./intents/diagnosis.md" with { type: "text" };
 import interview from "./intents/interview.md" with { type: "text" };
 import interviewChild from "./intents/interview-child.md" with { type: "text" };
 import issue from "./intents/issue.md" with { type: "text" };
+import miniSpec from "./intents/mini-spec.md" with { type: "text" };
 import otherAgent from "./intents/other-agent.md" with { type: "text" };
 import participation from "./intents/participation.md" with { type: "text" };
 import participationLevels from "./intents/participation-levels.md" with { type: "text" };
@@ -42,6 +45,7 @@ import reviewDue from "./intents/review-due.md" with { type: "text" };
 import reviewDuePage from "./intents/review-due-page.md" with { type: "text" };
 import reviewFindings from "./intents/review-findings.md" with { type: "text" };
 import reviewOpen from "./intents/review-open.md" with { type: "text" };
+import short from "./intents/short.md" with { type: "text" };
 import spec from "./intents/spec.md" with { type: "text" };
 import specApproval from "./intents/spec-approval.md" with { type: "text" };
 import specRevision from "./intents/spec-revision.md" with { type: "text" };
@@ -86,6 +90,10 @@ export const INTENT = {
   answers: answers.trim(),
   interviewChild: interviewChild.trim(),
   interview: interview.trim(),
+  /* one document in place of requirements, Spec and plan: what is common to both is in `short` */
+  diagnosis: diagnosis.trim(),
+  miniSpec: miniSpec.trim(),
+  short: parts(short),
   issue: issue.trim(),
   otherAgent: otherAgent.trim(),
   participationLevels: parts(participationLevels),
@@ -135,6 +143,7 @@ export const BUILD = {
   material: buildMaterial.trim(),
   founding: buildFounding.trim(), // the unit that starts a repo
   repos: buildRepos.trim(), // the unit is in more than one
+  profiles: parts(buildProfiles), // what changes with the type of the intent
   back: parts(buildBack),
   fix: parts(buildFix), // a work unit made of what the closing found
   review: {

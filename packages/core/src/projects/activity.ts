@@ -93,7 +93,7 @@ export interface ActivityRef {
   unit?: string; // the title of a work unit of the intent
   via?: string; // what made the change on an intent: "ui", "cli" or the agent's name
   project?: string; // the other project of a cross-project move
-  doc?: "spec" | "plan"; // what was submitted, approved or asked to change; without it, an intent's requirements
+  doc?: "spec" | "plan" | "diagnosis" | "mini"; // what was submitted, approved or asked to change; without it, an intent's requirements
   way?: "to" | "from"; // a cross-project move: went to `project`, or came from it
 }
 

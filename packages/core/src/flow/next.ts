@@ -32,6 +32,7 @@ import {
   type DocRead,
   type Fact,
   isClosed,
+  isShort,
   type Question,
   type Round,
   type StageId,
@@ -51,7 +52,7 @@ export type NextStep = {
 };
 type Delivery = { tool: string; cli: string; fields: Record<string, string> };
 
-const joined = (text: string, more: unknown) => (typeof more === "string" ? `${text}\n${more}` : text);
+const joined = (...texts: (string | false | null | undefined)[]) => texts.filter(Boolean).join("\n");
 const waitsFor = (i: IntentView) =>
   unmet(i)
     .map((d) => `${d.id} (${d.title})`)
@@ -130,14 +131,24 @@ const ASK_DELIVERY = (i: IntentView): Delivery => ({
   fields: { questions: "list of { text, recommended, options?, why? }, one line each" },
 });
 
+/* the diagnosis or the mini-spec of an intent that became a larger type: a Spec is always made from requirements */
+const writtenBefore = (i: IntentView) => (i.spec && !i.spec.versions.at(-1)?.requirements ? i.spec : null);
+const escalated = (home: string, i: IntentView) =>
+  writtenBefore(i) ? { already_written: readDoc(home, i.project, i.ref, "spec").text } : {};
+
 function interviewStep(home: string, i: IntentView): NextStep {
   const { rounds: all, facts } = readInterview(home, i.project, i.ref);
   const rounds = product(all);
   return {
     intent: i,
     action: "work",
-    instructions: joined(INTENT.interview, i.parent && INTENT.interviewChild),
+    instructions: joined(
+      INTENT.interview,
+      i.parent && INTENT.interviewChild,
+      writtenBefore(i) && INTENT.short.escalated,
+    ),
     read: {
+      ...escalated(home, i),
       origin: originOf(home, i),
       ...(i.parent ? { parent: parentFor(home, i) } : {}),
       ...dependsOn(i),
@@ -266,8 +277,12 @@ function prdWork(home: string, i: IntentView): NextStep {
   return {
     intent: i,
     action: "work",
-    instructions: withFindings(joined(INTENT.requirements, current && INTENT.requirementsRevision), findings),
+    instructions: withFindings(
+      joined(INTENT.requirements, current && INTENT.requirementsRevision, writtenBefore(i) && INTENT.short.escalated),
+      findings,
+    ),
     read: {
+      ...escalated(home, i),
       ...(doc?.request ? { asked_for: { version: doc.request.version, comment: doc.request.comment } } : {}),
       ...(current ? { current: { version: current.version, text: current.text } } : {}),
       ...(findings.length ? { findings } : {}),
@@ -317,6 +332,17 @@ function levelStep(i: IntentView): NextStep {
   };
 }
 
+const SPEC_DECISION = (i: IntentView, version: number): Delivery => ({
+  tool: "record_decision",
+  cli: `forge approve ${i.ref} spec --project ${i.project} --version ${version}  ·  forge changes ${i.ref} spec --project ${i.project} --version ${version} --file <comment>`,
+  fields: {
+    what: "spec",
+    verdict: "approved, or changes",
+    version: "the version in read.version",
+    comment: "what to change, in the user's words; required for changes",
+  },
+});
+
 function specStep(home: string, i: IntentView): NextStep {
   const doc = i.spec;
   if (i.stage.waitingFor === "spec" && doc) {
@@ -330,16 +356,7 @@ function specStep(home: string, i: IntentView): NextStep {
         ...(doc.outside ? { note: "the file was changed by hand after the last version" } : {}),
         ...(problems.length ? { cannot_be_approved_until_fixed: problems.map(problemText) } : {}),
       },
-      deliver: {
-        tool: "record_decision",
-        cli: `forge approve ${i.ref} spec --project ${i.project} --version ${doc.version}  ·  forge changes ${i.ref} spec --project ${i.project} --version ${doc.version} --file <comment>`,
-        fields: {
-          what: "spec",
-          verdict: "approved, or changes",
-          version: "the version in read.version",
-          comment: "what to change, in the user's words; required for changes",
-        },
-      },
+      deliver: SPEC_DECISION(i, doc.version),
     };
   }
   return specWork(home, i);
@@ -351,7 +368,7 @@ function specWork(home: string, i: IntentView): NextStep {
   const { rounds, facts } = readInterview(home, i.project, i.ref);
   const mine = technical(rounds);
   const requirements = readDoc(home, i.project, i.ref, "prd");
-  const current = doc && readDoc(home, i.project, i.ref, "spec");
+  const current = doc && !writtenBefore(i) ? readDoc(home, i.project, i.ref, "spec") : null;
   const from = doc?.versions.at(-1)?.requirements;
   const changes = current && changesSince(home, i, "prd", from, requirements);
   const level = i.participation ?? "all";
@@ -387,6 +404,69 @@ function specWork(home: string, i: IntentView): NextStep {
     },
     ...(level === "auto" ? {} : { or: ASK_DELIVERY(i) }),
     also: findings.length ? FINDINGS_DELIVERY(i) : FACT_DELIVERY(i),
+  };
+}
+
+/* The diagnosis of a Bugfix, or the mini-spec of an Express or a Refactor (D233) */
+function shortStep(home: string, i: IntentView): NextStep {
+  const doc = i.spec;
+  const bug = i.profile === "bugfix";
+  const say = INTENT.short;
+  if (i.stage.waitingFor === "spec" && doc) {
+    const { problems } = doc.outside ? readDoc(home, i.project, i.ref, "spec") : { problems: [] };
+    return {
+      intent: i,
+      action: "ask_the_user",
+      instructions: fill(say[bug ? "approval-diagnosis" : "approval-mini"], { version: doc.version }),
+      read: {
+        version: doc.version,
+        ...(doc.outside ? { note: "the file was changed by hand after the last version" } : {}),
+        ...(problems.length ? { cannot_be_approved_until_fixed: problems.map(problemText) } : {}),
+      },
+      deliver: SPEC_DECISION(i, doc.version),
+    };
+  }
+  const { rounds, facts } = readInterview(home, i.project, i.ref);
+  const current = doc && readDoc(home, i.project, i.ref, "spec");
+  const { repos } = readSettings(home, i.project);
+  const several = repos.length > 1;
+  return {
+    intent: i,
+    action: "work",
+    instructions: [
+      bug ? INTENT.diagnosis : INTENT.miniSpec,
+      i.profile === "refactor" && say.refactor,
+      several && say.repos,
+      !repos.length && say["no-repos"],
+      current && say.revision,
+      say.larger,
+      say.end,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    read: {
+      ...(doc?.request ? { asked_for: { version: doc.request.version, comment: doc.request.comment } } : {}),
+      ...(current ? { current: { version: current.version, text: current.text } } : {}),
+      answers: answersIn(rounds.flatMap((r) => r.questions)),
+      ...commentsIn(rounds),
+      facts: factsIn(facts),
+      origin: originOf(home, i),
+      ...(i.parent ? { parent: parentFor(home, i) } : {}),
+      ...dependsOn(i),
+      ...where(home, i.project),
+    },
+    deliver: {
+      tool: "submit_spec",
+      cli: `forge spec submit ${i.ref} --project ${i.project} --base ${doc?.version ?? 0}${several ? " --repos <names>" : ""} --file <file>`,
+      fields: {
+        text: "the whole document, in markdown",
+        base: String(doc?.version ?? 0),
+        ...(several ? { repos: "list of the names of the repos it touches" } : {}),
+        ...(doc ? { note: "what changed from the last version, in one or two sentences for the user" } : {}),
+      },
+    },
+    or: ASK_DELIVERY(i),
+    also: FACT_DELIVERY(i),
   };
 }
 
@@ -569,7 +649,12 @@ function stepOf(home: string, project: string, ref: unknown, by: Actor): NextSte
     return {
       intent: i,
       action: "stop",
-      instructions: closed ? INTENT.stops.closed! : fill(INTENT.stops[stage.id], { intent: i.ref, project: i.project }),
+      instructions: closed
+        ? INTENT.stops.closed!
+        : joined(
+            fill(INTENT.stops[stage.id], { intent: i.ref, project: i.project }),
+            i.profile === "bugfix" && !i.construction && INTENT.short.diagnosed,
+          ),
       read: {
         mode: i.construction?.mode,
         waits_for: stage.waitingFor,
@@ -586,7 +671,7 @@ function stepOf(home: string, project: string, ref: unknown, by: Actor): NextSte
       intent: i,
       action: "stop",
       instructions:
-        i.profile && i.profile !== "feature" && stage.id === "interview"
+        i.profile === "exploration"
           ? fill(INTENT.stops["profile-not-available"], { profile: i.profile, type: i.type ?? "" })
           : [
               fill(INTENT.stops["stage-not-available"], {
@@ -620,7 +705,8 @@ function stepOf(home: string, project: string, ref: unknown, by: Actor): NextSte
   const doc = stage.waitingFor === "prd" || stage.waitingFor === "spec" ? stage.waitingFor : null;
   const review = doc && reviewStep(home, i, doc, by);
   if (review) return review;
-  if (stage.id === "spec" && (stage.state === "running" || stage.waitingFor === "spec")) return specStep(home, i);
+  if (stage.id === "spec" && (stage.state === "running" || stage.waitingFor === "spec"))
+    return isShort(i.profile) ? shortStep(home, i) : specStep(home, i);
   if (stage.id === "plan" && (stage.state === "running" || stage.waitingFor === "plan")) return planStep(home, i);
   if (stage.id === "prd" && (stage.state === "running" || stage.waitingFor === "prd")) return prdStep(home, i);
   if (stage.state === "waiting" && stage.waitingFor === "profile")

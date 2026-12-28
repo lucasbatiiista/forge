@@ -127,7 +127,7 @@ describe("the interview", () => {
     expect(intentHistory(home, P, ref).map((e) => e.kind)).toContain("intent.commented");
   });
   test("not before the triage ends, nor for the other types", () => {
-    for (const ref of [create({}), create({ profile: "bugfix", type: "fix" })]) {
+    for (const ref of [create({}), create({ profile: "exploration", type: "feat" })]) {
       expect(() => ask(ref, "Who?")).toThrow("not at a stage");
       expect(() => fact(ref, "x", "origin")).toThrow("not at a stage");
       expect(() => closeInterview(home, P, ref, agent)).toThrow("not at the interview");

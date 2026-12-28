@@ -31,7 +31,17 @@ import {
   stamp,
   workDir,
 } from "./intents.ts";
-import { checkPrd, checkSpec, criteriaOf, type DocProblem, diffLines, problemText } from "./prd-text.ts";
+import { placed } from "./plan-list.ts";
+import {
+  checkPrd,
+  checkShort,
+  checkSpec,
+  criteriaOf,
+  type DocProblem,
+  diffLines,
+  problemText,
+  sectionText,
+} from "./prd-text.ts";
 import {
   commitText,
   DOC_NAME,
@@ -45,7 +55,19 @@ import {
   textAt,
 } from "./repo-docs.ts";
 import { needNoReview } from "./reviews.ts";
-import { type Criterion, type DocKind, type DocRead, type DocVersion, isAgent, OUTSIDE } from "./types.ts";
+import {
+  type Criterion,
+  type DocKind,
+  type DocRead,
+  type DocVersion,
+  isAgent,
+  isShort,
+  OUTSIDE,
+  type Plan,
+  SHORT_UNIT,
+  stageKey,
+} from "./types.ts";
+import { readUnit } from "./units.ts";
 
 const TEXT_MAX = 100_000;
 const NOTE_MAX = 600;
@@ -76,15 +98,17 @@ function put(file: string, text: string) {
   renameSync(tmp, file);
 }
 
-/* `criteria`: of the approved requirements, for a Spec */
-const problemsOf = (kind: DocKind, text: string, criteria: Criterion[]) =>
+/* `criteria`: of the approved requirements, for a Spec; null for a diagnosis or a mini-spec, which has its own */
+const problemsOf = (kind: DocKind, text: string, criteria: Criterion[] | null) =>
   kind === "prd"
     ? checkPrd(text)
-    : checkSpec(
-        text,
-        criteria.map((c) => c.id),
-      );
-function need(kind: DocKind, text: string, criteria: Criterion[]) {
+    : !criteria
+      ? checkShort(text)
+      : checkSpec(
+          text,
+          criteria.map((c) => c.id),
+        );
+function need(kind: DocKind, text: string, criteria: Criterion[] | null) {
   const problems = problemsOf(kind, text, criteria);
   if (problems.length) throw new DocError(kind, problems);
 }
@@ -100,7 +124,7 @@ function placeOf(home: string, project: string, folder: string, it: IntentFile):
     return repo && { repo, head: headOf(repo, it.location.branch) };
   }
   const { documents } = readSettings(home, project);
-  if (it.documents?.prd?.length || !documents) return null;
+  if (it.documents?.prd?.length || it.documents?.spec?.length || !documents) return null;
   const repo = needRepo(reposOf(home, project), documents.repo);
   const branch = `${it.type ?? "feat"}/${folder}/intent`;
   const [id] = folder.split("-");
@@ -119,7 +143,8 @@ const needTexts = (home: string, project: string, it: IntentFile, docs: Docs, ki
     throw new ProjectError("not-found", missingText(kind, at, name, { why: missing, machine }));
   }
 };
-const needed = (kind: DocKind): readonly DocKind[] => (kind === "prd" ? ["prd"] : ["prd", "spec"]);
+const needed = (it: IntentFile, kind: DocKind): readonly DocKind[] =>
+  kind === "prd" ? ["prd"] : isShort(it.profile) ? ["spec"] : ["prd", "spec"];
 
 /* what was committed by hand is already in the repo; the rest is written now */
 function commitOf(
@@ -196,21 +221,76 @@ const stale = (kind: DocKind, latest: number, given: unknown) =>
   );
 
 /* what the approved requirements ask for: a Spec and a work plan answer to each one (C11, C20) */
-export const criteriaFrom = (home: string, project: string, folder: string, it: IntentFile, docs: Docs): Criterion[] =>
-  criteriaOf(docs.prd.outside ?? textOf(home, project, folder, it, "prd", docs.prd, latestOf(it, "prd", docs.prd)));
+export function criteriaFrom(home: string, project: string, folder: string, it: IntentFile, docs: Docs): Criterion[] {
+  const short = isShort(it.profile);
+  const kind = short ? "spec" : "prd";
+  return criteriaOf(
+    docs[kind].outside ?? textOf(home, project, folder, it, kind, docs[kind], latestOf(it, kind, docs[kind])),
+    short,
+  );
+}
+/* what a Spec is checked against */
+const criteriaFor = (home: string, project: string, folder: string, it: IntentFile, kind: DocKind, docs: Docs) =>
+  kind === "prd" ? [] : isShort(it.profile) ? null : criteriaFrom(home, project, folder, it, docs);
+
+/* A diagnosis or a mini-spec is built as one work unit, which Forge makes from it: there is no list to approve. With
+   more than one repo in the project, who writes it says which it touches. */
+function planOf(
+  home: string,
+  project: string,
+  folder: string,
+  it: IntentFile,
+  text: string,
+  spec: number,
+  given: unknown,
+  by: Actor,
+): Plan {
+  const known = readSettings(home, project).repos.map((r) => r.name);
+  const names = `the project's repos: ${known.join(", ")}`;
+  if (given !== undefined && given !== null && !(Array.isArray(given) && given.every((x) => typeof x === "string")))
+    throw new ProjectError("invalid", `repos is a list of names of ${names}`);
+  const before = it.plan?.units[0]?.repos.filter((r) => known.includes(r)) ?? [];
+  const asked = (given as string[] | null | undefined)?.length ? [...new Set(given as string[])] : before;
+  const wrong = asked.filter((r) => !known.includes(r));
+  if (wrong.length) throw new ProjectError("invalid", `"${wrong.join(", ")}" is not one of ${names}`);
+  if (!asked.length && known.length > 1)
+    throw new ProjectError("invalid", `say which repos it touches (repos), from ${names}`);
+  const version = (it.plan?.version ?? 0) + 1;
+  /* what is in the intent's branch stays there: what changed is another unit, on top of it */
+  const last = it.plan?.units[0]?.key ?? SHORT_UNIT;
+  const key = readUnit(home, project, folder, last)?.state === "done" ? `${SHORT_UNIT}-${version}` : last;
+  const { repos, units } = placed(project, known, it.plan?.repos?.filter((r) => !known.includes(r.name)) ?? [], [
+    {
+      key,
+      title: it.title,
+      description: sectionText(text, it.profile === "bugfix" ? 1 : 2, 600),
+      criteria: criteriaOf(text, true).map((c) => c.id),
+      repos: asked.length ? asked : known,
+      depends_on: [],
+    },
+  ]);
+  return {
+    version,
+    spec,
+    units,
+    ...(repos.length ? { repos } : {}),
+    ...stamp(home, by),
+  };
+}
 
 /* for the page and the CLI; empty when there are none yet, or their text is not on this machine */
 export function readCriteria(home: string, project: string, ref: unknown): Criterion[] {
   try {
     const folder = folderOf(home, project, ref);
     const { it, docs } = readOne(home, project, folder);
-    return it.documents?.prd?.length && !docs.prd.missing ? criteriaFrom(home, project, folder, it, docs) : [];
+    const kind = isShort(it.profile) ? "spec" : "prd";
+    return it.documents?.[kind]?.length && !docs[kind].missing ? criteriaFrom(home, project, folder, it, docs) : [];
   } catch {
     return [];
   }
 }
 
-export type DocInput = { text?: unknown; base?: unknown; note?: unknown; requirements?: unknown };
+export type DocInput = { text?: unknown; base?: unknown; note?: unknown; requirements?: unknown; repos?: unknown };
 
 /* A new version, from the agent or edited by the dev. It names the version it was made from, so that nobody's change is
    lost, and it always goes back to the dev: an approval is of one exact text (C35). A Spec also names the version of the
@@ -239,7 +319,7 @@ export function submitDoc(
   const r = change(home, project, ref, by, (it, folder, docs) => {
     active(it);
     if (!isAgent(by.via)) needNoReview(home, project, folder, kind);
-    needTexts(home, project, it, docs, needed(kind));
+    needTexts(home, project, it, docs, needed(it, kind));
     const state = it.stages[kind]?.state ?? "pending";
     const now = stageOf(it).id;
     if (state !== "done" && (now !== kind || !["running", "changes", "waiting"].includes(state)))
@@ -253,7 +333,9 @@ export function submitDoc(
     const latest = latestOf(it, kind, docs[kind]);
     if (input.base !== latest) throw stale(kind, latest, input.base);
     let from: number | undefined;
-    if (kind === "spec") {
+    const short = kind === "spec" && isShort(it.profile);
+    if (short) need(kind, text, null);
+    else if (kind === "spec") {
       from = latestOf(it, "prd", docs.prd);
       if (input.requirements !== from)
         throw new ProjectError(
@@ -273,19 +355,25 @@ export function submitDoc(
     if (outside !== null)
       addVersion(home, project, folder, it, kind, outside, { via: OUTSIDE }, at, { requirements: last?.requirements });
     version = addVersion(home, project, folder, it, kind, text, by, at, { note, requirements: from });
-    it.stages[kind] = { state: "waiting", at: it.documents![kind]!.at(-1)!.at, waiting_for: kind };
+    const { at: made } = it.documents![kind]!.at(-1)!;
+    if (short) it.plan = planOf(home, project, folder, it, text, version, input.repos, by);
+    /* a diagnosis asks for no approval: the user reads it and starts the correction, or not (FL-TRACK-02). Their own
+       edit is saved like any other, and one made after something was built from it waits for them. */
+    const goesOn = short && it.profile === "bugfix" && !it.construction && by.via !== "ui";
+    it.stages[kind] = goesOn ? { state: "done", at: made } : { state: "waiting", at: made, waiting_for: kind };
     return undefined;
   });
   logActivity(home, project, {
     kind: "intent.submitted",
-    ref: { intent: r.folder, title: r.view.title, via: by.via, ...about(kind) },
+    ref: { intent: r.folder, title: r.view.title, via: by.via, ...about(r.view, kind) },
     to: String(version),
   });
   return r.view;
 }
 
 /* the requirements are what an event is about when it does not say */
-const about = (kind: DocKind) => (kind === "spec" ? { doc: "spec" as const } : {});
+const about = (i: IntentView, kind: DocKind) =>
+  kind === "spec" ? { doc: stageKey(i.profile, "spec") as "spec" | "diagnosis" | "mini" } : {};
 
 export type DocDecision = { verdict?: unknown; version?: unknown; comment?: unknown; hash?: unknown };
 
@@ -312,7 +400,9 @@ export function decideDoc(
   const r = change(home, project, ref, by, (it, folder, docs) => {
     active(it);
     needNoReview(home, project, folder, kind);
-    needTexts(home, project, it, docs, needed(kind));
+    needTexts(home, project, it, docs, needed(it, kind));
+    if (it.stages.closing?.state === "done")
+      throw new ProjectError("invalid", "this intent is done; what is new is another intent");
     const { outside } = docs[kind];
     const stage = it.stages[kind];
     const state = stage?.state;
@@ -331,12 +421,13 @@ export function decideDoc(
     if (input.hash !== undefined && outside !== null && input.hash !== hashOf(outside))
       throw new ProjectError("stale", "the text changed after you read it; read it again");
     if (outside !== null) {
-      if (verdict === "approved")
-        need(kind, outside, kind === "spec" ? criteriaFrom(home, project, folder, it, docs) : []);
+      if (verdict === "approved") need(kind, outside, criteriaFor(home, project, folder, it, kind, docs));
       const requirements = it.documents![kind]!.at(-1)!.requirements;
       addVersion(home, project, folder, it, kind, outside, { via: OUTSIDE }, placeOf(home, project, folder, it), {
         requirements,
       });
+      if (kind === "spec" && isShort(it.profile) && verdict === "approved")
+        it.plan = planOf(home, project, folder, it, outside, latest, undefined, by);
     }
     const at = stamp(home, by);
     const { commit } = it.documents![kind]!.at(-1)!;
@@ -354,7 +445,7 @@ export function decideDoc(
   });
   logActivity(home, project, {
     kind: verdict === "approved" ? "intent.approved" : "intent.changes",
-    ref: { intent: r.folder, title: r.view.title, via: by.via, ...about(kind) },
+    ref: { intent: r.folder, title: r.view.title, via: by.via, ...about(r.view, kind) },
     to: String(input.version),
   });
   return r.view;
@@ -427,8 +518,8 @@ export function readDoc(
     text,
     versions: doc.versions,
     problems:
-      doc.outside && version === latest && !(kind === "spec" && docs.prd.missing)
-        ? problemsOf(kind, text, kind === "spec" ? criteriaFrom(home, project, folder, it, docs) : [])
+      doc.outside && version === latest && !(kind === "spec" && !isShort(it.profile) && docs.prd.missing)
+        ? problemsOf(kind, text, criteriaFor(home, project, folder, it, kind, docs))
         : [],
     ...(old === null ? {} : { compare: want.compare as number, changes: diffLines(old, text) }),
   };

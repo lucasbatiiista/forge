@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { PRD_SECTIONS, SPEC_SECTIONS } from "../src/flow/prd-text.ts";
+import { PRD_SECTIONS, SHORT_SECTIONS, SPEC_SECTIONS } from "../src/flow/prd-text.ts";
 import { AGENT, fill, INTENT } from "../src/prompts/prompts.ts";
 
 const SRC = join(import.meta.dir, "..", "src");
@@ -17,6 +17,7 @@ describe("the prompts", () => {
     const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
     expect(numbers(INTENT.requirements)).toEqual(upTo(PRD_SECTIONS));
     expect(numbers(INTENT.spec)).toEqual(upTo(SPEC_SECTIONS));
+    for (const text of [INTENT.diagnosis, INTENT.miniSpec]) expect(numbers(text)).toEqual(upTo(SHORT_SECTIONS));
   });
 
   test("every file is used, and none is empty", () => {

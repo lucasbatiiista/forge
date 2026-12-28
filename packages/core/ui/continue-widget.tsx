@@ -12,6 +12,7 @@ import type { useHomeData } from "./home-widgets";
 import { ago, intentPath } from "./intents";
 import { openNote } from "./notes";
 import { isGeneral, ProjectImage } from "./projects";
+import { stageName, waitKey } from "./stage-name";
 import { openTask, taskName } from "./tasks";
 
 type Home = ReturnType<typeof useHomeData>;
@@ -46,19 +47,19 @@ function about(item: Item): { key: string; title: string; where: string; action:
     };
   }
   const { intent, project } = item;
-  const { id, state, waitingFor } = intent.stage;
+  const { state, waitingFor } = intent.stage;
   const waits = item.standing === "waiting" && state !== "blocked" && waitingFor;
   return {
     key: `${project}/intent/${intent.ref}`,
     title: intent.title,
-    where: `${t(`in.stage.${id}`)} · ${
+    where: `${stageName(intent)} · ${
       waits
-        ? t(`in.waits.${waitingFor}`)
+        ? t(`in.waits.${waitKey(intent)}`)
         : item.standing === "ready"
           ? t("wl.ready")
           : t(reviewing(intent) ? "in.state.reviewing" : `in.state.${state}`)
     }`,
-    action: waits ? t(`wl.do.${waitingFor}`) : item.standing === "running" ? t("wl.do.follow") : t("wl.do.intent"),
+    action: waits ? t(`wl.do.${waitKey(intent)}`) : item.standing === "running" ? t("wl.do.follow") : t("wl.do.intent"),
     open: () => go(intentPath(project, intent.ref)),
   };
 }

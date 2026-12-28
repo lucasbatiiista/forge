@@ -16,7 +16,7 @@ import { readDoc } from "./prd.ts";
 import { reviewPrefsOf } from "./review-settings.ts";
 import { addReview, clearMark, docOf, type Mark, markOf, setMark } from "./reviews.ts";
 import type { Driver, NewItem } from "./turn.ts";
-import { type DocKind, type Finding, type Review, SAME_AGENT } from "./types.ts";
+import { type DocKind, type Finding, isShort, type Review, SAME_AGENT } from "./types.ts";
 
 const LIMIT_MS = 10 * 60_000;
 const FINDINGS_MAX = 8;
@@ -78,6 +78,11 @@ export function prepareReview(home: string, project: string, wanted: unknown, ki
     throw new ProjectError(
       "invalid",
       "a document is reviewed while it waits for the user's approval; this one does not",
+    );
+  if (isShort(i.profile))
+    throw new ProjectError(
+      "invalid",
+      "a diagnosis or a mini-spec is short: the user reads it, with no other agent before",
     );
   const going = markOf(home, project, ref);
   if (going?.state === "running" || going?.state === "answering")

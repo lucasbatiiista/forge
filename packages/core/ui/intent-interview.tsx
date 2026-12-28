@@ -7,6 +7,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Fact, IntentView, Question, Round } from "../src/flow/types.ts";
+import { docKey } from "./intent-document";
 import { base, type Changed, field, useWrite } from "./intent-split";
 import { Block, Card, InChat, PANEL } from "./intents";
 import { viaName } from "./made-by";
@@ -22,7 +23,8 @@ export function Questions({ intent, rounds, onChanged }: { intent: IntentView; r
   const asked = rounds.filter((r) => r.stage === intent.stage.id);
   const open = asked.flatMap((r) => r.questions).filter((q) => q.state === "open");
   /* the words of each stage that asks */
-  const own = { interview: "iv", spec: "sc" }[intent.stage.id as string] ?? "sp";
+  const spec = intent.stage.id === "spec";
+  const own = spec ? docKey(intent, "spec", "").slice(0, 2) : intent.stage.id === "interview" ? "iv" : "sp";
   const [given, setGiven] = useState<Record<string, Given>>({});
   const [comment, setComment] = useState("");
   const { busy, run } = useWrite(onChanged);
@@ -47,7 +49,7 @@ export function Questions({ intent, rounds, onChanged }: { intent: IntentView; r
           <li key={q.id}>
             <QuestionField
               q={q}
-              technical={own === "sc"}
+              technical={spec}
               place={open.length > 1 ? `${n + 1}/${open.length}` : undefined}
               value={given[q.id] ?? {}}
               onChange={(v) => setGiven((all) => ({ ...all, [q.id]: v }))}

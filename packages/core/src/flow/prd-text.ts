@@ -15,7 +15,9 @@ export type DocProblem = {
     | "PRD_MISPLACED"
     | "SPEC_SECTION"
     | "SPEC_COVERAGE"
-    | "SPEC_UNKNOWN_CRITERION";
+    | "SPEC_UNKNOWN_CRITERION"
+    | "SHORT_SECTION"
+    | "SHORT_CRITERIA";
   what:
     | "missing"
     | "empty"
@@ -26,7 +28,9 @@ export type DocProblem = {
     | "duplicate"
     | "misplaced"
     | "uncovered"
-    | "unknown";
+    | "unknown"
+    | "no-criteria"
+    | "elsewhere";
   line: number; // from 1; 0 for what is not there
   at: string; // the section's number, or the item's id
 };
@@ -127,15 +131,16 @@ export function checkPrd(text: string): DocProblem[] {
   return inOrder(problems);
 }
 
-/* the acceptance criteria of the requirements, as they are written */
-export function criteriaOf(text: string): Criterion[] {
+/* the acceptance criteria of the requirements, or of a short document, as they are written */
+export function criteriaOf(text: string, short = false): Criterion[] {
   const out = new Map<string, string>();
+  const place = short ? SHORT_CRITERIA : REQUIREMENTS;
   readSections(
     text,
-    PRD_SECTIONS,
+    short ? SHORT_SECTIONS : PRD_SECTIONS,
     () => {},
     (line, _n, section) => {
-      const item = section === REQUIREMENTS ? /^\s*[-*+]\s+\*\*C(\d+)\b[^*]*\*\*\s*[·:–-]?\s*(.*)$/.exec(line) : null;
+      const item = section === place ? /^\s*[-*+]\s+\*\*C(\d+)\b[^*]*\*\*\s*[·:–-]?\s*(.*)$/.exec(line) : null;
       if (item && !out.has(`C${Number(item[1])}`)) out.set(`C${Number(item[1])}`, item[2]!.replace(/[*`]/g, "").trim());
     },
   );
@@ -171,9 +176,51 @@ export function checkSpec(text: string, criteria: readonly string[]): DocProblem
   return inOrder(problems);
 }
 
+/* ---------- the diagnosis and the mini-spec ---------- */
+
+export const SHORT_SECTIONS = 6;
+const SHORT_CRITERIA = 3;
+
+export function checkShort(text: string): DocProblem[] {
+  const problems: DocProblem[] = [];
+  const seen = new Set<string>();
+  const sections = readSections(
+    text,
+    SHORT_SECTIONS,
+    (what, line, at) => problems.push({ code: "SHORT_SECTION", what, line, at: String(at) }),
+    (line, n, section) => {
+      const digits = /^\s*[-*+]\s+\*\*C(\d+)\b/.exec(line)?.[1];
+      if (!digits) return;
+      const id = `C${Number(digits)}`;
+      const what = section !== SHORT_CRITERIA ? "elsewhere" : seen.has(id) ? "duplicate" : null;
+      if (what) problems.push({ code: "SHORT_CRITERIA", what, line: n, at: id });
+      else seen.add(id);
+    },
+  );
+  const main = sections.get(SHORT_CRITERIA);
+  if (main?.filled && !seen.size)
+    problems.push({ code: "SHORT_CRITERIA", what: "no-criteria", line: main.line, at: String(SHORT_CRITERIA) });
+  return inOrder(problems);
+}
+
+/* what a section says, on one line */
+export function sectionText(text: string, wanted: number, max: number): string {
+  const lines: string[] = [];
+  readSections(
+    text,
+    SHORT_SECTIONS,
+    () => {},
+    (line, _n, section, heading) => {
+      if (section === wanted && !heading) lines.push(line);
+    },
+  );
+  const all = lines.join(" ").replace(/[*`]/g, "").replace(/\s+/g, " ").trim();
+  return all.length > max ? `${all.slice(0, max - 1).trimEnd()}…` : all;
+}
+
 /* for an agent and the terminal; the page has its own words */
 export function problemText({ code, what, at, line }: DocProblem): string {
-  const total = code.startsWith("SPEC") ? SPEC_SECTIONS : PRD_SECTIONS;
+  const total = code.startsWith("SPEC") ? SPEC_SECTIONS : code.startsWith("SHORT") ? SHORT_SECTIONS : PRD_SECTIONS;
   const say: Record<DocProblem["what"], string> = {
     missing: `section ${at} is missing: add a heading "## ${at}. …"`,
     empty: `section ${at} is empty: write it, or say why it has nothing`,
@@ -186,6 +233,8 @@ export function problemText({ code, what, at, line }: DocProblem): string {
       ? `${at} is an assumption outside section ${ASSUMPTIONS}: move it there`
       : `${at} is outside section ${REQUIREMENTS}: move it there, or mention it without starting a list item with it`,
     uncovered: `${at} is not in section ${SPEC_TESTS}: say where it will be tested, as "- **${at}** · …"`,
+    "no-criteria": `section ${at} has no acceptance criterion: write each as "- **C1** · …"`,
+    elsewhere: `${at} is outside section ${SHORT_CRITERIA}: move it there, or mention it without starting a list item with it`,
     unknown: `${at} is not a criterion of the approved requirements: correct it or take it out`,
   };
   return `${line ? `line ${line}: ` : ""}${say[what]}`;

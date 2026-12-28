@@ -2,12 +2,12 @@
 /* A document of an intent on its page, the requirements or the Spec: the text of a version, what changed since the one
    before, and the user's part: approving the version on screen, asking for changes, or editing it. */
 import { t } from "@forge/shared";
-import { Check, Loader2, MessageSquareWarning, Pencil } from "lucide-react";
+import { ArrowDown, Check, Loader2, MessageSquareWarning, Pencil } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { checkPrd, checkSpec, type DiffLine, type DocProblem } from "../src/flow/prd-text.ts";
+import { checkPrd, checkShort, checkSpec, type DiffLine, type DocProblem } from "../src/flow/prd-text.ts";
 import {
   type Criterion,
   type Decision,
@@ -16,6 +16,7 @@ import {
   type DocView,
   type IntentView,
   inReview,
+  isShort,
   OUTSIDE,
 } from "../src/flow/types.ts";
 import { DocumentReview } from "./intent-review";
@@ -23,6 +24,7 @@ import { base, type Changed, field, useWrite } from "./intent-split";
 import { ago, InChat, PANEL, useLive } from "./intents";
 import { viaName } from "./made-by";
 import { RichEditor } from "./rich-editor";
+import { stageName } from "./stage-name";
 import { api } from "./tasks";
 
 /* the page already has the intent's title */
@@ -35,8 +37,11 @@ const askedIn = (i: IntentView, kind: DocKind, version: number): Decision | unde
 
 const docOf = (i: IntentView, kind: DocKind): DocView | null => (kind === "prd" ? i.requirements : i.spec);
 /* the words that name the document: "rq" for the requirements, "sc" for the Spec */
-const say = (kind: DocKind, key: string, values?: Record<string, string | number>) =>
-  t(`${kind === "prd" ? "rq" : "sc"}.${key}`, values);
+/* the words of each document: requirements, Spec, diagnosis or mini-spec */
+export const docKey = (i: IntentView, kind: DocKind, key: string) =>
+  `${kind === "prd" ? "rq" : !isShort(i.profile) ? "sc" : i.profile === "bugfix" ? "dg" : "ms"}.${key}`;
+const say = (i: IntentView, kind: DocKind, key: string, values?: Record<string, string | number>) =>
+  t(docKey(i, kind, key), values);
 
 /* The version on screen stays until the user picks another: what they approve is what they read. */
 export function IntentDocument({
@@ -79,7 +84,10 @@ export function IntentDocument({
   const latest = version === doc.version;
   const waiting = intent.stage.waitingFor === kind;
   const inHands = inReview(doc); // of the agents: the text is about to change
-  const canAct = latest && !inHands && intent.status === "active" && (waiting || !!doc.approved) && !doc.missing;
+  /* a diagnosis asks for no approval: it is settled when it is there, and can still be changed */
+  const settled = !!doc.approved || intent.stages.find((s) => s.id === kind)?.state === "done";
+  const closed = intent.stage.id === "closing" && intent.stage.state === "done";
+  const canAct = latest && !inHands && intent.status === "active" && (waiting || settled) && !closed && !doc.missing;
   const made = doc.versions.find((v) => v.version === version);
   const asked = askedIn(intent, kind, version);
   const answered = before ? askedIn(intent, kind, before) : undefined;
@@ -88,9 +96,9 @@ export function IntentDocument({
       <header className="space-y-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
           <div className="min-w-0 flex-1 basis-64">
-            {title && <h2 className="text-base font-semibold">{t(`in.stage.${kind}`)}</h2>}
+            {title && <h2 className="text-base font-semibold">{stageName(intent, kind)}</h2>}
             {waiting && !inHands && !doc.missing && (
-              <p className="text-muted-foreground mt-1 text-sm">{say(kind, "hint")}</p>
+              <p className="text-muted-foreground mt-1 text-sm">{say(intent, kind, "hint")}</p>
             )}
             {doc.approved && latest && (
               <p className="flex items-center gap-2 text-sm">
@@ -164,7 +172,7 @@ export function IntentDocument({
           </dl>
         )}
       </header>
-      {!act && !doc.missing && (
+      {!act && !doc.missing && !(kind === "spec" && isShort(intent.profile)) && (
         <DocumentReview intent={intent} kind={kind} review={doc.review} locale={locale} onChanged={onChanged} />
       )}
       {doc.missing && (
@@ -182,7 +190,7 @@ export function IntentDocument({
           criteria={criteria}
           from={data}
           latest={latest}
-          approved={!!doc.approved}
+          approved={settled}
           onChanged={onChanged}
           onSaved={(n) => {
             setVersion(n);
@@ -211,7 +219,7 @@ export function IntentDocument({
                 intent={intent}
                 kind={kind}
                 shown={data}
-                approved={!!doc.approved}
+                approved={settled}
                 asking={act === "ask"}
                 onAsk={(on) => setAct(on ? "ask" : null)}
                 onEdit={() => setAct("edit")}
@@ -275,7 +283,7 @@ function Notice({ children, action, onAction }: { children: ReactNode; action: s
 }
 
 /* something was already made from it, and goes back with it */
-const dropsMore = (i: IntentView, kind: DocKind) => (kind === "prd" ? !!i.spec : !!i.plan);
+const dropsMore = (i: IntentView, kind: DocKind) => (kind === "prd" ? !!i.spec : !!i.plan && !isShort(i.profile));
 
 /* always at hand under a long text */
 function Decide({
@@ -323,12 +331,12 @@ function Decide({
             rows={4}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            placeholder={say(kind, "askPlaceholder")}
+            placeholder={say(intent, kind, "askPlaceholder")}
             className={cn(field, "resize-y py-2")}
           />
           {approved && (
             <span className="text-muted-foreground block text-xs">
-              {say(kind, dropsMore(intent, kind) ? "dropsMore" : "dropsApproval")}
+              {say(intent, kind, dropsMore(intent, kind) ? "dropsMore" : "dropsApproval")}
             </span>
           )}
         </label>
@@ -352,10 +360,19 @@ function Decide({
             {!approved && (
               <Button
                 disabled={busy || shown.problems.length > 0}
-                onClick={() => decide({ verdict: "approved" }, say(kind, "approvedToast"))}
+                onClick={() => decide({ verdict: "approved" }, say(intent, kind, "approvedToast"))}
               >
                 {busy ? <Loader2 className="animate-spin" /> : <Check />}
-                {shown.version > 1 ? say(kind, "approveN", { n: shown.version }) : say(kind, "approve")}
+                {shown.version > 1 ? say(intent, kind, "approveN", { n: shown.version }) : say(intent, kind, "approve")}
+              </Button>
+            )}
+            {/* a diagnosis asks for no approval: what comes next is right below it */}
+            {approved && intent.profile === "bugfix" && intent.stage.id === "construction" && !intent.construction && (
+              <Button
+                onClick={() => document.getElementById("start")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              >
+                <ArrowDown />
+                {t("dg.next")}
               </Button>
             )}
             <Button variant="outline" disabled={busy} onClick={onEdit}>
@@ -404,10 +421,12 @@ function EditText({
   const check = (s: string) =>
     kind === "prd"
       ? checkPrd(s)
-      : checkSpec(
-          s,
-          criteria.map((c) => c.id),
-        );
+      : isShort(intent.profile)
+        ? checkShort(s)
+        : checkSpec(
+            s,
+            criteria.map((c) => c.id),
+          );
   const problems = tried ? check(text) : [];
   const { busy, run } = useWrite(onChanged);
   const same = text.trim() === start.text.trim();
@@ -451,7 +470,7 @@ function EditText({
           <Button variant="ghost" disabled={busy} onClick={onCancel}>
             {t("rq.cancel")}
           </Button>
-          {approved && <p className="text-muted-foreground min-w-0 text-xs">{say(kind, "saveHint")}</p>}
+          {approved && <p className="text-muted-foreground min-w-0 text-xs">{say(intent, kind, "saveHint")}</p>}
         </div>
       </footer>
     </>

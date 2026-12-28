@@ -35,6 +35,7 @@ import {
   AVAILABLE,
   BUILD_MODES,
   type Construction,
+  canRetype,
   type Decision,
   DOCS,
   type DocKind,
@@ -43,6 +44,7 @@ import {
   type IntentFile,
   type IntentView,
   isAgent,
+  isShort,
   LEVELS,
   type Level,
   type Missing,
@@ -160,7 +162,8 @@ function parseIntent(text: string): IntentFile {
           has(d, "hash", "at", "via", "machine") &&
           typeof d.version === "number" &&
           (d.commit === undefined || isCommit(d.commit)) &&
-          (kind === "prd" || typeof d.requirements === "number"),
+          /* a diagnosis or a mini-spec is made from no requirements */
+          (d.requirements === undefined || typeof d.requirements === "number"),
       );
     if (!good) throw new Error(`intent.yaml has invalid versions of the ${kind === "prd" ? "requirements" : "Spec"}`);
     documents[kind] = docs as DocVersion[];
@@ -273,7 +276,8 @@ function readIntent(home: string, project: string, folder: string, repos: Repos)
     if (!current && s && (s.state === "done" || s.waiting_for === id)) stages[id] = { state: "pending", at: s.at };
   };
   const from = it.documents?.spec?.at(-1)?.requirements;
-  drop("spec", stages.prd?.state === "done" && from === latestOf(it, "prd", docs.prd));
+  if (!isShort(it.profile))
+    drop("spec", stages.prd?.state === "done" && from !== undefined && from === latestOf(it, "prd", docs.prd));
   drop("plan", stages.spec?.state === "done" && it.plan?.spec === latestOf(it, "spec", docs.spec));
   return { it, docs };
 }
@@ -314,10 +318,15 @@ const planDecision = (it: IntentFile, verdict: Decision["verdict"]): Decision | 
 
 function stageViews(it: IntentFile): StageView[] {
   /* a divided intent has nothing after the split; the others have no split */
-  const ids = STAGES.filter((id) => (it.stages.split ? id === "triage" || id === "split" : id !== "split"));
-  const run = !it.profile || it.profile === "feature";
+  const short = isShort(it.profile);
+  const ids = STAGES.filter((id) =>
+    it.stages.split
+      ? id === "triage" || id === "split"
+      : id !== "split" && !(short && (id === "interview" || id === "prd" || id === "plan")),
+  );
+  const run = it.profile !== "exploration";
   /* the first question of the Spec, asked by Forge itself (C2): it waits for the user before any agent */
-  const asksLevel = run && !it.stages.split && it.stages.prd?.state === "done" && !it.participation;
+  const asksLevel = run && !short && !it.stages.split && it.stages.prd?.state === "done" && !it.participation;
   return ids.map((id) => {
     const own = it.stages[id];
     const s: StageRecord | undefined =
@@ -330,7 +339,7 @@ function stageViews(it: IntentFile): StageView[] {
       at: s?.at ?? null,
       waitingFor: s?.state === "waiting" ? (s.waiting_for ?? null) : null,
       reason: s?.reason ?? null,
-      /* the other profiles stop after the triage for now (C24) */
+      /* Exploration stops after the triage for now (C24) */
       available: AVAILABLE.includes(id) && (id === "triage" || id === "split" || run),
     };
   });
@@ -474,7 +483,7 @@ function withRelations(all: IntentView[]): IntentView[] {
   return all.map((i) => {
     const dependsOn = i.dependsOn.map(about);
     const children = i.stage.id === "split" && i.stage.state === "done" ? counted(i.ref) : null;
-    const approved = i.stages.some((s) => s.id === "prd" && s.state === "done");
+    const approved = i.stages.some((s) => s.id === (isShort(i.profile) ? "triage" : "prd") && s.state === "done");
     const held = approved && !i.released && dependsOn.some((d) => !d.done);
     return {
       ...i,
@@ -905,7 +914,7 @@ export const active = (it: IntentFile) => {
 };
 const inTriage = (it: IntentFile) => {
   active(it);
-  if (it.stages.triage?.state === "done")
+  if (it.stages.triage?.state === "done" && !canRetype({ ...it, split: !!it.stages.split }))
     throw new ProjectError(
       "invalid",
       `the triage is already decided: ${it.stages.split ? "split into several intents" : `${it.profile} · ${it.type}`}`,
@@ -1002,6 +1011,13 @@ export function decide(home: string, project: string, ref: unknown, input: Decis
   const r = change(home, project, ref, by, (it) => {
     inTriage(it);
     const at = stamp(home, by);
+    /* it goes on from what is known: the answers, the facts and the text stay, and are looked at again */
+    if (it.profile && it.profile !== profile) {
+      const { triage, interview, prd } = it.stages;
+      const none = { state: "pending", at: null } as const;
+      it.stages = { triage, interview: interview ?? none, prd: prd ?? none };
+      delete it.plan;
+    }
     it.profile = profile;
     it.type = type;
     if (title) it.title = title; // the folder keeps its name, which every link uses
@@ -1029,6 +1045,10 @@ function chooseSplit(home: string, project: string, ref: unknown, named: unknown
     if (title) it.title = title;
     else if (it.proposal && isAutoTitle(it)) it.title = it.proposal.title;
     const at = stamp(home, by);
+    /* it may have been a smaller type before */
+    delete it.plan;
+    it.profile = null;
+    it.type = null;
     it.stages = { triage: { state: "done", at: at.at }, split: { state: "pending", at: at.at } };
     it.decisions.push({ what: "triage", verdict: "split", who: readUserName(home) ?? "", ...at });
     return undefined;

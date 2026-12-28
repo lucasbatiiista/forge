@@ -3,11 +3,12 @@
    the current shows: what was decided in it, only to read. */
 import { t } from "@forge/shared";
 import { ArrowRight } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   type Criterion,
+  canRetype,
   type Fact,
   type IntentView,
   type Round,
@@ -15,12 +16,14 @@ import {
   type StageId,
   type StageView,
 } from "../src/flow/types.ts";
+import { type Arc, Arcs, useWidth } from "./flow-arcs";
 import { Construction } from "./intent-build";
 import { IntentDocument } from "./intent-document";
 import { Answers, Facts } from "./intent-interview";
 import { WorkPlan } from "./intent-plan";
-import { ago, PANEL, PROFILE_ICON, Row, STATE_CLS, STATE_ICON } from "./intents";
+import { ago, ChangeType, PANEL, PROFILE_ICON, Row, STATE_CLS, STATE_ICON } from "./intents";
 import { viaName } from "./made-by";
+import { stageName } from "./stage-name";
 
 const read = () => new URLSearchParams(location.search).get("stage");
 
@@ -54,6 +57,26 @@ export function useStage(intent: IntentView | undefined): [StageView | null, (id
   return [at >= 0 && at < placeOf(intent) ? intent.stages[at]! : intent.stage, pick];
 }
 
+/* the line is not one way: what the construction or the closing shows can send it back */
+function stageWays(i: IntentView): Arc[] {
+  const at = (id: StageId) => i.stages.findIndex((s) => s.id === id);
+  const [ask, spec, build, close] = [at("interview"), at("spec"), at("construction"), at("closing")];
+  const rounds: Arc[] = ask < 0 ? [] : [{ id: "rounds", from: ask, to: ask, label: t("fw.rounds") }];
+  if (spec < 0 || build < 0 || close < 0) return rounds;
+  const fixes = i.construction?.fixes?.length ?? 0;
+  return [
+    ...rounds,
+    {
+      id: "spec",
+      from: build,
+      to: spec,
+      label: t("fw.notHold"),
+      times: i.construction && i.stage.id === "spec" ? 1 : 0,
+    },
+    { id: "fix", from: close, to: build, label: t("fw.closingWrong"), times: fixes, live: false },
+  ];
+}
+
 /* Where the intent is, in its header and only there: the first stage starts where the title does, the last one ends
    where the page does. The current one says its state, and so does the one on screen, marked with a ring. */
 export function Stages({
@@ -68,9 +91,24 @@ export function Stages({
   const { stage, stages } = intent;
   const few = stages.length < 4;
   const reached = placeOf(intent);
+  const [box, width] = useWidth();
+  const line = useRef<HTMLOListElement>(null);
+  /* the stages are as wide as their names let them be: where each circle is, as drawn */
+  const [xs, setXs] = useState<number[]>([]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again when the width or the stages change
+  useLayoutEffect(() => {
+    const left = line.current?.getBoundingClientRect().left ?? 0;
+    setXs(
+      [...(line.current?.querySelectorAll("[data-dot]") ?? [])].map((d) => {
+        const b = d.getBoundingClientRect();
+        return b.left + b.width / 2 - left;
+      }),
+    );
+  }, [width, stages.length, intent.profile]);
+  const ways = stageWays(intent);
   return (
-    <nav aria-label={t("in.stages")} className="@container">
-      <ol className={cn("flex", few && "max-w-md")}>
+    <nav ref={box} aria-label={t("in.stages")} className="@container">
+      <ol ref={line} className={cn("flex", few && "max-w-md")}>
         {stages.map((s, i) => {
           /* while agents have the document, it is not the user's turn */
           const at = s.id === stage.id && reviewing(intent) ? "running" : s.state;
@@ -89,11 +127,12 @@ export function Stages({
                 disabled={i > reached}
                 aria-current={current ? "step" : undefined}
                 aria-pressed={on}
-                title={`${t(`in.stage.${s.id}`)}: ${state}`}
+                title={`${stageName(intent, s.id)}: ${state}`}
                 className="group focus-visible:ring-ring/40 block w-full cursor-pointer rounded-lg disabled:cursor-default text-left outline-none focus-visible:ring-3"
               >
                 <span className="flex items-center">
                   <span
+                    data-dot
                     className={cn(
                       "bg-card grid size-7 shrink-0 place-items-center rounded-full border transition-shadow [&>svg]:size-3.5",
                       STATE_CLS[at],
@@ -123,7 +162,7 @@ export function Stages({
                     !on && !few && "@max-[30rem]:sr-only",
                   )}
                 >
-                  {t(`in.stage.${s.id}`)}
+                  {stageName(intent, s.id)}
                 </span>
                 <span
                   className={cn(
@@ -140,6 +179,11 @@ export function Stages({
           );
         })}
       </ol>
+      {xs.length === stages.length && (
+        <div className="mt-1.5">
+          <Arcs side="bottom" arcs={ways} xs={xs} width={width} labels={width >= 640} on="bg-background" />
+        </div>
+      )}
     </nav>
   );
 }
@@ -182,19 +226,22 @@ export function StageRecord({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">{t(`in.stage.${stage.id}`)}</h2>
+          <h2 className="text-lg font-semibold">{stageName(intent, stage.id)}</h2>
           <p className="text-muted-foreground text-sm">
             {t(stage.state === "skipped" ? "st.skipped" : "st.done")}
             {stage.at && ` · ${ago(stage.at, locale)}`}
           </p>
         </div>
         <Button size="sm" variant="outline" onClick={onCurrent}>
-          {t("st.toCurrent", { stage: t(`in.stage.${intent.stage.id}`) })}
+          {t("st.toCurrent", { stage: stageName(intent) })}
           <ArrowRight />
         </Button>
       </div>
       {stage.reason && <p className="text-sm">{stage.reason}</p>}
       {stage.id === "triage" && <Triaged intent={intent} locale={locale} />}
+      {stage.id === "triage" && canRetype({ ...intent, split: !!intent.split }) && intent.status === "active" && (
+        <ChangeType intent={intent} onChanged={onChanged} />
+      )}
       {(stage.id === "prd" || stage.id === "spec") && (stage.id === "prd" ? intent.requirements : intent.spec) && (
         <IntentDocument
           key={stage.id}

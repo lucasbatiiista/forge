@@ -164,3 +164,11 @@ export function checkPlan(
   if (cycle) out.push(`the dependencies go around in a circle: ${cycle.join(" → ")}`);
   return out;
 }
+
+/* A project that has no repo gets one, in its own folder, when the plan names none: where the code goes is always said. */
+export function placed(project: string, known: string[], repos: PlanRepo[], units: PlanUnit[]) {
+  if (known.length || repos.length > 1) return { repos, units };
+  const only = repos[0] ?? { name: project, folder: "." };
+  if (!repos.length && units.some((u) => u.repos.length)) return { repos, units };
+  return { repos: [only], units: units.map((u) => (u.repos.length ? u : { ...u, repos: [only.name] })) };
+}

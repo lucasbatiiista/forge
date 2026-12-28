@@ -185,7 +185,8 @@ export async function changedFiles(dir: string, from: string, to: string): Promi
 /* each file with its hash: the lock of the acceptance tests. One that was taken out has none. */
 export async function hashesOf(dir: string, commit: string, files: string[]): Promise<Record<string, string>> {
   if (!files.length) return {};
-  const all = await must(dir, ["--literal-pathspecs", "ls-tree", "-r", "-z", commit, "--", ...files]);
+  /* the whole tree, and not the files as arguments: a refactor locks every test of the repo */
+  const all = await must(dir, ["ls-tree", "-r", "-z", commit]);
   const found = new Map(
     all
       .split("\0")
@@ -198,8 +199,10 @@ export async function hashesOf(dir: string, commit: string, files: string[]): Pr
 export async function putBack(path: string, commit: string, files: string[]) {
   const now = await hashesOf(path, commit, files);
   const there = files.filter((f) => now[f]);
-  if (there.length) await must(path, ["--literal-pathspecs", "checkout", "-q", commit, "--", ...there]);
-  for (const f of files) if (!now[f]) await git(path, ["--literal-pathspecs", "rm", "-qf", "--", f]);
+  const gone = files.filter((f) => !now[f]);
+  const from = ["--pathspec-from-file=-", "--pathspec-file-nul"];
+  if (there.length) await must(path, ["--literal-pathspecs", "checkout", "-q", commit, ...from], there.join("\0"));
+  if (gone.length) await must(path, ["--literal-pathspecs", "rm", "-qf", "--ignore-unmatch", ...from], gone.join("\0"));
 }
 
 export type Size = { files: number; added: number; removed: number };

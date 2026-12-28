@@ -21,7 +21,7 @@ import {
   TITLE_MAX,
   unreadable,
 } from "./intents.ts";
-import { checkPlan, checkRepos, folderOf, isPlace, sameRepos, sameUnits } from "./plan-list.ts";
+import { checkPlan, checkRepos, folderOf, isPlace, placed, sameRepos, sameUnits } from "./plan-list.ts";
 import { criteriaFrom } from "./prd.ts";
 import { isAgent, type Plan, type PlanRepo, type PlanUnit } from "./types.ts";
 
@@ -98,13 +98,6 @@ function asTheUserSaid(repos: PlanRepo[], before: PlanRepo[] | undefined, by: Ac
   });
 }
 
-/* A project that has no repo gets one, in its own folder, when the plan names none: where the code goes is always said. */
-export function placed(project: string, known: string[], repos: PlanRepo[], units: PlanUnit[]) {
-  if (known.length || repos.length > 1) return { repos, units };
-  const only = repos[0] ?? { name: project, folder: "." };
-  if (!repos.length && units.some((u) => u.repos.length)) return { repos, units };
-  return { repos: [only], units: units.map((u) => (u.repos.length ? u : { ...u, repos: [only.name] })) };
-}
 const namesIn = (home: string, project: string) => readSettings(home, project).repos.map((r) => r.name);
 
 /* what is wrong with the plan, all at once (C20) */

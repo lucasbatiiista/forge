@@ -14,6 +14,7 @@ import {
   type Finding,
   type IntentView,
   isAgent,
+  isShort,
   OUTSIDE,
   type Review,
   type ReviewView,
@@ -173,6 +174,7 @@ function viewOf(
   /* once by itself for each document; a Spec made from new requirements is another one */
   const due =
     waits &&
+    !isShort(i.profile) &&
     !doc.missing &&
     latest.via !== OUTSIDE &&
     isAgent(latest.via) &&

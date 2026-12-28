@@ -26,7 +26,7 @@ async function play(text) {
   const system = args.includes("--system-prompt") ? after("--system-prompt") : "";
   const role = system.includes("what was agreed: with all") ? "whole-spec" : system.includes("how the parts fit") ? "whole-code"
     : system.includes("what was agreed: does") ? "review-spec" : system.includes("is the code:") ? "review-code"
-    : system ? "review-tests" : text.includes("Write the acceptance tests of this work unit") || text.includes("The tests you wrote pass") ? "tests" : "code";
+    : system ? "review-tests" : text.includes("Write the acceptance tests of this work unit") || /The tests? you wrote pass/.test(text) ? "tests" : "code";
   const plan = JSON.parse(readFileSync(root + "/plan.json", "utf8"));
   const n = existsSync(root + "/calls.jsonl") ? readFileSync(root + "/calls.jsonl", "utf8").split("\\n").filter((l) => l && JSON.parse(l).role === role).length : 0;
   appendFileSync(root + "/calls.jsonl", JSON.stringify({ role, text, args, cwd: process.cwd() }) + "\\n");

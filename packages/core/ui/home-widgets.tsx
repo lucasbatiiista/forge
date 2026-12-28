@@ -39,6 +39,7 @@ import {
   useProjects,
 } from "./projects";
 import { RichEditor } from "./rich-editor";
+import { waitKey } from "./stage-name";
 import { type Board, checklist, dueLabel, openTask, PRIORITY_CLS, type Task, taskName } from "./tasks";
 
 type HomeNotes = {
@@ -172,7 +173,7 @@ export function useHomeData(tick: unknown, lang?: string) {
         key: `${p.id}/intent/${i.ref}`,
         p,
         icon: <Zap />,
-        text: `${i.id} ${i.title} · ${t(i.stage.state === "blocked" ? "in.state.blocked" : `in.waits.${i.stage.waitingFor ?? "prd"}`)}`,
+        text: `${i.id} ${i.title} · ${t(i.stage.state === "blocked" ? "in.state.blocked" : `in.waits.${waitKey(i)}`)}`,
         path: `/projects/${p.id}/intents/${i.ref}`,
         tone: i.stage.state === "blocked" ? "destructive" : "warning",
       });

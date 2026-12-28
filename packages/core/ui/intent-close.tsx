@@ -11,6 +11,7 @@ import type { BuildView, ClosingRecord, Criterion, IntentView, MergeMode, MergeW
 import { Ask, Output, post } from "./intent-build-parts";
 import { type Changed, field, useWrite } from "./intent-split";
 import { Card, CommandLine } from "./intents";
+import { stageName } from "./stage-name";
 
 export function ClosingCard({
   intent,
@@ -279,7 +280,9 @@ function Stuck({ intent, c, onChanged }: { intent: IntentView; c: ClosingRecord;
     <div className="border-destructive/40 bg-card space-y-3 rounded-xl border p-5 text-sm">
       <div>
         <h2 className="text-base font-semibold">{t(failed ? "cl.stuck" : `bd.why.${why}`)}</h2>
-        <p className="text-muted-foreground mt-1 leading-relaxed">{t(failed ? "cl.stuckHint" : `bd.whyHint.${why}`)}</p>
+        <p className="text-muted-foreground mt-1 leading-relaxed">
+          {t(failed ? "cl.stuckHint" : `bd.whyHint.${why}`, { stage: stageName(intent, "spec") })}
+        </p>
       </div>
       {detail && <Output text={detail} />}
       {asking ? (

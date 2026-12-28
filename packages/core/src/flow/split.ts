@@ -13,6 +13,7 @@ import {
   type DecisionInput,
   decide,
   dependencies,
+  getIntent,
   type IntentFile,
   type IntentView,
   isObject,
@@ -31,8 +32,8 @@ import {
 } from "./intents.ts";
 import { decidePlan } from "./plan.ts";
 import { decideDoc } from "./prd.ts";
-import { chooseLevel } from "./rounds.ts";
-import { isAgent } from "./types.ts";
+import { chooseLevel, toInterview } from "./rounds.ts";
+import { isAgent, isShort } from "./types.ts";
 
 const ITEMS_MAX = 20;
 const DESCRIPTION_MAX = 4_000;
@@ -123,7 +124,11 @@ export type AnyDecision = DecisionInput & {
 /* every decision of the dev goes through here */
 export function decideOn(home: string, project: string, ref: unknown, input: AnyDecision, by: Actor): IntentView {
   const what = pick(input.what, ["triage", "split", "prd", "level", "spec", "plan"] as const, "what");
-  if (what === "triage") return decide(home, project, ref, input, by);
+  if (what === "triage") {
+    const { profile } = getIntent(home, project, ref);
+    const now = decide(home, project, ref, input, by);
+    return isShort(profile) && !isShort(now.profile) ? toInterview(home, project, ref, by) : now;
+  }
   if (what === "prd" || what === "spec") return decideDoc(home, project, ref, what, input, by);
   if (what === "level") return chooseLevel(home, project, ref, input.level, by);
   if (what === "plan") return decidePlan(home, project, ref, input, by);

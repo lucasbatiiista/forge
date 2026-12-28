@@ -59,7 +59,7 @@ export type ActivityEvent = {
     project?: string;
     way?: "to" | "from";
     intent?: string;
-    doc?: "spec" | "plan";
+    doc?: "spec" | "plan" | "diagnosis" | "mini";
     via?: string;
     unit?: string; // the title of a work unit
   };

@@ -97,9 +97,9 @@ describe("core", () => {
     const { intent } = createIntent(home, "finannze", { title: "x", profile: "feature", type: "feat" }, by);
     expect(intent.stage).toMatchObject({ id: "interview", state: "pending", available: true });
     expect(intent.decisions[0]).toMatchObject({ what: "triage", verdict: "approved", via: "test" });
-    /* the other profiles are recorded and stop there (C24) */
-    const bug = createIntent(home, "finannze", { title: "y", profile: "bugfix", type: "fix" }, by).intent;
-    expect(bug.stage).toMatchObject({ id: "interview", state: "pending", available: false });
+    /* Exploration is recorded and stops there (C24) */
+    const other = createIntent(home, "finannze", { title: "y", profile: "exploration", type: "feat" }, by).intent;
+    expect(other.stage).toMatchObject({ id: "interview", state: "pending", available: false });
     expect(code(() => createIntent(home, "finannze", { title: "z", profile: "feature" }, by))).toBe("invalid");
     expect(code(() => createIntent(home, "finannze", { title: "z", profile: "huge", type: "feat" }, by))).toBe(
       "invalid",
@@ -209,10 +209,10 @@ describe("core", () => {
 
   test("another profile is recorded and stops there", () => {
     const i = idea("x");
-    decide(home, "finannze", i.ref, { what: "triage", profile: "bugfix", type: "fix" }, by);
+    decide(home, "finannze", i.ref, { what: "triage", profile: "exploration", type: "feat" }, by);
     const step = nextStep(home, "finannze", i.ref, by);
     expect(step.action).toBe("stop");
-    expect(step.instructions).toContain("bugfix");
+    expect(step.instructions).toContain("exploration");
   });
 
   test("the next step hands over the whole task, and stops on a canceled or broken intent", () => {

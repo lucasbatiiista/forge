@@ -2,6 +2,7 @@
 import { resolve } from "node:path";
 import { serverCommand } from "../mcp/install.ts";
 import { AGENT } from "../prompts/prompts.ts";
+import { endTree } from "../system.ts";
 import { agentEnv, type Driver, eachMessage, type NewItem, near, type TurnEvents, type TurnInput } from "./turn.ts";
 
 const READ_TOOLS = ["Read", "Glob", "Grep"];
@@ -120,6 +121,6 @@ export function claudeTurn(input: TurnInput, denied: string[], on: TurnEvents): 
     pid: proc.pid,
     end,
     stop: () => write({ type: "control_request", request_id: "stop", request: { subtype: "interrupt" } }),
-    kill: () => proc.kill(),
+    kill: () => endTree(proc),
   };
 }

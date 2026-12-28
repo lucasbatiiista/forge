@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ProjectError } from "../projects/projects.ts";
 import { expand, readSettings, tilde } from "../projects/settings.ts";
+import { runSync } from "../system.ts";
 import type { DocKind, DocLocation, Missing } from "./types.ts";
 
 export const DOC_FILE: Record<DocKind, string> = { prd: "prd.md", spec: "spec.md" };
@@ -43,14 +44,11 @@ export const gitEnv = (extra: Record<string, string> = {}) => ({
 });
 
 function git(dir: string, args: string[], more: { input?: string; env?: Record<string, string> } = {}) {
-  const r = Bun.spawnSync(["git", "-C", dir, "-c", "core.hooksPath=/dev/null", ...args], {
+  return runSync(["git", "-C", dir, "-c", "core.hooksPath=/dev/null", ...args], {
     env: gitEnv(more.env),
-    stdin: more.input === undefined ? "ignore" : new TextEncoder().encode(more.input),
-    stdout: "pipe",
-    stderr: "pipe",
+    input: more.input,
     timeout: 15_000,
   });
-  return { ok: r.exitCode === 0, out: r.stdout.toString(), why: r.stderr.toString().trim() };
 }
 
 function must(dir: string, args: string[], more?: Parameters<typeof git>[2]): string {

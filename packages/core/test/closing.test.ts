@@ -27,7 +27,7 @@ import { decideOn } from "../src/flow/split.ts";
 import { CLOSING, type UnitRecord, unmet } from "../src/flow/types.ts";
 import { flowEvents, readClosing, readUnit } from "../src/flow/units.ts";
 import { TOOLS } from "../src/mcp/tools.ts";
-import { readSettings, writeSettings } from "../src/projects/settings.ts";
+import { readSettings, tilde, writeSettings } from "../src/projects/settings.ts";
 import { fakeClaude } from "./fake-claude.ts";
 import { PRD, SPEC } from "./prd-sample.ts";
 
@@ -39,7 +39,9 @@ const P = "finannze";
 const ui = { via: "ui" };
 const agent = { via: "claude-code" };
 const { PATH } = process.env;
-const TEST = "for t in *.test.sh; do sh ./$t || exit 1; done";
+/* the commands are written for sh; on Windows Forge gives them to cmd */
+const sh = (c: string) => (process.platform === "win32" ? `sh -c "${c}"` : c);
+const TEST = sh("for t in *.test.sh; do sh ./$t || exit 1; done");
 const same = { prepare: "", test: TEST, checks: [] };
 
 const git = (dir: string, ...args: string[]) => {
@@ -151,7 +153,7 @@ describe("from an empty folder", () => {
     const at = (dir: string) => [{ name: P, folder: dir }];
     const look = async (dir: string) =>
       (await buildView(home, P, ref, chosen(home, getIntent(home, P, ref), at(dir)))).repos[0]!;
-    expect(await look(other)).toMatchObject({ state: "new", folder: other, path: other });
+    expect(await look(other)).toMatchObject({ state: "new", folder: other, path: tilde(other) });
     /* inside the project's folder it is kept from there, so that it holds on another machine */
     expect(await look(join(folder, "web"))).toMatchObject({ folder: "web" });
     expect(await look(folder)).toMatchObject({ folder: "." });
@@ -507,7 +509,7 @@ describe("the other ways in, and what was there before", () => {
   });
 
   test("the first install of a new repo writes its lock file, which goes in with the first unit", async () => {
-    const prepare = "echo '{}' > package-lock.json; echo x > other.tmp";
+    const prepare = sh("echo '{}' > package-lock.json; echo x > other.tmp");
     plays({ code: [{ ...BASE, files: { ...BASE.files, "package.json": "{}" } }] });
     const ref = planned(ONE);
     await start(ref);
@@ -556,7 +558,7 @@ if (a[1] === "merge") {
     /* the address is of the site, and git goes to the folder */
     writeFileSync(
       join(root, ".gitconfig"),
-      `${USER}[url "${root}/up.git"]\n\tinsteadOf = https://${name === "gh" ? "github" : "gitlab"}.com/me/app.git\n\tinsteadOf = https://${name === "gh" ? "github" : "gitlab"}.com/me/${P}.git\n`,
+      `${USER}[url "${root.replaceAll("\\", "/")}/up.git"]\n\tinsteadOf = https://${name === "gh" ? "github" : "gitlab"}.com/me/app.git\n\tinsteadOf = https://${name === "gh" ? "github" : "gitlab"}.com/me/${P}.git\n`,
     );
   };
   const asked = () =>

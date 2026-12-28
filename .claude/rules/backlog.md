@@ -17,6 +17,12 @@ Known work not done yet. Add items here instead of doing them on the side; remov
 - The folder dialog (`src/ui-server/pick-folder.ts`) has run only on WSL; macOS, Linux (zenity, kdialog) and native Windows have not.
 - `forge ui` when a non-Forge program holds the port.
 
+## Windows
+
+- A command of the construction that leaves something running: Forge goes on, but it is not ended (it is out of the command's tree; a job object would hold it). After Forge is killed outright, an agent left running is not ended by the next turn.
+- The suite runs on Windows only by hand, and some tests need what it does not have (links without Developer Mode, `/bin/sh`, a shebang). Add it to CI with those marked.
+- The desktop app's engine updating itself in place (`applyUpdate` on the `forge.exe` beside the app).
+
 ## MCP (D194: everything through MCP)
 
 - Not exposed yet: deleting and restoring tasks, comments and notes (needs an Undo story for chats); editing and deleting comments; moving, renaming and transferring notes and folders, creating folders; board statuses (add, rename, reorder, remove); a project's id, image, settings (description, repos, folder, sync level) and area; areas (create, edit, focus, remove); profile, machine name, Home layout, the Tasks widget's choices and project order; sync (status, run); the AI summary draft with the configured model; the update preferences. Add each with its tests.

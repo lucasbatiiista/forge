@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { ProjectError, slugify } from "../projects/projects.ts";
 import { expand, localKey, originOf, readSettings, repoKey, tilde, writeSettings } from "../projects/settings.ts";
+import { holds } from "../system.ts";
 import { codeTip, folderState, needIdentity, pushTo, startRepo, topOf, trackedFiles } from "./build-git.ts";
 import { suggestCommands } from "./checks.ts";
 import { createThere, HOST_NAME } from "./hosts.ts";
@@ -84,7 +85,7 @@ export async function placesOf(home: string, i: IntentView, given?: PlanRepo[]):
       const full = fullPath(r.folder, root);
       if (!full) return { ...base, folder: r.folder, host: r.host ?? null, key: null, path: "", state: "nowhere" };
       const path = resolve(expand(full));
-      const inProject = root && `${path}/`.startsWith(`${resolve(root)}/`);
+      const inProject = root && holds(resolve(root), path);
       const at = reserved(home, path)
         ? { state: "cannot" as const, files: [], out: [] }
         : await folderState(path, inProject ? root : null);
@@ -102,18 +103,17 @@ export async function placesOf(home: string, i: IntentView, given?: PlanRepo[]):
     }),
   );
   /* one in the folder of another, which is not a repo yet */
-  const at = (r: BuildRepo) => `${resolve(expand(r.path))}/`;
+  const at = (r: BuildRepo) => resolve(expand(r.path));
   return all.map((r, n) =>
     r.folder !== null &&
     r.path &&
-    all.some((x, m) => m !== n && x.path && at(r).startsWith(at(x)) && (at(r) !== at(x) || m < n))
+    all.some((x, m) => m !== n && x.path && holds(at(x), at(r)) && (!holds(at(r), at(x)) || m < n))
       ? { ...r, state: "inside", files: [], out: [] }
       : r,
   );
 }
 /* the user's whole home, what is above it and Forge's own folder: never a repo */
-const reserved = (home: string, path: string) =>
-  `${homedir()}/`.startsWith(path === "/" ? path : `${path}/`) || `${path}/`.startsWith(`${resolve(home)}/`);
+const reserved = (home: string, path: string) => holds(path, homedir()) || holds(resolve(home), path);
 
 const has = (repos: { name: string }[], a: PlanRepo) => repos.some((r) => r.name === a.name);
 const keyFor = (project: string, name: string, path: string) => {

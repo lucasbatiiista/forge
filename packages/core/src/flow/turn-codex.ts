@@ -6,6 +6,7 @@
 import { resolve } from "node:path";
 import { serverCommand } from "../mcp/install.ts";
 import { AGENT, fill } from "../prompts/prompts.ts";
+import { endTree } from "../system.ts";
 import {
   ACTED_ALONE,
   agentEnv,
@@ -74,7 +75,7 @@ export function codexTurn(input: TurnInput, on: TurnEvents): Driver {
   });
   const interrupt = () => {
     if (turn) void call("turn/interrupt", { threadId: thread, turnId: turn });
-    else proc.kill();
+    else endTree(proc);
   };
 
   const usage = (r: any) => {
@@ -201,7 +202,7 @@ export function codexTurn(input: TurnInput, on: TurnEvents): Driver {
       /* it left first */
     }
     /* a plain kill: installed from npm, it is a script that passes the signal on to the program */
-    const kill = setTimeout(() => proc.kill(), EXIT_MS);
+    const kill = setTimeout(() => endTree(proc), EXIT_MS);
     await proc.exited;
     clearTimeout(kill);
     await reading;
@@ -215,6 +216,6 @@ export function codexTurn(input: TurnInput, on: TurnEvents): Driver {
       stopping = true;
       interrupt();
     },
-    kill: () => proc.kill(),
+    kill: () => endTree(proc),
   };
 }

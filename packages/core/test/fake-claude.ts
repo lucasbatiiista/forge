@@ -4,7 +4,7 @@
 /* each turn takes the next move of its role: files to write, what to say, or how to fail */
 export const fakeClaude = (root: string) => `#!${process.execPath}
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 const args = process.argv.slice(2);
 if (args[0] === "mcp" || args[0] === "--version") process.exit(0);
 const root = ${JSON.stringify(root)};
@@ -36,7 +36,7 @@ async function play(text) {
   if (move.fail) return say({ type: "result", subtype: "success", is_error: true, result: move.fail });
   if (move.wait) await Bun.sleep(20000);
   for (const [f, body] of Object.entries(move.files ?? {})) {
-    mkdirSync(dirname(f), { recursive: true });
+    mkdirSync(dirname(resolve(f)), { recursive: true });
     writeFileSync(f, body);
     say({ type: "assistant", message: { content: [{ type: "tool_use", name: "Write", input: { file_path: process.cwd() + "/" + f } }] } });
   }

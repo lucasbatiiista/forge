@@ -10,6 +10,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { askJson } from "../llm/ask.ts";
 import { type LlmConfig, LlmError, type LlmTool } from "../llm/llm.ts";
 import { fill, SUMMARY } from "../prompts/prompts.ts";
+import { runSync } from "../system.ts";
 import { activitySince, readActivity } from "./activity.ts";
 import { listComments } from "./comments.ts";
 import { listNotes, readNote, searchNotes } from "./notes.ts";
@@ -23,15 +24,9 @@ const LANGS: Record<string, string> = { pt: "Brazilian Portuguese", en: "English
 const DAY = 86_400_000;
 
 function git(cwd: string, args: string[]): string {
-  const r = Bun.spawnSync(["git", ...args], {
-    cwd,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
-    stdout: "pipe",
-    stderr: "pipe",
-    timeout: 10_000,
-  });
-  if (r.exitCode !== 0) throw new Error(r.stderr.toString().trim().slice(0, 200) || "git failed");
-  return r.stdout.toString();
+  const r = runSync(["git", ...args], { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, timeout: 10_000 });
+  if (!r.ok) throw new Error(r.why.slice(0, 200) || "git failed");
+  return r.out;
 }
 
 const DEFAULT_NAMES: Record<string, string> = { todo: "To do", doing: "Doing", done: "Done" };

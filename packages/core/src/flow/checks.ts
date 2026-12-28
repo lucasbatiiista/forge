@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ProjectError } from "../projects/projects.ts";
+import { endTree } from "../system.ts";
 import { agentEnv } from "./turn.ts";
 import type { Commands } from "./types.ts";
 
@@ -133,7 +134,7 @@ export type Running = { end: Promise<Ran>; kill: () => void };
 export function runCommand(command: string, cwd: string, limitMs = LIMIT_MS): Running {
   const from = performance.now();
   const windows = process.platform === "win32";
-  const p = Bun.spawn(windows ? ["cmd", "/c", command] : ["sh", "-c", `exec 2>&1\n${command}`], {
+  const p = Bun.spawn(windows ? ["cmd", "/d", "/s", "/c", `"${command}"`] : ["sh", "-c", `exec 2>&1\n${command}`], {
     cwd,
     /* CI: no watch mode and no question. A Forge started by a git hook must not send the command to another repo. */
     env: { ...Object.fromEntries(Object.entries(agentEnv()).filter(([k]) => !k.startsWith("GIT_"))), CI: "1" },
@@ -141,10 +142,13 @@ export function runCommand(command: string, cwd: string, limitMs = LIMIT_MS): Ru
     stdout: "pipe",
     stderr: "pipe",
     detached: !windows,
+    /* cmd reads the line as the user wrote it: its quotes are not escaped */
+    windowsVerbatimArguments: windows,
+    windowsHide: true,
   });
   const kill = () => {
     try {
-      if (windows) p.kill();
+      if (windows) endTree(p);
       else process.kill(-p.pid, "SIGKILL");
     } catch {
       /* it ended meanwhile */
@@ -155,17 +159,21 @@ export function runCommand(command: string, cwd: string, limitMs = LIMIT_MS): Ru
     late = true;
     kill();
   }, limitMs);
+  let output = "";
   const read = async () => {
-    let output = "";
-    const decoder = new TextDecoder();
-    for await (const chunk of p.stdout) output = (output + decoder.decode(chunk, { stream: true })).slice(-TAIL * 2);
-    return output;
+    const take = async (from: ReadableStream<Uint8Array>) => {
+      const decoder = new TextDecoder();
+      for await (const chunk of from) output = (output + decoder.decode(chunk, { stream: true })).slice(-TAIL * 2);
+    };
+    /* cmd has no way to join them for the whole line, and errors that nobody reads would stop the command */
+    await Promise.all([take(p.stdout), take(p.stderr)]);
   };
   const end = (async () => {
     /* what it left running in the background keeps the output open: it does not hold the result */
     const text = read();
     const code = await p.exited;
-    const output = await Promise.race([text, Bun.sleep(1_000).then(() => (kill(), text))]);
+    /* on Windows what outlives the command is out of its tree and cannot be ended here: what was said so far is enough */
+    await Promise.race([text, Bun.sleep(1_000).then(() => (kill(), Promise.race([text, Bun.sleep(500)])))]);
     clearTimeout(timer);
     return {
       ok: code === 0,

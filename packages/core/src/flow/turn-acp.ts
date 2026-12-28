@@ -7,6 +7,7 @@
 import { resolve } from "node:path";
 import { serverCommand } from "../mcp/install.ts";
 import { AGENT, fill } from "../prompts/prompts.ts";
+import { endTree } from "../system.ts";
 import {
   ACTED_ALONE,
   agentEnv,
@@ -189,7 +190,7 @@ export function acpTurn(input: TurnInput, on: TurnEvents): Driver {
     } catch {
       /* it left first */
     }
-    const kill = setTimeout(() => proc.kill("SIGKILL"), EXIT_MS);
+    const kill = setTimeout(() => (process.platform === "win32" ? endTree(proc) : proc.kill("SIGKILL")), EXIT_MS);
     await proc.exited;
     clearTimeout(kill);
     await reading;
@@ -202,8 +203,8 @@ export function acpTurn(input: TurnInput, on: TurnEvents): Driver {
     stop: () => {
       stopping = true;
       if (live) write({ method: "session/cancel", params: { sessionId: id } });
-      else proc.kill();
+      else endTree(proc);
     },
-    kill: () => proc.kill(),
+    kill: () => endTree(proc),
   };
 }

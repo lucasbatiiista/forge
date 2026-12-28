@@ -16,6 +16,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { ProjectError } from "../projects/projects.ts";
+import { hasProgram, holds } from "../system.ts";
 import { gitEnv } from "./repo-docs.ts";
 
 const LOCAL = "refs/heads/";
@@ -24,6 +25,7 @@ const REMOTE = "refs/remotes/origin/";
 type Ran = { ok: boolean; out: string; why: string };
 /* not Bun.spawnSync: a worktree of a large repo takes a while, and the page is served by this same process */
 async function git(dir: string, args: string[], input?: string, hooks = false): Promise<Ran> {
+  if (!hasProgram("git")) throw new ProjectError("tool-missing", "this needs git, which is not installed here");
   const quiet = hooks ? [] : ["-c", "core.hooksPath=/dev/null"];
   const p = Bun.spawn(["git", "-C", dir, ...quiet, "-c", "commit.gpgsign=false", ...args], {
     env: gitEnv(),
@@ -262,6 +264,7 @@ const real = (p: string) => {
     return p;
   }
 };
+const same = (a: string, b: string) => holds(a, b) && holds(b, a);
 /* the nearest folder there is, from this one up */
 const nearest = (p: string): string => (existsSync(p) || dirname(p) === p ? p : nearest(dirname(p)));
 
@@ -286,9 +289,9 @@ export async function folderState(path: string, within: string | null): Promise<
 async function look(path: string, within: string | null): Promise<FolderState> {
   const none = { files: [], out: [] };
   const top = await topOf(nearest(path));
-  if (top && real(top) === real(path)) {
+  if (top && same(real(top), real(path))) {
     if (await commitOf(path, "HEAD")) return { state: "repo", ...none };
-  } else if (top && (within ? `${real(top)}/`.startsWith(`${real(within)}/`) : real(top) !== real(homedir())))
+  } else if (top && (within ? holds(real(within), real(top)) : !same(real(top), real(homedir()))))
     return { state: "inside", ...none };
   if (!existsSync(path)) return { state: "new", ...none };
   if (reposIn(path)) return { state: "inside", ...none };

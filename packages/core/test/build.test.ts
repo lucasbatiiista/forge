@@ -35,8 +35,11 @@ const git = (...args: string[]) => {
 };
 /* the user's own checkout: nothing of it can change */
 const mine = () => [git("symbolic-ref", "HEAD"), git("rev-parse", "HEAD"), git("status", "--porcelain")].join("\n");
-const TEST = "for t in *.test.sh; do sh ./$t || exit 1; done";
-const commands = { prepare: "", test: TEST, checks: ["test ! -e bad.txt"] };
+/* the commands are written for sh; on Windows Forge gives them to cmd */
+const sh = (c: string) => (process.platform === "win32" ? `sh -c "${c}"` : c);
+const SCRIPT = "for t in *.test.sh; do sh ./$t || exit 1; done";
+const TEST = sh(SCRIPT);
+const commands = { prepare: "", test: TEST, checks: [sh("test ! -e bad.txt")] };
 const units = [
   { key: "base", title: "The base", description: "The base is there.", criteria: [], repos: [], depends_on: [] },
   {
@@ -182,11 +185,11 @@ describe("a repo with a life of its own", () => {
     before = mine();
     plays({ tests: [RED], code: [GOOD[0]!, { files: { "sum.txt": "2" } }, GOOD[1]!] });
     const ref = planned();
-    const noisy = `test -e gen/out.js && test -e deps/x && test ! -e report.txt; r=$?; echo 1 > report.txt; echo 1 >> config.json; [ $r = 0 ] || exit 1; ${TEST}`;
+    const noisy = `test -e gen/out.js && test -e deps/x && test ! -e report.txt; r=$?; echo 1 > report.txt; echo 1 >> config.json; [ $r = 0 ] || exit 1; ${SCRIPT}`;
     const i = await run(ref, {
       commands: {
-        prepare: "mkdir -p gen deps; echo 1 > gen/out.js; echo 1 > deps/x; echo 2 > config.json",
-        test: noisy,
+        prepare: sh("mkdir -p gen deps; echo 1 > gen/out.js; echo 1 > deps/x; echo 2 > config.json"),
+        test: sh(noisy),
         checks: [],
       },
     });
@@ -379,16 +382,16 @@ describe("the user reads each one", () => {
     /* the repo is the project's by now, and the plan has to name it */
     const other = planned(units.map((u) => ({ ...u, repos: [P] })));
     plays({ code: GOOD });
-    await run(other, { commands: { prepare: "", test: "", checks: ["true"] } });
+    await run(other, { commands: { prepare: "", test: "", checks: [sh("true")] } });
     expect(unit(other, "base")).toMatchObject({ state: "waiting", untested: true });
   });
 });
 
 test("a command ends with everything it started, and without waiting for what it left behind", async () => {
-  const { end, kill } = runCommand("sleep 30 & sleep 30", root);
+  const { end, kill } = runCommand(sh("sleep 30 & sleep 30"), root);
   setTimeout(kill, 100);
   expect((await end).ok).toBe(false);
-  const left = await runCommand("sleep 30 & echo hi", root).end;
+  const left = await runCommand(sh("sleep 30 & echo hi"), root).end;
   expect(left).toMatchObject({ ok: true, output: "hi\n" });
   expect(left.seconds).toBeLessThan(5);
 });

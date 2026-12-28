@@ -1,6 +1,7 @@
 /* One turn of an agent inside the page (D211), whatever its program: live.ts keeps the conversation, the queue and the
    state; a driver starts the program, says what it does and stops it. */
-import { relative } from "node:path";
+import { isAbsolute } from "node:path";
+import { within } from "../system.ts";
 import type { LiveItem, LiveUsage } from "./types.ts";
 
 export type NewItem = Omit<LiveItem, "id" | "at">;
@@ -57,8 +58,8 @@ export function pageTool(tool: string, args: unknown): NewItem {
 /* a file or folder as the user knows it: from the project's implementation folder */
 export function near(cwd: string, path: string): string {
   if (!path) return "";
-  const r = relative(cwd, path) || ".";
-  return r.startsWith("..") ? path : r;
+  const r = within(cwd, path) || ".";
+  return r.startsWith("..") || isAbsolute(r) ? path : r;
 }
 
 /* a Forge started from inside an agent's own terminal must not look like a part of that session */

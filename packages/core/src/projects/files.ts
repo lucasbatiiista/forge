@@ -16,6 +16,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { open } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { logActivity } from "./activity.ts";
 import { isLoose, looseRoot } from "./areas.ts";
@@ -180,16 +181,16 @@ export async function addFile(
   const tmp = join(waiting, crypto.randomUUID());
   let size = 0;
   try {
-    const out = Bun.file(tmp).writer();
+    /* not Bun's writer: it closes the file a little after `end`, and Windows does not move a folder with an open file */
+    const out = await open(tmp, "wx");
     try {
       for await (const chunk of body ?? []) {
         size += chunk.byteLength;
         if (size > FILE_MAX) throw new ProjectError("invalid", "the file is over 500 MB");
-        out.write(chunk);
-        await out.flush();
+        await out.writeFile(chunk);
       }
     } finally {
-      await out.end();
+      await out.close();
     }
     if (!size) throw new ProjectError("invalid", "the file is empty");
     if (input.size && size !== input.size) throw new ProjectError("invalid", "the file did not arrive whole");

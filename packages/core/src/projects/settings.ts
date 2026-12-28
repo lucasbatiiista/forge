@@ -13,6 +13,7 @@ import { basename, isAbsolute, join, resolve } from "node:path";
 import { reviewIn, reviewWith, setOnly } from "../flow/review-settings.ts";
 import type { ReviewOwn } from "../flow/types.ts";
 import { writeTomlSection } from "../profile/profile.ts";
+import { holds, runSync, within } from "../system.ts";
 import { logActivity } from "./activity.ts";
 import { DOCUMENTS_PATH, type Documents } from "./documents.ts";
 import { ProjectError, pulseFile, slugify } from "./projects.ts";
@@ -64,7 +65,7 @@ const keyIn = (r: Record<string, unknown>): string | null =>
 
 export const expand = (p: string) => (p === "~" ? homedir() : p.startsWith("~/") ? join(homedir(), p.slice(2)) : p);
 export const tilde = (p: string) =>
-  p === homedir() ? "~" : p.startsWith(`${homedir()}/`) ? `~${p.slice(homedir().length)}` : p;
+  p === homedir() ? "~" : isAbsolute(p) && holds(homedir(), p) ? `~/${within(homedir(), p)}` : p;
 const isDir = (p: string) => {
   try {
     return statSync(p).isDirectory();
@@ -403,9 +404,8 @@ export function detectRepos(folder: unknown, project: string): (RepoRef & { key:
 }
 
 export function originOf(dir: string): string | null {
-  const r = Bun.spawnSync(["git", "-C", dir, "remote", "get-url", "origin"], { stdout: "pipe", stderr: "ignore" });
-  const out = r.stdout.toString().trim();
-  return r.exitCode === 0 && out ? out : null;
+  const r = runSync(["git", "-C", dir, "remote", "get-url", "origin"]);
+  return (r.ok && r.out.trim()) || null;
 }
 
 /* What the list shows of a project without opening it. */

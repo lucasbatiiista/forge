@@ -27,4 +27,8 @@ jobs:
       - name: Type check
         run: bun run typecheck
       - name: Test
-        run: bun test
+        # the construction commits as the user: without a name, Forge refuses to start it
+        run: |
+          git config --global user.name "Forge CI"
+          git config --global user.email "ci@example.com"
+          bun test

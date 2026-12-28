@@ -28,7 +28,8 @@ async function play(text) {
     : system.includes("what was agreed: does") ? "review-spec" : system.includes("is the code:") ? "review-code"
     : system ? "review-tests" : text.includes("Write the acceptance tests of this work unit") || /The tests? you wrote pass/.test(text) ? "tests" : "code";
   const plan = JSON.parse(readFileSync(root + "/plan.json", "utf8"));
-  const n = existsSync(root + "/calls.jsonl") ? readFileSync(root + "/calls.jsonl", "utf8").split("\\n").filter((l) => l && JSON.parse(l).role === role).length : 0;
+  /* reviewers run together: the last line may be one another is still writing */
+  const n = existsSync(root + "/calls.jsonl") ? readFileSync(root + "/calls.jsonl", "utf8").split("\\n").slice(0, -1).filter((l) => JSON.parse(l).role === role).length : 0;
   appendFileSync(root + "/calls.jsonl", JSON.stringify({ role, text, args, cwd: process.cwd() }) + "\\n");
   const moves = plan[role] ?? [];
   const move = moves[Math.min(n, moves.length - 1)] ?? {};

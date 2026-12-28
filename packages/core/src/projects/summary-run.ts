@@ -2,6 +2,7 @@
    the page: one run per project, which whoever opens the page sees going on, and which saves its own result.
    Nothing here is kept on disk: a Forge that restarts in the middle writes it again the next time it is looked at. */
 import { readFileSync } from "node:fs";
+import { agentHere } from "../flow/agents.ts";
 import { modelName } from "../llm/ask.ts";
 import { LlmError, readLlm } from "../llm/llm.ts";
 import { ProjectError, pulseFile, saveSummary } from "./projects.ts";
@@ -43,6 +44,8 @@ export function summaryState(home: string, id: string, p: Seen, now = Date.now()
   const expires = ttl && !Number.isNaN(at) ? at + ttl * 60_000 : null;
   const expired = written && ttl > 0 && (expires === null || now >= expires || at - now > AHEAD_MS);
   const failed = failures.get(key);
+  const llm = readLlm(home);
+  const agentMissing = llm?.provider === "agent" && !agentHere(llm.agent);
   return {
     generating: runs.has(key),
     expired,
@@ -51,13 +54,22 @@ export function summaryState(home: string, id: string, p: Seen, now = Date.now()
       expired &&
       p.status !== "archived" &&
       (!failed || Math.abs(now - failed.at) >= RETRY_MS) &&
-      readLlm(home) !== null,
+      llm !== null &&
+      !agentMissing,
+    agentMissing,
     expiresAt: expires === null ? null : new Date(expires).toISOString(),
     failure: failed ? { code: failed.code, message: failed.message } : null,
   };
 }
 
-const UNKNOWN: SummaryState = { generating: false, expired: false, due: false, expiresAt: null, failure: null };
+const UNKNOWN: SummaryState = {
+  generating: false,
+  expired: false,
+  due: false,
+  agentMissing: false,
+  expiresAt: null,
+  failure: null,
+};
 /* for a list of projects: one that cannot be read has nothing to write again, and does not take the others down */
 export function stateInList(home: string, p: ProjectView): SummaryState {
   if (p.signals.some((s) => s.kind === "invalid-pulse")) return UNKNOWN;

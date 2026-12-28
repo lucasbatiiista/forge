@@ -188,6 +188,9 @@ switch (cmd) {
   case "summary":
     await (await import("./projects/summary-cli.ts")).summary(rest);
     break;
+  case "tools":
+    (await import("./tools.ts")).toolsCli(rest);
+    break;
   case "model":
     await (await import("./projects/summary-cli.ts")).model(rest);
     break;

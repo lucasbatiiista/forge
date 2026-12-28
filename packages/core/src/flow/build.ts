@@ -9,6 +9,7 @@ import { logActivity } from "../projects/activity.ts";
 import { isoNow, ProjectError } from "../projects/projects.ts";
 import { readSettings } from "../projects/settings.ts";
 import { BUILD, fill } from "../prompts/prompts.ts";
+import { hasProgram } from "../system.ts";
 import { installedAgents, openable } from "./agents.ts";
 import { branchTip, closeWorktree, forkOf, intentBranch, mainOf } from "./build-git.ts";
 import {
@@ -564,6 +565,7 @@ export async function buildView(
   let repos: BuildRepo[] = [];
   let problem: BuildView["problem"] = null;
   try {
+    if (!hasProgram("git")) throw new PlaceError("no-git", "the construction needs git, which is not installed here");
     repos = await placesOf(home, i, given);
     problem = problemOf(repos);
     if (!problem && !installedAgents().some((a) => a.id === BUILDER))

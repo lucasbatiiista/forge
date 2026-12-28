@@ -21,6 +21,7 @@ Usage:
                         how long it holds (0: only when asked)
   forge summary --ttl <minutes>
                         how long every project's summary holds
+  forge tools [--json]  the programs Forge can use here, and which are missing
   forge model [--agent a | --provider p --model m [--url u]] [--json]
                         what writes them: your own agent, with your
                         subscription, or a model by API or on this machine
@@ -261,6 +262,7 @@ FORGE_HOME overrides ~/.forge.`,
   "signal.dueToday": "due today",
   "signal.invalid": "invalid pulse: {reason}",
   "ui.listening": "Forge UI on {url}  (Ctrl+C to stop)",
+  "tools.missing": "{name}: not installed; see {install}",
   "mcp.none": "no supported agent found (Claude Code, Codex, Gemini CLI, OpenCode, Antigravity CLI)",
   "mcp.registered": "✔ {name}: forge MCP registered",
   "mcp.removed": "✔ {name}: forge MCP removed",

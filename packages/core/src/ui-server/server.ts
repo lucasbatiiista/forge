@@ -181,6 +181,7 @@ import {
   syncStatus,
   writeSyncPrefs,
 } from "../sync/sync.ts";
+import { lookAgain, readTools } from "../tools.ts";
 import {
   applyUpdate,
   canRestart,
@@ -420,6 +421,12 @@ export function startUi(home: string, port: number, app = false) {
             return Response.json(fail("invalid", "Invalid update preferences."), { status: 400 });
           return Response.json(ok(await updateStatus(home)));
         },
+      },
+      /* the programs parts of Forge need; POST looks for what was installed since it started */
+      "/api/tools": {
+        GET: () => Response.json(ok({ tools: readTools() })),
+        POST: async (req) =>
+          fromElsewhere(req) ? onlyForge("look for programs") : Response.json(ok({ tools: lookAgain() })),
       },
       "/api/home": () => Response.json(json()),
       "/api/layout": {

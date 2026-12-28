@@ -249,7 +249,7 @@ function Resume({ p, locale, onChanged }: { p: Summary; locale: string; onChange
           variant="outline"
           className="-my-1.5 -mr-2"
           onClick={write}
-          disabled={writing}
+          disabled={writing || p.summaryState?.agentMissing}
           title={t("llm.generateHint")}
         >
           {writing ? <Loader2 className="animate-spin" /> : <Sparkles />}
@@ -282,7 +282,11 @@ function Resume({ p, locale, onChanged }: { p: Summary; locale: string; onChange
           {p.summaryAt && (p.headline || p.summary)
             ? t("ov.summaryUpdated", { when: ago(p.summaryAt, locale), machine: p.summaryMachine ?? "?" })
             : t("prj.neverUpdated")}
-          {failure && <SummaryFailure failure={failure} />}
+          {p.summaryState?.agentMissing ? (
+            <SummaryFailure failure={{ code: "not-installed", message: "" }} />
+          ) : (
+            failure && <SummaryFailure failure={failure} />
+          )}
         </div>
       )}
     </motion.section>

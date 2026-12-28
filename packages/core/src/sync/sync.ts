@@ -9,6 +9,7 @@ import { looseIds, looseRoot } from "../projects/areas.ts";
 import { tooBigToSync } from "../projects/files.ts";
 import { homeSignature, readMachineName } from "../projects/home.ts";
 import type { SyncLevel } from "../projects/settings.ts";
+import { hasProgram } from "../system.ts";
 
 export class SyncError extends Error {
   constructor(
@@ -257,9 +258,11 @@ async function ensureIdentity(home: string) {
 export async function syncStatus(home: string): Promise<SyncStatus> {
   const { auto, intervalMinutes } = readSyncPrefs(home);
   const running = isSyncRunning(home);
-  if (!isOn(home))
+  const on = isOn(home);
+  /* without git it can only say that it is on: the page tells what is missing */
+  if (!on || !hasProgram("git"))
     return {
-      enabled: false,
+      enabled: on,
       auto,
       intervalMinutes,
       intervalRange: SYNC_INTERVAL_RANGE,
@@ -393,6 +396,7 @@ export function startAutoSync(home: string): () => void {
   let lastPeriodic = Date.now();
 
   const trigger = () => {
+    if (!hasProgram("git")) return;
     if (!isOn(home) || !readSyncPrefs(home).auto || isSyncRunning(home)) return;
     if (readLast(home)?.conflict?.length) return; // wait for user to pick a side
     lastPeriodic = Date.now();

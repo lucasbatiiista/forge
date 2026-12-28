@@ -84,6 +84,7 @@ import {
   updateTask,
 } from "../projects/tasks.ts";
 import { taskLabel } from "../projects/title.ts";
+import { readTools } from "../tools.ts";
 import { reveal } from "../ui-server/launch.ts";
 import { applyUpdate, UpdateError, updateStatus } from "../update/update.ts";
 import { listFiles, readFile, searchFiles } from "./files.ts";
@@ -1165,6 +1166,15 @@ export const TOOLS: Tool[] = [
       const { summaryTtl } = writeSettings(home, id, { summaryTtl: args.minutes });
       return { id, ttl_minutes: summaryTtl ?? readSummaryTtl(home), of_its_own: summaryTtl !== null };
     },
+  },
+  {
+    name: "list_tools_installed",
+    title: "List the programs Forge can use",
+    description:
+      "The programs of this machine that parts of Forge need (git, the agents, the GitHub and GitLab CLIs): which are installed, and where to read how to install the others. Forge installs none.",
+    inputSchema: { type: "object", properties: {} },
+    annotations: read,
+    run: () => ({ tools: readTools() }),
   },
   {
     name: "get_ai_model",

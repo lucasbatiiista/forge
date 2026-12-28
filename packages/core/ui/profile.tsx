@@ -18,6 +18,7 @@ import { ReviewSettings } from "./review-settings";
 import { SummarySettings } from "./summary";
 import { Swap } from "./swap";
 import { SyncSettings } from "./sync";
+import { ToolsSettings } from "./tools";
 import { UpdateSettings } from "./update";
 
 type Range = Record<"wipLimit" | "coolingDays" | "deadlineHorizonDays", readonly [number, number]>;
@@ -546,6 +547,7 @@ export function SettingsPage({
         ) : (
           <>
             <MachineSettings />
+            <ToolsSettings />
             <LlmSettings machine={machine ?? null} />
             <SummarySettings />
             <ReviewSettings />

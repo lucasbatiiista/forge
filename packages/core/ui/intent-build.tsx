@@ -63,6 +63,7 @@ import { HostSelect, WhereField, withHost } from "./intent-plan";
 import { base, type Changed, field, useWrite } from "./intent-split";
 import { ago, Card, PANEL, STATE_CLS, STATE_ICON } from "./intents";
 import { api } from "./tasks";
+import { MissingTool, useMissing } from "./tools";
 
 const LABEL = "mb-1.5 block text-sm font-medium";
 const FAST_MS = 1_500;
@@ -85,6 +86,12 @@ function useBuild(intent: IntentView, tick: unknown) {
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: `tick` and the state say that something changed
   useEffect(() => void load(), [load, tick, intent.last.at, intent.stage.state]);
+  /* what it needs may have been installed meanwhile (tools.tsx) */
+  useEffect(() => {
+    const again = () => void load();
+    window.addEventListener("forge:config", again);
+    return () => window.removeEventListener("forge:config", again);
+  }, [load]);
   const running = !!view?.running;
   useEffect(() => {
     if (!running) return;
@@ -134,9 +141,12 @@ export function Construction({
 
 /* ---------- before it starts ---------- */
 
+const TOOL_PROBLEMS = ["no-git", "no-builder"];
 function Problem({ problem }: { problem: NonNullable<BuildView["problem"]> }) {
   const key = `bd.problem.${problem.code}`;
   const known = t(key);
+  const tool = useMissing(problem.code === "no-git" ? "git" : "claude-code");
+  if (tool && TOOL_PROBLEMS.includes(problem.code)) return <MissingTool tool={tool} text={known} />;
   return (
     <p className="border-warning/50 bg-warning/5 rounded-lg border px-3 py-2 text-sm">
       {known === key ? problem.message : known}

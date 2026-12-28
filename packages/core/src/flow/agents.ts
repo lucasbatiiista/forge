@@ -9,6 +9,7 @@ import { writeTomlSection } from "../profile/profile.ts";
 import { ProjectError } from "../projects/projects.ts";
 import { expand, readSettings } from "../projects/settings.ts";
 import { AGENT, fill } from "../prompts/prompts.ts";
+import { hasProgram } from "../system.ts";
 import { currentEnv, type LaunchEnv } from "../ui-server/launch.ts";
 import { getIntent, type IntentView } from "./intents.ts";
 import { chosenFor, keepChoice, liveView, resumable, TERMINAL } from "./live.ts";
@@ -30,6 +31,12 @@ const RUNNERS: Runner[] = [
     args: (m, s) => (s ? ["--conversation", s, "-i", m] : ["-i", m]),
   },
 ];
+
+/* without reading its config: for what is asked often */
+export const agentHere = (id: string) => {
+  const bin = RUNNERS.find((r) => r.id === id)?.bin;
+  return !!bin && hasProgram(bin);
+};
 
 export type AgentView = {
   id: string;

@@ -95,6 +95,8 @@ Paths written to `machine.toml` use `~`. Files are written whole (YAML comments 
   - `lock.ts`: `withLock`, a file created exclusively with the pid; one of a dead process is taken over.
 - **`projects/summary.ts`**: the AI summary (see AI model).
 - **`profile/profile.ts`**: name, layout (`cleanLayout` accepts only `{ i, x, y, w, h }`), project order (ids, deduplicated, up to 1000), limits (`LIMIT_RANGE`, D184 defaults).
+- **`tools.ts`**: the programs of the user's machine that parts of Forge need (git, agents, `gh`, `glab`; D236). A new feature that needs one adds it here, is off without it, and says so in the page with `MissingTool` (`ui/tools.tsx`).
+- **`system.ts`**: where systems differ. Compare folders with `holds`, write paths with `within` (always `/`), run a short program with `runSync` (a missing one fails, it does not throw), end one with `endTree`.
 - **`llm/llm.ts`**, **`sync/sync.ts`**, **`update/update.ts`**: below.
 
 ## API
@@ -138,6 +140,7 @@ All under `/api`, JSON in the envelope. Project routes accept the loose scope id
 | `GET\|PUT /api/areas`, `PUT /api/areas/current` | Areas (`{ areas, current, counts, colors, icons }`) |
 | `POST /api/projects/:id/summary` | With `force`, writes the summary and answers with it; without, starts one only if it is due, and answers how it stands. `GET /api/projects` and `/api/home` carry each project's `summaryState` |
 | `GET\|PUT /api/summary/prefs` | How long a summary holds, for every project |
+| `GET\|POST /api/tools` | The programs parts of Forge need, and which are here; POST looks again (on Windows it reads the PATH the installers changed) |
 | `GET\|PUT /api/llm`, `POST /api/llm/models`, `POST /api/llm/detect` | AI model setting |
 | `GET /api/sync`, `POST /api/sync/enable\|run`, `PUT /api/sync/prefs` | Sync |
 | `GET /api/update`, `POST /api/update/check\|install`, `PUT /api/update/prefs` | Update state (version, latest, last check, error, preferences); check now; install and restart (403 for another origin, 409 from source, 502 on failure); `{ check?, intervalMinutes? }` |

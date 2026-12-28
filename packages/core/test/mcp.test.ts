@@ -110,6 +110,10 @@ describe("protocol", () => {
 });
 
 describe("where the requirements go", () => {
+  test("the programs of this machine", async () => {
+    const { tools } = (await call("list_tools_installed")).data;
+    expect(tools.find((x: { id: string }) => x.id === "git")).toMatchObject({ installed: true });
+  });
   test("read, changed to a repo of the project and back", async () => {
     const project = "finannze";
     writeSettings(home, project, { repos: [{ name: "app-docs", remote: "https://github.com/someone/app-docs" }] });

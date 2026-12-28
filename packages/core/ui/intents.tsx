@@ -86,6 +86,7 @@ import {
   taskPath,
 } from "./tasks";
 import { openTerminal } from "./terminal";
+import { MissingTool, useMissing } from "./tools";
 
 export const intentPath = (project: string, ref: string) => `/projects/${project}/intents/${ref}`;
 
@@ -1011,6 +1012,11 @@ function NoServer({ agent }: { agent: Agent }) {
   );
 }
 
+function NoAgents() {
+  const claude = useMissing("claude-code");
+  return claude ? <MissingTool tool={claude} text={t("in.noAgents")} /> : null;
+}
+
 /* opens the agent on the intent, with the other installed ones a click away. The command to copy stays in view until
    the agent answers: a terminal that opened does not mean the agent started. */
 export function OpenAgent({ intent, label, quiet }: { intent: IntentView; label: string; quiet?: boolean }) {
@@ -1023,7 +1029,7 @@ export function OpenAgent({ intent, label, quiet }: { intent: IntentView; label:
   );
   if (!loaded || folder === null) return <div className="h-9" />;
   if (!folder) return <NoFolder project={intent.project} onSaved={readFolder} />;
-  if (!agents.length) return <p className="text-muted-foreground text-sm">{t("in.noAgents")}</p>;
+  if (!agents.length) return <NoAgents />;
   const open = async () => {
     if (!agent) return;
     setBusy(true);
@@ -1802,6 +1808,7 @@ function NewIntentModal({ projectId, projects, locale, onClose, parent, task: pr
   const board = useLive<Board>(project ? `/api/projects/${project}/tasks` : null, project).data;
   const { known, agents, agent, pick, loaded } = useAgents(project || null);
   const [only, setOnly] = useState(false);
+  const noHost = useMissing("gh", "glab");
   const askAgent = loaded && agents.length > 0;
   const ready =
     !!project &&
@@ -1928,25 +1935,30 @@ function NewIntentModal({ projectId, projects, locale, onClose, parent, task: pr
                     <div role="radiogroup" aria-label={t("in.startFrom")} className="grid gap-3 sm:grid-cols-3">
                       {(["idea", "task", "issue"] as const).map((k) => {
                         const Icon = k === "issue" ? CircleDot : ORIGIN_ICON[k];
+                        const off = k === "issue" && !!noHost;
                         return (
                           <button
                             key={k}
                             type="button"
                             role="radio"
                             aria-checked={from === k}
+                            disabled={off}
                             onClick={() => {
                               setFrom(k);
                               setWhy(null);
                             }}
                             className={cn(
                               "flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-left transition-colors [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0",
-                              from === k ? "border-primary bg-primary/5" : "hover:bg-muted/50",
+                              from === k ? "border-primary bg-primary/5" : "enabled:hover:bg-muted/50",
+                              "disabled:cursor-not-allowed disabled:opacity-60",
                             )}
                           >
                             <Icon className={from === k ? "text-primary" : "text-muted-foreground"} />
                             <span>
                               <span className="block text-sm font-medium">{t(`in.origin.${k}`)}</span>
-                              <span className="text-muted-foreground block text-xs">{t(`in.originHint.${k}`)}</span>
+                              <span className="text-muted-foreground block text-xs">
+                                {t(off ? "in.noHost" : `in.originHint.${k}`)}
+                              </span>
                             </span>
                           </button>
                         );
@@ -2009,6 +2021,7 @@ function NewIntentModal({ projectId, projects, locale, onClose, parent, task: pr
                 </p>
                 {profile && profile !== "feature" && <p className="text-warning mt-1 text-xs">{t("in.onlyFeature")}</p>}
               </div>
+              {loaded && !agents.length && <NoAgents />}
               {askAgent && (
                 <div>
                   <span className={label}>{t("in.agent")}</span>

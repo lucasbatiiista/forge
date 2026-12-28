@@ -22,6 +22,7 @@ export type SummaryState = {
   generating: boolean;
   expired: boolean;
   due: boolean;
+  agentMissing: boolean; // the agent chosen to write it is not installed here
   expiresAt: string | null;
   failure: { code: string; message: string } | null;
 };

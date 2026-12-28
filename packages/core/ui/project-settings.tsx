@@ -35,6 +35,7 @@ import { Field, inputCls, SaveBar, Section } from "./profile";
 import { ProjectReviewSettings } from "./review-settings";
 import { ProjectSummarySettings } from "./summary";
 import { type Board, CATEGORIES, CATEGORY_DOT, type Category, type Column, colName } from "./tasks";
+import { MissingTool, useMissing } from "./tools";
 
 type Sync = "full" | "index" | "none";
 type Repo = { name: string; remote: string; key?: string; path: string | null; found?: boolean };
@@ -461,6 +462,7 @@ function Repos({
   const [folder, setFolder] = useState(settings.folder?.path ?? "");
   const [repos, setRepos] = useState<Repo[]>(settings.repos);
   const [adding, setAdding] = useState("");
+  const noGit = useMissing("git");
   const [detected, setDetected] = useState<Detected[] | null>(null);
   const [detecting, setDetecting] = useState(false);
   const dirty =
@@ -533,13 +535,14 @@ function Repos({
               e.preventDefault();
               detect();
             }}
-            disabled={!folder.trim() || detecting}
+            disabled={!folder.trim() || detecting || !!noGit}
           >
             {detecting ? <Loader2 className="animate-spin" /> : <FolderSearch />}
             {t("ps.detect")}
           </Button>
         </div>
       </Field>
+      {noGit && <MissingTool tool={noGit} text={t("ps.noGit")} />}
 
       <AnimatePresence initial={false}>
         {fresh.length > 0 && (
@@ -743,6 +746,7 @@ function DocsCard({
   documents: Documents | null;
   onSave: (d: Documents | null) => Promise<void>;
 }) {
+  const noGit = useMissing("git");
   const [repo, setRepo] = useState(documents?.repo ?? "");
   const [path, setPath] = useState(documents?.path ?? DOCUMENTS_PATH);
   const suggested = suggestedRepo(repos)?.key;
@@ -773,11 +777,13 @@ function DocsCard({
             ...repos.map((r) => ({
               value: r.key!,
               label: r.name,
+              disabled: !!noGit,
               hint: r.key === suggested ? t("ps.docsSuggested") : undefined,
             })),
           ]}
         />
       </Field>
+      {noGit && <MissingTool tool={noGit} text={t("ps.docsNoGit")} />}
       {repo && (
         <>
           {picked && !picked.found && <p className="text-warning text-xs">{t("ps.docsNotHere")}</p>}

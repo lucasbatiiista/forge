@@ -10,6 +10,7 @@ import { Field, SaveBar, Section, Stepper, Switch } from "./profile";
 /* Git sync of ~/.forge (D185/D186), manual for now: the Settings card turns it on with the dev's own private remote,
    and "Sync now" (the card and the sidebar) commits this machine's changes, pulls and pushes. */
 import { railFade } from "./swap";
+import { MissingTool, useMissing } from "./tools";
 
 type Status = {
   enabled: boolean;
@@ -179,6 +180,7 @@ function ago(iso: string) {
 /* Settings → Sync */
 export function SyncSettings() {
   const { s, running } = useSync();
+  const noGit = useMissing("git");
   const [remote, setRemote] = useState("");
   const [enabling, setEnabling] = useState(false);
   const [autoDraft, setAutoDraft] = useState<boolean | null>(null);
@@ -216,11 +218,14 @@ export function SyncSettings() {
       description={t("sync.desc")}
       footer={s.enabled ? <SaveBar dirty={dirty} onSave={savePrefs} onDiscard={discardPrefs} /> : undefined}
     >
+      {noGit && <MissingTool tool={noGit} text={t("sync.noGit")} />}
       {s.enabled ? (
         <>
-          <Field label={t("sync.remote")}>
-            <div className="bg-muted/50 truncate rounded-lg border px-3 py-2 font-mono text-xs">{s.remote}</div>
-          </Field>
+          {s.remote && (
+            <Field label={t("sync.remote")}>
+              <div className="bg-muted/50 truncate rounded-lg border px-3 py-2 font-mono text-xs">{s.remote}</div>
+            </Field>
+          )}
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-0.5">
               <div className="text-sm font-medium">{t("sync.auto")}</div>
@@ -250,7 +255,7 @@ export function SyncSettings() {
           </AnimatePresence>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <SyncLine s={s} />
-            <Button size="sm" onClick={() => syncNow()} disabled={activeRun}>
+            <Button size="sm" onClick={() => syncNow()} disabled={activeRun || !!noGit}>
               {activeRun ? <Loader2 className="animate-spin" /> : <RefreshCw />}
               {t("sync.now")}
             </Button>
@@ -267,13 +272,14 @@ export function SyncSettings() {
           <Field label={t("sync.remote")} hint={t("sync.remoteHint")}>
             <input
               value={remote}
+              disabled={!!noGit}
               onChange={(e) => setRemote(e.target.value)}
               placeholder="git@github.com:you/forge-sync.git"
               spellCheck={false}
-              className="bg-background focus-visible:ring-ring/40 focus-visible:border-ring h-10 w-full rounded-lg border px-3 font-mono text-sm outline-none focus-visible:ring-3"
+              className="bg-background focus-visible:ring-ring/40 focus-visible:border-ring h-10 w-full rounded-lg border px-3 font-mono text-sm outline-none focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-50"
             />
           </Field>
-          <Button type="submit" size="sm" disabled={!remote.trim() || enabling}>
+          <Button type="submit" size="sm" disabled={!remote.trim() || enabling || !!noGit}>
             {enabling ? <Loader2 className="animate-spin" /> : <CloudUpload />}
             {t("sync.turnOn")}
           </Button>
@@ -315,6 +321,7 @@ function formatSyncDate(iso: string) {
 /* the sidebar button, only when sync is on: a glance at the state, one click to sync */
 export function SyncButton({ collapsed }: { collapsed: boolean }) {
   const { s, running } = useSync();
+  const noGit = useMissing("git");
   if (!s?.enabled) return null;
   const activeRun = running || s.running;
   const pending = s.changes + s.ahead;
@@ -324,9 +331,10 @@ export function SyncButton({ collapsed }: { collapsed: boolean }) {
       type="button"
       whileTap={{ scale: 0.97 }}
       onClick={() => syncNow()}
-      disabled={activeRun}
+      disabled={activeRun || !!noGit}
+      title={noGit ? t("sync.noGit") : undefined}
       aria-label={t("sync.now")}
-      className="hover:bg-sidebar-active/60 text-muted-foreground hover:text-foreground mb-1 flex w-full items-center gap-3 overflow-hidden rounded-lg px-4 py-2 text-left text-sm transition-colors [&>svg]:size-4 [&>svg]:shrink-0"
+      className="disabled:cursor-not-allowed hover:bg-sidebar-active/60 text-muted-foreground hover:text-foreground mb-1 flex w-full items-center gap-3 overflow-hidden rounded-lg px-4 py-2 text-left text-sm transition-colors [&>svg]:size-4 [&>svg]:shrink-0"
     >
       {activeRun ? (
         <Loader2 className="animate-spin" />

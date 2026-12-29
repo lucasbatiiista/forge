@@ -17,4 +17,5 @@ pre-push:
     - name: typecheck
       run: bun run typecheck
     - name: clippy and tests
-      run: scripts/cargo-fresh clippy --all-targets -- -D warnings && bun run test
+      # git sets variables that point to this repository, and the tests' own git would write to it
+      run: unset $(git rev-parse --local-env-vars); scripts/cargo-fresh clippy --all-targets -- -D warnings && bun run test

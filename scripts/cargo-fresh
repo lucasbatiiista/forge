@@ -3,6 +3,8 @@
 # last build is not built again. Sources whose content changed since the last run get a time later than that build.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
+# In a git hook, git says which repository it runs for, and the tests' own git would write to this one.
+unset $(git rev-parse --local-env-vars)
 command -v cargo >/dev/null || PATH="$HOME/.cargo/bin:$PATH"
 mkdir -p target
 sums=target/.sources

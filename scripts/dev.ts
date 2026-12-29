@@ -5,7 +5,7 @@
      forge-dev core             only the engine, with what it says
      forge-dev mcp install      the agents use the engine being edited (`forge-core setup` or the app puts Forge's back)
      forge-dev <command> …      any command of forge
-   Before the command: --demo, with sample data made again each time; --live, with the real data, once the installed
+   Before the command: --demo, with sample data, made again each time one of the first three opens; --live, with the real data, once the installed
    engine is not running.
    When Rust changes, it is built and the engine gives its place to the new one between two steps of an agent; `r` does
    it at once. With an error, the one that runs goes on. */
@@ -76,6 +76,7 @@ const programOf = (pid: number) =>
   Bun.spawnSync(["readlink", `/proc/${pid}/exe`])
     .stdout.toString()
     .trim();
+const sample = () => cpSync(join(root, "crates/forge-engine/fixtures/home"), home, { recursive: true });
 const build = (quiet = false) => cargo(["build", "-p", "forge-core", "-p", "forge"], { quiet });
 
 if (live) {
@@ -86,6 +87,7 @@ if (live) {
 if (!["app", "core", "tui"].includes(what)) {
   const { ok, text } = await build(true);
   if (!ok) fail(`it does not build:\n${text}`);
+  if (demo && !existsSync(join(home, "projects"))) sample(); // what one command changes, the next one finds
   mkdirSync(home, { recursive: true });
   const program = what === "mcp" && args[1] !== undefined ? core : join(bin, "forge");
   const cwd = process.env.FORGE_DEV_CWD ?? process.cwd();
@@ -205,7 +207,7 @@ if (demo) {
     await Bun.sleep(100);
   }
   rmSync(home, { recursive: true, force: true });
-  cpSync(join(root, "crates/forge-engine/fixtures/home"), home, { recursive: true });
+  sample();
 }
 mkdirSync(join(home, "local"), { recursive: true });
 say("building the engine…");

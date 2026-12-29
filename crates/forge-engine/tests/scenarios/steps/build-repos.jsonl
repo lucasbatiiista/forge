@@ -1,0 +1,38 @@
+// From an empty folder: two repos, their commands, a unit in both, and the closing of all
+{"op":"git.folder","args":["app"]}
+{"op":"project.create","args":[{"id":"one","name":"One"}]}
+{"op":"settings.write","args":["one",{"folder":"@1","review":{"spec":false}}]}
+{"op":"build.tools","args":[[]]}
+{"op":"build.plays","args":[{"code":[{"files":{"base.txt":"base","base.test.sh":"grep -q base base.txt"},"say":"Done.\nCOMMANDS: {\"prepare\":\"\",\"test\":\"for t in *.test.sh; do sh ./$t || exit 1; done\",\"checks\":[]}"},{"files":{"base.txt":"base","base.test.sh":"grep -q base base.txt","package.json":"{}"},"say":"Done.\nCOMMANDS: {\"prepare\":\"\",\"test\":\"for t in *.test.sh; do sh ./$t || exit 1; done\",\"checks\":[]}"},{"files":{"web/sum.txt":"3","api/sum.txt":"4"}},{"files":{"web/label.txt":"Total"}}],"tests":[{"files":{"web/sum.test.sh":"grep -q 3 sum.txt","api/sum.test.sh":"grep -q 4 sum.txt"}}],"whole-spec":[{"say":"{\"findings\":[],\"criteria\":[{\"id\":\"C1\",\"met\":false,\"evidence\":\"x\",\"how\":\"Open it\"},{\"id\":\"C9\"},4,{\"id\":\"C2\"}]}"}]}]}
+{"op":"intent.create","args":["one",{"idea":"See the month 1","profile":"feature","type":"feat"}]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.interviewed","args":["one","1","claude-code"]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.submit","args":["one","1","prd",{"text":"# The month\n\n## 1. Contexto e problema\n\nAdded up by hand today.\n\n## 2. Users\n\nMe, once a month.\n\n## 3. Goals\n\nLess than a minute.\n\n## 4. Requirements\n\n- **R1 · See the month.** The month's transactions, as said in R9.\n  - **C1** · It shows.\n  - **C2** · A month with none says so.\n\n## 5. Out of scope\n\nPrinting.\n\n## 6. Constraints\n\nNone.\n\n## 7. Assumptions\n\n- **A1** · In one currency.\n","base":0},"claude-code"]}
+{"op":"intent.decide","args":["one","1",{"what":"prd","version":1}]}
+{"op":"intent.decide","args":["one","1",{"what":"level","level":"auto"}]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.submit","args":["one","1","spec",{"text":"# The month\n\n## 1. Approach\n\nMade from version 1 of the requirements. One more page.\n\n## 2. What was found\n\nPages are in one folder (origin).\n\n## 3. Parts affected\n\nThe page.\n\n## 4. Data and contracts\n\nNone.\n\n## 5. Dependencies\n\nNothing new.\n\n## 6. Where it is tested\n\n- **C1** · On the page.\n- **C2** · On the page, with an empty month.\n\n## 7. Alternatives and risks\n\nNone.\n\n## 8. Choices made by the agent\n\n- **D1 · Where.** A page of its own, since the home is full.\n","base":0,"requirements":1},"claude-code"]}
+{"op":"intent.decide","args":["one","1",{"what":"spec","version":1}]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.plan","args":["one","1",{"units":[{"title":"The web","description":"It is there.","criteria":[],"repos":["web"],"depends_on":[],"key":"web"},{"title":"The api","description":"It is there.","criteria":[],"repos":["api"],"depends_on":[],"key":"api"},{"title":"The both","description":"It is there.","criteria":["C1","C2"],"repos":["web","api"],"depends_on":["web","api"],"key":"both"}],"repos":[{"name":"web","folder":"web"},{"name":"api","folder":"services/api"}],"base":0,"spec":1},"claude-code"]}
+{"op":"intent.decide","args":["one","1",{"what":"plan","version":1}]}
+{"op":"build.view","args":["one","1"]}
+{"op":"build.start","args":["one","1",{}]}
+{"op":"build.view","args":["one","1"]}
+{"op":"build.start","args":["one","1",{}]}
+{"op":"build.start","args":["one","1",{"commands":{"prepare":"","test":"for t in *.test.sh; do sh ./$t || exit 1; done","checks":[]}}]}
+{"op":"build.start","args":["one","1",{"commands":{"web":{"prepare":"","test":"for t in *.test.sh; do sh ./$t || exit 1; done","checks":[]}}}]}
+{"op":"build.start","args":["one","1",{"commands":{"api":{"prepare":"echo '{}' > package-lock.json; echo x > other.tmp","test":"for t in *.test.sh; do sh ./$t || exit 1; done","checks":[]}}}]}
+{"op":"build.view","args":["one","1"]}
+{"op":"build.diff","args":["one","1"]}
+{"op":"build.diff","args":["one","1","both"]}
+{"op":"build.diff","args":["one","1","nope"]}
+{"op":"build.asked","args":[]}
+{"op":"git","args":["app/web","ls-files"]}
+{"op":"git","args":["app/web","log","--topo-order","--format=%an %s%n%b","feat/0001-see-the-month-1/intent"]}
+{"op":"git","args":["app/services/api","ls-files"]}
+{"op":"git","args":["app/services/api","log","--topo-order","--format=%an %s%n%b","feat/0001-see-the-month-1/intent"]}
+{"op":"activity","args":["one",100]}
+{"op":"settings","args":["one"]}
+{"op":"build.sorted","args":["one"]}

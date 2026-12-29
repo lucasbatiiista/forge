@@ -1,0 +1,159 @@
+// Which agent opens an intent, where, and by which command
+{"op": "git.folder", "args": ["code-one"]}
+{"op": "project.create", "args": [{"id": "one", "name": "One"}]}
+{"op": "agents.folder", "args": ["one"]}
+{"op": "settings.write", "args": ["one", {"folder": "@1"}]}
+{"op": "agents.folder", "args": ["one"]}
+{"op": "intent.create", "args": ["one", {"idea": "It grows"}]}
+{"op": "settings.write", "args": ["one", {"folder": "/tmp/not-there"}]}
+{"op": "talk.machine", "args": [["claude"], {".claude.json": "{\"mcpServers\":{\"forge\":{}}}", ".codex/config.toml": "[mcp_servers.forge]\ncommand = \"x\"\n", ".gemini/settings.json": "{\"mcpServers\":{\"forge\":{}}}", ".gemini/config/mcp_config.json": "{\"mcpServers\":{\"forge\":{}}}", ".config/opencode/opencode.json": "{\"mcp\":{\"forge\":{}}}"}]}
+{"op": "agents.run", "args": ["one", "1", null]}
+{"op": "agents.folder", "args": ["one"]}
+{"op": "settings.write", "args": ["one", {"folder": "@1"}]}
+{"op": "talk.machine", "args": [[], {}]}
+{"op": "agents.known", "args": []}
+{"op": "agents.here", "args": []}
+{"op": "agents.last", "args": ["one"]}
+{"op": "agents.choose", "args": ["one", null, true]}
+{"op": "agents.choose", "args": ["one", null, false]}
+{"op": "talk.machine", "args": [["codex"], {".claude.json": "{\"mcpServers\":{\"forge\":{}}}", ".codex/config.toml": "[mcp_servers.forge]\ncommand = \"x\"\n", ".gemini/settings.json": "{\"mcpServers\":{\"forge\":{}}}", ".gemini/config/mcp_config.json": "{\"mcpServers\":{\"forge\":{}}}", ".config/opencode/opencode.json": "{\"mcp\":{\"forge\":{}}}"}]}
+{"op": "agents.known", "args": []}
+{"op": "agents.here", "args": []}
+{"op": "agents.last", "args": ["one"]}
+{"op": "agents.choose", "args": ["one", null, true]}
+{"op": "agents.choose", "args": ["one", null, false]}
+{"op": "talk.machine", "args": [["agy"], {}]}
+{"op": "agents.known", "args": []}
+{"op": "agents.here", "args": []}
+{"op": "agents.last", "args": ["one"]}
+{"op": "agents.choose", "args": ["one", null, true]}
+{"op": "agents.choose", "args": ["one", null, false]}
+{"op": "talk.machine", "args": [["claude", "gemini"], {".claude.json": "{\"mcpServers\":{\"forge\":{}}}", ".codex/config.toml": "[mcp_servers.forge]\ncommand = \"x\"\n", ".gemini/settings.json": "{\"mcpServers\":{\"forge\":{}}}", ".gemini/config/mcp_config.json": "{\"mcpServers\":{\"forge\":{}}}", ".config/opencode/opencode.json": "{\"mcp\":{\"forge\":{}}}"}]}
+{"op": "agents.known", "args": []}
+{"op": "agents.here", "args": []}
+{"op": "agents.last", "args": ["one"]}
+{"op": "agents.choose", "args": ["one", null, true]}
+{"op": "agents.choose", "args": ["one", null, false]}
+{"op": "talk.machine", "args": [["claude"], {".claude.json": "{broken"}]}
+{"op": "agents.known", "args": []}
+{"op": "agents.here", "args": []}
+{"op": "agents.last", "args": ["one"]}
+{"op": "agents.choose", "args": ["one", null, true]}
+{"op": "agents.choose", "args": ["one", null, false]}
+{"op": "talk.machine", "args": [["opencode"], {".config/opencode/opencode.jsonc": "// x\n{}"}]}
+{"op": "agents.known", "args": []}
+{"op": "agents.here", "args": []}
+{"op": "agents.last", "args": ["one"]}
+{"op": "agents.choose", "args": ["one", null, true]}
+{"op": "agents.choose", "args": ["one", null, false]}
+{"op": "talk.machine", "args": [["claude", "codex", "gemini", "opencode", "agy"], {".claude.json": "{\"mcpServers\":{\"forge\":{}}}", ".codex/config.toml": "[mcp_servers.forge]\ncommand = \"x\"\n", ".gemini/settings.json": "{\"mcpServers\":{\"forge\":{}}}", ".gemini/config/mcp_config.json": "{\"mcpServers\":{\"forge\":{}}}", ".config/opencode/opencode.json": "{\"mcp\":{\"forge\":{}}}"}]}
+{"op": "agents.known", "args": []}
+{"op": "agents.here", "args": []}
+{"op": "agents.last", "args": ["one"]}
+{"op": "agents.choose", "args": ["one", null, true]}
+{"op": "agents.choose", "args": ["one", null, false]}
+{"op": "agents.choose", "args": ["one", "claude-code", true]}
+{"op": "agents.choose", "args": ["one", "codex", true]}
+{"op": "agents.choose", "args": ["one", "gemini", true]}
+{"op": "agents.choose", "args": ["one", "opencode", true]}
+{"op": "agents.choose", "args": ["one", "antigravity", true]}
+{"op": "agents.choose", "args": ["one", "x", true]}
+{"op": "agents.choose", "args": ["one", "", true]}
+{"op": "agents.choose", "args": ["one", 7, true]}
+{"op": "agents.choose", "args": ["one", false, true]}
+{"op": "agents.choose", "args": ["one", ["codex"], true]}
+{"op": "agents.choose", "args": ["one", {}, true]}
+{"op": "agents.remember", "args": ["one", "codex"]}
+{"op": "agents.known", "args": []}
+{"op": "agents.here", "args": []}
+{"op": "agents.last", "args": ["one"]}
+{"op": "agents.choose", "args": ["one", null, true]}
+{"op": "agents.choose", "args": ["one", null, false]}
+{"op": "agents.remember", "args": ["two\"x", "gemini"]}
+{"op": "hand.read", "args": ["local/machine.toml"]}
+{"op": "machine.put", "args": ["name = \"work laptop\"\n[intents.agents]\none = 7\ntwo = \"codex\"\n"]}
+{"op": "agents.last", "args": ["one"]}
+{"op": "agents.remember", "args": ["one", "gemini"]}
+{"op": "hand.read", "args": ["local/machine.toml"]}
+{"op": "machine.put", "args": ["[intents.agents]\none = \"gone\"\n"]}
+{"op": "agents.known", "args": []}
+{"op": "agents.here", "args": []}
+{"op": "agents.last", "args": ["one"]}
+{"op": "agents.choose", "args": ["one", null, true]}
+{"op": "agents.choose", "args": ["one", null, false]}
+{"op": "agents.run", "args": ["one", "1", "claude-code"]}
+{"op": "live.chosen", "args": ["one", "0001-it-grows"]}
+{"op": "live.view", "args": ["one", "1"]}
+{"op": "live.saved", "args": ["one", "0001-it-grows"]}
+{"op": "agents.run", "args": ["one", "1", "codex"]}
+{"op": "live.chosen", "args": ["one", "0001-it-grows"]}
+{"op": "live.view", "args": ["one", "1"]}
+{"op": "live.saved", "args": ["one", "0001-it-grows"]}
+{"op": "agents.run", "args": ["one", "1", "gemini"]}
+{"op": "live.chosen", "args": ["one", "0001-it-grows"]}
+{"op": "live.view", "args": ["one", "1"]}
+{"op": "live.saved", "args": ["one", "0001-it-grows"]}
+{"op": "agents.run", "args": ["one", "1", "opencode"]}
+{"op": "live.chosen", "args": ["one", "0001-it-grows"]}
+{"op": "live.view", "args": ["one", "1"]}
+{"op": "live.saved", "args": ["one", "0001-it-grows"]}
+{"op": "agents.run", "args": ["one", "1", "antigravity"]}
+{"op": "live.chosen", "args": ["one", "0001-it-grows"]}
+{"op": "live.view", "args": ["one", "1"]}
+{"op": "live.saved", "args": ["one", "0001-it-grows"]}
+{"op": "agents.run", "args": ["one", "1", null]}
+{"op": "live.chosen", "args": ["one", "0001-it-grows"]}
+{"op": "live.view", "args": ["one", "1"]}
+{"op": "live.saved", "args": ["one", "0001-it-grows"]}
+{"op": "agents.run", "args": ["one", "1", "x"]}
+{"op": "live.chosen", "args": ["one", "0001-it-grows"]}
+{"op": "live.view", "args": ["one", "1"]}
+{"op": "live.saved", "args": ["one", "0001-it-grows"]}
+{"op": "agents.run", "args": ["one", "9", null]}
+{"op": "intent.create", "args": ["one", {"idea": "To cancel"}]}
+{"op": "intent.cancel", "args": ["one", "2"]}
+{"op": "agents.run", "args": ["one", "2", null]}
+{"op": "live.start", "args": ["one", "2", {}]}
+{"op": "live.choose", "args": ["one", "2", "codex"]}
+{"op": "hand.write", "args": ["projects/one/work/0003-bad/intent.yaml", "schema: 1\ntitle: [\n"]}
+{"op": "agents.run", "args": ["one", "3", null]}
+{"op": "live.choose", "args": ["one", "3", "codex"]}
+{"op": "talk.machine", "args": [["claude", "codex", "gemini", "opencode", "agy"], {".claude.json": "{\"mcpServers\":{\"forge\":{}}}", ".codex/config.toml": "[mcp_servers.forge]\ncommand = \"x\"\n", ".gemini/settings.json": "{\"mcpServers\":{\"forge\":{}}}", ".gemini/config/mcp_config.json": "{\"mcpServers\":{\"forge\":{}}}", ".config/opencode/opencode.json": "{\"mcp\":{\"forge\":{}}}"}, {}]}
+{"op": "agents.command", "args": ["one", "1", "claude-code"]}
+{"op": "talk.machine", "args": [["claude", "codex", "gemini", "opencode", "agy"], {".claude.json": "{\"mcpServers\":{\"forge\":{}}}", ".codex/config.toml": "[mcp_servers.forge]\ncommand = \"x\"\n", ".gemini/settings.json": "{\"mcpServers\":{\"forge\":{}}}", ".gemini/config/mcp_config.json": "{\"mcpServers\":{\"forge\":{}}}", ".config/opencode/opencode.json": "{\"mcp\":{\"forge\":{}}}"}, {"FORGE_HOME": "/data/my home"}]}
+{"op": "agents.command", "args": ["one", "1", "claude-code"]}
+{"op": "talk.machine", "args": [["claude", "codex", "gemini", "opencode", "agy"], {".claude.json": "{\"mcpServers\":{\"forge\":{}}}", ".codex/config.toml": "[mcp_servers.forge]\ncommand = \"x\"\n", ".gemini/settings.json": "{\"mcpServers\":{\"forge\":{}}}", ".gemini/config/mcp_config.json": "{\"mcpServers\":{\"forge\":{}}}", ".config/opencode/opencode.json": "{\"mcp\":{\"forge\":{}}}"}, {"FORGE_HOME": "/data/../x/./h/"}]}
+{"op": "agents.command", "args": ["one", "1", "claude-code"]}
+{"op": "talk.machine", "args": [["claude", "codex", "gemini", "opencode", "agy"], {".claude.json": "{\"mcpServers\":{\"forge\":{}}}", ".codex/config.toml": "[mcp_servers.forge]\ncommand = \"x\"\n", ".gemini/settings.json": "{\"mcpServers\":{\"forge\":{}}}", ".gemini/config/mcp_config.json": "{\"mcpServers\":{\"forge\":{}}}", ".config/opencode/opencode.json": "{\"mcp\":{\"forge\":{}}}"}, {"PATH": "/a b:/it's"}]}
+{"op": "agents.command", "args": ["one", "1", "claude-code"]}
+{"op": "agents.terminal", "args": ["/tmp/a b/run.sh", "darwin", null, []]}
+{"op": "agents.terminal", "args": ["/tmp/a b/run.sh", "win32", null, []]}
+{"op": "agents.terminal", "args": ["/tmp/a b/run.sh", "win32", null, ["wt.exe"]]}
+{"op": "agents.terminal", "args": ["/tmp/a b/run.sh", "linux", {"distro": "Ubuntu", "user": "ana"}, ["wt.exe", "cmd.exe", "xterm"]]}
+{"op": "agents.terminal", "args": ["/tmp/a b/run.sh", "linux", {"distro": "Ubuntu", "user": "ana"}, ["cmd.exe", "xterm"]]}
+{"op": "agents.terminal", "args": ["/tmp/a b/run.sh", "linux", {"distro": "Ubuntu", "user": "ana"}, ["xterm"]]}
+{"op": "agents.terminal", "args": ["/tmp/a b/run.sh", "linux", {"distro": "", "user": "ana"}, ["wt.exe", "xterm"]]}
+{"op": "agents.terminal", "args": ["/tmp/a b/run.sh", "linux", null, []]}
+{"op": "agents.terminal", "args": ["/tmp/a b/run.sh", "linux", null, ["wt.exe"]]}
+{"op": "agents.terminal", "args": ["/tmp/a b/run.sh", "linux", null, ["x-terminal-emulator", "xterm"]]}
+{"op": "agents.terminal", "args": ["/tmp/a b/run.sh", "linux", null, ["gnome-terminal", "xterm"]]}
+{"op": "agents.terminal", "args": ["/tmp/a b/run.sh", "linux", null, ["kgx", "xterm"]]}
+{"op": "agents.terminal", "args": ["/tmp/a b/run.sh", "linux", null, ["konsole", "xterm"]]}
+{"op": "agents.terminal", "args": ["/tmp/a b/run.sh", "linux", null, ["xfce4-terminal", "xterm"]]}
+{"op": "agents.terminal", "args": ["/tmp/a b/run.sh", "linux", null, ["ghostty", "xterm"]]}
+{"op": "agents.terminal", "args": ["/tmp/a b/run.sh", "linux", null, ["kitty", "xterm"]]}
+{"op": "agents.terminal", "args": ["/tmp/a b/run.sh", "linux", null, ["alacritty", "xterm"]]}
+{"op": "agents.terminal", "args": ["/tmp/a b/run.sh", "linux", null, ["wezterm", "xterm"]]}
+{"op": "agents.terminal", "args": ["/tmp/a b/run.sh", "linux", null, ["foot", "xterm"]]}
+{"op": "agents.custom", "args": ["tmux new -d {agent_argv}", "0001", "/tmp/a b", ["/opt/forge", "continue", "it's", "--x"]]}
+{"op": "agents.custom", "args": [" open --at {cwd}  -t={intent} sh -c '{agent_argv}' x{agent_argv} ", "0001", "/tmp/a b", ["/opt/forge", "continue", "it's", "--x"]]}
+{"op": "agents.custom", "args": ["{intent}{intent}", "0001", "/tmp/a b", ["/opt/forge", "continue", "it's", "--x"]]}
+// the project gets another id
+{"op": "machine.put", "args": [""]}
+{"op": "talk.machine", "args": [["claude", "codex"], {".claude.json": "{\"mcpServers\":{\"forge\":{}}}", ".codex/config.toml": "[mcp_servers.forge]\n"}]}
+{"op": "agents.remember", "args": ["one", "codex"]}
+{"op": "project.rename", "args": ["one", "money"]}
+{"op": "agents.last", "args": ["money"]}
+{"op": "agents.run", "args": ["money", "1", null]}
+{"op": "live.view", "args": ["money", "1"]}
+{"op": "hand.read", "args": ["local/machine.toml"]}

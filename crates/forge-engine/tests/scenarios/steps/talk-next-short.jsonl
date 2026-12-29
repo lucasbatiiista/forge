@@ -1,0 +1,115 @@
+// What each intent has to do after every change of the scenario flow-*: made from it
+{"op": "git.folder", "args": ["code-one"]}
+{"op": "project.create", "args": [{"id": "one", "name": "One"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "settings.write", "args": ["one", {"folder": "@1"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.create", "args": ["one", {"idea": "It fails", "profile": "bugfix", "type": "fix"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.interviewed", "args": ["one", "1", "claude-code"]}
+{"op": "intent.submit", "args": ["one", "1", "spec", {"text": "# Small\n\n## 1. Section 1\n\nText **1** of it.\n\n## 2. Section 2\n\nText **2** of it.\n\n## 3. Section 3\n\n- **C1** · it works 1\n- **C2** · it works 2\n\n## 4. Section 4\n\nText **4** of it.\n\n## 5. Section 5\n\nText **5** of it.\n\n## 6. Section 6\n\nText **6** of it.\n", "base": 0}, "claude-code"]}
+{"op": "intent.begin", "args": ["one", "1", "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.ask", "args": ["one", "1", [{"text": "where?", "recommended": "Yes"}], "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.answer", "args": ["one", "1", {"answers": [{"id": "Q1", "answer": "there"}]}, "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.facts", "args": ["one", "1", [{"text": "x", "source": "origin"}], "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.submit", "args": ["one", "1", "spec", {"text": "no", "base": 0}, "claude-code"]}
+{"op": "intent.submit", "args": ["one", "1", "spec", {"text": "# Small\n\n## 1. Section 1\n\nText **1** of it.\n\n## 2. Section 2\n\nText **2** of it.\n\n## 3. Section 3\n\n- **C1** · it works 1\n- **C2** · it works 2\n\n## 4. Section 4\n\nText **4** of it.\n\n## 5. Section 5\n\nText **5** of it.\n\n## 6. Section 6\n\nText **6** of it.\n", "base": 0, "repos": "x"}, "claude-code"]}
+{"op": "intent.submit", "args": ["one", "1", "spec", {"text": "# Small\n\n## 1. Section 1\n\nText **1** of it.\n\n## 2. Section 2\n\nText **2** of it.\n\n## 3. Section 3\n\n- **C1** · it works 1\n- **C2** · it works 2\n\n## 4. Section 4\n\nText **4** of it.\n\n## 5. Section 5\n\nText **5** of it.\n\n## 6. Section 6\n\nText **6** of it.\n", "base": 0, "repos": ["x"]}, "claude-code"]}
+{"op": "intent.submit", "args": ["one", "1", "spec", {"text": "# Small\n\n## 1. Section 1\n\nText **1** of it.\n\n## 2. Section 2\n\nText **2** of it.\n\n## 3. Section 3\n\n- **C1** · it works 1\n- **C2** · it works 2\n\n## 4. Section 4\n\nText **4** of it.\n\n## 5. Section 5\n\nText **5** of it.\n\n## 6. Section 6\n\nText **6** of it.\n", "base": 0}, "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.doc", "args": ["one", "1", "spec", {}]}
+{"op": "intent.criteria", "args": ["one", "1"]}
+{"op": "hand.read", "args": ["projects/one/work/0001-it-fails/intent.yaml"]}
+{"op": "intent.submit", "args": ["one", "1", "spec", {"text": "# Small\n\n## 1. Section 1\n\nText **1** of it.\n\n## 2. Section 2\n\nText **2** of it.\n\n## 3. Section 3\n\n- **C1** · it works 1\n- **C2** · it works 2\n- **C3** · it works 3\n\n## 4. Section 4\n\nText **4** of it.\n\n## 5. Section 5\n\nText **5** of it.\n\n## 6. Section 6\n\nText **6** of it.\n", "base": 1}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.decide", "args": ["one", "1", {"what": "spec", "version": 2}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.submit", "args": ["one", "1", "spec", {"text": "# Small\n\n## 1. Section 1\n\nText **1** of it.\n\n## 2. Section 2\n\nText **2** of it.\n\n## 3. Section 3\n\n- **C1** · it works 1\n\n## 4. Section 4\n\nText **4** of it.\n\n## 5. Section 5\n\nText **5** of it.\n\n## 6. Section 6\n\nText **6** of it.\n", "base": 2}, "cli"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-it-fails/spec.md", "# Small\n\n## 1. Section 1\n\nText **1** of it.\n\n## 2. Section 2\n\nText **2** of it.\n\n## 3. Section 3\n\n- **C1** · it works 1\n- **C2** · it works 2\n\n## 4. Section 4\n\nText **4** of it.\n\n## 5. Section 5\n\nText **5** of it.\n\n## 6. Section 6\n\nText **6** of it.\n\nx\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.decide", "args": ["one", "1", {"what": "spec", "version": 4}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.plan", "args": ["one", "1", {"units": [{"key": "a", "title": "A", "description": "d", "criteria": [], "repos": [], "depends_on": []}], "spec": 4, "base": 4}, "claude-code"]}
+{"op": "intent.create", "args": ["one", {"idea": "Small", "profile": "express", "type": "feat"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.begin", "args": ["one", "2", "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "settings.write", "args": ["one", {"repos": [{"name": "web", "key": "local/one/web"}, {"name": "api", "key": "local/one/api"}]}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.submit", "args": ["one", "2", "spec", {"text": "# Small\n\n## 1. Section 1\n\nText **1** of it.\n\n## 2. Section 2\n\nText **2** of it.\n\n## 3. Section 3\n\n- **C1** · it works 1\n- **C2** · it works 2\n\n## 4. Section 4\n\nText **4** of it.\n\n## 5. Section 5\n\nText **5** of it.\n\n## 6. Section 6\n\nText **6** of it.\n", "base": 0}, "claude-code"]}
+{"op": "intent.submit", "args": ["one", "2", "spec", {"text": "# Small\n\n## 1. Section 1\n\nText **1** of it.\n\n## 2. Section 2\n\nText **2** of it.\n\n## 3. Section 3\n\n- **C1** · it works 1\n- **C2** · it works 2\n\n## 4. Section 4\n\nText **4** of it.\n\n## 5. Section 5\n\nText **5** of it.\n\n## 6. Section 6\n\nText **6** of it.\n", "base": 0, "repos": ["api", "api"]}, "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.submit", "args": ["one", "2", "spec", {"text": "# Small\n\n## 1. Section 1\n\nText **1** of it.\n\n## 2. Section 2\n\nText **2** of it.\n\n## 3. Section 3\n\n- **C1** · it works 1\n\n## 4. Section 4\n\nText **4** of it.\n\n## 5. Section 5\n\nText **5** of it.\n\n## 6. Section 6\n\nText **6** of it.\n", "base": 1}, "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.decide", "args": ["one", "2", {"what": "spec", "version": 2, "verdict": "changes", "comment": "c"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.submit", "args": ["one", "2", "spec", {"text": "# Small\n\n## 1. Section 1\n\nText **1** of it.\n\n## 2. Section 2\n\nText **2** of it.\n\n## 3. Section 3\n\n- **C1** · it works 1\n\n## 4. Section 4\n\nText **4** of it.\n\n## 5. Section 5\n\nText **5** of it.\n\n## 6. Section 6\n\nText **6** of it.\n\nz\n", "base": 2, "repos": ["web", "api"]}, "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.decide", "args": ["one", "2", {"what": "spec", "version": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "flow.unit", "args": ["one", "0002-small", {"key": "change", "plan": 1, "state": "done", "step": "merge", "attempt": 1, "branch": "feat/0002-small/change", "parts": [], "head": null, "size": null, "checks": [], "findings": [], "runs": [], "started": null, "ended": null}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.decide", "args": ["one", "2", {"what": "spec", "version": 3, "verdict": "changes", "comment": "c"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.submit", "args": ["one", "2", "spec", {"text": "# Small\n\n## 1. Section 1\n\nText **1** of it.\n\n## 2. Section 2\n\nText **2** of it.\n\n## 3. Section 3\n\n- **C1** · it works 1\n- **C2** · it works 2\n\n## 4. Section 4\n\nText **4** of it.\n\n## 5. Section 5\n\nText **5** of it.\n\n## 6. Section 6\n\nText **6** of it.\n\nz\n", "base": 3}, "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "2"]}
+{"op": "intent.create", "args": ["one", {"idea": "Grows", "profile": "refactor", "type": "refactor"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.begin", "args": ["one", "3", "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.ask", "args": ["one", "3", [{"text": "a", "recommended": "Yes"}, {"text": "b", "recommended": "Yes"}], "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.answer", "args": ["one", "3", {"answers": [{"id": "Q1", "answer": "x"}]}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.facts", "args": ["one", "3", [{"text": "x", "source": "origin"}], "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.propose", "args": ["one", "3", {"profile": "feature", "type": "feat", "reason": "larger"}, "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.decide", "args": ["one", "3", {"what": "triage", "profile": "feature", "type": "feat"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.rounds", "args": ["one", "3"]}
+{"op": "hand.read", "args": ["projects/one/work/0003-grows/intent.yaml"]}
+{"op": "intent.create", "args": ["one", {"idea": "To divide", "profile": "bugfix", "type": "fix"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.decide", "args": ["one", "4", {"what": "triage", "verdict": "split"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.create", "args": ["one", {"idea": "Look", "profile": "exploration", "type": "docs"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.begin", "args": ["one", "5", "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.ask", "args": ["one", "5", [{"text": "a", "recommended": "Yes"}], "claude-code"]}
+{"op": "intent.decide", "args": ["one", "5", {"what": "triage", "profile": "express", "type": "feat"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.begin", "args": ["one", "5", "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.list", "args": ["one"]}
+{"op": "activity", "args": ["one", 100]}
+{"op": "hand.write", "args": ["config.toml", null]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "user", "args": []}
+{"op": "intent.create", "args": ["one", {"idea": "Nobody", "profile": "bugfix", "type": "fix"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.begin", "args": ["one", "6", "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.ask", "args": ["one", "6", [{"text": "a", "recommended": "Yes"}], "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.answer", "args": ["one", "6", {"answers": [{"id": "Q1", "answer": "x"}], "comment": "c"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.begin", "args": ["one", "6", "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.submit", "args": ["one", "6", "spec", {"text": "# Small\n\n## 1. Section 1\n\nText **1** of it.\n\n## 2. Section 2\n\nText **2** of it.\n\n## 3. Section 3\n\n- **C1** · it works 1\n- **C2** · it works 2\n\n## 4. Section 4\n\nText **4** of it.\n\n## 5. Section 5\n\nText **5** of it.\n\n## 6. Section 6\n\nText **6** of it.\n", "base": 0, "repos": ["web"]}, "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.decide", "args": ["one", "6", {"what": "spec", "version": 1, "verdict": "changes", "comment": "c"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.relate", "args": ["one", "6", {"depends_on": ["5"]}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.relate", "args": ["one", "6", {"release": true}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.read", "args": ["projects/one/work/0006-nobody/intent.yaml"]}
+{"op": "hand.read", "args": ["projects/one/work/0006-nobody/interview.yaml"]}

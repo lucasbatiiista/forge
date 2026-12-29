@@ -1,0 +1,27 @@
+// An express intent, whose document changes after it was built
+{"op":"git.folder","args":["app"]}
+{"op":"project.create","args":[{"id":"one","name":"One"}]}
+{"op":"settings.write","args":["one",{"folder":"@1","review":{"spec":false}}]}
+{"op":"git","args":["app","init","-q","-b","main"]}
+{"op":"git","args":["app","config","user.name","Ana"]}
+{"op":"git","args":["app","config","user.email","ana@example.com"]}
+{"op":"git.write","args":["app","old.test.sh","true"]}
+{"op":"git.write","args":["app","old.txt","old"]}
+{"op":"git","args":["app","add","-A"]}
+{"op":"git","args":["app","commit","-qm","init"]}
+{"op":"build.tools","args":[[]]}
+{"op":"build.plays","args":[{"tests":[{"files":{"sum.test.sh":"grep -q 3 sum.txt"}},{"files":{"sum.test.sh":"true"}},{"files":{"sum.test.sh":"true"}}],"code":[{"files":{"sum.txt":"3"}},{"files":{"more.txt":"1"}}]}]}
+{"op":"intent.create","args":["one",{"idea":"Small","profile":"express","type":"feat"}]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.submit","args":["one","1","spec",{"text":"# Small\n\n## 1. Section 1\n\nText **1** of it.\n\n## 2. Section 2\n\nText **2** of it.\n\n## 3. Section 3\n\n- **C1** · it works 1\n\n## 4. Section 4\n\nText **4** of it.\n\n## 5. Section 5\n\nText **5** of it.\n\n## 6. Section 6\n\nText **6** of it.\n","base":0},"claude-code"]}
+{"op":"intent.decide","args":["one","1",{"what":"spec","version":1}]}
+{"op":"build.start","args":["one","1",{"commands":{"prepare":"","test":"for t in *.test.sh; do sh ./$t || exit 1; done","checks":[]}}]}
+{"op":"intent.decide","args":["one","1",{"what":"spec","version":1,"verdict":"changes","comment":"More"}]}
+{"op":"intent.submit","args":["one","1","spec",{"text":"# Small\n\n## 1. Section 1\n\nText **1** of it.\n\n## 2. Section 2\n\nText **2** of it.\n\n## 3. Section 3\n\n- **C1** · it works 1\n- **C2** · it works 2\n\n## 4. Section 4\n\nText **4** of it.\n\n## 5. Section 5\n\nText **5** of it.\n\n## 6. Section 6\n\nText **6** of it.\n","base":1},"claude-code"]}
+{"op":"intent.decide","args":["one","1",{"what":"spec","version":2}]}
+{"op":"build.start","args":["one","1",{}]}
+{"op":"build.view","args":["one","1"]}
+{"op":"build.asked","args":[]}
+{"op":"build.decide","args":["one","1",{"head":"read"}]}
+{"op":"activity","args":["one",100]}
+{"op":"build.sorted","args":["one"]}

@@ -1,0 +1,101 @@
+{"checks":["bun run typecheck","bun run lint"],"prepare":"bun install --frozen-lockfile","test":"bun run test"}
+{"checks":["bun run typecheck","bun run lint"],"prepare":"bun install --frozen-lockfile","test":"bun run test"}
+{"checks":["pnpm run typecheck","pnpm run lint"],"prepare":"pnpm install --frozen-lockfile","test":"pnpm run test"}
+{"checks":["yarn run typecheck","yarn run lint"],"prepare":"yarn install","test":"yarn run test"}
+{"checks":["npm run typecheck","npm run lint"],"prepare":"npm ci","test":"npm run test"}
+{"checks":["npm run typecheck","npm run lint"],"prepare":"","test":"npm run test"}
+{"checks":["pnpm run typecheck","pnpm run lint"],"prepare":"","test":"pnpm run test"}
+{"checks":["yarn run typecheck","yarn run lint"],"prepare":"yarn install","test":"yarn run test"}
+{"checks":["npm run typecheck","npm run lint"],"prepare":"npm install","test":"npm run test"}
+{"checks":[],"prepare":"","test":""}
+{"checks":["npm run tsc","npm run check"],"prepare":"","test":"npm run test:unit"}
+{"checks":[],"prepare":"","test":""}
+{"checks":[],"prepare":"","test":""}
+{"checks":[],"prepare":"","test":""}
+{"checks":[],"prepare":"","test":""}
+{"checks":[],"prepare":"","test":""}
+{"checks":["npm run typecheck","npm run lint"],"prepare":"","test":"npm run test"}
+{"checks":["cargo clippy -- -D warnings"],"prepare":"","test":"cargo test"}
+{"checks":["go vet ./..."],"prepare":"","test":"go test ./..."}
+{"checks":[],"prepare":"","test":"pytest"}
+{"checks":[],"prepare":"","test":"pytest"}
+{"checks":[],"prepare":"dotnet restore","test":"dotnet test"}
+{"checks":[],"prepare":"dotnet restore","test":"dotnet test"}
+{"checks":[],"prepare":"dotnet restore","test":"dotnet test"}
+{"checks":[],"prepare":"","test":""}
+{"checks":[],"prepare":"","test":""}
+{"checks":["(cd api && go vet ./...)","(cd web && npm run typecheck)","(cd web && npm run lint)"],"prepare":"","test":"(cd api && go test ./...) && (cd web && npm run test)"}
+{"checks":["(cd apps/api && cargo clippy -- -D warnings)","(cd apps/web && npm run typecheck)","(cd apps/web && npm run lint)"],"prepare":"","test":"(cd apps/api && cargo test) && (cd apps/web && npm run test)"}
+{"checks":["(cd ok && go vet ./...)"],"prepare":"","test":"(cd ok && go test ./...)"}
+{"checks":["(cd builder && go vet ./...)"],"prepare":"","test":"(cd builder && go test ./...)"}
+{"checks":["(cd a && go vet ./...)","(cd b && go vet ./...)","(cd B && go vet ./...)","(cd e && go vet ./...)","(cd É && go vet ./...)","(cd Z && go vet ./...)"],"prepare":"","test":"(cd a && go test ./...) && (cd b && go test ./...) && (cd B && go test ./...) && (cd e && go test ./...) && (cd É && go test ./...) && (cd Z && go test ./...)"}
+{"checks":["(cd p/a && npm run typecheck)","(cd p/a && npm run lint)","(cd p/b && npm run typecheck)","(cd p/b && npm run lint)","(cd p/c && npm run typecheck)","(cd p/c && npm run lint)"],"prepare":"","test":"(cd p/a && npm run test) && (cd p/b && npm run test) && (cd p/c && npm run test) && (cd p/d && npm run test) && (cd p/e && npm run test) && (cd p/f && npm run test)"}
+{"checks":["(cd a && npm run typecheck)","(cd a && npm run lint)","(cd b && npm run typecheck)","(cd b && npm run lint)","(cd c && npm run typecheck)","(cd c && npm run lint)"],"prepare":"","test":"(cd a && npm run test) && (cd b && npm run test) && (cd c && npm run test) && (cd d && npm run test)"}
+{"checks":[],"prepare":"","test":""}
+{"checks":[],"prepare":"","test":""}
+{"checks":[],"prepare":"","test":""}
+{"checks":[],"prepare":"","test":""}
+{"checks":[],"prepare":"","test":""}
+{"checks":["b"],"prepare":"a","test":""}
+{"error":"invalid","message":"a command is one line of up to 600 characters"}
+{"error":"invalid","message":"a command is one line of up to 600 characters"}
+{"error":"invalid","message":"a command is one line of up to 600 characters"}
+{"error":"invalid","message":"a command is one line of up to 600 characters"}
+{"checks":[],"prepare":"","test":"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"}
+{"error":"invalid","message":"a command is one line of up to 600 characters"}
+{"checks":[],"prepare":"","test":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"}
+{"error":"invalid","message":"a command is one line of up to 600 characters"}
+{"error":"invalid","message":"the other checks are a list of up to 6 commands"}
+{"checks":["a","a","a","a","a","a"],"prepare":"","test":""}
+{"error":"invalid","message":"the other checks are a list of up to 6 commands"}
+{"checks":[],"prepare":"","test":""}
+{"error":"invalid","message":"a command is one line of up to 600 characters"}
+{"error":"invalid","message":"the other checks are a list of up to 6 commands"}
+{"checks":[],"prepare":"","test":""}
+{"test":"a"}
+{"n":{"b":1},"test":"a"}
+{"a":1}
+null
+null
+null
+{"a":1}
+{"a":1}
+{"a":1}
+null
+{"a":1}
+null
+null
+["package-lock.json","a/bun.lock","bun.lockb","go.sum","Cargo.lock","uv.lock","packages.lock.json","npm-shrinkwrap.json"]
+["test/x","Tests/x","src/spec/a","__mocks__/a","e2e/a","a.test.ts","a_test.go","test_a.py","conftest.py","a-spec.rb","MyTest.java","MyTests.cs","FooIT.java","FOOIT.java","Fixture/a","testdata/a","a.TEST.ts","x/Spec.kt"]
+["src/a.ts","b.ts"]
+[]
+["src/a.ts","zzz"]
+["test/x"]
+["Tests/x"]
+["src/spec/a"]
+["__mocks__/a"]
+["e2e/a"]
+["contest/a","zzz"]
+["a.test.ts"]
+["a_test.go"]
+["test_a.py"]
+["conftest.py"]
+["a-spec.rb"]
+["latest.md","zzz"]
+["MyTest.java"]
+["MyTests.cs"]
+["FooIT.java"]
+["FOOIT.java"]
+["Fixture/a"]
+["testdata/a"]
+["a.TEST.ts"]
+["Specification.md","zzz"]
+["x/Spec.kt"]
+--- sample-repo/a/package.json
+{"scripts":{"test":"vitest run","typecheck":"tsc","lint":"biome"}}
+--- sample-repo/b/package.json
+{"scripts":{"test":"vitest run","typecheck":"tsc","lint":"biome"}}
+--- sample-repo/c/package.json
+{"scripts":{"test":"vitest run","typecheck":"tsc","lint":"biome"}}
+--- sample-repo/d/package.json
+{"scripts":{"test":"vitest run","typecheck":"tsc","lint":"biome"}}

@@ -1,0 +1,72 @@
+// What of the sync needs no repository; the rest is in tests/sync.rs.
+{"op": "sync.ignore", "args": []}
+{"op": "sync.status", "args": []}
+{"op": "sync.prefs", "args": []}
+{"op": "sync.run", "args": []}
+{"op": "sync.enable", "args": [""]}
+{"op": "sync.enable", "args": ["x"]}
+{"op": "sync.enable", "args": [" ftp://a/b "]}
+{"op": "sync.enable", "args": ["https://a b"]}
+{"op": "sync.enable", "args": ["git@"]}
+{"op": "sync.enable", "args": ["/"]}
+{"op": "sync.enable", "args": [null]}
+{"op": "sync.enable", "args": [5]}
+{"op": "sync.enable", "args": ["-x"]}
+{"op": "sync.prefs.write", "args": [{"auto": false}]}
+{"op": "sync.prefs", "args": []}
+{"op": "sync.prefs.write", "args": [{"intervalMinutes": 5}]}
+{"op": "sync.prefs", "args": []}
+{"op": "sync.prefs.write", "args": [{"intervalMinutes": 0}]}
+{"op": "sync.prefs", "args": []}
+{"op": "sync.prefs.write", "args": [{"intervalMinutes": 121}]}
+{"op": "sync.prefs", "args": []}
+{"op": "sync.prefs.write", "args": [{"intervalMinutes": 120}]}
+{"op": "sync.prefs", "args": []}
+{"op": "sync.prefs.write", "args": [{"intervalMinutes": 0.5}]}
+{"op": "sync.prefs", "args": []}
+{"op": "sync.prefs.write", "args": [{"intervalMinutes": 2.5, "auto": true}]}
+{"op": "sync.prefs", "args": []}
+{"op": "write", "args": ["config.toml", "[sync]\nauto = 1\ninterval_minutes = 500\n"]}
+{"op": "sync.prefs", "args": []}
+{"op": "write", "args": ["config.toml", "[sync]\ninterval_minutes = -3.4\n"]}
+{"op": "sync.prefs", "args": []}
+{"op": "write", "args": ["config.toml", "[sync]\ninterval_minutes = \"5\"\nauto = false\n"]}
+{"op": "sync.prefs", "args": []}
+{"op": "write", "args": ["config.toml", "[sync\n"]}
+{"op": "sync.prefs", "args": []}
+{"op": "write", "args": ["config.toml", ""]}
+{"op": "sync.prefs", "args": []}
+{"op": "sync.mask", "args": ["https://user:tok@host/a.git"]}
+{"op": "sync.mask", "args": ["git@host:a/b"]}
+{"op": "sync.mask", "args": ["http://t@h/a@b"]}
+{"op": "project.create", "args": [{"id": "p0", "name": "P"}]}
+{"op": "write", "args": ["projects/p0/config.yaml", "sync: none\n"]}
+{"op": "project.create", "args": [{"id": "p1", "name": "P"}]}
+{"op": "write", "args": ["projects/p1/config.yaml", "sync: index\n"]}
+{"op": "project.create", "args": [{"id": "p2", "name": "P"}]}
+{"op": "write", "args": ["projects/p2/config.yaml", "sync: full\n"]}
+{"op": "project.create", "args": [{"id": "p3", "name": "P"}]}
+{"op": "write", "args": ["projects/p3/config.yaml", "a: 1\nsync: 'none'  \n"]}
+{"op": "project.create", "args": [{"id": "p4", "name": "P"}]}
+{"op": "write", "args": ["projects/p4/config.yaml", "sync: nope\n"]}
+{"op": "project.create", "args": [{"id": "p5", "name": "P"}]}
+{"op": "write", "args": ["projects/p5/config.yaml", " sync: none\n"]}
+{"op": "project.create", "args": [{"id": "p6", "name": "P"}]}
+{"op": "write", "args": ["projects/p6/config.yaml", "sync: \"index\"\r\nx: 1\n"]}
+{"op": "project.create", "args": [{"id": "p7", "name": "P"}]}
+{"op": "write", "args": ["projects/p7/config.yaml", "x: [\nsync: none\n"]}
+{"op": "sync.ignore", "args": []}
+{"op": "project.rename", "args": ["p0", "z0"]}
+{"op": "git.mark", "args": [true]}
+{"op": "sync.status", "args": []}
+{"op": "sync.enable", "args": ["/nope"]}
+{"op": "project.rename", "args": ["p1", "z1"]}
+{"op": "project.rename", "args": ["p1", "z1"]}
+{"op": "git.mark", "args": [false]}
+{"op": "project.rename", "args": ["p2", "z2"]}
+{"op": "write", "args": ["local/sync.json", "{\"at\":\"2026-01-01T00:00:00.000Z\",\"ok\":false,\"message\":\"m\",\"conflict\":[\"a, b.md\"]}"]}
+{"op": "sync.status", "args": []}
+{"op": "write", "args": ["local/sync.json", "{\"ok\":true}"]}
+{"op": "sync.status", "args": []}
+{"op": "write", "args": ["local/sync.json", "x"]}
+{"op": "sync.status", "args": []}

@@ -1,0 +1,394 @@
+/* `forge-dev`: Forge from the source, from any folder. It never opens the real data by itself: the default is a folder
+   of its own (~/.forge-dev).
+     forge-dev app              the engine, the interface (Next, hot reload) and the window Forge Dev
+     forge-dev tui              the engine and the terminal's screen, opened again when it changes
+     forge-dev core             only the engine, with what it says
+     forge-dev mcp install      the agents use the engine being edited (`forge-core setup` or the app puts Forge's back)
+     forge-dev <command> …      any command of forge
+   Before the command: --demo, with sample data made again each time; --live, with the real data, once the installed
+   engine is not running.
+   When Rust changes, it is built and the engine gives its place to the new one between two steps of an agent; `r` does
+   it at once. With an error, the one that runs goes on. */
+import {
+  closeSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  watch,
+  writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { basename, join } from "node:path";
+import { cargo, must, root, run, toWindows, windowsCargo, windowsCopy, windowsFolder, wsl } from "./machine.ts";
+
+const PORT = 5175;
+const args = process.argv.slice(2);
+let demo = false;
+let live = false;
+while (args[0] === "--demo" || args[0] === "--live") {
+  if (args.shift() === "--demo") demo = true;
+  else live = true;
+}
+const what = args[0] ?? "";
+if (["app", "core", "tui"].includes(what))
+  for (const a of args.splice(1)) {
+    if (a === "--demo") demo = true;
+    else if (a === "--live") live = true;
+    else fail(`unknown option ${a} (there are --demo and --live)`, 2);
+  }
+if (demo && live) fail("--demo or --live, not both", 2);
+if (!what || what === "--help") {
+  console.log(
+    readFileSync(import.meta.path, "utf8")
+      .split("*/")[0]!
+      .replace(/^\/\* ?|^ {3}/gm, ""),
+  );
+  process.exit(what ? 0 : 2);
+}
+
+const real = join(homedir(), ".forge");
+const home = live ? real : demo ? join(root, "target/demo-home") : join(homedir(), ".forge-dev");
+const env: Record<string, string> = { FORGE_HOME: home, ...(live && { FORGE_LIVE: "1" }) };
+const bin = join(root, "target/debug");
+const core = join(bin, "forge-core");
+
+function fail(why: string, code = 1): never {
+  console.error(`forge-dev: ${why}`);
+  process.exit(code);
+}
+const say = (text: string) => console.log(`\x1b[2m${new Date().toTimeString().slice(0, 8)}\x1b[0m ${text}`);
+const read = (file: string) => (existsSync(file) ? readFileSync(file, "utf8") : "");
+/** The engine of this home, if it runs. */
+const engine = (): { pid: number; version: string } | null => {
+  try {
+    const place = JSON.parse(read(join(home, "local/core.json")));
+    process.kill(place.pid, 0);
+    return place;
+  } catch {
+    return null;
+  }
+};
+const programOf = (pid: number) =>
+  Bun.spawnSync(["readlink", `/proc/${pid}/exe`])
+    .stdout.toString()
+    .trim();
+const build = (quiet = false) => cargo(["build", "-p", "forge-core", "-p", "forge"], { quiet });
+
+if (live) {
+  const there = engine();
+  if (there && process.platform === "linux" && !programOf(there.pid).startsWith(bin))
+    fail("the installed Forge is open on your data: close it first, then `forge-core leave`");
+}
+if (!["app", "core", "tui"].includes(what)) {
+  const { ok, text } = await build(true);
+  if (!ok) fail(`it does not build:\n${text}`);
+  mkdirSync(home, { recursive: true });
+  const program = what === "mcp" && args[1] !== undefined ? core : join(bin, "forge");
+  const cwd = process.env.FORGE_DEV_CWD ?? process.cwd();
+  const p = Bun.spawn([program, ...args], {
+    cwd,
+    env: { ...process.env, ...env },
+    stdio: ["inherit", "inherit", "inherit"],
+  });
+  process.exit(await p.exited);
+}
+
+// ---------- what stays open ----------
+
+/** Asks, and kills only when told to: an agent may be in the middle of a step. */
+let swapping: Promise<void> | null = null;
+let force = false;
+function swap() {
+  swapping ??= (async () => {
+    for (let told = false; engine(); ) {
+      if (force) {
+        const now = engine();
+        if (now) process.kill(now.pid, "SIGTERM");
+      } else if ((await run([core, "leave"], { env, quiet: true })).ok) {
+        await Bun.sleep(50);
+        continue;
+      } else if (!told) {
+        told = true;
+        say("an agent is working: the new engine comes in when this step ends (r: now)");
+      }
+      await Bun.sleep(force ? 200 : 1000);
+    }
+    force = false;
+    start();
+    say("the engine is the new one");
+  })().finally(() => {
+    swapping = null;
+  });
+}
+/** On its own, as an entry starts it: the loser of a race leaves at once. */
+function start() {
+  const said = openSync(join(home, "local/core.log"), "a");
+  Bun.spawn([core, "serve", "--home", home], {
+    cwd: home,
+    env: { ...process.env, ...env },
+    stdio: ["ignore", "ignore", said],
+    detached: true,
+  }).unref();
+  closeSync(said);
+}
+/** What the engine says goes to its file, whoever started it. */
+function follow() {
+  const file = join(home, "local/core.log");
+  let at = existsSync(file) ? statSync(file).size : 0;
+  setInterval(() => {
+    const size = existsSync(file) ? statSync(file).size : 0;
+    if (size < at) at = 0;
+    if (size > at) {
+      process.stdout.write(readFileSync(file).subarray(at, size));
+      at = size;
+    }
+  }, 300);
+}
+
+const stamp = (name: string) => {
+  const file = join(bin, name);
+  return existsSync(file) ? Bun.hash(readFileSync(file)).toString() : "";
+};
+/** One build at a time, and one more when something changed meanwhile. */
+function onChange(folders: string[], act: () => Promise<void>) {
+  let later: Timer | undefined;
+  let busy = false;
+  let again = false;
+  const go = async () => {
+    if (busy) {
+      again = true;
+      return;
+    }
+    busy = true;
+    do {
+      again = false;
+      /* one that fails, as when Windows does not answer, must not end the rest */
+      await act().catch((e) => say(`it was not done: ${e instanceof Error ? e.message : e}`));
+    } while (again);
+    busy = false;
+  };
+  for (const f of folders)
+    watch(join(root, f), { recursive: true }, (_, name) => {
+      if (name && /(^|\/)(target|gen|tests)\//.test(name)) return;
+      clearTimeout(later);
+      later = setTimeout(go, 250);
+    });
+}
+
+const ending: (() => void)[] = [];
+let over = false;
+function end(code = 0) {
+  if (over) return;
+  over = true;
+  for (const f of ending) f();
+  if (process.stdin.isTTY) process.stdin.setRawMode(false);
+  /* only what this command started; an agent at work goes on with the engine */
+  void run([core, "leave"], { env, quiet: true }).finally(() => process.exit(code));
+}
+process.on("SIGINT", () => end());
+process.on("SIGTERM", () => end());
+
+if (demo) {
+  const last = engine();
+  await run([core, "leave"], { env, quiet: true }).catch(() => {});
+  /* it says it leaves before it ends, and until then it still uses the folder */
+  for (let n = 0; last && n < 100; n++) {
+    try {
+      process.kill(last.pid, 0);
+    } catch {
+      break;
+    }
+    await Bun.sleep(100);
+  }
+  rmSync(home, { recursive: true, force: true });
+  cpSync(join(root, "crates/forge-engine/fixtures/home"), home, { recursive: true });
+}
+mkdirSync(join(home, "local"), { recursive: true });
+say("building the engine…");
+if (!(await build()).ok) fail("it does not build");
+if (engine()) swap();
+else start();
+await swapping;
+say(`data: ${home}${live ? "  (your real data)" : ""}`);
+
+if (what === "tui") {
+  const program = join(bin, "forge");
+  let failed = "";
+  let child: Bun.Subprocess | null = null;
+  let reopen = true;
+  onChange(["crates"], async () => {
+    const before = [stamp("forge"), stamp("forge-core")];
+    const { ok, text } = await build(true);
+    failed = ok ? "" : text;
+    if (!ok) return;
+    if (stamp("forge-core") !== before[1]) swap();
+    if (stamp("forge") !== before[0]) {
+      reopen = true;
+      child?.kill("SIGTERM");
+    }
+  });
+  ending.push(() => child?.kill("SIGTERM"));
+  while (reopen && !over) {
+    reopen = false;
+    child = Bun.spawn([program], { env: { ...process.env, ...env }, stdio: ["inherit", "inherit", "inherit"] });
+    await child.exited;
+    if (reopen) Bun.spawnSync(["stty", "sane"], { stdin: "inherit" });
+  }
+  if (failed) console.error(`The last change does not build:\n${failed}`);
+  end();
+} else {
+  follow();
+  setInterval(() => !engine() && !swapping && !over && start(), 2000); // it leaves by itself when nobody uses it
+  if (process.stdin.isTTY) {
+    process.stdin.setRawMode(true);
+    process.stdin.on("data", (d: Buffer) => {
+      const key = d.toString();
+      if (key === "\x03" || key === "q") end();
+      if (key === "r") {
+        force = true;
+        swap();
+      }
+    });
+  }
+  onChange(["crates"], async () => {
+    const before = stamp("forge-core");
+    const at = performance.now();
+    if (!(await build()).ok) return say("it does not build: the engine that runs goes on");
+    if (stamp("forge-core") === before) return;
+    say(`built in ${((performance.now() - at) / 1000).toFixed(1)} s`);
+    swap();
+    /* what the interface knows of the actions comes from the engine */
+    const types = await cargo(["test", "-q", "-p", "forge-engine", "--test", "types"], {
+      env: { FORGE_WRITE: "1" },
+      quiet: true,
+    });
+    if (!types.ok) say(`the interface's types were not written:\n${types.text.slice(-1500)}`);
+  });
+  if (what === "app") await app();
+  if (!over) say(`${what === "app" ? "Forge Dev is open. " : ""}r: change the engine now · Ctrl+C: end`);
+}
+
+// ---------- the window ----------
+
+async function app() {
+  const next = Bun.spawn(["bunx", "next", "dev", "-H", "127.0.0.1", "-p", String(PORT)], {
+    cwd: join(root, "packages/app/ui"),
+    stdio: ["ignore", "inherit", "inherit"],
+    detached: true,
+  });
+  ending.push(() => process.kill(-next.pid, "SIGTERM"));
+  void next.exited.then(() => over || end(1));
+
+  const page = `http://localhost:${PORT}`;
+  const own = wsl ? windowsFolder("LOCALAPPDATA") : "";
+  const program = wsl
+    ? join(own, "Programs/Forge Dev/forge-app-dev.exe")
+    : join(root, "packages/app/src-tauri/target/debug/forge-app");
+  const settings = wsl
+    ? {
+        relay: [
+          ..."wsl.exe -d".split(" "),
+          // "\\wsl.localhost\<name>\": the variable with the name is not in every shell
+          toWindows("/").split("\\")[3] ?? "",
+          ..."--cd ~ -e env".split(" "),
+          ...Object.entries(env).map(([k, v]) => `${k}=${v}`),
+          `PATH=${process.env.PATH}`,
+          core,
+          "relay",
+        ],
+        page,
+      }
+    : { home, page };
+  const file = join(wsl ? join(own, "forge-build") : join(root, "target"), "engine-dev.json");
+  mkdirSync(join(file, ".."), { recursive: true });
+  writeFileSync(file, JSON.stringify(settings, null, 2));
+
+  let window: Bun.Subprocess | null = null;
+  const open = () => {
+    window = Bun.spawn([program], {
+      cwd: wsl ? own : root,
+      env: {
+        ...process.env,
+        ...env,
+        FORGE_APP_CONFIG: wsl ? toWindows(file) : file,
+        WSLENV: [process.env.WSLENV, "FORGE_APP_CONFIG"].filter(Boolean).join(":"),
+      },
+      stdio: ["ignore", "inherit", "inherit"],
+    });
+  };
+  /* killing the process here does not end the program on Windows, and one left open would take the place of the next,
+     with the settings it was opened with */
+  const close = () => {
+    if (!wsl) return window?.kill();
+    const ask = (...force: string[]) =>
+      Bun.spawnSync(["taskkill.exe", ...force, "/IM", basename(program)], {
+        cwd: own,
+        stdio: ["ignore", "pipe", "pipe"],
+      }).success;
+    if (!ask()) return;
+    Bun.sleepSync(700); // it keeps its size and place on the way out
+    ask("/F");
+  };
+  const make = async () => {
+    const config = { TAURI_CONFIG: await Bun.file(join(root, "packages/app/src-tauri/tauri.dev.conf.json")).text() };
+    const line = ["build", "--manifest-path", "packages/app/src-tauri/Cargo.toml"];
+    if (!wsl) return (await cargo(line, { env: config })).ok;
+    const from = await windowsCopy();
+    if (!(await windowsCargo(line, { cwd: from, env: config })).ok) return false;
+    close();
+    mkdirSync(join(program, ".."), { recursive: true });
+    await must(["cp", join(from, "packages/app/src-tauri/target/debug/forge-app.exe"), program]);
+    return true;
+  };
+  /* the window only passes things on: it is built once, and when its own code changes */
+  const mark = join(root, "target/.window");
+  const sources = () => {
+    // one by one: Bun finds nothing with braces inside braces
+    const files = [
+      "packages/app/src-tauri/{src,icons}/**",
+      "packages/app/src-tauri/*.{toml,json,rs}",
+      "crates/forge-protocol/**/*.{rs,toml}",
+    ].flatMap((p) => [...new Bun.Glob(p).scanSync(root)]);
+    return files
+      .sort()
+      .map((f) => Bun.hash(readFileSync(join(root, f))))
+      .join();
+  };
+  const renew = async () => {
+    const now = sources();
+    if (existsSync(program) && read(mark) === now) return true;
+    say("building the window…");
+    if (!(await make())) return false;
+    writeFileSync(mark, now);
+    return true;
+  };
+  if (!(await renew()) && !existsSync(program)) {
+    say("the window does not build");
+    return end(1);
+  }
+  for (let n = 0; n < 240; n++) {
+    if (
+      await fetch(`http://127.0.0.1:${PORT}/`).then(
+        () => true,
+        () => false,
+      )
+    )
+      break;
+    await Bun.sleep(250);
+  }
+  close();
+  open();
+  ending.push(close);
+  onChange(["packages/app/src-tauri", "crates/forge-protocol/src"], async () => {
+    const before = read(mark);
+    if (!(await renew())) return say("the window does not build: the one that is open goes on");
+    if (read(mark) === before) return;
+    close();
+    open();
+    say("the window was opened again");
+  });
+}

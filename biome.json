@@ -14,11 +14,12 @@
       "!**/.next*",
       "!**/out",
       "!**/dist",
-      "!packages/desktop/page",
-      "!packages/desktop/src-tauri",
+      "!packages/app/src-tauri",
+      "!packages/app/ui/model/actions.ts",
       "!**/*.tsbuildinfo",
       "!**/next-env.d.ts",
-      "!packages/core/test/fixtures",
+      "!crates",
+      "!target",
       "!**/*.md"
     ]
   },

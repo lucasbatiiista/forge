@@ -1,0 +1,93 @@
+{"op": "commands.suggest", "args": [{"package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}, "bun.lock": ""}]}
+{"op": "commands.suggest", "args": [{"package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}, "bun.lockb": ""}]}
+{"op": "commands.suggest", "args": [{"package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}, "pnpm-lock.yaml": ""}]}
+{"op": "commands.suggest", "args": [{"package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}, "yarn.lock": ""}]}
+{"op": "commands.suggest", "args": [{"package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}, "package-lock.json": ""}]}
+{"op": "commands.suggest", "args": [{"package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}}]}
+{"op": "commands.suggest", "args": [{"package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}, "packageManager": "pnpm@9.1.0"}}]}
+{"op": "commands.suggest", "args": [{"package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}, "packageManager": "yarn", "devDependencies": {"a": "1"}}}]}
+{"op": "commands.suggest", "args": [{"package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}, "packageManager": "npm@10", "dependencies": {"a": "1"}}}]}
+{"op": "commands.suggest", "args": [{"package.json": {"packageManager": 7, "dependencies": {}}}]}
+{"op": "commands.suggest", "args": [{"package.json": {"scripts": {"test": "echo \"Error: no test specified\" && exit 1", "test:unit": "x", "check": "c", "tsc": "t"}}}]}
+{"op": "commands.suggest", "args": [{"package.json": {"scripts": {"test": "echo no test specified"}}}]}
+{"op": "commands.suggest", "args": [{"package.json": {"scripts": {"test": 7, "lint": null}}}]}
+{"op": "commands.suggest", "args": [{"package.json": "{broken"}]}
+{"op": "commands.suggest", "args": [{"package.json": "﻿{\"scripts\":{\"test\":\"x\"}}"}]}
+{"op": "commands.suggest", "args": [{"package.json": "{}"}]}
+{"op": "commands.suggest", "args": [{"Cargo.toml": "", "package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}}]}
+{"op": "commands.suggest", "args": [{"Cargo.toml": ""}]}
+{"op": "commands.suggest", "args": [{"go.mod": ""}]}
+{"op": "commands.suggest", "args": [{"pyproject.toml": ""}]}
+{"op": "commands.suggest", "args": [{"pytest.ini": ""}]}
+{"op": "commands.suggest", "args": [{"App.SLN": ""}]}
+{"op": "commands.suggest", "args": [{"a.csproj": ""}]}
+{"op": "commands.suggest", "args": [{"a.slnx": ""}]}
+{"op": "commands.suggest", "args": [{}]}
+{"op": "commands.suggest", "args": [{"README.md": "x"}]}
+{"op": "commands.suggest", "args": [{"web/package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}, "api/go.mod": "", "docs/x.md": ""}]}
+{"op": "commands.suggest", "args": [{"apps/web/package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}, "apps/api/Cargo.toml": "", "deep/a/b/go.mod": ""}]}
+{"op": "commands.suggest", "args": [{"a b/go.mod": "", "a'b/go.mod": "", "a$b/go.mod": "", "ok/go.mod": ""}]}
+{"op": "commands.suggest", "args": [{".hid/go.mod": "", "node_modules/go.mod": "", "dist/go.mod": "", "target/go.mod": "", "vendor/go.mod": "", "builder/go.mod": ""}]}
+{"op": "commands.suggest", "args": [{"b/go.mod": "", "B/go.mod": "", "a/go.mod": "", "É/go.mod": "", "e/go.mod": "", "Z/go.mod": "", "z1/go.mod": "", "z10/go.mod": "", "z2/go.mod": ""}]}
+{"op": "commands.suggest", "args": [{"p/a/package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}, "p/b/package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}, "p/c/package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}, "p/d/package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}, "p/e/package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}, "p/f/package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}, "p/g/package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}, "p/h/package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}}]}
+{"op": "commands.suggest", "args": [{"a/package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}, "b/package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}, "c/package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}, "d/package.json": {"scripts": {"test": "vitest run", "typecheck": "tsc", "lint": "biome"}}}]}
+{"op": "commands.read", "args": [null]}
+{"op": "commands.read", "args": [7]}
+{"op": "commands.read", "args": ["x"]}
+{"op": "commands.read", "args": [[]]}
+{"op": "commands.read", "args": [{}]}
+{"op": "commands.read", "args": [{"prepare": " a ", "test": null, "checks": [" b ", "", null]}]}
+{"op": "commands.read", "args": [{"test": "a\nb"}]}
+{"op": "commands.read", "args": [{"test": "a\rb"}]}
+{"op": "commands.read", "args": [{"test": "a\u0000b"}]}
+{"op": "commands.read", "args": [{"test": 7}]}
+{"op": "commands.read", "args": [{"test": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"}]}
+{"op": "commands.read", "args": [{"test": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+{"op": "commands.read", "args": [{"test": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"}]}
+{"op": "commands.read", "args": [{"test": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"}]}
+{"op": "commands.read", "args": [{"checks": "x"}]}
+{"op": "commands.read", "args": [{"checks": ["a", "a", "a", "a", "a", "a"]}]}
+{"op": "commands.read", "args": [{"checks": ["a", "a", "a", "a", "a", "a", "a"]}]}
+{"op": "commands.read", "args": [{"checks": null}]}
+{"op": "commands.read", "args": [{"checks": [7]}]}
+{"op": "commands.read", "args": [{"prepare": 7, "checks": "x"}]}
+{"op": "commands.read", "args": [{"other": 1}]}
+{"op": "commands.said", "args": ["COMMANDS: {\"test\":\"a\"}"]}
+{"op": "commands.said", "args": ["x\n\n**COMMANDS:   {\"test\":\"a\",\"n\":{\"b\":1}} ``` \ny"]}
+{"op": "commands.said", "args": ["`COMMANDS: {\"a\":1}`"]}
+{"op": "commands.said", "args": ["a COMMANDS: {\"a\":1}"]}
+{"op": "commands.said", "args": ["COMMANDS: {broken}"]}
+{"op": "commands.said", "args": ["COMMANDS: {\"a\":1} x"]}
+{"op": "commands.said", "args": ["COMMANDS:\n{\"a\":1}"]}
+{"op": "commands.said", "args": ["COMMANDS: {\"a\":1}\r\nmore"]}
+{"op": "commands.said", "args": ["COMMANDS: {\"a\":1}\nCOMMANDS: {\"b\":1}"]}
+{"op": "commands.said", "args": ["_COMMANDS: {\"a\":1}"]}
+{"op": "commands.said", "args": ["é COMMANDS: {\"a\":1}"]}
+{"op": "commands.said", "args": [""]}
+{"op": "commands.said", "args": ["commands: {\"a\":1}"]}
+{"op": "files.lock", "args": [["package-lock.json", "a/bun.lock", "bun.lockb", "xbun.lock", "go.sum", "Cargo.lock", "uv.lock", "packages.lock.json", "yarn.lock.bak", "npm-shrinkwrap.json"]]}
+{"op": "files.test", "args": [["src/a.ts", "test/x", "Tests/x", "src/spec/a", "__mocks__/a", "e2e/a", "contest/a", "a.test.ts", "a_test.go", "test_a.py", "conftest.py", "a-spec.rb", "latest.md", "MyTest.java", "MyTests.cs", "FooIT.java", "FOOIT.java", "Fixture/a", "testdata/a", "a.TEST.ts", "Specification.md", "x/Spec.kt"]]}
+{"op": "files.test", "args": [["src/a.ts", "b.ts"]]}
+{"op": "files.test", "args": [[]]}
+{"op": "files.test", "args": [["src/a.ts", "zzz"]]}
+{"op": "files.test", "args": [["test/x", "zzz"]]}
+{"op": "files.test", "args": [["Tests/x", "zzz"]]}
+{"op": "files.test", "args": [["src/spec/a", "zzz"]]}
+{"op": "files.test", "args": [["__mocks__/a", "zzz"]]}
+{"op": "files.test", "args": [["e2e/a", "zzz"]]}
+{"op": "files.test", "args": [["contest/a", "zzz"]]}
+{"op": "files.test", "args": [["a.test.ts", "zzz"]]}
+{"op": "files.test", "args": [["a_test.go", "zzz"]]}
+{"op": "files.test", "args": [["test_a.py", "zzz"]]}
+{"op": "files.test", "args": [["conftest.py", "zzz"]]}
+{"op": "files.test", "args": [["a-spec.rb", "zzz"]]}
+{"op": "files.test", "args": [["latest.md", "zzz"]]}
+{"op": "files.test", "args": [["MyTest.java", "zzz"]]}
+{"op": "files.test", "args": [["MyTests.cs", "zzz"]]}
+{"op": "files.test", "args": [["FooIT.java", "zzz"]]}
+{"op": "files.test", "args": [["FOOIT.java", "zzz"]]}
+{"op": "files.test", "args": [["Fixture/a", "zzz"]]}
+{"op": "files.test", "args": [["testdata/a", "zzz"]]}
+{"op": "files.test", "args": [["a.TEST.ts", "zzz"]]}
+{"op": "files.test", "args": [["Specification.md", "zzz"]]}
+{"op": "files.test", "args": [["x/Spec.kt", "zzz"]]}

@@ -3,20 +3,18 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "shared",
     "packages/*"
   ],
   "scripts": {
-    "test": "bun test",
-    "forge": "bun packages/core/src/cli.ts",
-    "ui": "bun packages/core/src/cli.ts ui",
-    "build": "bun packages/core/scripts/build.ts",
-    "install-local": "bun packages/core/scripts/build.ts --install",
-    "lint": "biome lint .",
-    "format": "biome format --write .",
-    "check": "biome check --write . && bun run typecheck && bun test",
-    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p packages/core/ui",
-    "ci": "biome ci . && bun run typecheck && bun test",
+    "test": "bun test packages scripts && scripts/cargo-fresh test",
+    "build": "bun scripts/build.ts",
+    "build:ui": "cd packages/app/ui && bunx next build",
+    "install-local": "bun scripts/build.ts --install",
+    "lint": "biome lint . && scripts/cargo-fresh clippy --all-targets",
+    "format": "biome format --write . && scripts/cargo-fresh fmt",
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p packages/app/ui",
+    "check": "biome check --write . && scripts/cargo-fresh fmt && bun run typecheck && scripts/cargo-fresh clippy --all-targets && bun run test",
+    "ci": "biome ci . && scripts/cargo-fresh fmt --check && bun run typecheck && scripts/cargo-fresh clippy --all-targets -- -D warnings && bun run test",
     "prepare": "lefthook install"
   },
   "devDependencies": {

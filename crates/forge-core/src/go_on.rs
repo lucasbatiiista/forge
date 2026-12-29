@@ -1,0 +1,44 @@
+//! `forge-core continue <intent>`: the agent on an intent, in this terminal. The engine says what to run and keeps that the
+//! intent is with it; this program only gives it the terminal, which the engine does not have.
+
+use forge_engine::flow::agents::AgentRun;
+use forge_protocol::{client::Client, home};
+use serde_json::{Value, json};
+
+const USAGE: &str = "usage: forge continue <intent> [--project <p>] [--agent <a>]
+The agent opens in the project's folder; without --agent, the one of the intent, or the last used in the project.";
+
+pub fn run(args: &[&str]) -> Result<(), String> {
+    let mut input = json!({});
+    let mut args = args.iter();
+    while let Some(&arg) = args.next() {
+        let name = match arg {
+            "--help" | "-h" => {
+                println!("{USAGE}");
+                return Ok(());
+            }
+            "--project" | "--agent" => &arg[2..],
+            a if a.starts_with('-') || !input["intent"].is_null() => return Err(USAGE.into()),
+            a => {
+                input["intent"] = json!(a);
+                continue;
+            }
+        };
+        input[name] = json!(args.next().ok_or(USAGE)?);
+    }
+    if input["intent"].is_null() {
+        return Err(USAGE.into());
+    }
+    let home = home::home()?;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| e.to_string())?;
+    let said: Value = runtime.block_on(async {
+        let engine = Client::connect(&home, "terminal").await.map_err(|e| e.message)?;
+        engine.call("intent.run", input).await.map_err(|e| e.message)
+    })?;
+    drop(runtime);
+    let run: AgentRun = serde_json::from_value(said).map_err(|e| e.to_string())?;
+    std::process::exit(run.here().map_err(|e| e.message)?)
+}

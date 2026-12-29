@@ -1,0 +1,25 @@
+use super::texts::Texts;
+
+pub const PT: Texts = Texts {
+    title: "Forge {version}, em {folder}. O motor é sempre instalado; escolha o resto.",
+    app: "O app: uma janela com tudo, e o atalho dela",
+    terminal: "O terminal: o comando forge e a tela dele",
+    agents: "As ferramentas do Forge nos seus agentes. Para cada um encontrado aqui:",
+    agent: "Registrar no {name}",
+    yes_no: ["[S/n]", "[s/N]"],
+    answers: ["s", "n"],
+    getting: "Instalando…",
+    done: "O Forge {version} está pronto.",
+    removed: "O Forge foi removido desta máquina.",
+    kept: "Seus dados continuam em {home}.",
+    alone: "Sem o app, sem o terminal e sem um agente, não há como abrir o Forge.",
+    path: "Adicione {folder} ao seu PATH para usar pelo nome, por exemplo em ~/.bashrc ou ~/.zshrc:\n  export PATH=\"{folder}:$PATH\"",
+    registered: "{name}: registrado. As conversas abertas a partir de agora já têm.",
+    unregistered: "{name}: não registrado.",
+    missing: "{name}: não está nesta máquina.",
+    by_hand: "{name}: {why}. À mão: {manual}",
+    open_app: "Abra pelos seus aplicativos.",
+    open_terminal: "Em um terminal novo: forge",
+    change: "Para mudar isso depois: {command} setup",
+    wsl: "O app é instalado no Windows, não dentro do WSL.",
+};

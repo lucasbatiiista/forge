@@ -1,0 +1,5 @@
+* text=auto eol=lf
+crates/forge-engine/tests/scenarios/expected/** linguist-generated
+# The bytes are what is being tested, some with CRLF: git leaves them as they are.
+crates/forge-engine/tests/scenarios/** -text
+crates/forge-engine/tests/corpus/** -text

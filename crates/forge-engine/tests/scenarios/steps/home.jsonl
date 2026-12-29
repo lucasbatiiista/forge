@@ -1,0 +1,35 @@
+// The Home of an area and of all of them, and its text in a terminal.
+{"op": "home.load", "args": [1798221600000]}
+{"op": "home.load", "args": [1800813600000]}
+{"op": "home.area", "args": [1800813600000, true]}
+{"op": "home.area", "args": [1800813600000, false, "all"]}
+{"op": "home.load", "args": [1796493600000]}
+{"op": "home.area", "args": [1796493600000, true]}
+{"op": "home.area", "args": [1796493600000, false, "all"]}
+{"op": "project.create", "args": [{"id": "one", "name": "Olá 👍 mundo de nome comprido", "status": "waiting", "waitingOn": "João"}]}
+{"op": "project.create", "args": [{"id": "two", "name": "Two", "status": "planned"}]}
+{"op": "project.create", "args": [{"id": "three", "name": "Three", "deadline": "2026-12-24"}]}
+{"op": "areas", "args": []}
+{"op": "areas.save", "args": [[{"id": "personal", "name": "Personal", "color": "blue", "icon": "home", "focus": {"wipEnabled": true, "wipLimit": 2, "coolingDays": 3, "deadlineHorizonDays": 5}}, {"name": "Work", "color": "green", "icon": "briefcase", "focus": {"wipEnabled": true, "wipLimit": 1, "coolingDays": 30, "deadlineHorizonDays": 60}}]]}
+{"op": "areas", "args": []}
+{"op": "area.set", "args": ["three", "work"]}
+{"op": "area.set", "args": ["finannze", "work"]}
+{"op": "area.setCurrent", "args": ["all"]}
+{"op": "home.load", "args": [1798221600000]}
+{"op": "home.area", "args": [1798221600000, true]}
+{"op": "home.area", "args": [1798221600000, true, "all"]}
+{"op": "area.setCurrent", "args": ["work"]}
+{"op": "home.load", "args": [1798221600000]}
+{"op": "home.area", "args": [1798221600000, true]}
+{"op": "home.area", "args": [1798221600000, true, "all"]}
+{"op": "area.setCurrent", "args": ["personal"]}
+{"op": "home.load", "args": [1798221600000]}
+{"op": "home.area", "args": [1798221600000, true]}
+{"op": "home.area", "args": [1798221600000, true, "all"]}
+{"op": "areas.save", "args": [[{"id": "personal", "name": "Personal", "focus": {"wipEnabled": false, "wipLimit": 2}}, {"id": "work", "name": "Work", "focus": {"wipEnabled": false}}, {"name": "Empty"}]]}
+{"op": "area.setCurrent", "args": ["all"]}
+{"op": "home.load", "args": [1798221600000]}
+{"op": "area.setCurrent", "args": ["empty"]}
+{"op": "home.load", "args": [1798221600000]}
+{"op": "area.setCurrent", "args": ["work"]}
+{"op": "home.load", "args": [1798221600000]}

@@ -1,0 +1,21 @@
+{"op": "summary.ask", "args": ["en"]}
+{"op": "summary.ask", "args": ["pt"]}
+{"op": "summary.read", "args": ["read_activity", {}]}
+{"op": "summary.read", "args": ["read_activity", {"limit": 3}]}
+{"op": "summary.read", "args": ["read_activity", {"limit": "7"}]}
+{"op": "summary.read", "args": ["read_activity", {"limit": 0}]}
+{"op": "summary.read", "args": ["read_activity", {"since": "2026-12-10", "limit": 100}]}
+{"op": "summary.read", "args": ["read_activity", {"since": "nope"}]}
+{"op": "summary.read", "args": ["search_notes", {"query": "a"}]}
+{"op": "summary.read", "args": ["search_notes", {"query": "ção"}]}
+{"op": "summary.read", "args": ["search_notes", {"query": ""}]}
+{"op": "summary.read", "args": ["search_notes", {}]}
+{"op": "summary.read", "args": ["read_note", {"path": "x.md"}]}
+{"op": "summary.read", "args": ["read_note", {"path": "../x"}]}
+{"op": "summary.read", "args": ["read_note", {}]}
+{"op": "summary.read", "args": ["read_task", {"task": "x"}]}
+{"op": "summary.read", "args": ["read_task", {}]}
+{"op": "summary.read", "args": ["repo_log", {"repo": "x"}]}
+{"op": "summary.read", "args": ["repo_log", {"repo": "forge", "limit": 4}]}
+{"op": "summary.read", "args": ["repo_log", {"repo": "forge-docs"}]}
+{"op": "summary.read", "args": ["repo_log", {}]}

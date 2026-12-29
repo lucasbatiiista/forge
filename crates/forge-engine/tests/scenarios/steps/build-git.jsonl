@@ -1,0 +1,93 @@
+// What the construction asks of git, one by one
+{"op":"git.folder","args":["a"]}
+{"op":"git","args":["a","init","-q","-b","main"]}
+{"op":"git","args":["a","config","user.name","Ana"]}
+{"op":"git","args":["a","config","user.email","ana@example.com"]}
+{"op":"git.write","args":["a","old.test.sh","true"]}
+{"op":"git.write","args":["a","old.txt","old"]}
+{"op":"git","args":["a","add","-A"]}
+{"op":"git","args":["a","commit","-qm","init"]}
+{"op":"build.tools","args":[[]]}
+{"op":"git.folder","args":["none"]}
+{"op":"bg","args":["top","a"]}
+{"op":"bg","args":["top","none"]}
+{"op":"bg","args":["identity","a"]}
+{"op":"bg","args":["code","a"]}
+{"op":"bg","args":["tip","a","main"]}
+{"op":"bg","args":["tip","a","no"]}
+{"op":"bg","args":["tip","a","main"]}
+{"op":"bg","args":["intent","a","feat/x/intent"]}
+{"op":"bg","args":["intent","a","feat/x/intent"]}
+{"op":"bg","args":["open","a","w","feat/x/one","@18",true]}
+{"op":"bg","args":["main","w"]}
+{"op":"bg","args":["untracked","w"]}
+{"op":"git.write","args":["w","new é.txt","1\n2\n"]}
+{"op":"git.write","args":["w","dir/b.test.sh","x"]}
+{"op":"git.write","args":["w","left/out.js","1"]}
+{"op":"git.write","args":["w","[a].txt","1"]}
+{"op":"git.write","args":["w","old.txt","changed"]}
+{"op":"bg","args":["untracked","w"]}
+{"op":"bg","args":["commit","w","feat: one",["left/"]]}
+{"op":"bg","args":["commit","w","feat: nothing",["left/"]]}
+{"op":"bg","args":["changed","a","@17","@29"]}
+{"op":"bg","args":["tracked","a","@29"]}
+{"op":"bg","args":["size","a","@17","@29"]}
+{"op":"bg","args":["diff","a","@17","@29",100000,""]}
+{"op":"bg","args":["diff","a","@17","@29",100000,"web"]}
+{"op":"bg","args":["diff","a","@17","@29",120,""]}
+{"op":"bg","args":["hashes","a","@29",["old.txt","[a].txt","gone","new é.txt"]]}
+{"op":"bg","args":["hashes","a","@29",[]]}
+{"op":"git.write","args":["w","old.txt","again"]}
+{"op":"git.write","args":["w","junk/x","1"]}
+{"op":"bg","args":["tidy","w",["left/"]]}
+{"op":"bg","args":["untracked","w"]}
+{"op":"git","args":["w","status","--porcelain"]}
+{"op":"git.write","args":["w","old.txt","again"]}
+{"op":"git.write","args":["w","gone.txt","again"]}
+{"op":"bg","args":["put_back","w","@29",["old.txt","gone.txt"]]}
+{"op":"git","args":["w","status","--porcelain"]}
+{"op":"git.write","args":["w","lock","1"]}
+{"op":"bg","args":["commit_files","w",["lock","gone.txt"],"build: lock"]}
+{"op":"git.write","args":["w","lock","2"]}
+{"op":"bg","args":["commit_files","w",["lock"],"build: lock"]}
+{"op":"bg","args":["fork","a","@29"]}
+{"op":"bg","args":["is_ancestor","a","@17","@29"]}
+{"op":"bg","args":["is_ancestor","a","@29","@17"]}
+{"op":"bg","args":["joined","a","feat/x/intent","@29","Merge é\n\nBody"]}
+{"op":"bg","args":["move","a","feat/x/intent","@55"]}
+{"op":"bg","args":["tip","a","feat/x/intent"]}
+{"op":"bg","args":["joined","a","gone","@29","m"]}
+{"op":"git.write","args":["a","old.txt","mine"]}
+{"op":"bg","args":["busy","a"]}
+{"op":"bg","args":["land","a","feat/x/intent","Merge it"]}
+{"op":"git","args":["a","commit","-qam","conflict"]}
+{"op":"bg","args":["busy","a"]}
+{"op":"bg","args":["land","a","feat/x/intent","Merge it"]}
+{"op":"bg","args":["intent","a","feat/x/intent"]}
+{"op":"git","args":["a","reset","-q","--hard","HEAD~1"]}
+{"op":"bg","args":["land","a","feat/x/intent","Merge it"]}
+{"op":"bg","args":["land","a","feat/x/intent","Merge it"]}
+{"op":"git","args":["a","status","--porcelain","-b"]}
+{"op":"bg","args":["land","a","nope","m"]}
+{"op":"bg","args":["open_at","a","at","@29"]}
+{"op":"bg","args":["open_at","a","at","@17"]}
+{"op":"bg","args":["open_at","a","at","0000"]}
+{"op":"bg","args":["close","a","at"]}
+{"op":"bg","args":["close","a","at"]}
+{"op":"bg","args":["close","a","w"]}
+{"op":"bg","args":["push","a","main"]}
+{"op":"bg","args":["fetch","a","main"]}
+{"op":"bg","args":["state","a",null]}
+{"op":"bg","args":["state","a/dir",null]}
+{"op":"bg","args":["state","none/deep",null]}
+{"op":"bg","args":["state","bare",null]}
+{"op":"bg","args":["state","a","a"]}
+{"op":"bg","args":["state","a/x","a"]}
+{"op":"bg","args":["start","new/repo"]}
+{"op":"bg","args":["start","new/repo"]}
+{"op":"bg","args":["code","new/repo"]}
+{"op":"bg","args":["state","new/repo",null]}
+{"op":"bg","args":["code","none"]}
+{"op":"bg","args":["intent","none","x"]}
+{"op":"git","args":["a","log","--topo-order","--format=%an <%ae> %s%n%b","main"]}
+{"op":"git","args":["a","log","--topo-order","--format=%an <%ae> %s%n%b","feat/x/one"]}

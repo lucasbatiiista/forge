@@ -1,0 +1,79 @@
+{"op": "project.create", "args": [{"id": "one", "name": "One"}]}
+{"op": "repo.key", "args": ["git@github.com:A/b.git", "https://github.com/a/B", "https://github.com/a/b.git/", "ssh://git@host:22/a/b", "ssh://git@Host/a/b.git", "https://x", "nothing", "file:///a/b", "git@host:b", "https://u:p@h.com:8443/g/s/r.git", "C:\\\\a\\\\b", "/a/b", "git://h/a/b/", " git@h:a/b/ ", "http://h/a//b"]}
+{"op": "settings.write", "args": ["one", {"description": "  Olá: é #1 "}]}
+{"op": "settings.write", "args": ["one", {"description": ""}]}
+{"op": "settings.write", "args": ["one", {"description": null}]}
+{"op": "settings.write", "args": ["one", {"description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+{"op": "settings.write", "args": ["one", {"sync": "index"}]}
+{"op": "settings.write", "args": ["one", {"sync": "all"}]}
+{"op": "settings.write", "args": ["one", {"summaryTtl": 15}]}
+{"op": "settings.write", "args": ["one", {"summaryTtl": 3}]}
+{"op": "settings.write", "args": ["one", {"summaryTtl": 0}]}
+{"op": "settings.write", "args": ["one", {"summaryTtl": 1.5}]}
+{"op": "settings.write", "args": ["one", {"repos": [{"name": "", "remote": "git@github.com:a/api.git", "path": "/usr"}, {"name": "Docs", "remote": "", "key": "local/one/docs"}]}]}
+{"op": "settings.write", "args": ["one", {"repos": [{"name": "x", "remote": "nope"}]}]}
+{"op": "settings.write", "args": ["one", {"repos": [{"name": "x"}]}]}
+{"op": "settings.write", "args": ["one", {"repos": [{"remote": "git@h:a/b"}, {"remote": "https://h/a/b"}]}]}
+{"op": "settings.write", "args": ["one", {"repos": "x"}]}
+{"op": "settings.write", "args": ["one", {"repos": [{"remote": "git@h:a/b", "path": "rel"}]}]}
+{"op": "settings.write", "args": ["one", {"repos": [{"remote": "git@h:a/b", "path": "/none/here"}]}]}
+{"op": "settings.write", "args": ["one", {"documents": {"repo": "Docs"}}]}
+{"op": "settings.write", "args": ["one", {"documents": {"repo": "github.com/a/API", "path": "x/{id}/{slug}/"}}]}
+{"op": "settings.write", "args": ["one", {"documents": {"repo": "none"}}]}
+{"op": "settings.write", "args": ["one", {"documents": {}}]}
+{"op": "settings.write", "args": ["one", {"documents": {"repo": "Docs", "path": "../{id}"}}]}
+{"op": "settings.write", "args": ["one", {"documents": {"repo": "Docs", "path": "a"}}]}
+{"op": "settings.write", "args": ["one", {"documents": {"repo": "Docs", "path": "{id}{id}"}}]}
+{"op": "settings.write", "args": ["one", {"documents": {"repo": "Docs", "path": 7}}]}
+{"op": "settings.write", "args": ["one", {"repos": [{"name": "Docs", "key": "local/one/docs"}]}]}
+{"op": "settings.write", "args": ["one", {"review": {"spec": false, "agent": "codex"}}]}
+{"op": "settings.write", "args": ["one", {"review": {"agent": "x"}}]}
+{"op": "settings.write", "args": ["one", {"review": {"spec": "y"}}]}
+{"op": "settings.write", "args": ["one", {"review": {"spec": null}}]}
+{"op": "settings.write", "args": ["one", {"review": null}]}
+{"op": "settings.write", "args": ["one", {"review": 4}]}
+{"op": "settings.write", "args": ["one", {"documents": null}]}
+{"op": "settings.write", "args": ["one", {"repos": [{"name": "Docs", "key": "local/one/docs", "remote": "git@h:me/docs"}]}]}
+{"op": "settings.write", "args": ["one", {"repos": []}]}
+{"op": "settings.write", "args": ["one", {"folder": "/usr"}]}
+{"op": "settings.write", "args": ["one", {"folder": "~"}]}
+{"op": "settings.write", "args": ["one", {"folder": ""}]}
+{"op": "settings.write", "args": ["one", {"folder": "x"}]}
+{"op": "settings.write", "args": ["one", {"sync": "full", "summaryTtl": null}]}
+{"op": "settings.write", "args": ["one", {"documents": {"repo": 7}}]}
+{"op": "settings.write", "args": ["none", {}]}
+{"op": "settings", "args": ["one"]}
+{"op": "suggested", "args": [[{"name": "api", "key": "h/a/api"}, {"name": "my-docs", "key": "h/a/x"}]]}
+{"op": "suggested", "args": [[{"name": "api", "key": "h/a/api"}, {"name": "w", "key": "h/a/x"}]]}
+{"op": "suggested", "args": [[{"name": "api", "key": "h/a/api"}]]}
+{"op": "ttl.write", "args": [30]}
+{"op": "ttl", "args": []}
+{"op": "ttl.write", "args": [0]}
+{"op": "ttl", "args": []}
+{"op": "ttl.write", "args": [1]}
+{"op": "ttl", "args": []}
+{"op": "ttl.write", "args": [43200]}
+{"op": "ttl", "args": []}
+{"op": "ttl.write", "args": [43201]}
+{"op": "ttl", "args": []}
+{"op": "ttl.write", "args": ["x"]}
+{"op": "ttl", "args": []}
+{"op": "ttl.write", "args": [null]}
+{"op": "ttl", "args": []}
+{"op": "review.write", "args": [{"spec": false}]}
+{"op": "review.of", "args": ["one"]}
+{"op": "review.write", "args": [{"agent": "claude-code"}]}
+{"op": "review.of", "args": ["one"]}
+{"op": "review.write", "args": [{"agent": "zz"}]}
+{"op": "review.of", "args": ["one"]}
+{"op": "review.write", "args": [{"code": null, "spec": null}]}
+{"op": "review.of", "args": ["one"]}
+{"op": "review.write", "args": [{"requirements": true, "agent": "intent"}]}
+{"op": "review.of", "args": ["one"]}
+{"op": "review.write", "args": [[]]}
+{"op": "review.of", "args": ["one"]}
+{"op": "review.write", "args": [null]}
+{"op": "review.of", "args": ["one"]}
+{"op": "repos.detect", "args": ["{place}/code", "one"]}
+{"op": "repos.detect", "args": ["", "one"]}
+{"op": "activity", "args": ["one", 50]}

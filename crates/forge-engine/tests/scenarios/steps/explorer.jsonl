@@ -1,0 +1,137 @@
+// The places of the Files tab that only show: notes, tasks, intents, the rest and the implementation folder.
+{"op": "places.all", "args": []}
+{"op": "project.create", "args": [{"id": "one", "name": "One"}]}
+{"op": "project.create", "args": [{"id": "two", "name": "Two"}]}
+{"op": "places", "args": ["one"]}
+{"op": "places", "args": ["_general"]}
+{"op": "places", "args": ["_nothing"]}
+{"op": "places", "args": ["no-such"]}
+{"op": "place.paths", "args": ["no-such"]}
+{"op": "task.create", "args": ["one", {"title": "", "body": "Comprar o **mapa** [aqui](http://x)\n\noutra linha"}]}
+{"op": "task.create", "args": ["one", {"title": "By the agent"}], "agent": "claude-code"}
+{"op": "comment.add", "args": ["one", "$9", {"body": "olá"}]}
+{"op": "comment.add", "args": ["one", "$10", {"body": "c"}], "agent": "codex"}
+{"op": "write", "args": ["projects/one/notes/ideas.md", "---\ntitle: Ideias: é\nmade_by: codex\n---\nx ![](.attachments/a-1.png)"]}
+{"op": "write", "args": ["projects/one/notes/deep/plain.md", "sem título"]}
+{"op": "write", "args": ["projects/one/notes/.hidden.md", "x"]}
+{"op": "write", "args": ["projects/one/notes/not-a-note.txt", "x"]}
+{"op": "write", "args": ["projects/one/notes/.attachments/a-1.png", "png"]}
+{"op": "write", "args": ["projects/one/notes/.attachments/lost-2.jpg", "jpg"]}
+{"op": "write", "args": ["projects/one/notes/.attachments/other.txt", "x"]}
+{"op": "write", "args": ["projects/one/tasks/loose.md", "no frontmatter"]}
+{"op": "write", "args": ["projects/one/tasks/comments/nobody/x.md", "no owner"]}
+{"op": "write", "args": ["projects/one/tasks/sub/y.md", "x"]}
+{"op": "write", "args": ["projects/one/work/0001-first/intent.yaml", "schema: 1\ntitle: \"Relatório: mensal\"\nstatus: active\nprofile: null\ntype: null\norigin:\n  kind: idea\n  text: x\nstages: {}\ndecisions: []\ncreated: { at: '2026-12-01T10:00:00Z', who: a, via: ui, machine: m }\nlast: { at: '2026-12-01T10:00:00Z', via: ui, machine: m }\n"]}
+{"op": "write", "args": ["projects/one/work/0001-first/prd.md", "x"]}
+{"op": "write", "args": ["projects/one/work/0002-broken/intent.yaml", "title: [a"]}
+{"op": "write", "args": ["projects/one/work/0003-empty/spec.md", "x"]}
+{"op": "write", "args": ["projects/one/work/Other/intent.yaml", "schema: 1\ntitle: Other\nstatus: active\nprofile: null\ntype: null\norigin:\n  kind: idea\n  text: x\nstages: {}\ndecisions: []\ncreated: { at: '2026-12-01T10:00:00Z', who: a, via: ui, machine: m }\nlast: { at: '2026-12-01T10:00:00Z', via: ui, machine: m }\n"]}
+{"op": "write", "args": ["projects/one/work/0004-no-title/intent.yaml", "schema: 1\n"]}
+{"op": "write", "args": ["projects/one/extra/deep/a.txt", "x"]}
+{"op": "write", "args": ["projects/one/image.webp", "x"]}
+{"op": "write", "args": ["projects/one/files/refs/a, b.png", "x"]}
+{"op": "write", "args": ["projects/one/project.yaml", "description: x\n"]}
+{"op": "write", "args": ["tasks/loose-one.md", "---\ntitle: Loose\n---\n"]}
+{"op": "write", "args": ["notes/n.md", "---\ntitle: N\n---\n"]}
+{"op": "places", "args": ["one"]}
+{"op": "places", "args": ["_general"]}
+{"op": "places.all", "args": []}
+{"op": "place.paths", "args": ["one"]}
+{"op": "place.paths", "args": ["_general"]}
+{"op": "place.file", "args": ["one", ":notes/ideas.md"]}
+{"op": "place.file", "args": ["one", ":notes/.attachments/a-1.png"]}
+{"op": "place.file", "args": ["one", ":notes/deep/.attachments/a-1.png"]}
+{"op": "place.file", "args": ["one", ":notes/.hidden.md"]}
+{"op": "place.file", "args": ["one", ":notes"]}
+{"op": "place.file", "args": ["one", ":notes/"]}
+{"op": "place.file", "args": ["one", ":notes//ideas.md"]}
+{"op": "place.file", "args": ["one", ":notes/../pulse.md"]}
+{"op": "place.file", "args": ["one", ":notes/deep"]}
+{"op": "place.file", "args": ["one", ":nowhere/a"]}
+{"op": "place.file", "args": ["one", ":root/pulse.md"]}
+{"op": "place.file", "args": ["one", ":root/work/0001-first/intent.yaml"]}
+{"op": "place.file", "args": ["one", ":intents/0001-first/prd.md"]}
+{"op": "place.file", "args": ["one", ":code"]}
+{"op": "place.file", "args": ["one", ":code/a"]}
+{"op": "place.file", "args": ["one", ""]}
+{"op": "place.file", "args": ["one", "pulse.md"]}
+{"op": "place.file", "args": ["one", "é"]}
+{"op": "place.disk", "args": ["one", ""]}
+{"op": "place.disk", "args": ["one", ":files"]}
+{"op": "place.disk", "args": ["one", ":notes"]}
+{"op": "place.disk", "args": ["one", ":tasks"]}
+{"op": "place.disk", "args": ["one", ":activity"]}
+{"op": "place.disk", "args": ["one", ":intents"]}
+{"op": "place.disk", "args": ["one", ":root"]}
+{"op": "place.disk", "args": ["one", ":code"]}
+{"op": "place.disk", "args": ["one", ":code/"]}
+{"op": "place.disk", "args": ["one", ":nope"]}
+{"op": "place.disk", "args": ["one", ":notes/.."]}
+{"op": "place.disk", "args": ["one", ":root/../../x"]}
+{"op": "place.disk", "args": ["one", ":notes/deep"]}
+{"op": "place.disk", "args": ["one", "refs"]}
+{"op": "place.disk", "args": ["one", "refs/a, b.png"]}
+{"op": "place.disk", "args": ["one", "nope.png"]}
+{"op": "place.disk", "args": ["one", "../pulse.md"]}
+{"op": "place.disk", "args": ["one", ".x"]}
+{"op": "place.disk", "args": ["one", ":notes/none.md"]}
+{"op": "place.disk", "args": ["two", ""]}
+{"op": "place.disk", "args": ["_general", ""]}
+{"op": "place.disk", "args": ["two", ":files"]}
+{"op": "place.disk", "args": ["_general", ":files"]}
+{"op": "place.disk", "args": ["two", ":notes"]}
+{"op": "place.disk", "args": ["_general", ":notes"]}
+{"op": "place.disk", "args": ["two", ":intents"]}
+{"op": "place.disk", "args": ["_general", ":intents"]}
+{"op": "write", "args": ["local/code/main/src/a.ts", "x"]}
+{"op": "write", "args": ["local/code/main/.env", "A=1"]}
+{"op": "write", "args": ["local/code/main/node_modules/x/i.js", "x"]}
+{"op": "write", "args": ["local/code/other/b.ts", "y"]}
+{"op": "write", "args": ["local/code/z/main/c.ts", "z"]}
+{"op": "code.set", "args": ["one", "local/code/main", []]}
+{"op": "code", "args": ["one", null]}
+{"op": "code", "args": ["one", ":code"]}
+{"op": "code", "args": ["one", ":code/"]}
+{"op": "code", "args": ["one", ":code/src"]}
+{"op": "code", "args": ["one", ":code/.."]}
+{"op": "code", "args": ["one", ":code/src/../.."]}
+{"op": "code", "args": ["one", ":code/node_modules"]}
+{"op": "code", "args": ["one", ":code/src/a.ts"]}
+{"op": "code", "args": ["one", ":code/none"]}
+{"op": "code", "args": ["one", "x"]}
+{"op": "code", "args": ["one", 5]}
+{"op": "code", "args": ["one", ":codex"]}
+{"op": "code", "args": ["one", ":code/main"]}
+{"op": "code", "args": ["one", ":code/main/src"]}
+{"op": "code", "args": ["one", ":code/main (2)"]}
+{"op": "code", "args": ["one", ":code/other"]}
+{"op": "place.paths", "args": ["one"]}
+{"op": "places", "args": ["one"]}
+{"op": "place.file", "args": ["one", ":code/src/a.ts"]}
+{"op": "place.file", "args": ["one", ":code/src"]}
+{"op": "place.disk", "args": ["one", ":code"]}
+{"op": "place.disk", "args": ["one", ":code/src"]}
+{"op": "code.set", "args": ["one", "local/code/main", ["local/code/other", "local/code/z/main", "local/code/main/src"]]}
+{"op": "code", "args": ["one", null]}
+{"op": "code", "args": ["one", ":code"]}
+{"op": "code", "args": ["one", ":code/"]}
+{"op": "code", "args": ["one", ":code/src"]}
+{"op": "code", "args": ["one", ":code/.."]}
+{"op": "code", "args": ["one", ":code/src/../.."]}
+{"op": "code", "args": ["one", ":code/node_modules"]}
+{"op": "code", "args": ["one", ":code/src/a.ts"]}
+{"op": "code", "args": ["one", ":code/none"]}
+{"op": "code", "args": ["one", "x"]}
+{"op": "code", "args": ["one", 5]}
+{"op": "code", "args": ["one", ":codex"]}
+{"op": "code", "args": ["one", ":code/main"]}
+{"op": "code", "args": ["one", ":code/main/src"]}
+{"op": "code", "args": ["one", ":code/main (2)"]}
+{"op": "code", "args": ["one", ":code/other"]}
+{"op": "place.paths", "args": ["one"]}
+{"op": "places", "args": ["one"]}
+{"op": "place.file", "args": ["one", ":code/main (2)/c.ts"]}
+{"op": "place.disk", "args": ["one", ":code"]}
+{"op": "code", "args": ["_general", ":code"]}
+{"op": "code", "args": ["no-such", ":code"]}
+{"op": "write", "args": ["local/machine.toml", ""]}

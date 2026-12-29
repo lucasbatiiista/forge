@@ -1,0 +1,212 @@
+"<home>-work/code-one"
+"one"
+{"error":"invalid","message":"this project has no implementation folder on this machine, where the agent works; set it in the project's settings"}
+{"description":"","documents":null,"folder":{"exists":true,"path":"<home>-work/code-one"},"repos":[],"review":{"agent":null,"code":null,"requirements":null,"spec":null},"summaryTtl":null,"sync":"full"}
+"<home>-work/code-one"
+{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"It grows"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0001-it-grows","released":false,"requirements":null,"slug":"it-grows","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"It grows","type":null}}
+{"error":"invalid","message":"/tmp/not-there is not a folder on this machine"}
+null
+[{"agent":{"id":"claude-code","inside":true,"name":"Claude Code","registered":true},"cmd":["<home>-talk/bin/claude","Work on Forge intent 0001-it-grows of project one. Call the next_step tool of the forge MCP server with intent 0001-it-grows and project one, and follow what it says. Answer in the language of the intent."],"cwd":"<home>-work/code-one"},"{\"cmd\":[\"<home>-talk/bin/claude\",\"Work on Forge intent 0001-it-grows of project one. Call the next_step tool of the forge MCP server with intent 0001-it-grows and project one, and follow what it says. Answer in the language of the intent.\"],\"cwd\":\"<home>-work/code-one\",\"agent\":{\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":true,\"inside\":true}}"]
+"<home>-work/code-one"
+{"description":"","documents":null,"folder":{"exists":true,"path":"<home>-work/code-one"},"repos":[],"review":{"agent":null,"code":null,"requirements":null,"spec":null},"summaryTtl":null,"sync":"full"}
+null
+[[{"id":"claude-code","inside":true,"installed":false,"name":"Claude Code","registered":false},{"id":"codex","inside":true,"installed":false,"name":"Codex","registered":false},{"id":"gemini","inside":false,"installed":false,"name":"Gemini","registered":false},{"id":"opencode","inside":false,"installed":false,"name":"OpenCode","registered":false},{"id":"antigravity","inside":true,"installed":false,"name":"Antigravity","registered":false}],"[{\"installed\":false,\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":false,\"inside\":true},{\"installed\":false,\"id\":\"codex\",\"name\":\"Codex\",\"registered\":false,\"inside\":true},{\"installed\":false,\"id\":\"gemini\",\"name\":\"Gemini\",\"registered\":false,\"inside\":false},{\"installed\":false,\"id\":\"opencode\",\"name\":\"OpenCode\",\"registered\":false,\"inside\":false},{\"installed\":false,\"id\":\"antigravity\",\"name\":\"Antigravity\",\"registered\":false,\"inside\":true}]"]
+[[],"[]"]
+null
+{"error":"invalid","message":"no agent Forge can open is installed here (Claude Code, Codex, Gemini CLI, OpenCode, Antigravity)"}
+{"error":"invalid","message":"no agent Forge can open is installed here (Claude Code, Codex, Gemini CLI, OpenCode, Antigravity)"}
+null
+[[{"id":"claude-code","inside":true,"installed":false,"name":"Claude Code","registered":false},{"id":"codex","inside":true,"installed":true,"name":"Codex","registered":true},{"id":"gemini","inside":false,"installed":false,"name":"Gemini","registered":false},{"id":"opencode","inside":false,"installed":false,"name":"OpenCode","registered":false},{"id":"antigravity","inside":true,"installed":false,"name":"Antigravity","registered":false}],"[{\"installed\":false,\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":false,\"inside\":true},{\"installed\":true,\"id\":\"codex\",\"name\":\"Codex\",\"registered\":true,\"inside\":true},{\"installed\":false,\"id\":\"gemini\",\"name\":\"Gemini\",\"registered\":false,\"inside\":false},{\"installed\":false,\"id\":\"opencode\",\"name\":\"OpenCode\",\"registered\":false,\"inside\":false},{\"installed\":false,\"id\":\"antigravity\",\"name\":\"Antigravity\",\"registered\":false,\"inside\":true}]"]
+[[{"id":"codex","inside":true,"name":"Codex","registered":true}],"[{\"id\":\"codex\",\"name\":\"Codex\",\"registered\":true,\"inside\":true}]"]
+null
+[{"id":"codex","inside":true,"name":"Codex","registered":true},"{\"id\":\"codex\",\"name\":\"Codex\",\"registered\":true,\"inside\":true}"]
+[{"id":"codex","inside":true,"name":"Codex","registered":true},"{\"id\":\"codex\",\"name\":\"Codex\",\"registered\":true,\"inside\":true}"]
+null
+[[{"id":"claude-code","inside":true,"installed":false,"name":"Claude Code","registered":false},{"id":"codex","inside":true,"installed":false,"name":"Codex","registered":false},{"id":"gemini","inside":false,"installed":false,"name":"Gemini","registered":false},{"id":"opencode","inside":false,"installed":false,"name":"OpenCode","registered":false},{"id":"antigravity","inside":true,"installed":true,"name":"Antigravity","registered":false}],"[{\"installed\":false,\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":false,\"inside\":true},{\"installed\":false,\"id\":\"codex\",\"name\":\"Codex\",\"registered\":false,\"inside\":true},{\"installed\":false,\"id\":\"gemini\",\"name\":\"Gemini\",\"registered\":false,\"inside\":false},{\"installed\":false,\"id\":\"opencode\",\"name\":\"OpenCode\",\"registered\":false,\"inside\":false},{\"installed\":true,\"id\":\"antigravity\",\"name\":\"Antigravity\",\"registered\":false,\"inside\":true}]"]
+[[{"id":"antigravity","inside":true,"name":"Antigravity","registered":false}],"[{\"id\":\"antigravity\",\"name\":\"Antigravity\",\"registered\":false,\"inside\":true}]"]
+null
+{"error":"invalid","message":"Antigravity does not have the forge MCP server; run `forge mcp install`"}
+[{"id":"antigravity","inside":true,"name":"Antigravity","registered":false},"{\"id\":\"antigravity\",\"name\":\"Antigravity\",\"registered\":false,\"inside\":true}"]
+null
+[[{"id":"claude-code","inside":true,"installed":true,"name":"Claude Code","registered":true},{"id":"codex","inside":true,"installed":false,"name":"Codex","registered":false},{"id":"gemini","inside":false,"installed":true,"name":"Gemini","registered":true},{"id":"opencode","inside":false,"installed":false,"name":"OpenCode","registered":false},{"id":"antigravity","inside":true,"installed":false,"name":"Antigravity","registered":false}],"[{\"installed\":true,\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":true,\"inside\":true},{\"installed\":false,\"id\":\"codex\",\"name\":\"Codex\",\"registered\":false,\"inside\":true},{\"installed\":true,\"id\":\"gemini\",\"name\":\"Gemini\",\"registered\":true,\"inside\":false},{\"installed\":false,\"id\":\"opencode\",\"name\":\"OpenCode\",\"registered\":false,\"inside\":false},{\"installed\":false,\"id\":\"antigravity\",\"name\":\"Antigravity\",\"registered\":false,\"inside\":true}]"]
+[[{"id":"claude-code","inside":true,"name":"Claude Code","registered":true},{"id":"gemini","inside":false,"name":"Gemini","registered":true}],"[{\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":true,\"inside\":true},{\"id\":\"gemini\",\"name\":\"Gemini\",\"registered\":true,\"inside\":false}]"]
+"claude-code"
+[{"id":"claude-code","inside":true,"name":"Claude Code","registered":true},"{\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":true,\"inside\":true}"]
+[{"id":"claude-code","inside":true,"name":"Claude Code","registered":true},"{\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":true,\"inside\":true}"]
+null
+[[{"id":"claude-code","inside":true,"installed":true,"name":"Claude Code","registered":null},{"id":"codex","inside":true,"installed":false,"name":"Codex","registered":false},{"id":"gemini","inside":false,"installed":false,"name":"Gemini","registered":false},{"id":"opencode","inside":false,"installed":false,"name":"OpenCode","registered":false},{"id":"antigravity","inside":true,"installed":false,"name":"Antigravity","registered":false}],"[{\"installed\":true,\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":null,\"inside\":true},{\"installed\":false,\"id\":\"codex\",\"name\":\"Codex\",\"registered\":false,\"inside\":true},{\"installed\":false,\"id\":\"gemini\",\"name\":\"Gemini\",\"registered\":false,\"inside\":false},{\"installed\":false,\"id\":\"opencode\",\"name\":\"OpenCode\",\"registered\":false,\"inside\":false},{\"installed\":false,\"id\":\"antigravity\",\"name\":\"Antigravity\",\"registered\":false,\"inside\":true}]"]
+[[{"id":"claude-code","inside":true,"name":"Claude Code","registered":null}],"[{\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":null,\"inside\":true}]"]
+"claude-code"
+[{"id":"claude-code","inside":true,"name":"Claude Code","registered":null},"{\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":null,\"inside\":true}"]
+[{"id":"claude-code","inside":true,"name":"Claude Code","registered":null},"{\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":null,\"inside\":true}"]
+null
+[[{"id":"claude-code","inside":true,"installed":false,"name":"Claude Code","registered":false},{"id":"codex","inside":true,"installed":false,"name":"Codex","registered":false},{"id":"gemini","inside":false,"installed":false,"name":"Gemini","registered":false},{"id":"opencode","inside":false,"installed":true,"name":"OpenCode","registered":null},{"id":"antigravity","inside":true,"installed":false,"name":"Antigravity","registered":false}],"[{\"installed\":false,\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":false,\"inside\":true},{\"installed\":false,\"id\":\"codex\",\"name\":\"Codex\",\"registered\":false,\"inside\":true},{\"installed\":false,\"id\":\"gemini\",\"name\":\"Gemini\",\"registered\":false,\"inside\":false},{\"installed\":true,\"id\":\"opencode\",\"name\":\"OpenCode\",\"registered\":null,\"inside\":false},{\"installed\":false,\"id\":\"antigravity\",\"name\":\"Antigravity\",\"registered\":false,\"inside\":true}]"]
+[[{"id":"opencode","inside":false,"name":"OpenCode","registered":null}],"[{\"id\":\"opencode\",\"name\":\"OpenCode\",\"registered\":null,\"inside\":false}]"]
+null
+[{"id":"opencode","inside":false,"name":"OpenCode","registered":null},"{\"id\":\"opencode\",\"name\":\"OpenCode\",\"registered\":null,\"inside\":false}"]
+[{"id":"opencode","inside":false,"name":"OpenCode","registered":null},"{\"id\":\"opencode\",\"name\":\"OpenCode\",\"registered\":null,\"inside\":false}"]
+null
+[[{"id":"claude-code","inside":true,"installed":true,"name":"Claude Code","registered":true},{"id":"codex","inside":true,"installed":true,"name":"Codex","registered":true},{"id":"gemini","inside":false,"installed":true,"name":"Gemini","registered":true},{"id":"opencode","inside":false,"installed":true,"name":"OpenCode","registered":true},{"id":"antigravity","inside":true,"installed":true,"name":"Antigravity","registered":true}],"[{\"installed\":true,\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":true,\"inside\":true},{\"installed\":true,\"id\":\"codex\",\"name\":\"Codex\",\"registered\":true,\"inside\":true},{\"installed\":true,\"id\":\"gemini\",\"name\":\"Gemini\",\"registered\":true,\"inside\":false},{\"installed\":true,\"id\":\"opencode\",\"name\":\"OpenCode\",\"registered\":true,\"inside\":false},{\"installed\":true,\"id\":\"antigravity\",\"name\":\"Antigravity\",\"registered\":true,\"inside\":true}]"]
+[[{"id":"claude-code","inside":true,"name":"Claude Code","registered":true},{"id":"codex","inside":true,"name":"Codex","registered":true},{"id":"gemini","inside":false,"name":"Gemini","registered":true},{"id":"opencode","inside":false,"name":"OpenCode","registered":true},{"id":"antigravity","inside":true,"name":"Antigravity","registered":true}],"[{\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":true,\"inside\":true},{\"id\":\"codex\",\"name\":\"Codex\",\"registered\":true,\"inside\":true},{\"id\":\"gemini\",\"name\":\"Gemini\",\"registered\":true,\"inside\":false},{\"id\":\"opencode\",\"name\":\"OpenCode\",\"registered\":true,\"inside\":false},{\"id\":\"antigravity\",\"name\":\"Antigravity\",\"registered\":true,\"inside\":true}]"]
+"claude-code"
+[{"id":"claude-code","inside":true,"name":"Claude Code","registered":true},"{\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":true,\"inside\":true}"]
+[{"id":"claude-code","inside":true,"name":"Claude Code","registered":true},"{\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":true,\"inside\":true}"]
+[{"id":"claude-code","inside":true,"name":"Claude Code","registered":true},"{\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":true,\"inside\":true}"]
+[{"id":"codex","inside":true,"name":"Codex","registered":true},"{\"id\":\"codex\",\"name\":\"Codex\",\"registered\":true,\"inside\":true}"]
+[{"id":"gemini","inside":false,"name":"Gemini","registered":true},"{\"id\":\"gemini\",\"name\":\"Gemini\",\"registered\":true,\"inside\":false}"]
+[{"id":"opencode","inside":false,"name":"OpenCode","registered":true},"{\"id\":\"opencode\",\"name\":\"OpenCode\",\"registered\":true,\"inside\":false}"]
+[{"id":"antigravity","inside":true,"name":"Antigravity","registered":true},"{\"id\":\"antigravity\",\"name\":\"Antigravity\",\"registered\":true,\"inside\":true}"]
+{"error":"invalid","message":"\"x\" is not an agent installed here (claude-code, codex, gemini, opencode, antigravity)"}
+{"error":"invalid","message":"say which agent: claude-code, codex, gemini, opencode, antigravity"}
+{"error":"invalid","message":"\"7\" is not an agent installed here (claude-code, codex, gemini, opencode, antigravity)"}
+{"error":"invalid","message":"say which agent: claude-code, codex, gemini, opencode, antigravity"}
+{"error":"invalid","message":"\"codex\" is not an agent installed here (claude-code, codex, gemini, opencode, antigravity)"}
+{"error":"invalid","message":"\"[object Object]\" is not an agent installed here (claude-code, codex, gemini, opencode, antigravity)"}
+null
+[[{"id":"claude-code","inside":true,"installed":true,"name":"Claude Code","registered":true},{"id":"codex","inside":true,"installed":true,"name":"Codex","registered":true},{"id":"gemini","inside":false,"installed":true,"name":"Gemini","registered":true},{"id":"opencode","inside":false,"installed":true,"name":"OpenCode","registered":true},{"id":"antigravity","inside":true,"installed":true,"name":"Antigravity","registered":true}],"[{\"installed\":true,\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":true,\"inside\":true},{\"installed\":true,\"id\":\"codex\",\"name\":\"Codex\",\"registered\":true,\"inside\":true},{\"installed\":true,\"id\":\"gemini\",\"name\":\"Gemini\",\"registered\":true,\"inside\":false},{\"installed\":true,\"id\":\"opencode\",\"name\":\"OpenCode\",\"registered\":true,\"inside\":false},{\"installed\":true,\"id\":\"antigravity\",\"name\":\"Antigravity\",\"registered\":true,\"inside\":true}]"]
+[[{"id":"claude-code","inside":true,"name":"Claude Code","registered":true},{"id":"codex","inside":true,"name":"Codex","registered":true},{"id":"gemini","inside":false,"name":"Gemini","registered":true},{"id":"opencode","inside":false,"name":"OpenCode","registered":true},{"id":"antigravity","inside":true,"name":"Antigravity","registered":true}],"[{\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":true,\"inside\":true},{\"id\":\"codex\",\"name\":\"Codex\",\"registered\":true,\"inside\":true},{\"id\":\"gemini\",\"name\":\"Gemini\",\"registered\":true,\"inside\":false},{\"id\":\"opencode\",\"name\":\"OpenCode\",\"registered\":true,\"inside\":false},{\"id\":\"antigravity\",\"name\":\"Antigravity\",\"registered\":true,\"inside\":true}]"]
+"codex"
+[{"id":"codex","inside":true,"name":"Codex","registered":true},"{\"id\":\"codex\",\"name\":\"Codex\",\"registered\":true,\"inside\":true}"]
+[{"id":"codex","inside":true,"name":"Codex","registered":true},"{\"id\":\"codex\",\"name\":\"Codex\",\"registered\":true,\"inside\":true}"]
+null
+"[machine]\nname = \"work laptop\"\n\n[projects.one]\nfolder = \"<home>-work/code-one\"\n\n[intents.agents]\n\"one\" = \"codex\"\n\"two\\\"x\" = \"gemini\"\n"
+null
+null
+null
+"name = \"work laptop\"\n[intents.agents]\n\"one\" = \"gemini\"\n\"two\" = \"codex\"\n"
+null
+[[{"id":"claude-code","inside":true,"installed":true,"name":"Claude Code","registered":true},{"id":"codex","inside":true,"installed":true,"name":"Codex","registered":true},{"id":"gemini","inside":false,"installed":true,"name":"Gemini","registered":true},{"id":"opencode","inside":false,"installed":true,"name":"OpenCode","registered":true},{"id":"antigravity","inside":true,"installed":true,"name":"Antigravity","registered":true}],"[{\"installed\":true,\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":true,\"inside\":true},{\"installed\":true,\"id\":\"codex\",\"name\":\"Codex\",\"registered\":true,\"inside\":true},{\"installed\":true,\"id\":\"gemini\",\"name\":\"Gemini\",\"registered\":true,\"inside\":false},{\"installed\":true,\"id\":\"opencode\",\"name\":\"OpenCode\",\"registered\":true,\"inside\":false},{\"installed\":true,\"id\":\"antigravity\",\"name\":\"Antigravity\",\"registered\":true,\"inside\":true}]"]
+[[{"id":"claude-code","inside":true,"name":"Claude Code","registered":true},{"id":"codex","inside":true,"name":"Codex","registered":true},{"id":"gemini","inside":false,"name":"Gemini","registered":true},{"id":"opencode","inside":false,"name":"OpenCode","registered":true},{"id":"antigravity","inside":true,"name":"Antigravity","registered":true}],"[{\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":true,\"inside\":true},{\"id\":\"codex\",\"name\":\"Codex\",\"registered\":true,\"inside\":true},{\"id\":\"gemini\",\"name\":\"Gemini\",\"registered\":true,\"inside\":false},{\"id\":\"opencode\",\"name\":\"OpenCode\",\"registered\":true,\"inside\":false},{\"id\":\"antigravity\",\"name\":\"Antigravity\",\"registered\":true,\"inside\":true}]"]
+null
+{"error":"invalid","message":"say which agent: claude-code, codex, gemini, opencode, antigravity"}
+{"error":"invalid","message":"say which agent: claude-code, codex, gemini, opencode, antigravity"}
+{"error":"invalid","message":"this project has no implementation folder on this machine, where the agent works; set it in the project's settings"}
+"claude-code:terminal"
+[{"activity":null,"agent":null,"apiKey":false,"busyElsewhere":false,"canTerminal":true,"chosen":"claude-code:terminal","queued":[],"review":null,"state":"none","terminal":null,"usage":null},""]
+null
+{"error":"invalid","message":"this project has no implementation folder on this machine, where the agent works; set it in the project's settings"}
+"claude-code:terminal"
+[{"activity":null,"agent":null,"apiKey":false,"busyElsewhere":false,"canTerminal":true,"chosen":"claude-code:terminal","queued":[],"review":null,"state":"none","terminal":null,"usage":null},""]
+null
+{"error":"invalid","message":"this project has no implementation folder on this machine, where the agent works; set it in the project's settings"}
+"claude-code:terminal"
+[{"activity":null,"agent":null,"apiKey":false,"busyElsewhere":false,"canTerminal":true,"chosen":"claude-code:terminal","queued":[],"review":null,"state":"none","terminal":null,"usage":null},""]
+null
+{"error":"invalid","message":"this project has no implementation folder on this machine, where the agent works; set it in the project's settings"}
+"claude-code:terminal"
+[{"activity":null,"agent":null,"apiKey":false,"busyElsewhere":false,"canTerminal":true,"chosen":"claude-code:terminal","queued":[],"review":null,"state":"none","terminal":null,"usage":null},""]
+null
+{"error":"invalid","message":"this project has no implementation folder on this machine, where the agent works; set it in the project's settings"}
+"claude-code:terminal"
+[{"activity":null,"agent":null,"apiKey":false,"busyElsewhere":false,"canTerminal":true,"chosen":"claude-code:terminal","queued":[],"review":null,"state":"none","terminal":null,"usage":null},""]
+null
+{"error":"invalid","message":"this project has no implementation folder on this machine, where the agent works; set it in the project's settings"}
+"claude-code:terminal"
+[{"activity":null,"agent":null,"apiKey":false,"busyElsewhere":false,"canTerminal":true,"chosen":"claude-code:terminal","queued":[],"review":null,"state":"none","terminal":null,"usage":null},""]
+null
+{"error":"invalid","message":"this project has no implementation folder on this machine, where the agent works; set it in the project's settings"}
+"claude-code:terminal"
+[{"activity":null,"agent":null,"apiKey":false,"busyElsewhere":false,"canTerminal":true,"chosen":"claude-code:terminal","queued":[],"review":null,"state":"none","terminal":null,"usage":null},""]
+null
+{"error":"not-found","message":"no intent \"9\" in one"}
+{"error":"invalid","message":"this project has no implementation folder on this machine, where the agent works; set it in the project's settings"}
+{"error":"not-found","message":"no intent \"2\" in one"}
+{"error":"not-found","message":"no intent \"2\" in one"}
+{"error":"not-found","message":"no intent \"2\" in one"}
+{"error":"not-found","message":"no intent \"2\" in one"}
+null
+{"error":"invalid","message":"0003-bad: intent.yaml is not valid YAML: <why>"}
+{"error":"invalid","message":"0003-bad: intent.yaml is not valid YAML: <why>"}
+null
+[["/opt/forge-core continue 0001-it-grows --project one --agent claude-code","#!/bin/sh\nrm -rf /tmp/x-dir\nPATH=<home>-talk/bin; export PATH\ncd /tmp/x || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n","#!/bin/sh\nrm -rf '/tmp/a b-dir'\nPATH=<home>-talk/bin; export PATH\ncd '/tmp/a b' || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n","#!/bin/sh\nrm -rf '/tmp/it'\\''s ç-dir'\nPATH=<home>-talk/bin; export PATH\ncd '/tmp/it'\\''s ç' || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n"],["/opt/forge-core continue 0001-it-grows --project one --agent claude-code","#!/bin/sh\nrm -rf /tmp/x-dir\nPATH=<home>-talk/bin; export PATH\ncd /tmp/x || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n","#!/bin/sh\nrm -rf '/tmp/a b-dir'\nPATH=<home>-talk/bin; export PATH\ncd '/tmp/a b' || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n","#!/bin/sh\nrm -rf '/tmp/it'\\''s ç-dir'\nPATH=<home>-talk/bin; export PATH\ncd '/tmp/it'\\''s ç' || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n"],["/opt/forge-core continue 0001-it-grows --project one --agent claude-code","@echo off\r\nset \"PATH=<home>-talk/bin\"\r\ncd /d \"/tmp/x\"\r\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\r\n","@echo off\r\nset \"PATH=<home>-talk/bin\"\r\ncd /d \"/tmp/a b\"\r\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\r\n","@echo off\r\nset \"PATH=<home>-talk/bin\"\r\ncd /d \"/tmp/it's ç\"\r\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\r\n"]]
+null
+[["FORGE_HOME='/data/my home' /opt/forge-core continue 0001-it-grows --project one --agent claude-code","#!/bin/sh\nrm -rf /tmp/x-dir\nPATH=<home>-talk/bin; export PATH\nFORGE_HOME='/data/my home'; export FORGE_HOME\ncd /tmp/x || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n","#!/bin/sh\nrm -rf '/tmp/a b-dir'\nPATH=<home>-talk/bin; export PATH\nFORGE_HOME='/data/my home'; export FORGE_HOME\ncd '/tmp/a b' || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n","#!/bin/sh\nrm -rf '/tmp/it'\\''s ç-dir'\nPATH=<home>-talk/bin; export PATH\nFORGE_HOME='/data/my home'; export FORGE_HOME\ncd '/tmp/it'\\''s ç' || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n"],["FORGE_HOME='/data/my home' /opt/forge-core continue 0001-it-grows --project one --agent claude-code","#!/bin/sh\nrm -rf /tmp/x-dir\nPATH=<home>-talk/bin; export PATH\nFORGE_HOME='/data/my home'; export FORGE_HOME\ncd /tmp/x || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n","#!/bin/sh\nrm -rf '/tmp/a b-dir'\nPATH=<home>-talk/bin; export PATH\nFORGE_HOME='/data/my home'; export FORGE_HOME\ncd '/tmp/a b' || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n","#!/bin/sh\nrm -rf '/tmp/it'\\''s ç-dir'\nPATH=<home>-talk/bin; export PATH\nFORGE_HOME='/data/my home'; export FORGE_HOME\ncd '/tmp/it'\\''s ç' || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n"],["set \"FORGE_HOME=/data/my home\" && /opt/forge-core continue 0001-it-grows --project one --agent claude-code","@echo off\r\nset \"PATH=<home>-talk/bin\"\r\nset \"FORGE_HOME=/data/my home\"\r\ncd /d \"/tmp/x\"\r\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\r\n","@echo off\r\nset \"PATH=<home>-talk/bin\"\r\nset \"FORGE_HOME=/data/my home\"\r\ncd /d \"/tmp/a b\"\r\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\r\n","@echo off\r\nset \"PATH=<home>-talk/bin\"\r\nset \"FORGE_HOME=/data/my home\"\r\ncd /d \"/tmp/it's ç\"\r\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\r\n"]]
+null
+[["FORGE_HOME=/x/h /opt/forge-core continue 0001-it-grows --project one --agent claude-code","#!/bin/sh\nrm -rf /tmp/x-dir\nPATH=<home>-talk/bin; export PATH\nFORGE_HOME=/x/h; export FORGE_HOME\ncd /tmp/x || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n","#!/bin/sh\nrm -rf '/tmp/a b-dir'\nPATH=<home>-talk/bin; export PATH\nFORGE_HOME=/x/h; export FORGE_HOME\ncd '/tmp/a b' || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n","#!/bin/sh\nrm -rf '/tmp/it'\\''s ç-dir'\nPATH=<home>-talk/bin; export PATH\nFORGE_HOME=/x/h; export FORGE_HOME\ncd '/tmp/it'\\''s ç' || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n"],["FORGE_HOME=/x/h /opt/forge-core continue 0001-it-grows --project one --agent claude-code","#!/bin/sh\nrm -rf /tmp/x-dir\nPATH=<home>-talk/bin; export PATH\nFORGE_HOME=/x/h; export FORGE_HOME\ncd /tmp/x || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n","#!/bin/sh\nrm -rf '/tmp/a b-dir'\nPATH=<home>-talk/bin; export PATH\nFORGE_HOME=/x/h; export FORGE_HOME\ncd '/tmp/a b' || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n","#!/bin/sh\nrm -rf '/tmp/it'\\''s ç-dir'\nPATH=<home>-talk/bin; export PATH\nFORGE_HOME=/x/h; export FORGE_HOME\ncd '/tmp/it'\\''s ç' || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n"],["set \"FORGE_HOME=/x/h\" && /opt/forge-core continue 0001-it-grows --project one --agent claude-code","@echo off\r\nset \"PATH=<home>-talk/bin\"\r\nset \"FORGE_HOME=/x/h\"\r\ncd /d \"/tmp/x\"\r\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\r\n","@echo off\r\nset \"PATH=<home>-talk/bin\"\r\nset \"FORGE_HOME=/x/h\"\r\ncd /d \"/tmp/a b\"\r\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\r\n","@echo off\r\nset \"PATH=<home>-talk/bin\"\r\nset \"FORGE_HOME=/x/h\"\r\ncd /d \"/tmp/it's ç\"\r\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\r\n"]]
+null
+[["/opt/forge-core continue 0001-it-grows --project one --agent claude-code","#!/bin/sh\nrm -rf /tmp/x-dir\nPATH='/a b:/it'\\''s'; export PATH\ncd /tmp/x || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n","#!/bin/sh\nrm -rf '/tmp/a b-dir'\nPATH='/a b:/it'\\''s'; export PATH\ncd '/tmp/a b' || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n","#!/bin/sh\nrm -rf '/tmp/it'\\''s ç-dir'\nPATH='/a b:/it'\\''s'; export PATH\ncd '/tmp/it'\\''s ç' || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n"],["/opt/forge-core continue 0001-it-grows --project one --agent claude-code","#!/bin/sh\nrm -rf /tmp/x-dir\nPATH='/a b:/it'\\''s'; export PATH\ncd /tmp/x || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n","#!/bin/sh\nrm -rf '/tmp/a b-dir'\nPATH='/a b:/it'\\''s'; export PATH\ncd '/tmp/a b' || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n","#!/bin/sh\nrm -rf '/tmp/it'\\''s ç-dir'\nPATH='/a b:/it'\\''s'; export PATH\ncd '/tmp/it'\\''s ç' || exit 1\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\nexec \"${SHELL:-/bin/sh}\"\n"],["/opt/forge-core continue 0001-it-grows --project one --agent claude-code","@echo off\r\nset \"PATH=/a b:/it's\"\r\ncd /d \"/tmp/x\"\r\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\r\n","@echo off\r\nset \"PATH=/a b:/it's\"\r\ncd /d \"/tmp/a b\"\r\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\r\n","@echo off\r\nset \"PATH=/a b:/it's\"\r\ncd /d \"/tmp/it's ç\"\r\n/opt/forge-core continue 0001-it-grows --project one --agent claude-code\r\n"]]
+["open","-a","Terminal","/tmp/a b/run.sh"]
+["cmd","/c","start","","cmd","/k","/tmp/a b/run.sh"]
+["wt.exe","new-tab","cmd","/k","/tmp/a b/run.sh"]
+["wt.exe","new-tab","wsl.exe","-d","Ubuntu","-u","ana","--exec","/bin/sh","/tmp/a b/run.sh"]
+["cmd.exe","/c","start","wsl.exe","-d","Ubuntu","-u","ana","--exec","/bin/sh","/tmp/a b/run.sh"]
+["xterm","-e","/bin/sh","/tmp/a b/run.sh"]
+["xterm","-e","/bin/sh","/tmp/a b/run.sh"]
+null
+null
+["x-terminal-emulator","-e","/bin/sh","/tmp/a b/run.sh"]
+["gnome-terminal","--","/bin/sh","/tmp/a b/run.sh"]
+["kgx","--","/bin/sh","/tmp/a b/run.sh"]
+["konsole","-e","/bin/sh","/tmp/a b/run.sh"]
+["xfce4-terminal","-x","/bin/sh","/tmp/a b/run.sh"]
+["ghostty","-e","/bin/sh","/tmp/a b/run.sh"]
+["kitty","/bin/sh","/tmp/a b/run.sh"]
+["alacritty","-e","/bin/sh","/tmp/a b/run.sh"]
+["wezterm","start","--","/bin/sh","/tmp/a b/run.sh"]
+["foot","/bin/sh","/tmp/a b/run.sh"]
+["tmux","new","-d","/opt/forge","continue","it's","--x"]
+["open","--at","/tmp/a b","-t=0001","sh","-c","'/opt/forge continue 'it'\\''s' --x'","x/opt/forge continue 'it'\\''s' --x"]
+["00010001"]
+null
+null
+null
+"money"
+"codex"
+{"error":"invalid","message":"this project has no implementation folder on this machine, where the agent works; set it in the project's settings"}
+[{"activity":null,"agent":null,"apiKey":false,"busyElsewhere":false,"canTerminal":true,"chosen":null,"queued":[],"review":null,"state":"none","terminal":null,"usage":null},""]
+"\n\n[intents.agents]\n\"money\" = \"codex\"\n"
+--- local/agents/one/0001-it-grows.agent
+claude-code:terminal
+--- local/machine.toml
+
+
+[intents.agents]
+"money" = "codex"
+--- projects/money/activity/<today>-pc-lucas.jsonl
+{"at":"<now>","machine":"<computer>","kind":"project.renamed","from":"one","to":"money"}
+--- projects/money/activity/<today>-work-laptop.jsonl
+{"at":"<now>","machine":"work laptop","kind":"project.created","to":"One"}
+{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["folder"]}
+{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0001-it-grows","title":"It grows","via":"ui"}}
+--- projects/money/pulse.md
+---
+schema: 1
+name: "One"
+status: "active"
+updated: "<now>"
+machine: "work laptop"
+---
+
+## Summary
+--- projects/money/work/0001-it-grows/intent.yaml
+schema: 1
+title: It grows
+status: active
+profile: null
+type: null
+origin:
+  kind: idea
+  text: It grows
+stages:
+  triage:
+    state: pending
+    at: <now>
+  interview:
+    state: pending
+    at: null
+  prd:
+    state: pending
+    at: null
+decisions: []
+created:
+  at: <now>
+  via: ui
+  machine: work laptop
+  who: João
+last:
+  at: <now>
+  via: ui
+  machine: work laptop
+--- projects/money/work/0003-bad/intent.yaml
+schema: 1
+title: [

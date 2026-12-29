@@ -1,0 +1,2 @@
+// Every intent the home has: what to do now, its conversation and who goes on with it
+{"op": "talk.all", "args": ["claude-code", "codex"]}

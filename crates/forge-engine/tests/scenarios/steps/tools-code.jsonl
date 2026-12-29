@@ -1,0 +1,34 @@
+// The tools only an agent inside the app has
+{"op": "tool.schema", "args": ["list_files"]}
+{"op": "tool.schema", "args": ["search_files"]}
+{"op": "tool.schema", "args": ["read_file"]}
+{"op": "project.create", "args": [{"id": "one", "name": "One"}]}
+{"op": "tool", "args": ["list_files", {"project": "one"}]}
+{"op": "settings.write", "args": ["one", {"folder": "{place}/code/packages/core"}]}
+{"op": "tool", "args": ["list_files", {"project": "one"}]}
+{"op": "tool", "args": ["list_files", {"project": "one", "path": "src"}]}
+{"op": "tool", "args": ["list_files", {"project": "one", "path": "src/flow", "pattern": "*.ts"}]}
+{"op": "tool", "args": ["list_files", {"project": "one", "pattern": "src/**/*.md"}]}
+{"op": "tool", "args": ["list_files", {"project": "one", "pattern": "src/*/t*.ts"}]}
+{"op": "tool", "args": ["list_files", {"project": "one", "pattern": "**/{a,b}*.ts"}]}
+{"op": "tool", "args": ["list_files", {"project": "one", "path": "nada"}]}
+{"op": "tool", "args": ["list_files", {"project": "one", "path": ".."}]}
+{"op": "tool", "args": ["list_files", {"project": "one", "path": "{place}/code"}]}
+{"op": "tool", "args": ["list_files", {"project": "one", "path": "{place}/code/packages/core/src"}]}
+{"op": "tool", "args": ["list_files", {"project": "one", "path": "src/cli.ts"}]}
+{"op": "tool", "args": ["list_files", {"project": "one", "path": 7}]}
+{"op": "tool", "args": ["search_files", {"project": "one", "text": "ALREADY"}]}
+{"op": "tool", "args": ["search_files", {"project": "one", "text": "import", "path": "src/flow"}]}
+{"op": "tool", "args": ["search_files", {"project": "one", "text": "ação"}]}
+{"op": "tool", "args": ["search_files", {"project": "one", "text": "export", "pattern": "*.md"}]}
+{"op": "tool", "args": ["search_files", {"project": "one", "text": "export", "path": "src/cli.ts"}]}
+{"op": "tool", "args": ["search_files", {"project": "one", "text": "xyzzyq"}]}
+{"op": "tool", "args": ["read_file", {"project": "one", "path": "src/cli.ts"}]}
+{"op": "tool", "args": ["read_file", {"project": "one", "path": "src/cli.ts", "from": 10, "count": 3}]}
+{"op": "tool", "args": ["read_file", {"project": "one", "path": "src/cli.ts", "from": 99999}]}
+{"op": "tool", "args": ["read_file", {"project": "one", "path": "src"}]}
+{"op": "tool", "args": ["read_file", {"project": "one", "path": "node_modules/typescript/package.json"}]}
+{"op": "tool", "args": ["read_file", {"project": "one", "path": "ui/favicon.png"}]}
+{"op": "tool", "args": ["read_file", {"project": "one", "path": "nada.ts"}]}
+{"op": "tool", "args": ["read_file", {"project": "one", "path": "{place}/code/README.md"}]}
+{"op": "tool", "args": ["read_file", {"project": "one", "path": "src/mcp/tools.ts"}]}

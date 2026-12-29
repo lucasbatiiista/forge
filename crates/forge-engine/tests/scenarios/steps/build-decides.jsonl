@@ -1,0 +1,49 @@
+// What stops a unit without spending an attempt, and what the user decides on one that waits
+{"op":"git.folder","args":["app"]}
+{"op":"project.create","args":[{"id":"one","name":"One"}]}
+{"op":"settings.write","args":["one",{"folder":"@1","review":{"spec":false}}]}
+{"op":"git","args":["app","init","-q","-b","main"]}
+{"op":"git","args":["app","config","user.name","Ana"]}
+{"op":"git","args":["app","config","user.email","ana@example.com"]}
+{"op":"git.write","args":["app","old.test.sh","true"]}
+{"op":"git.write","args":["app","old.txt","old"]}
+{"op":"git","args":["app","add","-A"]}
+{"op":"git","args":["app","commit","-qm","init"]}
+{"op":"build.tools","args":[[]]}
+{"op":"build.plays","args":[{"tests":[{},{},{"files":{"sum.test.sh":"grep -q 3 sum.txt"}}],"code":[{"say":"I read it.\n** BLOCKED: C1 contradicts\nC2 "},{"fail":"usage limit reached"},{"say":"It is so."},{"say":"It is so."},{"files":{"sum.txt":"3"}},{"files":{"sum.txt":"3 "}}],"review-spec":[{"say":"no json"},{"say":"{}"},{"say":"{\"findings\":[],\"risk\":\" It touches the balance \"}"}]}]}
+{"op":"intent.create","args":["one",{"idea":"See the month 1","profile":"feature","type":"feat"}]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.interviewed","args":["one","1","claude-code"]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.submit","args":["one","1","prd",{"text":"# The month\n\n## 1. Contexto e problema\n\nAdded up by hand today.\n\n## 2. Users\n\nMe, once a month.\n\n## 3. Goals\n\nLess than a minute.\n\n## 4. Requirements\n\n- **R1 · See the month.** The month's transactions, as said in R9.\n  - **C1** · It shows.\n  - **C2** · A month with none says so.\n\n## 5. Out of scope\n\nPrinting.\n\n## 6. Constraints\n\nNone.\n\n## 7. Assumptions\n\n- **A1** · In one currency.\n","base":0},"claude-code"]}
+{"op":"intent.decide","args":["one","1",{"what":"prd","version":1}]}
+{"op":"intent.decide","args":["one","1",{"what":"level","level":"auto"}]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.submit","args":["one","1","spec",{"text":"# The month\n\n## 1. Approach\n\nMade from version 1 of the requirements. One more page.\n\n## 2. What was found\n\nPages are in one folder (origin).\n\n## 3. Parts affected\n\nThe page.\n\n## 4. Data and contracts\n\nNone.\n\n## 5. Dependencies\n\nNothing new.\n\n## 6. Where it is tested\n\n- **C1** · On the page.\n- **C2** · On the page, with an empty month.\n\n## 7. Alternatives and risks\n\nNone.\n\n## 8. Choices made by the agent\n\n- **D1 · Where.** A page of its own, since the home is full.\n","base":0,"requirements":1},"claude-code"]}
+{"op":"intent.decide","args":["one","1",{"what":"spec","version":1}]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.plan","args":["one","1",{"units":[{"title":"The intent","description":"It is there.","criteria":["C1","C2"],"repos":[],"depends_on":[],"key":"intent"}],"base":0,"spec":1},"claude-code"]}
+{"op":"intent.decide","args":["one","1",{"what":"plan","version":1}]}
+{"op":"build.start","args":["one","1",{"commands":{"prepare":"","test":"for t in *.test.sh; do sh ./$t || exit 1; done","checks":[]}}]}
+{"op":"build.start","args":["one","1",{"mode":"review"}]}
+{"op":"build.start","args":["one","1",{"text":"Go on"}]}
+{"op":"build.start","args":["one","1",{"mode":"review"}]}
+{"op":"build.start","args":["one","1",{"text":"Again"}]}
+{"op":"build.start","args":["one","1",{"mode":"review"}]}
+{"op":"build.view","args":["one","1"]}
+{"op":"build.start","args":["one","1",{}]}
+{"op":"build.decide","args":["one","1",{"head":"other"}]}
+{"op":"build.decide","args":["one","1",{"head":"read","verdict":"x"}]}
+{"op":"build.decide","args":["one","1",{"head":"read","verdict":"changes"}]}
+{"op":"build.decide","args":["one","1",{"head":"read","unit":"nope"}]}
+{"op":"build.decide","args":["one","1",{"head":"read","verdict":"changes","comment":"Make it better"}]}
+{"op":"build.mode","args":["one","1","auto"]}
+{"op":"build.mode","args":["one","1","auto"]}
+{"op":"build.mode","args":["one","1","x"]}
+{"op":"build.decide","args":["one","1",{"head":"read","unit":"intent","verdict":"approved"},"claude-code"]}
+{"op":"build.asked","args":[]}
+{"op":"build.view","args":["one","1"]}
+{"op":"build.stop","args":["one","1"]}
+{"op":"build.stop","args":["one","9"]}
+{"op":"activity","args":["one",100]}
+{"op":"build.sorted","args":["one"]}

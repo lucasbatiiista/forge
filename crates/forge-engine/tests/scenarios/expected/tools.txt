@@ -1,0 +1,364 @@
+{"annotations":{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":true},"description":"Start here. The user's Forge at a glance: who and which machine, every project that is not archived with its status, headline and signals (cooling, deadline passed or near), and the tasks in progress, late and due in the next 7 days across all projects.","inputSchema":{"properties":{},"type":"object"},"name":"overview","title":"Forge overview"}
+{"annotations":{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":true},"description":"Projects with status (active, waiting, planned, paused, archived), area, description, headline, deadline, who or what it is waiting on, signals and task counts. Archived projects are left out unless status asks for them.","inputSchema":{"properties":{"area":{"description":"Only projects in this area (id or name, see list_areas)","type":"string"},"status":{"description":"Only projects with this status","enum":["active","waiting","planned","paused","archived"],"type":"string"}},"type":"object"},"name":"list_projects","title":"List projects"}
+{"annotations":{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":true},"description":"One project in full: status, description, the AI summary (headline and text), deadline, waiting on, area, signals, repositories (and whether each is cloned on this machine), the project folder, task counts per status and the latest activity.","inputSchema":{"properties":{"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area).","type":"string"}},"required":["project"],"type":"object"},"name":"get_project","title":"Get a project"}
+{"annotations":{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":true},"description":"Areas group projects (Personal, Work…). Each has its project count and its loose scope id, where tasks and notes without a project live.","inputSchema":{"properties":{},"type":"object"},"name":"list_areas","title":"List areas"}
+{"annotations":{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":true},"description":"Tasks of one project, or of every project that is not archived plus the tasks without a project. Each with status, category (todo, doing, done), priority, due date, labels, checklist progress and comment count. Done tasks are left out unless asked for.","inputSchema":{"properties":{"category":{"description":"Only this category; 'none' = tasks without a status","enum":["todo","doing","done","none"],"type":"string"},"include_done":{"description":"Include done tasks (default false)","type":"boolean"},"label":{"description":"Only tasks with this label","type":"string"},"limit":{"description":"At most this many tasks (default 100, max 500)","type":"integer"},"made_by":{"description":"Only what an AI agent created, or only what the user did","enum":["ai","user"],"type":"string"},"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area). Leave out for every project.","type":"string"},"query":{"description":"Only tasks whose title or description contains this text","type":"string"},"status":{"description":"Only this status (column id or name); needs project","type":"string"}},"type":"object"},"name":"list_tasks","title":"List tasks"}
+{"annotations":{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":true},"description":"One task in full: status, priority, due date, labels, the description (markdown, with its checklist) and every comment, newest first. Also lists the board's statuses.","inputSchema":{"properties":{"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area).","type":"string"},"task":{"description":"Task id (from list_tasks)","type":"string"}},"required":["project","task"],"type":"object"},"name":"get_task","title":"Get a task"}
+{"annotations":{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":true},"description":"The activity log, newest first: tasks created, edited, moved, deleted; comments; notes created, edited, moved; status, summary, deadline and settings changes. Each event has its time, machine, kind and what it refers to. One project, or every scope.","inputSchema":{"properties":{"before":{"description":"Only events before this ISO time (to page back)","type":"string"},"limit":{"description":"At most this many events (default 30, max 200)","type":"integer"},"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area). Leave out for every scope.","type":"string"}},"type":"object"},"name":"get_activity","title":"Get activity"}
+{"annotations":{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":true},"description":"The notes and folders of a project (or a loose scope), with their paths, titles and when each changed.","inputSchema":{"properties":{"made_by":{"description":"Only what an AI agent created, or only what the user did","enum":["ai","user"],"type":"string"},"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area).","type":"string"}},"required":["project"],"type":"object"},"name":"list_notes","title":"List notes"}
+{"annotations":{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":true},"description":"The markdown text of one note.","inputSchema":{"properties":{"path":{"description":"Note path from list_notes, e.g. \"ideas/roadmap.md\"","type":"string"},"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area).","type":"string"}},"required":["project","path"],"type":"object"},"name":"read_note","title":"Read a note"}
+{"annotations":{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":true},"description":"Search note titles and text (accents and case ignored) in one project or in every scope; each hit has the matching line.","inputSchema":{"properties":{"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area). Leave out for every scope.","type":"string"},"query":{"description":"Text to look for","type":"string"}},"required":["query"],"type":"object"},"name":"search_notes","title":"Search notes"}
+{"annotations":{"destructiveHint":false,"idempotentHint":false,"openWorldHint":false,"readOnlyHint":false},"description":"Create a task in a project (or a loose scope). Without status it lands in the first To do status; status takes a status id or name, a category (todo, doing, done) or \"\" for no status.","inputSchema":{"properties":{"description":{"description":"Description in markdown; `- [ ]` lines become a checklist","type":"string"},"due":{"description":"Due date, YYYY-MM-DD","type":"string"},"labels":{"description":"Up to 8 labels, 1–24 characters each","items":{"type":"string"},"type":"array"},"priority":{"description":"Priority","enum":["high","medium","low"],"type":"string"},"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area).","type":"string"},"status":{"description":"Status id or name, a category, or \"\" for no status","type":"string"},"title":{"description":"Title, up to 200 characters. Optional when there is a description: the lists then show that","type":"string"}},"required":["project"],"type":"object"},"name":"create_task","title":"Create a task"}
+{"annotations":{"destructiveHint":false,"idempotentHint":false,"openWorldHint":false,"readOnlyHint":false},"description":"Change a task: title, description (replaces it whole), status (move it; a done category marks it done), priority, due date or labels (replace the list). Fields left out stay; an empty string clears priority or due.","inputSchema":{"properties":{"description":{"description":"New description in markdown (replaces the old one)","type":"string"},"due":{"description":"Due date YYYY-MM-DD, or \"\" to clear","type":"string"},"labels":{"description":"The whole new label list","items":{"type":"string"},"type":"array"},"priority":{"description":"Priority, or \"\" to clear","enum":["high","medium","low",""],"type":"string"},"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area).","type":"string"},"status":{"description":"Status id or name, a category, or \"\" for no status","type":"string"},"task":{"description":"Task id","type":"string"},"title":{"description":"New title; an empty string leaves the task without one, if it has a description","type":"string"}},"required":["project","task"],"type":"object"},"name":"update_task","title":"Update a task"}
+{"annotations":{"destructiveHint":false,"idempotentHint":false,"openWorldHint":false,"readOnlyHint":false},"description":"Add a comment (markdown) to a task, signed with the user's name and this machine, and marked as written by you.","inputSchema":{"properties":{"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area).","type":"string"},"task":{"description":"Task id","type":"string"},"text":{"description":"Comment in markdown","type":"string"}},"required":["project","task","text"],"type":"object"},"name":"add_comment","title":"Comment on a task"}
+{"annotations":{"destructiveHint":false,"idempotentHint":false,"openWorldHint":false,"readOnlyHint":false},"description":"Create a note (markdown). The path may include folders and ends in the title as the user should read it (\"ideas/Road map.md\"; \".md\" is added when missing); the file is named after it in kebab-case, and the answer has its path. Refused if a note there already has this title: use save_note to change one.","inputSchema":{"properties":{"path":{"description":"Note path","type":"string"},"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area).","type":"string"},"text":{"description":"The note in markdown","type":"string"}},"required":["project","path"],"type":"object"},"name":"create_note","title":"Create a note"}
+{"annotations":{"destructiveHint":true,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":false},"description":"Replace the whole text of a note that exists: read it with read_note, then send the changed text with the version read_note returned. If the note changed since (the user may be editing it), nothing is saved: read it again and merge.","inputSchema":{"properties":{"path":{"description":"Note path from list_notes","type":"string"},"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area).","type":"string"},"text":{"description":"The note's new full text","type":"string"},"version":{"description":"The version read_note returned","type":"number"}},"required":["project","path","text","version"],"type":"object"},"name":"save_note","title":"Save a note"}
+{"annotations":{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":true},"description":"The files the user keeps with a project in Forge (reference images, documents, models), newest first, and the images inside its notes. Each has its full path on this machine: open it with your own tool. Not the project's source code.","inputSchema":{"properties":{"made_by":{"description":"Only what an AI agent created, or only what the user did","enum":["ai","user"],"type":"string"},"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area).","type":"string"},"query":{"description":"Only files whose path contains this text","type":"string"}},"required":["project"],"type":"object"},"name":"list_saved_files","title":"List a project's saved files"}
+{"annotations":{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":true},"description":"Opens the system's file manager (Explorer, Finder…) on this machine at a file or folder of a project, only when the user asks to see it there. Without a path, the project's folder in Forge.","inputSchema":{"properties":{"path":{"description":"A path from list_saved_files, or \":notes\", \":tasks\", \":intents\" or \":code\" (the implementation folder), alone or followed by a path inside it","type":"string"},"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area).","type":"string"}},"required":["project"],"type":"object"},"name":"reveal_file","title":"Show a file or folder on the user's screen"}
+{"annotations":{"destructiveHint":false,"idempotentHint":false,"openWorldHint":false,"readOnlyHint":false},"description":"Copy a file of this machine into the files a project keeps in Forge; the original stays. A name already taken gets a number. Files over 10 MB are not synced to the user's other machines.","inputSchema":{"properties":{"folder":{"description":"One of the folders list_saved_files returned; without it, the top","type":"string"},"name":{"description":"Name to give it, with its extension; without it, the file's own","type":"string"},"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area).","type":"string"},"source":{"description":"Full path of the file on this machine","type":"string"}},"required":["project","source"],"type":"object"},"name":"save_file","title":"Save a file with a project"}
+{"annotations":{"destructiveHint":false,"idempotentHint":false,"openWorldHint":false,"readOnlyHint":false},"description":"Create a folder among the files a project keeps in Forge. The folder it goes in must exist.","inputSchema":{"properties":{"path":{"description":"The folder, e.g. \"references\" or \"references/city\"","type":"string"},"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area).","type":"string"}},"required":["project","path"],"type":"object"},"name":"create_file_folder","title":"Create a folder for saved files"}
+{"annotations":{"destructiveHint":false,"idempotentHint":false,"openWorldHint":false,"readOnlyHint":false},"description":"Rename or move one of the files or folders a project keeps in Forge. Refused when the new name is taken.","inputSchema":{"properties":{"from":{"description":"Path from list_saved_files","type":"string"},"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area).","type":"string"},"to":{"description":"The new path, with its folder (which must exist) and extension","type":"string"},"to_project":{"description":"Another project to move it to, or a loose scope; without it, the same project","type":"string"}},"required":["project","from","to"],"type":"object"},"name":"move_saved_file","title":"Move or rename a saved file"}
+{"annotations":{"destructiveHint":true,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":false},"description":"Set the order in which the files and folders of one folder show in Forge. What is left out goes first, newest first; an empty list drops the order.","inputSchema":{"properties":{"folder":{"description":"The folder; without it, the top","type":"string"},"names":{"description":"Names in that folder, without its path","items":{"type":"string"},"type":"array"},"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area).","type":"string"}},"required":["project","names"],"type":"object"},"name":"order_saved_files","title":"Order saved files"}
+{"annotations":{"destructiveHint":false,"idempotentHint":false,"openWorldHint":false,"readOnlyHint":false},"description":"Create a project with a name and a one-sentence description (up to 160 characters). Status active (default) or planned; optional deadline (YYYY-MM-DD), area and id (lowercase letters, numbers, hyphens; derived from the name when left out).","inputSchema":{"properties":{"area":{"description":"Area id (see list_areas)","type":"string"},"deadline":{"description":"Deadline, YYYY-MM-DD","type":"string"},"description":{"description":"One sentence, up to 160 characters","type":"string"},"id":{"description":"Project id","type":"string"},"name":{"description":"Project name","type":"string"},"status":{"description":"Starting status","enum":["active","planned"],"type":"string"}},"required":["name","description"],"type":"object"},"name":"create_project","title":"Create a project"}
+{"annotations":{"destructiveHint":false,"idempotentHint":false,"openWorldHint":false,"readOnlyHint":false},"description":"Change a project's status (active, waiting, planned, paused, archived; waiting needs waiting_on), who or what it waits on, its deadline (an empty string clears it) or its name. Fields left out stay.","inputSchema":{"properties":{"deadline":{"description":"Deadline YYYY-MM-DD, or \"\" to clear","type":"string"},"name":{"description":"New name","type":"string"},"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area).","type":"string"},"status":{"description":"New status","enum":["active","waiting","planned","paused","archived"],"type":"string"},"waiting_on":{"description":"Who or what the project waits on, or \"\" to clear","type":"string"}},"required":["project"],"type":"object"},"name":"update_project","title":"Update a project"}
+{"annotations":{"destructiveHint":true,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":false},"description":"Write the project's summary, as the Generate with AI button does: a headline (one line, up to 160 characters, where the project stands) and a short markdown text (a paragraph and a 2–4 item list). Base it on the project, its tasks and activity (get_project, list_tasks, get_activity). Replaces the current summary.","inputSchema":{"properties":{"headline":{"description":"One line, up to 160 characters","type":"string"},"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area).","type":"string"},"summary":{"description":"Markdown: a short paragraph and a 2–4 item list","type":"string"}},"required":["project","headline","summary"],"type":"object"},"name":"set_project_summary","title":"Set a project's summary"}
+{"annotations":{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":false},"description":"How long, in minutes, a project's AI summary holds before Forge writes it again when the user opens the project: 5 to 43200, or 0 for only when asked. With a project, for that one (null: as the general setting says); without, for every project.","inputSchema":{"properties":{"minutes":{"description":"Minutes, 0 or null","type":["integer","null"]},"project":{"description":"Project id or name. For tasks and notes without a project, use the area's loose scope id from list_areas (\"_general\" for the first area).","type":"string"}},"required":["minutes"],"type":"object"},"name":"set_summary_validity","title":"Set how long a summary holds"}
+{"id":"loja-nova","name":"Loja Nova","status":"active"}
+{"error":"invalid","message":"the description takes up to 160 characters"}
+{"error":"invalid","message":"no area \"nope\""}
+{"error":"invalid","message":"status is active or planned"}
+{"error":"invalid","message":"name is required"}
+{"id":"dois","name":"Dois","status":"planned"}
+{"area":"personal","deadline":null,"description":"Uma loja.","folder":null,"headline":"","id":"loja-nova","last_update":"<now>","made_by":"claude-code","name":"Loja Nova","recent_activity":[{"at":"<now>","by":"claude-code","fields":["description"],"kind":"project.settings","machine":"work laptop","scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"project.created","machine":"work laptop","scope":"loja-nova","to":"Loja Nova"}],"repos":[],"signals":[],"status":"active","summary":"","summary_expired":false,"summary_ttl_minutes":120,"summary_ttl_of_its_own":false,"summary_updated":"<now>","tasks_by_status":{},"waiting_on":null}
+{"tasks":[],"total":0,"truncated":false}
+[]
+{"area":"personal","deadline":null,"description":"Uma loja.","folder":null,"headline":"","id":"loja-nova","last_update":"<now>","made_by":"claude-code","name":"Loja Nova","recent_activity":[{"at":"<now>","by":"claude-code","fields":["description"],"kind":"project.settings","machine":"work laptop","scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"project.created","machine":"work laptop","scope":"loja-nova","to":"Loja Nova"}],"repos":[],"signals":[],"status":"active","summary":"","summary_expired":false,"summary_ttl_minutes":120,"summary_ttl_of_its_own":false,"summary_updated":"<now>","tasks_by_status":{},"waiting_on":null}
+{"tasks":[],"total":0,"truncated":false}
+[]
+{"area":"personal","deadline":null,"description":"Uma loja.","folder":null,"headline":"","id":"loja-nova","last_update":"<now>","made_by":"claude-code","name":"Loja Nova","recent_activity":[{"at":"<now>","by":"claude-code","fields":["description"],"kind":"project.settings","machine":"work laptop","scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"project.created","machine":"work laptop","scope":"loja-nova","to":"Loja Nova"}],"repos":[],"signals":[],"status":"active","summary":"","summary_expired":false,"summary_ttl_minutes":120,"summary_ttl_of_its_own":false,"summary_updated":"<now>","tasks_by_status":{},"waiting_on":null}
+{"tasks":[],"total":0,"truncated":false}
+[]
+{"error":"not-found","message":"no project \"nope\"; known: acme-portal, broken, dois, finannze, home-server, loja-nova, old-thing, spanish-b2, travel-map"}
+{"error":"not-found","message":"no project \"nope\"; known: acme-portal, broken, dois, finannze, home-server, loja-nova, old-thing, spanish-b2, travel-map"}
+{"error":"not-found","message":"no project \"nope\"; known: acme-portal, broken, dois, finannze, home-server, loja-nova, old-thing, spanish-b2, travel-map"}
+{"error":"invalid","message":"a loose scope is not a project; use list_tasks or list_notes"}
+{"tasks":[],"total":0,"truncated":false}
+[]
+{"error":"not-found","message":"no loose scope \"_nope\"; known: _general"}
+{"error":"not-found","message":"no loose scope \"_nope\"; known: _general"}
+{"error":"not-found","message":"no loose scope \"_nope\"; known: _general"}
+{"error":"invalid","message":"project is required"}
+{"error":"invalid","message":"project is required"}
+{"error":"invalid","message":"project is required"}
+{"error":"invalid","message":"project is required"}
+{"error":"invalid","message":"project is required"}
+{"error":"invalid","message":"project is required"}
+{"error":"invalid","message":"project is required"}
+{"error":"invalid","message":"project is required"}
+{"error":"invalid","message":"project is required"}
+{"error":"invalid","message":"project is required"}
+{"category":"doing","checklist":{"done":1,"total":2},"comments":0,"created":"<now>","description":"- [ ] a\n- [x] b","due":"2020-05-05","id":"<id 1>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","status":"In progress","status_id":"doing","title":"Primeira","updated":"<now>"}
+{"category":"doing","checklist":{"done":1,"total":2},"comments":0,"created":"<now>","description":"- [ ] a\n- [x] b","due":"2020-05-05","id":"<id 2>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","status":"In progress","status_id":"doing","title":"Primeira","updated":"<now>"}
+{"category":"todo","comments":0,"created":"<now>","description":"só texto **aqui**\n\nmais","due":null,"id":"<id 3>","labels":[],"priority":null,"project":"_general","status":"To do","status_id":"todo","title":"","updated":"<now>"}
+{"category":null,"comments":0,"created":"<now>","description":"","due":null,"id":"<id 4>","labels":[],"priority":null,"project":"loja-nova","status":"No status","status_id":"","title":"Sem status","updated":"<now>"}
+{"category":"done","comments":0,"created":"<now>","description":"","due":null,"id":"<id 5>","labels":[],"priority":null,"project":"loja-nova","status":"Done","status_id":"done","title":"Feita","updated":"<now>"}
+{"error":"invalid","message":"a task needs a title or a description"}
+{"error":"invalid","message":"title must be text"}
+{"error":"invalid","message":"no status \"nowhere\"; this board has: todo (To do), doing (In progress), done (Done), or \"\" for no status"}
+{"error":"invalid","message":"priority is low, medium or high"}
+{"tasks":[{"category":"todo","comments":0,"created":"<now>","due":null,"excerpt":"só texto aqui · mais","id":"<id 3>","labels":[],"priority":null,"project":"_general","project_name":"No project","status":"To do","status_id":"todo","title":"","updated":"<now>"},{"category":null,"comments":0,"created":"<now>","due":null,"id":"<id 4>","labels":[],"priority":null,"project":"loja-nova","project_name":"Loja Nova","status":"No status","status_id":"","title":"Sem status","updated":"<now>"},{"category":"doing","checklist":{"done":1,"total":2},"comments":0,"created":"<now>","due":"2020-05-05","id":"<id 1>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","project_name":"Loja Nova","status":"In progress","status_id":"doing","title":"Primeira","updated":"<now>"},{"category":"doing","checklist":{"done":1,"total":2},"comments":0,"created":"<now>","due":"2020-05-05","id":"<id 2>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","project_name":"Loja Nova","status":"In progress","status_id":"doing","title":"Primeira","updated":"<now>"}],"total":4,"truncated":false}
+{"tasks":[{"category":null,"comments":0,"created":"<now>","due":null,"id":"<id 4>","labels":[],"priority":null,"project":"loja-nova","project_name":"Loja Nova","status":"No status","status_id":"","title":"Sem status","updated":"<now>"},{"category":"doing","checklist":{"done":1,"total":2},"comments":0,"created":"<now>","due":"2020-05-05","id":"<id 1>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","project_name":"Loja Nova","status":"In progress","status_id":"doing","title":"Primeira","updated":"<now>"},{"category":"doing","checklist":{"done":1,"total":2},"comments":0,"created":"<now>","due":"2020-05-05","id":"<id 2>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","project_name":"Loja Nova","status":"In progress","status_id":"doing","title":"Primeira","updated":"<now>"}],"total":3,"truncated":false}
+{"tasks":[{"category":null,"comments":0,"created":"<now>","due":null,"id":"<id 4>","labels":[],"priority":null,"project":"loja-nova","project_name":"Loja Nova","status":"No status","status_id":"","title":"Sem status","updated":"<now>"}],"total":1,"truncated":false}
+{"tasks":[{"category":"done","comments":0,"created":"<now>","due":null,"id":"<id 5>","labels":[],"priority":null,"project":"loja-nova","project_name":"Loja Nova","status":"Done","status_id":"done","title":"Feita","updated":"<now>"}],"total":1,"truncated":false}
+{"tasks":[{"category":"todo","comments":0,"created":"<now>","due":null,"excerpt":"só texto aqui · mais","id":"<id 3>","labels":[],"priority":null,"project":"_general","project_name":"No project","status":"To do","status_id":"todo","title":"","updated":"<now>"},{"category":null,"comments":0,"created":"<now>","due":null,"id":"<id 4>","labels":[],"priority":null,"project":"loja-nova","project_name":"Loja Nova","status":"No status","status_id":"","title":"Sem status","updated":"<now>"},{"category":"doing","checklist":{"done":1,"total":2},"comments":0,"created":"<now>","due":"2020-05-05","id":"<id 1>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","project_name":"Loja Nova","status":"In progress","status_id":"doing","title":"Primeira","updated":"<now>"},{"category":"doing","checklist":{"done":1,"total":2},"comments":0,"created":"<now>","due":"2020-05-05","id":"<id 2>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","project_name":"Loja Nova","status":"In progress","status_id":"doing","title":"Primeira","updated":"<now>"},{"category":"done","comments":0,"created":"<now>","due":null,"id":"<id 5>","labels":[],"priority":null,"project":"loja-nova","project_name":"Loja Nova","status":"Done","status_id":"done","title":"Feita","updated":"<now>"}],"total":5,"truncated":false}
+{"error":"invalid","message":"status needs a project"}
+{"tasks":[],"total":0,"truncated":false}
+{"tasks":[{"category":"doing","checklist":{"done":1,"total":2},"comments":0,"created":"<now>","due":"2020-05-05","id":"<id 1>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","project_name":"Loja Nova","status":"In progress","status_id":"doing","title":"Primeira","updated":"<now>"},{"category":"doing","checklist":{"done":1,"total":2},"comments":0,"created":"<now>","due":"2020-05-05","id":"<id 2>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","project_name":"Loja Nova","status":"In progress","status_id":"doing","title":"Primeira","updated":"<now>"}],"total":2,"truncated":false}
+{"tasks":[{"category":null,"comments":0,"created":"<now>","due":null,"id":"<id 4>","labels":[],"priority":null,"project":"loja-nova","project_name":"Loja Nova","status":"No status","status_id":"","title":"Sem status","updated":"<now>"}],"total":1,"truncated":false}
+{"tasks":[{"category":"doing","checklist":{"done":1,"total":2},"comments":0,"created":"<now>","due":"2020-05-05","id":"<id 1>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","project_name":"Loja Nova","status":"In progress","status_id":"doing","title":"Primeira","updated":"<now>"},{"category":"doing","checklist":{"done":1,"total":2},"comments":0,"created":"<now>","due":"2020-05-05","id":"<id 2>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","project_name":"Loja Nova","status":"In progress","status_id":"doing","title":"Primeira","updated":"<now>"}],"total":2,"truncated":false}
+{"tasks":[{"category":"todo","comments":0,"created":"<now>","due":null,"excerpt":"só texto aqui · mais","id":"<id 3>","labels":[],"priority":null,"project":"_general","project_name":"No project","status":"To do","status_id":"todo","title":"","updated":"<now>"},{"category":null,"comments":0,"created":"<now>","due":null,"id":"<id 4>","labels":[],"priority":null,"project":"loja-nova","project_name":"Loja Nova","status":"No status","status_id":"","title":"Sem status","updated":"<now>"}],"total":2,"truncated":false}
+{"error":"invalid","message":"made_by is ai or user"}
+{"tasks":[{"category":"todo","comments":0,"created":"<now>","due":null,"excerpt":"só texto aqui · mais","id":"<id 3>","labels":[],"priority":null,"project":"_general","project_name":"No project","status":"To do","status_id":"todo","title":"","updated":"<now>"}],"total":4,"truncated":true}
+{"error":"invalid","message":"limit must be a positive integer"}
+{"error":"invalid","message":"limit must be a positive integer"}
+{"error":"invalid","message":"limit must be a positive integer"}
+{"category":"doing","checklist":{"done":1,"total":2},"comments":[],"created":"<now>","description":"- [ ] a\n- [x] b","due":"2020-05-05","id":"<id 2>","intent":null,"labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","project_name":"Loja Nova","status":"In progress","status_id":"doing","statuses":[{"category":"todo","id":"todo","name":"To do"},{"category":"doing","id":"doing","name":"In progress"},{"category":"done","id":"done","name":"Done"}],"title":"Primeira","updated":"<now>"}
+{"error":"not-found","message":"no task \"nope\" here"}
+{"author":"João","created":"<now>","id":"<id 6>","machine":"work laptop","made_by":"claude-code","project":"loja-nova","task":"<id 2>"}
+{"error":"invalid","message":"text is required"}
+{"author":"João","created":"<now>","id":"<id 7>","machine":"work laptop","project":"loja-nova","task":"<id 2>"}
+{"category":"doing","checklist":{"done":1,"total":2},"comments":[{"author":"João","created":"<now>","edited":null,"id":"<id 6>","machine":"work laptop","made_by":"claude-code","text":"Olá"},{"author":"João","created":"<now>","edited":null,"id":"<id 7>","machine":"work laptop","text":"eu"}],"created":"<now>","description":"- [ ] a\n- [x] b","due":"2020-05-05","id":"<id 2>","intent":null,"labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","project_name":"Loja Nova","status":"In progress","status_id":"doing","statuses":[{"category":"todo","id":"todo","name":"To do"},{"category":"doing","id":"doing","name":"In progress"},{"category":"done","id":"done","name":"Done"}],"title":"Primeira","updated":"<now>"}
+{"error":"invalid","message":"nothing to change"}
+{"category":"doing","checklist":{"done":1,"total":2},"comments":0,"created":"<now>","description":"- [ ] a\n- [x] b","due":"2020-05-05","id":"<id 2>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","status":"In progress","status_id":"doing","title":"Novo título","updated":"<now>"}
+{"category":"doing","comments":0,"created":"<now>","description":"outra","due":"2020-05-05","id":"<id 2>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","status":"In progress","status_id":"doing","title":"Novo título","updated":"<now>"}
+{"category":"done","comments":0,"created":"<now>","description":"outra","due":"2020-05-05","id":"<id 2>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","status":"Done","status_id":"done","title":"Novo título","updated":"<now>"}
+{"category":null,"comments":0,"created":"<now>","description":"outra","due":"2020-05-05","id":"<id 2>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","status":"No status","status_id":"","title":"Novo título","updated":"<now>"}
+{"category":null,"comments":0,"created":"<now>","description":"outra","due":"2020-05-05","id":"<id 2>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","status":"No status","status_id":"","title":"Novo título","updated":"<now>"}
+{"category":"todo","comments":0,"created":"<now>","description":"outra","due":"2020-05-05","id":"<id 2>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","status":"To do","status_id":"todo","title":"Novo título","updated":"<now>"}
+{"category":"todo","comments":0,"created":"<now>","description":"outra","due":"2020-05-05","id":"<id 2>","labels":["ui","Ação"],"made_by":"claude-code","priority":null,"project":"loja-nova","status":"To do","status_id":"todo","title":"Novo título","updated":"<now>"}
+{"category":"todo","comments":0,"created":"<now>","description":"outra","due":null,"id":"<id 2>","labels":["ui","Ação"],"made_by":"claude-code","priority":null,"project":"loja-nova","status":"To do","status_id":"todo","title":"Novo título","updated":"<now>"}
+{"error":"invalid","message":"the due date is YYYY-MM-DD"}
+{"category":"todo","comments":0,"created":"<now>","description":"outra","due":"2030-01-01","id":"<id 2>","labels":["ui","Ação"],"made_by":"claude-code","priority":null,"project":"loja-nova","status":"To do","status_id":"todo","title":"Novo título","updated":"<now>"}
+{"category":"todo","comments":0,"created":"<now>","description":"outra","due":"2030-01-01","id":"<id 2>","labels":[],"made_by":"claude-code","priority":null,"project":"loja-nova","status":"To do","status_id":"todo","title":"Novo título","updated":"<now>"}
+{"error":"invalid","message":"labels are a list of words"}
+{"category":"todo","comments":0,"created":"<now>","description":"outra","due":"2030-01-01","id":"<id 2>","labels":[],"made_by":"claude-code","priority":null,"project":"loja-nova","status":"To do","status_id":"todo","title":"","updated":"<now>"}
+{"error":"invalid","message":"due must be text or null"}
+{"error":"invalid","message":"a task needs a title or a description"}
+{"made_by":"claude-code","modified":"<now>","path":"Ideias/mapa-da-cidade.md","project":"loja-nova","title":"Mapa da cidade"}
+{"modified":"<now>","path":"plano.md","project":"loja-nova","title":"Plano"}
+{"error":"exists","message":"a note with this name already exists here"}
+{"error":"invalid","message":"path is required"}
+{"error":"invalid","message":"a name cannot be empty, start with a dot or use < > : \" | ? * \\"}
+[{"kind":"folder","modified":"<now>","path":"Ideias"},{"kind":"note","made_by":"claude-code","modified":"<now>","path":"Ideias/mapa-da-cidade.md","title":"Mapa da cidade"},{"kind":"note","modified":"<now>","path":"plano.md","title":"Plano"}]
+[{"kind":"note","made_by":"claude-code","modified":"<now>","path":"Ideias/mapa-da-cidade.md","title":"Mapa da cidade"}]
+[{"kind":"note","modified":"<now>","path":"plano.md","title":"Plano"}]
+{"modified":"<now>","path":"plano.md","project":"loja-nova","text":"x","title":"Plano","version":"<now>"}
+{"error":"not-found","message":"no such note"}
+{"error":"invalid","message":"path is required"}
+[{"inTitle":false,"line":3,"path":"Ideias/mapa-da-cidade.md","project":"loja-nova","snippet":"ção aqui","title":"Mapa da cidade"}]
+[{"inTitle":false,"line":1,"path":"plano.md","project":"loja-nova","snippet":"x","title":"Plano"}]
+{"error":"invalid","message":"query is required"}
+{"error":"stale","message":"the note changed since you read it; read it again, merge, and save"}
+{"error":"not-found","message":"no such note"}
+{"error":"invalid","message":"version is required: read the note first"}
+{"path":"refs","project":"loja-nova"}
+{"error":"not-found","message":"no folder \"a\""}
+{"error":"invalid","message":"path is required"}
+{"file":"<home>/projects/loja-nova/files/hostname","path":"hostname","project":"loja-nova","size":11}
+{"file":"<home>/projects/loja-nova/files/refs/nome é.txt","path":"refs/nome é.txt","project":"loja-nova","size":11}
+{"error":"invalid","message":"source is a full path"}
+{"error":"not-found","message":"no file at \"<place>/nada-aqui\""}
+{"error":"not-found","message":"no folder \"nope\""}
+{"error":"invalid","message":"source is required"}
+{"files":[{"file":"<home>/projects/loja-nova/files/hostname","made_by":"claude-code","modified":"<now>","path":"hostname","size":11},{"file":"<home>/projects/loja-nova/files/refs/nome é.txt","modified":"<now>","path":"refs/nome é.txt","size":11}],"folders":["refs"],"note_images":[],"order":{},"total":2}
+{"files":[{"file":"<home>/projects/loja-nova/files/refs/nome é.txt","modified":"<now>","path":"refs/nome é.txt","size":11}],"folders":["refs"],"note_images":[],"order":{},"total":1}
+{"files":[{"file":"<home>/projects/loja-nova/files/hostname","made_by":"claude-code","modified":"<now>","path":"hostname","size":11}],"folders":["refs"],"note_images":[],"order":{},"total":1}
+{"path":"refs/h","project":"loja-nova"}
+{"path":"h","project":"_general"}
+{"error":"not-found","message":"nothing to move"}
+{"error":"invalid","message":"to is required"}
+{"order":{"refs":["nome é.txt"]},"project":"loja-nova"}
+{"error":"invalid","message":"order must be a list of names"}
+{"order":{"refs":["nome é.txt"]},"project":"loja-nova"}
+{"error":"invalid","message":"nothing to change"}
+{"error":"invalid","message":"waiting needs waiting_on: who or what is it waiting on?"}
+{"deadline":null,"id":"loja-nova","name":"Loja Nova","status":"waiting","waiting_on":"Ana"}
+{"error":"invalid","message":"a waiting project needs waiting_on"}
+{"deadline":null,"id":"loja-nova","name":"Loja Nova","status":"active","waiting_on":"Ana"}
+{"deadline":null,"id":"loja-nova","name":"Loja Nova","status":"active","waiting_on":null}
+{"deadline":"2030-01-01","id":"loja-nova","name":"Loja Nova","status":"active","waiting_on":null}
+{"error":"invalid","message":"deadline must be an ISO date (YYYY-MM-DD)"}
+{"deadline":null,"id":"loja-nova","name":"Loja Nova","status":"active","waiting_on":null}
+{"deadline":null,"id":"loja-nova","name":"Loja","status":"active","waiting_on":null}
+{"error":"invalid","message":"name is required"}
+{"error":"invalid","message":"unknown status"}
+{"deadline":null,"id":"loja-nova","name":"Loja","status":"archived","waiting_on":null}
+{"error":"invalid","message":"a loose scope is not a project"}
+[{"area":"personal","deadline":"2027-01-02","description":"","headline":"Login rework in review, comments on MR !212 pending","id":"acme-portal","last_update":"2026-12-20T09:00:00-03:00","name":"Acme Portal","signals":[{"days":9,"kind":"cooling"},{"days":4,"kind":"due-soon"}],"status":"active","tasks":{"done":0,"open":0},"waiting_on":null},{"area":"personal","deadline":null,"description":"","headline":"x","id":"broken","last_update":null,"name":"Broken one","signals":[{"kind":"invalid-pulse","reason":"unknown status \"someday\""}],"status":"active","tasks":{"done":0,"open":0},"waiting_on":null},{"area":"personal","deadline":"2020-01-02","description":"É outra","headline":"","id":"dois","last_update":"<now>","name":"Dois","signals":[{"days":2553,"kind":"overdue"}],"status":"planned","tasks":{"done":0,"open":0},"waiting_on":null},{"area":"personal","deadline":null,"description":"","headline":"Unit 0012 halfway: slice 2 done, slice 3 in progress","id":"finannze","last_update":"2026-12-18T21:00:00-03:00","name":"Finannze","signals":[{"days":11,"kind":"cooling"}],"status":"active","tasks":{"done":0,"open":0},"waiting_on":null},{"area":"personal","deadline":null,"description":"","headline":"Reverse proxy not set up yet","id":"home-server","last_update":"2026-12-10T19:00:00-03:00","name":"Home server","signals":[],"status":"waiting","tasks":{"done":0,"open":0},"waiting_on":"the ISP's static IP, asked on Dec 10"},{"area":"personal","deadline":null,"description":"","headline":"Course units 1–6 done, speaking still the weak skill","id":"spanish-b2","last_update":"2026-12-09T20:00:00-03:00","name":"Spanish B2","signals":[{"days":20,"kind":"cooling"}],"status":"active","tasks":{"done":0,"open":0},"waiting_on":null},{"area":"personal","deadline":"2026-12-01","description":"","headline":"Map library not chosen yet","id":"travel-map","last_update":"2026-11-16T10:00:00-03:00","name":"3D travel map","signals":[],"status":"paused","tasks":{"done":0,"open":0},"waiting_on":null}]
+[{"area":"personal","deadline":null,"description":"Uma loja.","headline":"","id":"loja-nova","last_update":"<now>","made_by":"claude-code","name":"Loja","signals":[],"status":"archived","tasks":{"done":1,"open":3},"waiting_on":null},{"area":"personal","deadline":null,"description":"","headline":"Dropped, nothing left to do","id":"old-thing","last_update":null,"name":"Old thing","signals":[],"status":"archived","tasks":{"done":0,"open":0},"waiting_on":null}]
+{"error":"not-found","message":"no area \"zzz\""}
+[{"area":"personal","deadline":"2027-01-02","description":"","headline":"Login rework in review, comments on MR !212 pending","id":"acme-portal","last_update":"2026-12-20T09:00:00-03:00","name":"Acme Portal","signals":[{"days":9,"kind":"cooling"},{"days":4,"kind":"due-soon"}],"status":"active","tasks":{"done":0,"open":0},"waiting_on":null},{"area":"personal","deadline":null,"description":"","headline":"x","id":"broken","last_update":null,"name":"Broken one","signals":[{"kind":"invalid-pulse","reason":"unknown status \"someday\""}],"status":"active","tasks":{"done":0,"open":0},"waiting_on":null},{"area":"personal","deadline":"2020-01-02","description":"É outra","headline":"","id":"dois","last_update":"<now>","name":"Dois","signals":[{"days":2553,"kind":"overdue"}],"status":"planned","tasks":{"done":0,"open":0},"waiting_on":null},{"area":"personal","deadline":null,"description":"","headline":"Unit 0012 halfway: slice 2 done, slice 3 in progress","id":"finannze","last_update":"2026-12-18T21:00:00-03:00","name":"Finannze","signals":[{"days":11,"kind":"cooling"}],"status":"active","tasks":{"done":0,"open":0},"waiting_on":null},{"area":"personal","deadline":null,"description":"","headline":"Reverse proxy not set up yet","id":"home-server","last_update":"2026-12-10T19:00:00-03:00","name":"Home server","signals":[],"status":"waiting","tasks":{"done":0,"open":0},"waiting_on":"the ISP's static IP, asked on Dec 10"},{"area":"personal","deadline":null,"description":"","headline":"Course units 1–6 done, speaking still the weak skill","id":"spanish-b2","last_update":"2026-12-09T20:00:00-03:00","name":"Spanish B2","signals":[{"days":20,"kind":"cooling"}],"status":"active","tasks":{"done":0,"open":0},"waiting_on":null},{"area":"personal","deadline":"2026-12-01","description":"","headline":"Map library not chosen yet","id":"travel-map","last_update":"2026-11-16T10:00:00-03:00","name":"3D travel map","signals":[],"status":"paused","tasks":{"done":0,"open":0},"waiting_on":null}]
+{"headline":"Tudo bem","id":"dois"}
+{"error":"invalid","message":"headline is required"}
+{"id":"dois","of_its_own":false,"ttl_minutes":120}
+{"id":"dois","of_its_own":true,"ttl_minutes":0}
+{"id":"dois","of_its_own":true,"ttl_minutes":60}
+{"error":"invalid","message":"the summary's validity is 5 to 43200 minutes, or 0 to write it only when asked"}
+{"error":"invalid","message":"the summary's validity is 5 to 43200 minutes, or 0 to write it only when asked"}
+{"error":"invalid","message":"the summary's validity is 5 to 43200 minutes, or 0 to write it only when asked"}
+{"error":"invalid","message":"the summary's validity is 5 to 43200 minutes, or 0 to write it only when asked"}
+{"ttl_minutes":0}
+{"ttl_minutes":60}
+{"error":"invalid","message":"the summary's validity is 5 to 43200 minutes, or 0 to write it only when asked"}
+{"error":"invalid","message":"minutes is required"}
+{"error":"invalid","message":"minutes is required"}
+{"area":"personal","deadline":"2020-01-02","description":"É outra","folder":null,"headline":"Tudo bem","id":"dois","last_update":"<now>","name":"Dois","recent_activity":[{"at":"<now>","by":"claude-code","kind":"project.summary","machine":"work laptop","scope":"dois","to":"Tudo bem"},{"at":"<now>","fields":["description"],"kind":"project.settings","machine":"work laptop","scope":"dois"},{"at":"<now>","fields":["summaryTtl"],"kind":"project.settings","machine":"work laptop","scope":"dois"},{"at":"<now>","fields":["summaryTtl"],"kind":"project.settings","machine":"work laptop","scope":"dois"},{"at":"<now>","kind":"project.created","machine":"work laptop","scope":"dois","to":"Dois"}],"repos":[],"signals":[{"days":2553,"kind":"overdue"}],"status":"planned","summary":"Um\n\n- a","summary_expired":false,"summary_ttl_minutes":60,"summary_ttl_of_its_own":true,"summary_updated":"<now>","tasks_by_status":{},"waiting_on":null}
+[{"color":"blue","focus":{"coolingDays":7,"deadlineHorizonDays":14,"wipEnabled":true,"wipLimit":4},"icon":"user","id":"personal","loose_scope":"_general","name":"Personal","projects":9}]
+{"machine":"work laptop","projects":[{"headline":"Login rework in review, comments on MR !212 pending","id":"acme-portal","name":"Acme Portal","signals":[{"days":9,"kind":"cooling"},{"days":4,"kind":"due-soon"}],"status":"active"},{"headline":"x","id":"broken","name":"Broken one","signals":[{"kind":"invalid-pulse","reason":"unknown status \"someday\""}],"status":"active"},{"headline":"Tudo bem","id":"dois","name":"Dois","signals":[{"days":2553,"kind":"overdue"}],"status":"planned"},{"headline":"Unit 0012 halfway: slice 2 done, slice 3 in progress","id":"finannze","name":"Finannze","signals":[{"days":11,"kind":"cooling"}],"status":"active"},{"headline":"Reverse proxy not set up yet","id":"home-server","name":"Home server","signals":[],"status":"waiting"},{"headline":"Course units 1–6 done, speaking still the weak skill","id":"spanish-b2","name":"Spanish B2","signals":[{"days":20,"kind":"cooling"}],"status":"active"},{"headline":"Map library not chosen yet","id":"travel-map","name":"3D travel map","signals":[],"status":"paused"}],"tasks":{"due_soon":[],"in_progress":[],"late":[]},"today":"<now>","user":"João"}
+[{"at":"<now>","by":"claude-code","kind":"comment.added","machine":"work laptop","ref":{"task":"<id 2>","title":"Primeira"},"scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"file.added","machine":"work laptop","ref":{"path":"hostname"},"scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"note.created","machine":"work laptop","ref":{"path":"Ideias/mapa-da-cidade.md","title":"Mapa da cidade"},"scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"project.summary","machine":"work laptop","scope":"dois","to":"Tudo bem"},{"at":"<now>","by":"claude-code","kind":"task.created","machine":"work laptop","ref":{"task":"<id 1>","title":"Primeira"},"scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"task.created","machine":"work laptop","ref":{"task":"<id 2>","title":"Primeira"},"scope":"loja-nova"},{"at":"<now>","fields":["priority","due","labels","title"],"kind":"task.edited","machine":"work laptop","n":5,"ref":{"task":"<id 2>","title":"outra"},"scope":"loja-nova"},{"at":"<now>","fields":["summaryTtl"],"kind":"project.settings","machine":"work laptop","scope":"dois"},{"at":"<now>","fields":["summaryTtl"],"kind":"project.settings","machine":"work laptop","scope":"dois"},{"at":"<now>","fields":["title","body"],"kind":"task.edited","machine":"work laptop","n":2,"ref":{"task":"<id 2>","title":"Novo título"},"scope":"loja-nova"},{"at":"<now>","from":"","kind":"task.status","machine":"work laptop","ref":{"task":"<id 2>","title":"Novo título"},"scope":"loja-nova","to":"todo"},{"at":"<now>","from":"2030-01-01","kind":"project.deadline","machine":"work laptop","scope":"loja-nova","to":null},{"at":"<now>","from":"Loja Nova","kind":"project.name","machine":"work laptop","scope":"loja-nova","to":"Loja"},{"at":"<now>","from":"active","kind":"project.status","machine":"work laptop","scope":"loja-nova","to":"archived"},{"at":"<now>","from":"active","kind":"project.status","machine":"work laptop","scope":"loja-nova","to":"waiting"},{"at":"<now>","from":"doing","kind":"task.status","machine":"work laptop","ref":{"task":"<id 2>","title":"Novo título"},"scope":"loja-nova","to":"done"},{"at":"<now>","from":"done","kind":"task.status","machine":"work laptop","ref":{"task":"<id 2>","title":"Novo título"},"scope":"loja-nova","to":""},{"at":"<now>","from":"hostname","kind":"file.moved","machine":"work laptop","ref":{"path":"refs/h"},"scope":"loja-nova","to":"refs/h"},{"at":"<now>","from":"refs/h","kind":"file.moved","machine":"work laptop","ref":{"path":"h","project":"loja-nova","way":"from"},"scope":"_general","to":"h"},{"at":"<now>","from":"refs/h","kind":"file.moved","machine":"work laptop","ref":{"path":"refs/h","project":"_general","way":"to"},"scope":"loja-nova","to":"h"},{"at":"<now>","from":"waiting","kind":"project.status","machine":"work laptop","scope":"loja-nova","to":"active"},{"at":"<now>","from":null,"kind":"project.deadline","machine":"work laptop","scope":"loja-nova","to":"2030-01-01"},{"at":"<now>","kind":"comment.added","machine":"work laptop","ref":{"task":"<id 2>","title":"Primeira"},"scope":"loja-nova"},{"at":"<now>","kind":"file.added","machine":"work laptop","ref":{"path":"refs/nome é.txt"},"scope":"loja-nova"},{"at":"<now>","kind":"folder.created","machine":"work laptop","ref":{"path":"refs"},"scope":"loja-nova"},{"at":"<now>","kind":"note.created","machine":"work laptop","ref":{"path":"plano.md","title":"Plano"},"scope":"loja-nova"},{"at":"<now>","kind":"project.waiting","machine":"work laptop","scope":"loja-nova","to":"Ana"},{"at":"<now>","kind":"task.created","machine":"work laptop","ref":{"task":"<id 3>","title":"só texto aqui · mais"},"scope":"_general"},{"at":"<now>","kind":"task.created","machine":"work laptop","ref":{"task":"<id 4>","title":"Sem status"},"scope":"loja-nova"},{"at":"<now>","kind":"task.created","machine":"work laptop","ref":{"task":"<id 5>","title":"Feita"},"scope":"loja-nova"}]
+[{"at":"<now>","from":"2030-01-01","kind":"project.deadline","machine":"work laptop","scope":"loja-nova","to":null},{"at":"<now>","from":"Loja Nova","kind":"project.name","machine":"work laptop","scope":"loja-nova","to":"Loja"},{"at":"<now>","from":"active","kind":"project.status","machine":"work laptop","scope":"loja-nova","to":"archived"},{"at":"<now>","from":"waiting","kind":"project.status","machine":"work laptop","scope":"loja-nova","to":"active"},{"at":"<now>","from":null,"kind":"project.deadline","machine":"work laptop","scope":"loja-nova","to":"2030-01-01"}]
+[]
+--- activity/<today>-work-laptop.jsonl
+{"at":"<now>","machine":"work laptop","kind":"task.created","ref":{"task":"<id 3>","title":"só texto aqui · mais"}}
+{"at":"<now>","machine":"work laptop","kind":"file.moved","ref":{"path":"h","project":"loja-nova","way":"from"},"from":"refs/h","to":"h"}
+--- config.toml
+[user]
+name = "João"
+
+[summary]
+ttl_minutes = 60
+--- files/.h.made-by
+claude-code
+--- files/h
+a-computer
+--- projects/dois/activity/<today>-work-laptop.jsonl
+{"at":"<now>","machine":"work laptop","kind":"project.created","to":"Dois"}
+{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["description"]}
+{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"project.summary","to":"Tudo bem"}
+{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["summaryTtl"]}
+{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["summaryTtl"]}
+--- projects/dois/config.yaml
+summary:
+  ttl_minutes: 60
+--- projects/dois/project.yaml
+description: É outra
+--- projects/dois/pulse.md
+---
+schema: 1
+name: "Dois"
+status: "planned"
+headline: "Tudo bem"
+deadline: "2020-01-02"
+summary_updated: "<now>"
+summary_machine: "work laptop"
+updated: "<now>"
+machine: "work laptop"
+---
+
+## Summary
+Um
+
+- a
+--- projects/loja-nova/activity/<today>-work-laptop.jsonl
+{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"project.created","to":"Loja Nova"}
+{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"project.settings","fields":["description"]}
+{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"task.created","ref":{"task":"<id 1>","title":"Primeira"}}
+{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"task.created","ref":{"task":"<id 2>","title":"Primeira"}}
+{"at":"<now>","machine":"work laptop","kind":"task.created","ref":{"task":"<id 4>","title":"Sem status"}}
+{"at":"<now>","machine":"work laptop","kind":"task.created","ref":{"task":"<id 5>","title":"Feita"}}
+{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"comment.added","ref":{"task":"<id 2>","title":"Primeira"}}
+{"at":"<now>","machine":"work laptop","kind":"comment.added","ref":{"task":"<id 2>","title":"Primeira"}}
+{"at":"<now>","machine":"work laptop","kind":"task.edited","ref":{"task":"<id 2>","title":"Novo título"},"fields":["title","body"],"n":2}
+{"at":"<now>","machine":"work laptop","kind":"task.status","ref":{"task":"<id 2>","title":"Novo título"},"from":"doing","to":"done"}
+{"at":"<now>","machine":"work laptop","kind":"task.status","ref":{"task":"<id 2>","title":"Novo título"},"from":"done","to":""}
+{"at":"<now>","machine":"work laptop","kind":"task.status","ref":{"task":"<id 2>","title":"Novo título"},"from":"","to":"todo"}
+{"at":"<now>","machine":"work laptop","kind":"task.edited","ref":{"task":"<id 2>","title":"outra"},"fields":["priority","due","labels","title"],"n":5}
+{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"note.created","ref":{"path":"Ideias/mapa-da-cidade.md","title":"Mapa da cidade"}}
+{"at":"<now>","machine":"work laptop","kind":"note.created","ref":{"path":"plano.md","title":"Plano"}}
+{"at":"<now>","machine":"work laptop","kind":"folder.created","ref":{"path":"refs"}}
+{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"file.added","ref":{"path":"hostname"}}
+{"at":"<now>","machine":"work laptop","kind":"file.added","ref":{"path":"refs/nome é.txt"}}
+{"at":"<now>","machine":"work laptop","kind":"file.moved","ref":{"path":"refs/h"},"from":"hostname","to":"refs/h"}
+{"at":"<now>","machine":"work laptop","kind":"file.moved","ref":{"path":"refs/h","project":"_general","way":"to"},"from":"refs/h","to":"h"}
+{"at":"<now>","machine":"work laptop","kind":"project.status","from":"active","to":"waiting"}
+{"at":"<now>","machine":"work laptop","kind":"project.waiting","to":"Ana"}
+{"at":"<now>","machine":"work laptop","kind":"project.status","from":"waiting","to":"active"}
+{"at":"<now>","machine":"work laptop","kind":"project.deadline","from":null,"to":"2030-01-01"}
+{"at":"<now>","machine":"work laptop","kind":"project.deadline","from":"2030-01-01","to":null}
+{"at":"<now>","machine":"work laptop","kind":"project.name","from":"Loja Nova","to":"Loja"}
+{"at":"<now>","machine":"work laptop","kind":"project.status","from":"active","to":"archived"}
+--- projects/loja-nova/files/.order.json
+{
+  "refs": [
+    "nome é.txt"
+  ]
+}
+--- projects/loja-nova/files/refs/nome é.txt
+a-computer
+--- projects/loja-nova/notes/Ideias/mapa-da-cidade.md
+---
+title: "Mapa da cidade"
+made_by: "claude-code"
+---
+# Oi
+
+ção aqui
+--- projects/loja-nova/notes/plano.md
+---
+title: "Plano"
+---
+x
+--- projects/loja-nova/project.yaml
+description: Uma loja.
+--- projects/loja-nova/pulse.md
+---
+schema: 1
+name: "Loja"
+status: "archived"
+updated: "<now>"
+machine: "work laptop"
+made_by: "claude-code"
+---
+
+## Summary
+--- projects/loja-nova/tasks/comments/outra/<when>-joao-2.md
+---
+id: "<id 7>"
+task: "<id 2>"
+author: "João"
+machine: "work laptop"
+created: "<now>"
+---
+
+eu
+--- projects/loja-nova/tasks/comments/outra/<when>-joao.md
+---
+id: "<id 6>"
+task: "<id 2>"
+author: "João"
+machine: "work laptop"
+created: "<now>"
+made_by: "claude-code"
+---
+
+Olá
+--- projects/loja-nova/tasks/feita.md
+---
+id: "<id 5>"
+title: "Feita"
+column: "done"
+order: 1
+created: "<now>"
+updated: "<now>"
+---
+--- projects/loja-nova/tasks/outra.md
+---
+id: "<id 2>"
+title: ""
+column: "todo"
+order: 2
+due: "2030-01-01"
+created: "<now>"
+updated: "<now>"
+made_by: "claude-code"
+---
+
+outra
+--- projects/loja-nova/tasks/primeira.md
+---
+id: "<id 1>"
+title: "Primeira"
+column: "doing"
+order: 1
+priority: "high"
+due: "2020-05-05"
+labels: ["ui","Ação"]
+created: "<now>"
+updated: "<now>"
+made_by: "claude-code"
+---
+
+- [ ] a
+- [x] b
+--- projects/loja-nova/tasks/sem-status.md
+---
+id: "<id 4>"
+title: "Sem status"
+column: ""
+order: 1
+created: "<now>"
+updated: "<now>"
+---
+--- tasks/so-texto-aqui-mais.md
+---
+id: "<id 3>"
+title: ""
+column: "todo"
+order: 1
+created: "<now>"
+updated: "<now>"
+---
+
+só texto **aqui**
+
+mais

@@ -1,0 +1,39 @@
+{"check":true,"intervalMinutes":1440}
+{"check":true,"intervalMinutes":1440}
+{"check":true,"intervalMinutes":1440}
+{"check":false,"intervalMinutes":1440}
+{"check":false,"intervalMinutes":1440}
+null
+{"check":false,"intervalMinutes":1440}
+null
+{"check":false,"intervalMinutes":1440}
+{"check":false,"intervalMinutes":30}
+{"check":false,"intervalMinutes":30}
+null
+{"check":false,"intervalMinutes":30}
+null
+{"check":false,"intervalMinutes":30}
+{"check":true,"intervalMinutes":10080}
+{"check":true,"intervalMinutes":10080}
+null
+{"check":true,"intervalMinutes":60}
+null
+{"check":false,"intervalMinutes":1440}
+null
+{"check":true,"intervalMinutes":1440}
+true
+false
+false
+true
+false
+true
+null
+[{"check":true,"intervalMinutes":1440},"0.3.0","https://github.com/a/b/releases/tag/v0.3.0","2026-12-25T18:00:00.000Z",null]
+null
+[{"check":true,"intervalMinutes":1440},null,null,"2026-12-25T18:00:00.000Z","GitHub did not answer"]
+null
+[{"check":true,"intervalMinutes":1440},null,null,null,null]
+--- config.toml
+[updates
+--- local/update.json
+x

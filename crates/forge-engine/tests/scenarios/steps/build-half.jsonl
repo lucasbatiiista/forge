@@ -1,0 +1,71 @@
+// Two repos: what the user says is wrong, a merge that stops half way, and a main branch that moved
+{"op":"git.folder","args":["app"]}
+{"op":"project.create","args":[{"id":"one","name":"One"}]}
+{"op":"settings.write","args":["one",{"folder":"@1","review":{"spec":false}}]}
+{"op":"build.tools","args":[[]]}
+{"op":"git.folder","args":["app/web"]}
+{"op":"git","args":["app/web","init","-q","-b","main"]}
+{"op":"git","args":["app/web","config","user.name","Ana"]}
+{"op":"git","args":["app/web","config","user.email","ana@example.com"]}
+{"op":"git.write","args":["app/web","old.test.sh","true"]}
+{"op":"git.write","args":["app/web","old.txt","old"]}
+{"op":"git","args":["app/web","add","-A"]}
+{"op":"git","args":["app/web","commit","-qm","init"]}
+{"op":"git.folder","args":["app/api"]}
+{"op":"git","args":["app/api","init","-q","-b","main"]}
+{"op":"git","args":["app/api","config","user.name","Ana"]}
+{"op":"git","args":["app/api","config","user.email","ana@example.com"]}
+{"op":"git.write","args":["app/api","old.test.sh","true"]}
+{"op":"git.write","args":["app/api","old.txt","old"]}
+{"op":"git","args":["app/api","add","-A"]}
+{"op":"git","args":["app/api","commit","-qm","init"]}
+{"op":"build.plays","args":[{"tests":[{"files":{"web/sum.test.sh":"grep -q 3 sum.txt","api/sum.test.sh":"grep -q 4 sum.txt"}}],"code":[{"files":{"web/sum.txt":"3","api/sum.txt":"4"}},{"files":{"web/label.txt":"Total"}}]}]}
+{"op":"intent.create","args":["one",{"idea":"See the month 1","profile":"feature","type":"feat"}]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.interviewed","args":["one","1","claude-code"]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.submit","args":["one","1","prd",{"text":"# The month\n\n## 1. Contexto e problema\n\nAdded up by hand today.\n\n## 2. Users\n\nMe, once a month.\n\n## 3. Goals\n\nLess than a minute.\n\n## 4. Requirements\n\n- **R1 · See the month.** The month's transactions, as said in R9.\n  - **C1** · It shows.\n  - **C2** · A month with none says so.\n\n## 5. Out of scope\n\nPrinting.\n\n## 6. Constraints\n\nNone.\n\n## 7. Assumptions\n\n- **A1** · In one currency.\n","base":0},"claude-code"]}
+{"op":"intent.decide","args":["one","1",{"what":"prd","version":1}]}
+{"op":"intent.decide","args":["one","1",{"what":"level","level":"auto"}]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.submit","args":["one","1","spec",{"text":"# The month\n\n## 1. Approach\n\nMade from version 1 of the requirements. One more page.\n\n## 2. What was found\n\nPages are in one folder (origin).\n\n## 3. Parts affected\n\nThe page.\n\n## 4. Data and contracts\n\nNone.\n\n## 5. Dependencies\n\nNothing new.\n\n## 6. Where it is tested\n\n- **C1** · On the page.\n- **C2** · On the page, with an empty month.\n\n## 7. Alternatives and risks\n\nNone.\n\n## 8. Choices made by the agent\n\n- **D1 · Where.** A page of its own, since the home is full.\n","base":0,"requirements":1},"claude-code"]}
+{"op":"intent.decide","args":["one","1",{"what":"spec","version":1}]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.plan","args":["one","1",{"units":[{"title":"The both","description":"It is there.","criteria":["C1","C2"],"repos":["web","api"],"depends_on":[],"key":"both"}],"repos":[{"name":"web","folder":"web"},{"name":"api","folder":"api"}],"base":0,"spec":1},"claude-code"]}
+{"op":"intent.decide","args":["one","1",{"what":"plan","version":1}]}
+{"op":"build.start","args":["one","1",{"commands":{"web":{"prepare":"","test":"for t in *.test.sh; do sh ./$t || exit 1; done","checks":[]},"api":{"prepare":"","test":"for t in *.test.sh; do sh ./$t || exit 1; done","checks":[]}}}]}
+{"op":"build.merge","args":["one","1",{}]}
+{"op":"build.evaluate","args":["one","1",{"criteria":[{"id":"C1","ok":true,"note":""},{"id":"C2","ok":true,"note":""}],"head":"x"}]}
+{"op":"build.evaluate","args":["one","1",{"head":"read"}]}
+{"op":"build.evaluate","args":["one","1",{"criteria":[{"id":"C1","ok":false,"note":""},{"id":"C2","ok":false,"note":""}],"head":"read"}]}
+{"op":"build.evaluate","args":["one","1",{"criteria":[{"id":"C2","ok":true,"note":""}],"head":"read"}]}
+{"op":"build.evaluate","args":["one","1",{"criteria":[{"id":"C1"}],"head":"read"}]}
+{"op":"build.evaluate","args":["one","1",{"criteria":[{"id":"C1","ok":false,"note":" There is\n no label "},{"id":"C2","ok":true,"note":""}],"head":"read"}]}
+{"op":"build.view","args":["one","1"]}
+{"op":"build.evaluate","args":["one","1",{"criteria":[{"id":"C1","ok":true,"note":""},{"id":"C2","ok":true,"note":""}],"head":"read"}]}
+{"op":"build.merge","args":["one","1",{"modes":{"web":"mr"}}]}
+{"op":"build.merge","args":["one","1",{"modes":{"web":"x"}}]}
+{"op":"git.write","args":["app/web","sum.txt","in the middle"]}
+{"op":"build.view","args":["one","1"]}
+{"op":"build.merge","args":["one","1",{"push":true}]}
+{"op":"git","args":["app/web","clean","-fdq"]}
+{"op":"git.write","args":["app/api","other.txt","x"]}
+{"op":"git","args":["app/api","add","-A"]}
+{"op":"git","args":["app/api","-c","user.name=Ana","-c","user.email=a@b.c","commit","-qm","other"]}
+{"op":"build.merge","args":["one","1",{}]}
+{"op":"build.start","args":["one","1",{}]}
+{"op":"build.evaluate","args":["one","1",{"criteria":[{"id":"C1","ok":true,"note":""},{"id":"C2","ok":true,"note":""}],"head":"read"}]}
+{"op":"build.merge","args":["one","1",{}]}
+{"op":"build.view","args":["one","1"]}
+{"op":"build.diff","args":["one","1"]}
+{"op":"build.start","args":["one","1",{}]}
+{"op":"build.asked","args":[]}
+{"op":"git","args":["app/web","ls-files"]}
+{"op":"git","args":["app/web","status","--porcelain","-b"]}
+{"op":"git","args":["app/web","log","--topo-order","--format=%an %s%n%b"]}
+{"op":"git","args":["app/api","ls-files"]}
+{"op":"git","args":["app/api","status","--porcelain","-b"]}
+{"op":"git","args":["app/api","log","--topo-order","--format=%an %s%n%b"]}
+{"op":"activity","args":["one",100]}
+{"op":"settings","args":["one"]}
+{"op":"build.sorted","args":["one"]}

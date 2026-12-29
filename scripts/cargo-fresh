@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# cargo, on a machine whose clock steps back (seen on WSL): cargo compares file times, so a source saved "before" the
+# last build is not built again. Sources whose content changed since the last run get a time later than that build.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v cargo >/dev/null || PATH="$HOME/.cargo/bin:$PATH"
+mkdir -p target
+sums=target/.sources
+find crates packages/app/src-tauri -type f -not -path '*/target/*' -not -path '*/gen/*' -print0 2>/dev/null |
+  xargs -0 sha256sum | LC_ALL=C sort >"$sums.new"
+if [[ -f $sums ]]; then
+  newest=$(find target -printf '%T@\n' | sort -n | tail -1)
+  at=$(awk -v a="$newest" -v b="$(date +%s)" 'BEGIN { printf "%d", (a > b ? a : b) + 2 }')
+  LC_ALL=C comm -13 "$sums" "$sums.new" | cut -c67- | while IFS= read -r file; do touch -d "@$at" "$file"; done
+fi
+mv "$sums.new" "$sums"
+exec cargo "$@"

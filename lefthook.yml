@@ -6,11 +6,15 @@ pre-commit:
       glob: "*.{js,jsx,ts,tsx,mjs,cjs,json,jsonc,css,html,svg}"
       run: bunx biome check --write --diagnostic-level=error --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
       stage_fixed: true
+    - name: rustfmt
+      glob: "*.rs"
+      run: PATH="$HOME/.cargo/bin:$PATH" rustfmt --edition 2024 {staged_files}
+      stage_fixed: true
 
 pre-push:
   parallel: true
   jobs:
     - name: typecheck
       run: bun run typecheck
-    - name: test
-      run: bun test
+    - name: clippy and tests
+      run: scripts/cargo-fresh clippy --all-targets -- -D warnings && bun run test

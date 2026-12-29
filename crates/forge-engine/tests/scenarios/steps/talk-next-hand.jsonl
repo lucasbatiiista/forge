@@ -1,0 +1,291 @@
+// What each intent has to do after every change of the scenario flow-*: made from it
+{"op": "git.folder", "args": ["code-one"]}
+{"op": "project.create", "args": [{"id": "one", "name": "One"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "settings.write", "args": ["one", {"folder": "@1"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.create", "args": ["one", {"idea": "By hand"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.create", "args": ["one", {"idea": "Fine"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 2\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: x\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: x, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: task, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: github, url: u, number: 3, title: t}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: github, url: u, title: t, number: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: huge\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: null\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: odd\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: odd\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: canceled\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: 3\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: odd, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: waiting, at: x, waiting_for: profile, reason: why}, later: {state: done}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {mine: 1, triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: [3, {what: x}, {what: later, verdict: odd, at: x, who: y, via: v, machine: m}]\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: x\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\nparent: 3\norder: x\ndepends_on: [1, \"0002-fine\", \"0099-gone\"]\nmine: {b: 1, a: [2]}\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\nparent: 0044-gone\ndepends_on: x\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\nproposal: {title: a}\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\nproposal: {at: \"x\", via: a, machine: m, title: a, reason: b, profile: feature, type: feat, large: true}\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\nsplit: null\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\nsplit: {at: \"x\", via: a, machine: m, overview: a, version: 1, items: [{key: a}]}\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\nsplit: {at: \"x\", via: a, machine: m, overview: a, version: 1, items: []}\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ndocuments: {prd: []}\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ndocuments: {prd: [{version: 1, hash: h, at: x, via: a, machine: m, commit: zz}]}\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ndocuments: {spec: [{version: 1, hash: h, at: x, via: a, machine: m, requirements: x}]}\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ndocuments: {prd: [{version: 1, hash: h, at: x, via: a, machine: m}]}\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ndocuments: x\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\nplan: {}\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\nplan: {at: \"x\", via: a, machine: m, version: 1, spec: 1, units: [{key: a, title: t, description: d, criteria: [], repos: [], depends_on: [1]}]}\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\nconstruction: {at: x, repo: r, branch: b, mode: auto}\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\nconstruction: {at: x, repo: r, branch: feat/0001-x/intent, mode: odd}\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\nconstruction: {at: x, repo: r, branch: feat/0001-x/intent, mode: auto, fixes: 3}\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\nparticipation: {level: odd}\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\nparticipation: null\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\nlocation: {repo: a, branch: feat/0001-x/intent, path: a/../b}\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\nlocation: null\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\nreleased: true\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\nmade_by: codex\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", ""]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "x"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "a: [\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "- 1\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent.relate", "args": ["one", "1", {"order": 3}]}
+{"op": "intent.list", "args": ["one"]}
+{"op": "intent.answer", "args": ["one", "1", {"comment": "x"}]}
+{"op": "intent.doc", "args": ["one", "1", "prd", {}]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/interview.yaml", "a: [\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.rounds", "args": ["one", "1"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/interview.yaml", ""]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.rounds", "args": ["one", "1"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/interview.yaml", "rounds: 3\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.rounds", "args": ["one", "1"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/interview.yaml", "rounds: [{questions: [{text: a}]}]\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.rounds", "args": ["one", "1"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/interview.yaml", "rounds: []\nfacts: 3\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.rounds", "args": ["one", "1"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/interview.yaml", "rounds: []\nfacts: [{id: F1}]\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.rounds", "args": ["one", "1"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/interview.yaml", "rounds: []\nfacts: null\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.rounds", "args": ["one", "1"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-by-hand/interview.yaml", "schema: 1\nrounds:\n  - at: x\n    via: a\n    stage: interview\n    questions: [{id: Q7, text: t, recommended: r, state: open}, {id: X, text: u, recommended: r, state: answered, answer: a, at: b, via: c}]\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.rounds", "args": ["one", "1"]}
+{"op": "intent.answer", "args": ["one", "1", {"answers": [{"id": "X", "answer": "new"}]}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.ask", "args": ["one", "1", [{"text": "n", "recommended": "Yes"}], "claude-code"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.read", "args": ["projects/one/work/0001-by-hand/interview.yaml"]}
+{"op": "hand.write", "args": ["projects/one/work/0001-twin/intent.yaml", "schema: 1\ntitle: \"T\"\nstatus: active\nprofile: feature\ntype: feat\norigin: {kind: idea, text: x}\nstages: {triage: {state: done, at: \"x\"}}\ndecisions: []\ncreated: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m, who: A}\nlast: {at: \"2026-12-01T10:00:00-03:00\", via: ui, machine: m}\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "1"]}
+{"op": "intent", "args": ["one", "0001-twin"]}
+{"op": "intent.find", "args": ["1"]}
+{"op": "hand.write", "args": ["projects/one/work/readme.txt", "x"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "hand.write", "args": ["projects/one/work/0009-empty/x", "x"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent", "args": ["one", "9"]}
+{"op": "intent.create", "args": ["one", {"idea": "after empty"}]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.list", "args": ["one"]}
+{"op": "hand.write", "args": ["projects/one/project.yaml", "a: [\n"]}
+{"op": "talk.next", "args": ["one", "claude-code"]}
+{"op": "intent.list", "args": ["one"]}
+{"op": "intent.create", "args": ["one", {"idea": "x"}]}

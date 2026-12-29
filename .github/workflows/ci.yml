@@ -12,8 +12,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
-  check:
+  interface:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -27,8 +30,57 @@ jobs:
       - name: Type check
         run: bun run typecheck
       - name: Test
+        run: bun test
+      - name: Build
+        run: bun run build:ui
+
+  programs:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: cargo-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ matrix.os }}-
+      - name: Who commits
         # the construction commits as the user: without a name, Forge refuses to start it
         run: |
           git config --global user.name "Forge CI"
           git config --global user.email "ci@example.com"
-          bun test
+      - if: matrix.os == 'ubuntu-latest'
+        run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            packages/app/src-tauri/target
+          key: app-${{ matrix.os }}-${{ hashFiles('packages/app/src-tauri/Cargo.lock') }}
+          restore-keys: app-${{ matrix.os }}-
+      # what the window shows is embedded; checking the program needs only the folder
+      - run: mkdir -p packages/app/ui/out
+      - run: cargo clippy --all-targets -- -D warnings
+        working-directory: packages/app/src-tauri
+      - run: cargo test
+        working-directory: packages/app/src-tauri

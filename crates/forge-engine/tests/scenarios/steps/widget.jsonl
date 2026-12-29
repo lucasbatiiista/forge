@@ -1,0 +1,71 @@
+// The Tasks widget: its choices and the list they make.
+{"op": "widget", "args": []}
+{"op": "widget.clean", "args": [null]}
+{"op": "widget.clean", "args": [5]}
+{"op": "widget.clean", "args": ["x"]}
+{"op": "widget.clean", "args": [[]]}
+{"op": "widget.clean", "args": [{}]}
+{"op": "widget.write", "args": [{}]}
+{"op": "widget", "args": []}
+{"op": "widget.clean", "args": [{"show": ["done", "nope"], "group": "due", "labels": ["a \"b\" ]", 3, "", "a \"b\" ]", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"], "extra": 1}]}
+{"op": "widget.write", "args": [{"show": ["done", "nope"], "group": "due", "labels": ["a \"b\" ]", 3, "", "a \"b\" ]", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"], "extra": 1}]}
+{"op": "widget", "args": []}
+{"op": "widget.clean", "args": [{"show": [], "sort": "title", "fields": ["checklist", "project"], "madeBy": ["user", "ai", "x"], "projects": ["one", "é"], "priorities": ["none", "high"], "due": ["today", "late"]}]}
+{"op": "widget.write", "args": [{"show": [], "sort": "title", "fields": ["checklist", "project"], "madeBy": ["user", "ai", "x"], "projects": ["one", "é"], "priorities": ["none", "high"], "due": ["today", "late"]}]}
+{"op": "widget", "args": []}
+{"op": "widget.clean", "args": [{"group": 5, "sort": "nope", "show": "doing", "labels": "x"}]}
+{"op": "widget.write", "args": [{"group": 5, "sort": "nope", "show": "doing", "labels": "x"}]}
+{"op": "widget", "args": []}
+{"op": "widget.clean", "args": [{"labels": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80", "81", "82", "83", "84", "85", "86", "87", "88", "89", "90", "91", "92", "93", "94", "95", "96", "97", "98", "99", "100", "101", "102", "103", "104", "105", "106", "107", "108", "109", "110", "111", "112", "113", "114", "115", "116", "117", "118", "119"]}]}
+{"op": "widget.write", "args": [{"labels": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80", "81", "82", "83", "84", "85", "86", "87", "88", "89", "90", "91", "92", "93", "94", "95", "96", "97", "98", "99", "100", "101", "102", "103", "104", "105", "106", "107", "108", "109", "110", "111", "112", "113", "114", "115", "116", "117", "118", "119"]}]}
+{"op": "widget", "args": []}
+{"op": "widget.groups", "args": [null, {"show": ["doing", "todo", "none", "done"]}, "", 1798221600000]}
+{"op": "project.create", "args": [{"id": "one", "name": "One"}]}
+{"op": "columns", "args": ["one", {"columns": [{"id": "todo", "name": null, "category": "todo"}, {"id": "doing", "name": null, "category": "doing"}, {"id": "rev", "name": "Review", "category": "doing"}, {"id": "done", "name": null, "category": "done"}]}]}
+{"op": "write", "args": ["projects/one/tasks/tmaaaaaaaa0000.md", "---\nid: tmaaaaaaaa0000\ntitle: tmaaaaaaaa0000\ncolumn: \"doing\"\norder: 1.5\ncreated: \"2026-12-25T13:00:00.000Z\"\nupdated: \"2026-12-25T13:00:00.000Z\"\npriority: low\ndue: \"2026-12-21\"\n---\n\n- [x] a\n- [ ] `b`\n"]}
+{"op": "write", "args": ["projects/one/tasks/tmaaaaaaaa0001.md", "---\nid: tmaaaaaaaa0001\ntitle: tmaaaaaaaa0001\ncolumn: \"todo\"\norder: 1.5\ncreated: \"2026-12-04T22:00:00.000Z\"\nupdated: \"2026-12-25T15:00:00.000Z\"\nlabels: [\"ui\", \"é\"]\ndue: \"2026-12-25\"\n---\n\n\n"]}
+{"op": "write", "args": ["projects/one/tasks/tmaaaaaaaa0002.md", "---\nid: tmaaaaaaaa0002\ntitle: tmaaaaaaaa0002\ncolumn: \"todo\"\norder: 1.5\ncreated: \"2026-12-25T09:00:00.000Z\"\nupdated: \"2026-12-25T09:00:00.000Z\"\npriority: high\nmade_by: codex\n---\n\n\n"]}
+{"op": "write", "args": ["projects/one/tasks/tmaaaaaaaa0003.md", "---\nid: tmaaaaaaaa0003\ntitle: tmaaaaaaaa0003\ncolumn: \"todo\"\norder: 1.5\ncreated: \"2026-12-25T09:00:00.000Z\"\nupdated: \"2026-12-25T09:00:36.000Z\"\npriority: low\ndue: \"2027-02-10\"\n---\n\n\n"]}
+{"op": "write", "args": ["projects/one/tasks/tmaaaaaaaa0004.md", "---\nid: tmaaaaaaaa0004\ntitle: tmaaaaaaaa0004\ncolumn: \"done\"\norder: 1.5\ncreated: \"2026-12-25T09:00:00.000Z\"\nupdated: \"2026-12-25T17:00:00.000Z\"\n---\n\n\n"]}
+{"op": "write", "args": ["projects/one/tasks/tmaaaaaaaa0005.md", "---\nid: tmaaaaaaaa0005\ntitle: tmaaaaaaaa0005\ncolumn: \"gone\"\norder: 1.5\ncreated: \"2026-12-25T09:00:00.000Z\"\nupdated: \"2026-12-25T09:00:00.000Z\"\ndue: \"2026-12-31\"\n---\n\n\n"]}
+{"op": "write", "args": ["projects/one/tasks/tmaaaaaaaa0006.md", "---\nid: tmaaaaaaaa0006\ntitle: tmaaaaaaaa0006\ncolumn: \"\"\norder: 1.5\ncreated: \"2026-12-25T09:00:00.000Z\"\nupdated: \"2026-12-25T09:00:00.000Z\"\n---\n\n\n"]}
+{"op": "write", "args": ["projects/one/tasks/tmaaaaaaaa0007.md", "---\nid: tmaaaaaaaa0007\ntitle: tmaaaaaaaa0007\ncolumn: \"\"\norder: 1.5\ncreated: \"2026-12-13T06:00:00.000Z\"\nupdated: \"2026-12-25T16:00:00.000Z\"\n---\n\n\n"]}
+{"op": "write", "args": ["projects/one/tasks/tmaaaaaaaa0008.md", "---\nid: tmaaaaaaaa0008\ntitle: tmaaaaaaaa0008\ncolumn: \"rev\"\norder: 1.5\ncreated: \"2026-12-13T06:00:00.000Z\"\nupdated: \"broken\"\n---\n\n\n"]}
+{"op": "write", "args": ["projects/one/tasks/tmaaaaaaaa0009.md", "---\nid: tmaaaaaaaa0009\ntitle: tmaaaaaaaa0009\ncolumn: \"done\"\norder: 1.5\ncreated: \"2026-12-25T09:00:00.000Z\"\nupdated: \"2026-12-25T14:00:00.000Z\"\npriority: high\n---\n\n\n"]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "status", "sort": "priority"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "status", "sort": "due"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "status", "sort": "updated"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "status", "sort": "created"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "status", "sort": "title"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "project", "sort": "priority"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "project", "sort": "due"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "project", "sort": "updated"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "project", "sort": "created"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "project", "sort": "title"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "priority", "sort": "priority"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "priority", "sort": "due"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "priority", "sort": "updated"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "priority", "sort": "created"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "priority", "sort": "title"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "due", "sort": "priority"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "due", "sort": "due"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "due", "sort": "updated"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "due", "sort": "created"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "due", "sort": "title"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "none", "sort": "priority"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "none", "sort": "due"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "none", "sort": "updated"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "none", "sort": "created"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one", "_general"], {"show": ["doing", "todo", "none", "done"], "group": "none", "sort": "title"}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one"], {"show": ["doing", "todo", "none", "done"], "labels": ["é"]}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one"], {"show": ["doing", "todo", "none", "done"], "priorities": ["high", "none"]}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one"], {"show": ["doing", "todo", "none", "done"], "due": ["late", "week"]}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one"], {"show": ["doing", "todo", "none", "done"], "madeBy": ["ai"]}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one"], {"show": ["doing", "todo", "none", "done"], "madeBy": ["user"]}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one"], {"show": ["doing", "todo", "none", "done"], "projects": ["x"]}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one"], {"show": ["doing", "todo", "none", "done"], "projects": ["one"]}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one"], {"show": []}, "", 1798221600000]}
+{"op": "widget.groups", "args": [["one"], {"show": ["doing", "todo", "none", "done"]}, "  TMAAAAAAAA0002 ", 1798221600000]}
+{"op": "widget.groups", "args": [["one"], {"show": ["doing", "todo", "none", "done"]}, "`B`", 1798221600000]}
+{"op": "write", "args": ["config.toml", "[ui.tasks_widget\nbroken"]}
+{"op": "widget", "args": []}

@@ -1,0 +1,133 @@
+// Documents in a repo of the project: branches, commits, what is only behind and what changed
+{"op": "project.create", "args": [{"id": "one", "name": "One"}]}
+{"op": "git.new", "args": ["web"]}
+{"op": "settings.write", "args": ["one", {"folder": "@2", "repos": [{"name": "web", "key": "local/one/web", "path": "@2"}]}]}
+{"op": "settings.write", "args": ["one", {"documents": {"repo": "local/one/web"}}]}
+{"op": "git.write", "args": ["web", "docs/intents/0041-old/prd.md", "x"]}
+{"op": "git", "args": ["web", "add", "-A"]}
+{"op": "git", "args": ["web", "commit", "-qm", "old"]}
+{"op": "git.write", "args": ["web", "dirty.txt", "mine"]}
+{"op": "git", "args": ["web", "add", "dirty.txt"]}
+{"op": "intent.create", "args": ["one", {"idea": "In repo", "profile": "feature", "type": "feat"}]}
+{"op": "intent.interviewed", "args": ["one", "42", "claude-code"]}
+{"op": "intent.begin", "args": ["one", "42", "claude-code"]}
+{"op": "intent.submit", "args": ["one", "42", "prd", {"text": "# Requirements\n\n## 1. Problem\n\nA problem.\n\n## 2. Who\n\nPeople.\n\n## 3. Goals\n\nGoals.\n\n## 4. Requirements\n\n- **R1 · Need 1**\n  - **C1** · It does 1\n- **R2 · Need 2**\n  - **C2** · It does 2\n\n## 5. Out\n\nNothing else.\n\n## 6. Risks\n\nNone known.\n\n## 7. Assumptions\n\n- **A1** · It holds\n", "base": 0, "note": "why"}, "claude-code"]}
+{"op": "git", "args": ["web", "for-each-ref", "--format=%(refname)"]}
+{"op": "git", "args": ["web", "status", "--porcelain", "--branch"]}
+{"op": "git", "args": ["web", "log", "--all", "--date-order", "--format=%s%n%b--%an"]}
+{"op": "git", "args": ["web", "ls-tree", "-r", "--name-only", "feat/0042-in-repo/intent"]}
+{"op": "git", "args": ["web", "show", "feat/0042-in-repo/intent:docs/intents/0042-in-repo/prd.md"]}
+{"op": "intent.doc", "args": ["one", "42", "prd", {}]}
+{"op": "hand.read", "args": ["projects/one/work/0042-in-repo/intent.yaml"]}
+{"op": "intent.submit", "args": ["one", "42", "prd", {"text": "# Requirements\n\n## 1. Problem\n\nA problem.\n\n## 2. Who\n\nPeople.\n\n## 3. Goals\n\nGoals.\n\n## 4. Requirements\n\n- **R1 · Need 1**\n  - **C1** · It does 1\n- **R2 · Need 2**\n  - **C2** · It does 2\n- **R3 · Need 3**\n  - **C3** · It does 3\n\n## 5. Out\n\nNothing else.\n\n## 6. Risks\n\nNone known.\n\n## 7. Assumptions\n\n- **A1** · It holds\n", "base": 1}, "claude-code"]}
+{"op": "intent.doc", "args": ["one", "42", "prd", {"compare": 1}]}
+{"op": "intent.decide", "args": ["one", "42", {"what": "prd", "version": 2}]}
+{"op": "intent.decide", "args": ["one", "42", {"what": "level", "level": "all"}]}
+{"op": "intent.begin", "args": ["one", "42", "claude-code"]}
+{"op": "intent.submit", "args": ["one", "42", "spec", {"text": "# Spec\n\n## 1. Section 1\n\nText 1.\n\n## 2. Section 2\n\nText 2.\n\n## 3. Section 3\n\nText 3.\n\n## 4. Section 4\n\nText 4.\n\n## 5. Section 5\n\nText 5.\n\n## 6. Section 6\n\n- **C1** · tested in 1\n- **C2** · tested in 2\n- **C3** · tested in 3\n\n## 7. Section 7\n\nText 7.\n\n## 8. Section 8\n\nText 8.\n", "base": 0, "requirements": 2}, "claude-code"]}
+{"op": "git", "args": ["web", "for-each-ref", "--format=%(refname)"]}
+{"op": "git", "args": ["web", "status", "--porcelain", "--branch"]}
+{"op": "git", "args": ["web", "log", "--all", "--date-order", "--format=%s%n%b--%an"]}
+{"op": "intent.decide", "args": ["one", "42", {"what": "spec", "version": 1}]}
+// checked out, and changed there by hand
+{"op": "git", "args": ["web", "stash"]}
+{"op": "git", "args": ["web", "checkout", "-q", "feat/0042-in-repo/intent"]}
+{"op": "intent.submit", "args": ["one", "42", "spec", {"text": "# Spec\n\n## 1. Section 1\n\nText 1.\n\n## 2. Section 2\n\nText 2.\n\n## 3. Section 3\n\nText 3.\n\n## 4. Section 4\n\nText 4.\n\n## 5. Section 5\n\nText 5.\n\n## 6. Section 6\n\n- **C1** · tested in 1\n- **C2** · tested in 2\n- **C3** · tested in 3\n\n## 7. Section 7\n\nText 7.\n\n## 8. Section 8\n\nText 8.\n\nm\n", "base": 1, "requirements": 2}, "claude-code"]}
+{"op": "git.write", "args": ["web", "docs/intents/0042-in-repo/prd.md", "# Requirements\n\n## 1. Problem\n\nA problem.\n\n## 2. Who\n\nPeople.\n\n## 3. Goals\n\nGoals.\n\n## 4. Requirements\n\n- **R1 · Need 1**\n  - **C1** · It does 1\n- **R2 · Need 2**\n  - **C2** · It does 2\n- **R3 · Need 3**\n  - **C3** · It does 3\n\n## 5. Out\n\nNothing else.\n\n## 6. Risks\n\nNone known.\n\n## 7. Assumptions\n\n- **A1** · It holds\n\nby hand\n"]}
+{"op": "intent", "args": ["one", "42"]}
+{"op": "git", "args": ["web", "commit", "-qam", "hand"]}
+{"op": "intent", "args": ["one", "42"]}
+{"op": "intent.doc", "args": ["one", "42", "prd", {"compare": 2}]}
+{"op": "git", "args": ["web", "checkout", "-q", "main"]}
+{"op": "intent.decide", "args": ["one", "42", {"what": "prd", "version": 3}]}
+{"op": "hand.read", "args": ["projects/one/work/0042-in-repo/intent.yaml"]}
+{"op": "intent", "args": ["one", "42"]}
+// behind, gone, two ways
+{"op": "git", "args": ["web", "branch", "keep", "feat/0042-in-repo/intent"]}
+{"op": "git", "args": ["web", "branch", "-f", "feat/0042-in-repo/intent", "feat/0042-in-repo/intent~1"]}
+{"op": "intent", "args": ["one", "42"]}
+{"op": "git", "args": ["web", "branch", "-qD", "feat/0042-in-repo/intent"]}
+{"op": "intent", "args": ["one", "42"]}
+{"op": "intent.doc", "args": ["one", "42", "prd", {}]}
+{"op": "intent.begin", "args": ["one", "42", "claude-code"]}
+{"op": "intent.submit", "args": ["one", "42", "spec", {"text": "# Spec\n\n## 1. Section 1\n\nText 1.\n\n## 2. Section 2\n\nText 2.\n\n## 3. Section 3\n\nText 3.\n\n## 4. Section 4\n\nText 4.\n\n## 5. Section 5\n\nText 5.\n\n## 6. Section 6\n\n- **C1** · tested in 1\n- **C2** · tested in 2\n- **C3** · tested in 3\n\n## 7. Section 7\n\nText 7.\n\n## 8. Section 8\n\nText 8.\n\nagain\n", "base": 1, "requirements": 3}, "claude-code"]}
+{"op": "git", "args": ["web", "for-each-ref", "--format=%(refname)"]}
+{"op": "git", "args": ["web", "status", "--porcelain", "--branch"]}
+{"op": "git", "args": ["web", "log", "--all", "--date-order", "--format=%s%n%b--%an"]}
+{"op": "git", "args": ["web", "update-ref", "refs/remotes/origin/feat/0042-in-repo/intent", "feat/0042-in-repo/intent"]}
+{"op": "git", "args": ["web", "branch", "-f", "feat/0042-in-repo/intent", "feat/0042-in-repo/intent~1"]}
+{"op": "intent", "args": ["one", "42"]}
+{"op": "git", "args": ["web", "update-ref", "refs/remotes/origin/feat/0042-in-repo/intent", "main"]}
+{"op": "intent", "args": ["one", "42"]}
+{"op": "intent.submit", "args": ["one", "42", "spec", {"text": "# Spec\n\n## 1. Section 1\n\nText 1.\n\n## 2. Section 2\n\nText 2.\n\n## 3. Section 3\n\nText 3.\n\n## 4. Section 4\n\nText 4.\n\n## 5. Section 5\n\nText 5.\n\n## 6. Section 6\n\n- **C1** · tested in 1\n- **C2** · tested in 2\n- **C3** · tested in 3\n\n## 7. Section 7\n\nText 7.\n\n## 8. Section 8\n\nText 8.\n\nother\n", "base": 2, "requirements": 3}, "claude-code"]}
+{"op": "git", "args": ["web", "update-ref", "-d", "refs/remotes/origin/feat/0042-in-repo/intent"]}
+{"op": "git", "args": ["web", "checkout", "-q", "-b", "side", "feat/0042-in-repo/intent~1"]}
+{"op": "git", "args": ["web", "commit", "-q", "--allow-empty", "-m", "elsewhere"]}
+{"op": "git", "args": ["web", "checkout", "-q", "main"]}
+{"op": "git", "args": ["web", "update-ref", "refs/remotes/origin/feat/0042-in-repo/intent", "side"]}
+{"op": "intent", "args": ["one", "42"]}
+{"op": "intent.submit", "args": ["one", "42", "spec", {"text": "# Spec\n\n## 1. Section 1\n\nText 1.\n\n## 2. Section 2\n\nText 2.\n\n## 3. Section 3\n\nText 3.\n\n## 4. Section 4\n\nText 4.\n\n## 5. Section 5\n\nText 5.\n\n## 6. Section 6\n\n- **C1** · tested in 1\n- **C2** · tested in 2\n- **C3** · tested in 3\n\n## 7. Section 7\n\nText 7.\n\n## 8. Section 8\n\nText 8.\n\nthird\n", "base": 3, "requirements": 3}, "claude-code"]}
+{"op": "git", "args": ["web", "update-ref", "-d", "refs/remotes/origin/feat/0042-in-repo/intent"]}
+// a repo with the same key and none of its commits
+{"op": "git.new", "args": ["web2"]}
+{"op": "settings.write", "args": ["one", {"repos": [{"name": "web", "key": "local/one/web", "path": "@68"}]}]}
+{"op": "intent", "args": ["one", "42"]}
+{"op": "intent.doc", "args": ["one", "42", "prd", {}]}
+{"op": "intent.criteria", "args": ["one", "42"]}
+{"op": "intent.submit", "args": ["one", "42", "spec", {"text": "# Spec\n\n## 1. Section 1\n\nText 1.\n\n## 2. Section 2\n\nText 2.\n\n## 3. Section 3\n\nText 3.\n\n## 4. Section 4\n\nText 4.\n\n## 5. Section 5\n\nText 5.\n\n## 6. Section 6\n\n- **C1** · tested in 1\n- **C2** · tested in 2\n- **C3** · tested in 3\n\n## 7. Section 7\n\nText 7.\n\n## 8. Section 8\n\nText 8.\n\nthird\n", "base": 3, "requirements": 3}, "claude-code"]}
+{"op": "settings.write", "args": ["one", {"repos": [{"name": "web", "key": "local/one/web", "path": "@2"}]}]}
+// a branch with other work on it, and a rewritten one
+{"op": "git", "args": ["web", "branch", "-f", "feat/0042-in-repo/intent", "keep"]}
+{"op": "git", "args": ["web", "checkout", "-q", "feat/0042-in-repo/intent"]}
+{"op": "git", "args": ["web", "commit", "-q", "--allow-empty", "-m", "other work"]}
+{"op": "git", "args": ["web", "checkout", "-q", "main"]}
+{"op": "intent", "args": ["one", "42"]}
+{"op": "git", "args": ["web", "branch", "-f", "feat/0042-in-repo/intent", "main"]}
+{"op": "intent", "args": ["one", "42"]}
+// a file that is there already, no default branch, no repo here
+{"op": "git.write", "args": ["web", "docs/intents/0043-taken/prd.md", "x"]}
+{"op": "git", "args": ["web", "add", "docs"]}
+{"op": "git", "args": ["web", "commit", "-qm", "taken"]}
+{"op": "intent.create", "args": ["one", {"title": "Taken", "profile": "feature", "type": "feat"}]}
+{"op": "intent.interviewed", "args": ["one", "44", "claude-code"]}
+{"op": "intent.begin", "args": ["one", "44", "claude-code"]}
+{"op": "git.write", "args": ["web", "docs/intents/0044-taken/prd.md", "x"]}
+{"op": "git", "args": ["web", "add", "docs"]}
+{"op": "git", "args": ["web", "commit", "-qm", "taken"]}
+{"op": "intent.submit", "args": ["one", "44", "prd", {"text": "# Requirements\n\n## 1. Problem\n\nA problem.\n\n## 2. Who\n\nPeople.\n\n## 3. Goals\n\nGoals.\n\n## 4. Requirements\n\n- **R1 · Need 1**\n  - **C1** · It does 1\n- **R2 · Need 2**\n  - **C2** · It does 2\n\n## 5. Out\n\nNothing else.\n\n## 6. Risks\n\nNone known.\n\n## 7. Assumptions\n\n- **A1** · It holds\n", "base": 0}, "claude-code"]}
+{"op": "git", "args": ["web", "rm", "-rq", "docs/intents/0044-taken"]}
+{"op": "git", "args": ["web", "commit", "-qm", "free"]}
+{"op": "git", "args": ["web", "branch", "-m", "main", "trunk"]}
+{"op": "intent.submit", "args": ["one", "44", "prd", {"text": "# Requirements\n\n## 1. Problem\n\nA problem.\n\n## 2. Who\n\nPeople.\n\n## 3. Goals\n\nGoals.\n\n## 4. Requirements\n\n- **R1 · Need 1**\n  - **C1** · It does 1\n- **R2 · Need 2**\n  - **C2** · It does 2\n\n## 5. Out\n\nNothing else.\n\n## 6. Risks\n\nNone known.\n\n## 7. Assumptions\n\n- **A1** · It holds\n", "base": 0}, "claude-code"]}
+{"op": "git", "args": ["web", "update-ref", "refs/remotes/origin/other", "trunk"]}
+{"op": "git", "args": ["web", "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/other"]}
+{"op": "intent.submit", "args": ["one", "44", "prd", {"text": "# Requirements\n\n## 1. Problem\n\nA problem.\n\n## 2. Who\n\nPeople.\n\n## 3. Goals\n\nGoals.\n\n## 4. Requirements\n\n- **R1 · Need 1**\n  - **C1** · It does 1\n- **R2 · Need 2**\n  - **C2** · It does 2\n\n## 5. Out\n\nNothing else.\n\n## 6. Risks\n\nNone known.\n\n## 7. Assumptions\n\n- **A1** · It holds\n", "base": 0}, "claude-code"]}
+{"op": "git", "args": ["web", "for-each-ref", "--format=%(refname)"]}
+{"op": "git", "args": ["web", "status", "--porcelain", "--branch"]}
+{"op": "git", "args": ["web", "log", "--all", "--date-order", "--format=%s%n%b--%an"]}
+{"op": "settings.write", "args": ["one", {"repos": [{"name": "web", "key": "local/one/web", "path": ""}]}]}
+{"op": "settings", "args": ["one"]}
+{"op": "intent", "args": ["one", "42"]}
+{"op": "intent.doc", "args": ["one", "42", "prd", {}]}
+{"op": "intent.decide", "args": ["one", "44", {"what": "prd", "version": 1}]}
+{"op": "intent.begin", "args": ["one", "44", "claude-code"]}
+{"op": "intent.create", "args": ["one", {"title": "No repo", "profile": "express", "type": "feat"}]}
+{"op": "intent.begin", "args": ["one", "45", "claude-code"]}
+{"op": "intent.submit", "args": ["one", "45", "spec", {"text": "# Small\n\n## 1. Section 1\n\nText **1** of it.\n\n## 2. Section 2\n\nText **2** of it.\n\n## 3. Section 3\n\n- **C1** · it works 1\n- **C2** · it works 2\n\n## 4. Section 4\n\nText **4** of it.\n\n## 5. Section 5\n\nText **5** of it.\n\n## 6. Section 6\n\nText **6** of it.\n", "base": 0}, "claude-code"]}
+{"op": "settings.write", "args": ["one", {"repos": [{"name": "web", "key": "local/one/web", "path": "@2"}]}]}
+{"op": "intent.submit", "args": ["one", "45", "spec", {"text": "# Small\n\n## 1. Section 1\n\nText **1** of it.\n\n## 2. Section 2\n\nText **2** of it.\n\n## 3. Section 3\n\n- **C1** · it works 1\n- **C2** · it works 2\n\n## 4. Section 4\n\nText **4** of it.\n\n## 5. Section 5\n\nText **5** of it.\n\n## 6. Section 6\n\nText **6** of it.\n", "base": 0}, "claude-code"]}
+{"op": "intent.list", "args": ["one"]}
+{"op": "git", "args": ["web", "fsck", "--no-dangling"]}
+{"op": "settings.write", "args": ["one", {"documents": null}]}
+{"op": "intent.create", "args": ["one", {"title": "At home", "profile": "express", "type": "feat"}]}
+{"op": "intent.begin", "args": ["one", "46", "claude-code"]}
+{"op": "intent.submit", "args": ["one", "46", "spec", {"text": "# Small\n\n## 1. Section 1\n\nText **1** of it.\n\n## 2. Section 2\n\nText **2** of it.\n\n## 3. Section 3\n\n- **C1** · it works 1\n- **C2** · it works 2\n\n## 4. Section 4\n\nText **4** of it.\n\n## 5. Section 5\n\nText **5** of it.\n\n## 6. Section 6\n\nText **6** of it.\n", "base": 0}, "claude-code"]}
+{"op": "git", "args": ["web", "status", "--porcelain"]}
+// a number that only a branch has, here or on the remote
+{"op": "settings.write", "args": ["one", {"documents": {"repo": "local/one/web"}}]}
+{"op": "git", "args": ["web", "branch", "feat/0060-far/intent"]}
+{"op": "intent.create", "args": ["one", {"title": "After it"}]}
+{"op": "git", "args": ["web", "update-ref", "refs/remotes/origin/fix/0070-there/intent", "trunk"]}
+{"op": "intent.create", "args": ["one", {"title": "After that"}]}
+{"op": "git", "args": ["web", "branch", "0090-not-one"]}
+{"op": "intent.create", "args": ["one", {"title": "Next"}]}

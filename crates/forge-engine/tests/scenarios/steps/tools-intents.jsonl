@@ -1,0 +1,117 @@
+// The factory's tools
+{"op": "tool.schema", "args": ["list_intents"]}
+{"op": "tool.schema", "args": ["get_intent"]}
+{"op": "tool.schema", "args": ["list_issues"]}
+{"op": "tool.schema", "args": ["create_intent"]}
+{"op": "tool.schema", "args": ["propose_profile"]}
+{"op": "tool.schema", "args": ["record_decision"]}
+{"op": "tool.schema", "args": ["ask_questions"]}
+{"op": "tool.schema", "args": ["answer_questions"]}
+{"op": "tool.schema", "args": ["record_fact"]}
+{"op": "tool.schema", "args": ["close_interview"]}
+{"op": "tool.schema", "args": ["submit_prd"]}
+{"op": "tool.schema", "args": ["read_prd"]}
+{"op": "tool.schema", "args": ["submit_spec"]}
+{"op": "tool.schema", "args": ["read_spec"]}
+{"op": "tool.schema", "args": ["propose_plan"]}
+{"op": "tool.schema", "args": ["propose_split"]}
+{"op": "tool.schema", "args": ["set_intent_relations"]}
+{"op": "tool.schema", "args": ["get_intent_settings"]}
+{"op": "tool.schema", "args": ["set_intent_settings"]}
+{"op": "tool.schema", "args": ["reopen_intent"]}
+{"op": "git.folder", "args": ["code-one"]}
+{"op": "project.create", "args": [{"id": "one", "name": "One"}]}
+{"op": "settings.write", "args": ["one", {"folder": "@21", "repos": [{"name": "api", "remote": "git@github.com:a/api.git"}, {"name": "docs", "remote": "git@github.com:a/docs.git"}]}]}
+{"op": "project.create", "args": [{"id": "two", "name": "Two"}]}
+{"op": "tool", "args": ["list_intents", {}], "agent": "agent"}
+{"op": "tool", "args": ["list_intents", {"project": "One"}], "agent": "agent"}
+{"op": "tool", "args": ["list_intents", {"project": "nada"}], "agent": "agent"}
+{"op": "tool", "args": ["get_intent", {"intent": "1"}], "agent": "agent"}
+{"op": "tool", "args": ["get_intent", {"project": "one", "intent": "1"}], "agent": "agent"}
+{"op": "tool", "args": ["create_intent", {"project": "one"}], "agent": "agent"}
+{"op": "tool", "args": ["create_intent", {"project": "two", "idea": "x"}], "agent": "agent"}
+{"op": "tool", "args": ["create_intent", {"project": "one", "idea": "Ideia com ação\n\nmais"}], "agent": "agent"}
+{"op": "tool", "args": ["create_intent", {"project": "one", "idea": "x", "profile": "feature"}], "agent": "agent"}
+{"op": "tool", "args": ["create_intent", {"project": "one", "idea": "x", "profile": "bad", "type": "feat"}], "agent": "agent"}
+{"op": "tool", "args": ["get_intent", {"intent": "1", "project": "one"}], "agent": "agent"}
+{"op": "tool", "args": ["get_intent", {"intent": "0001", "project": "one"}], "agent": "agent"}
+{"op": "tool", "args": ["propose_profile", {"intent": "1", "project": "one", "profile": "feature", "type": "feat", "title": "Uma ideia", "reason": "porque sim", "large": true}], "agent": "agent"}
+{"op": "tool", "args": ["propose_profile", {"intent": "1", "project": "one", "profile": "feature", "type": "feat", "title": "", "reason": "x"}], "agent": "agent"}
+{"op": "tool", "args": ["record_decision", {"intent": "1", "project": "one", "what": "nada"}], "agent": "agent"}
+{"op": "tool", "args": ["record_decision", {"intent": "1", "project": "one", "what": "triage", "verdict": "split"}], "agent": "agent"}
+{"op": "tool", "args": ["propose_split", {"intent": "1", "project": "one", "overview": "Tudo", "items": [{"key": "a", "title": "A", "description": "a", "profile": "feature", "type": "feat", "reason": "r"}, {"key": "b", "title": "B", "description": "b", "profile": "bugfix", "type": "fix", "reason": "r", "depends_on": ["a"]}]}], "agent": "agent"}
+{"op": "tool", "args": ["propose_split", {"intent": "1", "project": "one", "overview": "Tudo", "items": []}], "agent": "agent"}
+{"op": "tool", "args": ["record_decision", {"intent": "1", "project": "one", "what": "split", "version": 1, "items": [{"key": "a", "title": "A", "description": "a", "profile": "feature", "type": "feat", "reason": "r"}, {"key": "b", "title": "B", "description": "b", "profile": "bugfix", "type": "fix", "reason": "r", "depends_on": ["a"]}]}], "agent": "agent"}
+{"op": "tool", "args": ["list_intents", {"project": "one"}], "agent": "agent"}
+{"op": "tool", "args": ["get_intent", {"intent": "1", "project": "one"}], "agent": "agent"}
+{"op": "tool", "args": ["get_intent", {"intent": "3", "project": "one"}], "agent": "agent"}
+{"op": "tool", "args": ["set_intent_relations", {"intent": "3", "project": "one", "order": 2}], "agent": "agent"}
+{"op": "tool", "args": ["set_intent_relations", {"intent": "3", "project": "one", "release": true}], "agent": "agent"}
+{"op": "tool", "args": ["set_intent_relations", {"intent": "3", "project": "one", "order": null, "parent": null, "depends_on": []}], "agent": "agent"}
+{"op": "tool", "args": ["set_intent_relations", {"intent": "3", "project": "one", "order": "x"}], "agent": "agent"}
+{"op": "tool", "args": ["set_intent_relations", {"intent": "2", "project": "one", "depends_on": ["3"]}], "agent": "agent"}
+{"op": "tool", "args": ["set_intent_relations", {"intent": "2", "project": "one", "depends_on": []}], "agent": "agent"}
+{"op": "tool", "args": ["record_decision", {"intent": "2", "project": "one", "what": "triage", "profile": "feature", "type": "feat", "title": "A inteira"}], "agent": "agent"}
+{"op": "tool", "args": ["ask_questions", {"intent": "2", "project": "one", "questions": []}], "agent": "agent"}
+{"op": "intent.begin", "args": ["one", "2", "agent"], "agent": "agent"}
+{"op": "tool", "args": ["ask_questions", {"intent": "2", "project": "one", "questions": [{"text": "Qual?", "recommended": "Azul", "options": ["Azul", "Verde"], "why": "é bonito"}, {"text": "Quando?", "recommended": "Hoje"}]}], "agent": "agent"}
+{"op": "tool", "args": ["record_fact", {"intent": "2", "project": "one", "facts": [{"text": "Um fato", "source": "origin"}]}], "agent": "agent"}
+{"op": "tool", "args": ["record_fact", {"intent": "2", "project": "one", "facts": [{"text": "x", "source": "nada.ts"}]}], "agent": "agent"}
+{"op": "tool", "args": ["close_interview", {"intent": "2", "project": "one"}], "agent": "agent"}
+{"op": "tool", "args": ["answer_questions", {"intent": "2", "project": "one", "answers": [{"id": "Q1", "answer": "Verde"}], "comment": "mais isto"}], "agent": "agent"}
+{"op": "tool", "args": ["answer_questions", {"intent": "2", "project": "one", "answers": [{"id": "Q9", "answer": "x"}]}], "agent": "agent"}
+{"op": "tool", "args": ["answer_questions", {"intent": "2", "project": "one", "all_recommended": true}], "agent": "agent"}
+{"op": "intent.begin", "args": ["one", "2", "agent"], "agent": "agent"}
+{"op": "tool", "args": ["close_interview", {"intent": "2", "project": "one"}], "agent": "agent"}
+{"op": "tool", "args": ["get_intent", {"intent": "2", "project": "one"}], "agent": "agent"}
+{"op": "intent.begin", "args": ["one", "2", "agent"], "agent": "agent"}
+{"op": "tool", "args": ["submit_prd", {"intent": "2", "project": "one", "text": "bad", "base": 0}], "agent": "agent"}
+{"op": "tool", "args": ["submit_prd", {"intent": "2", "project": "one", "text": "# Requirements\n\n## 1. Problem\n\nA problem.\n\n## 2. Who\n\nPeople.\n\n## 3. Goals\n\nGoals.\n\n## 4. Requirements\n\n- **R1 · Need 1**\n  - **C1** · It does 1\n- **R2 · Need 2**\n  - **C2** · It does 2\n- **R3 · Need 3**\n  - **C3** · It does 3\n\n## 5. Out\n\nNothing else.\n\n## 6. Risks\n\nNone known.\n\n## 7. Assumptions\n\n- **A1** · It holds\n", "base": 0}], "agent": "agent"}
+{"op": "tool", "args": ["submit_prd", {"intent": "2", "project": "one", "text": "# Requirements\n\n## 1. Problem\n\nA problem.\n\n## 2. Who\n\nPeople.\n\n## 3. Goals\n\nGoals.\n\n## 4. Requirements\n\n- **R1 · Need 1**\n  - **C1** · It does 1\n- **R2 · Need 2**\n  - **C2** · It does 2\n- **R3 · Need 3**\n  - **C3** · It does 3\n\n## 5. Out\n\nNothing else.\n\n## 6. Risks\n\nNone known.\n\n## 7. Assumptions\n\n- **A1** · It holds\n\n", "base": 1, "note": "mudou"}], "agent": "agent"}
+{"op": "tool", "args": ["submit_prd", {"intent": "2", "project": "one", "text": "# Requirements\n\n## 1. Problem\n\nA problem.\n\n## 2. Who\n\nPeople.\n\n## 3. Goals\n\nGoals.\n\n## 4. Requirements\n\n- **R1 · Need 1**\n  - **C1** · It does 1\n- **R2 · Need 2**\n  - **C2** · It does 2\n- **R3 · Need 3**\n  - **C3** · It does 3\n\n## 5. Out\n\nNothing else.\n\n## 6. Risks\n\nNone known.\n\n## 7. Assumptions\n\n- **A1** · It holds\n", "base": 0}], "agent": "agent"}
+{"op": "tool", "args": ["read_prd", {"intent": "2", "project": "one"}], "agent": "agent"}
+{"op": "tool", "args": ["read_prd", {"intent": "2", "project": "one", "version": 1}], "agent": "agent"}
+{"op": "tool", "args": ["read_prd", {"intent": "2", "project": "one", "compare": 1}], "agent": "agent"}
+{"op": "tool", "args": ["read_prd", {"intent": "2", "project": "one", "version": 9}], "agent": "agent"}
+{"op": "tool", "args": ["read_spec", {"intent": "2", "project": "one"}], "agent": "agent"}
+{"op": "tool", "args": ["record_decision", {"intent": "2", "project": "one", "what": "prd", "version": 1}], "agent": "agent"}
+{"op": "tool", "args": ["record_decision", {"intent": "2", "project": "one", "what": "prd", "verdict": "changes", "version": 2, "comment": "menos"}], "agent": "agent"}
+{"op": "tool", "args": ["submit_prd", {"intent": "2", "project": "one", "text": "# Requirements\n\n## 1. Problem\n\nA problem.\n\n## 2. Who\n\nPeople.\n\n## 3. Goals\n\nMetas.\n\n## 4. Requirements\n\n- **R1 · Need 1**\n  - **C1** · It does 1\n- **R2 · Need 2**\n  - **C2** · It does 2\n- **R3 · Need 3**\n  - **C3** · It does 3\n\n## 5. Out\n\nNothing else.\n\n## 6. Risks\n\nNone known.\n\n## 7. Assumptions\n\n- **A1** · It holds\n", "base": 2}], "agent": "agent"}
+{"op": "tool", "args": ["read_prd", {"intent": "2", "project": "one", "compare": 1}], "agent": "agent"}
+{"op": "tool", "args": ["record_decision", {"intent": "2", "project": "one", "what": "prd", "version": 3}], "agent": "agent"}
+{"op": "tool", "args": ["record_decision", {"intent": "2", "project": "one", "what": "prd", "version": 2}], "agent": "agent"}
+{"op": "tool", "args": ["record_decision", {"intent": "2", "project": "one", "what": "level", "level": "all"}], "agent": "agent"}
+{"op": "intent.begin", "args": ["one", "2", "agent"], "agent": "agent"}
+{"op": "tool", "args": ["submit_spec", {"intent": "2", "project": "one", "text": "# Spec\n\n## 1. Section 1\n\nText 1.\n\n## 2. Section 2\n\nText 2.\n\n## 3. Section 3\n\nText 3.\n\n## 4. Section 4\n\nText 4.\n\n## 5. Section 5\n\nText 5.\n\n## 6. Section 6\n\n- **C1** · tested in 1\n- **C2** · tested in 2\n- **C3** · tested in 3\n\n## 7. Section 7\n\nText 7.\n\n## 8. Section 8\n\nText 8.\n", "base": 0, "requirements": 1}], "agent": "agent"}
+{"op": "tool", "args": ["submit_spec", {"intent": "2", "project": "one", "text": "# Spec\n\n## 1. Section 1\n\nText 1.\n\n## 2. Section 2\n\nText 2.\n\n## 3. Section 3\n\nText 3.\n\n## 4. Section 4\n\nText 4.\n\n## 5. Section 5\n\nText 5.\n\n## 6. Section 6\n\n- **C1** · tested in 1\n- **C2** · tested in 2\n- **C3** · tested in 3\n\n## 7. Section 7\n\nText 7.\n\n## 8. Section 8\n\nText 8.\n", "base": 0, "requirements": 2}], "agent": "agent"}
+{"op": "tool", "args": ["submit_spec", {"intent": "2", "project": "one", "text": "# Spec\n\n## 1. Section 1\n\nText 1.\n\n## 2. Section 2\n\nText 2.\n\n## 3. Section 3\n\nText 3.\n\n## 4. Section 4\n\nText 4.\n\n## 5. Section 5\n\nText 5.\n\n## 6. Section 6\n\n- **C1** · tested in 1\n- **C2** · tested in 2\n- **C3** · tested in 3\n\n## 7. Section 7\n\nText 7.\n\n## 8. Section 8\n\nText 8.\n", "base": 0, "requirements": 3}], "agent": "agent"}
+{"op": "tool", "args": ["read_spec", {"intent": "2", "project": "one"}], "agent": "agent"}
+{"op": "tool", "args": ["record_decision", {"intent": "2", "project": "one", "what": "spec", "version": 1}], "agent": "agent"}
+{"op": "intent.begin", "args": ["one", "2", "agent"], "agent": "agent"}
+{"op": "tool", "args": ["propose_plan", {"intent": "2", "project": "one", "units": [{"key": "a", "title": "Faz a", "description": "da", "criteria": ["C1", "C2"], "repos": ["api"]}], "base": 0, "spec": 1}], "agent": "agent"}
+{"op": "tool", "args": ["propose_plan", {"intent": "2", "project": "one", "units": [{"key": "a", "title": "Faz a", "description": "da", "criteria": ["C1", "C2"], "repos": ["api"]}, {"key": "b", "title": "Faz b", "description": "db", "criteria": ["C3"], "repos": ["api"], "depends_on": ["a"]}], "base": 0, "spec": 1}], "agent": "agent"}
+{"op": "tool", "args": ["get_intent", {"intent": "2", "project": "one"}], "agent": "agent"}
+{"op": "tool", "args": ["record_decision", {"intent": "2", "project": "one", "what": "plan", "version": 1}], "agent": "agent"}
+{"op": "tool", "args": ["answer_findings", {"intent": "2", "project": "one", "findings": [{"id": "F1", "outcome": "fixed", "note": "x"}]}], "agent": "agent"}
+{"op": "tool", "args": ["get_intent_settings", {}], "agent": "agent"}
+{"op": "tool", "args": ["get_intent_settings", {"project": "one"}], "agent": "agent"}
+{"op": "tool", "args": ["get_intent_settings", {"project": "nada"}], "agent": "agent"}
+{"op": "tool", "args": ["set_intent_settings", {}], "agent": "agent"}
+{"op": "tool", "args": ["set_intent_settings", {"repo": "api"}], "agent": "agent"}
+{"op": "tool", "args": ["set_intent_settings", {"review_requirements": true}], "agent": "agent"}
+{"op": "tool", "args": ["set_intent_settings", {"project": "one", "repo": "docs"}], "agent": "agent"}
+{"op": "tool", "args": ["set_intent_settings", {"project": "one", "repo": "docs", "path": "x/{id}", "review_spec": false}], "agent": "agent"}
+{"op": "tool", "args": ["set_intent_settings", {"project": "one", "review_spec": null, "repo": null}], "agent": "agent"}
+{"op": "tool", "args": ["set_intent_settings", {"review_agent": "ninguem"}], "agent": "agent"}
+{"op": "tool", "args": ["set_intent_settings", {"review_code": "x"}], "agent": "agent"}
+{"op": "tool", "args": ["reopen_intent", {"intent": "3", "project": "one"}], "agent": "agent"}
+{"op": "intent.cancel", "args": ["one", "3", "agent"], "agent": "agent"}
+{"op": "tool", "args": ["list_intents", {"project": "one"}], "agent": "agent"}
+{"op": "tool", "args": ["list_intents", {"include_canceled": true, "made_by": "ai"}], "agent": "agent"}
+{"op": "tool", "args": ["list_intents", {"made_by": "user"}], "agent": "agent"}
+{"op": "tool", "args": ["reopen_intent", {"intent": "3", "project": "one"}], "agent": "agent"}
+{"op": "task.create", "args": ["one", {"title": "Tarefa"}]}
+{"op": "tool", "args": ["get_task", {"project": "one", "task": "$112"}], "agent": "agent"}
+{"op": "tool", "args": ["create_intent", {"project": "one", "task": "$112"}], "agent": "agent"}
+{"op": "tool", "args": ["create_intent", {"project": "one", "task": "$112"}], "agent": "agent"}
+{"op": "tool", "args": ["get_task", {"project": "one", "task": "$112"}], "agent": "agent"}

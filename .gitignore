@@ -3,6 +3,11 @@ dist/
 *.log
 .DS_Store
 
-packages/desktop/src-tauri/target/
-packages/desktop/src-tauri/gen/
-packages/desktop/src-tauri/binaries/
+packages/app/src-tauri/target/
+packages/app/src-tauri/gen/
+packages/app/src-tauri/binaries/
+target/
+packages/app/ui/out/
+packages/app/ui/.next*/
+next-env.d.ts
+*.tsbuildinfo

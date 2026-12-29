@@ -1,17 +1,17 @@
 #!/bin/sh
-# Forge installer for Linux, macOS and WSL (D193). Downloads the latest release (or FORGE_VERSION) of this
-# platform's binary, checks it against SHA256SUMS and installs it as ~/.local/bin/forge.
+# Forge installer for Linux, macOS and WSL. Downloads the engine (forge-core) of the latest release, checks it against
+# SHA256SUMS and runs its setup, which asks what else you want: the app, the forge command, the agents.
 #
 #   curl -fsSL https://raw.githubusercontent.com/lucasbatiiista/forge/main/install.sh | sh
+#   … | sh -s -- --yes                       everything, without questions
+#   … | sh -s -- --terminal --no-agents      only what you say (`forge-core setup --help` lists it)
 #
-# FORGE_VERSION=0.1.0     a given release instead of the latest
+# FORGE_VERSION=0.2.0     a given release instead of the latest
 # FORGE_INSTALL_DIR=dir   where to install (default ~/.local/bin)
-# FORGE_NO_MCP=1          do not register the forge MCP server with the agents found (D194)
 # A private repository is reached through the GitHub CLI sign-in (`gh auth login`).
 set -eu
 
 REPO="${FORGE_REPO:-lucasbatiiista/forge}"
-DIR="${FORGE_INSTALL_DIR:-$HOME/.local/bin}"
 VERSION="${FORGE_VERSION:-}"
 
 say() { printf '%s\n' "$*"; }
@@ -20,7 +20,7 @@ die() { printf 'forge install: %s\n' "$*" >&2; exit 1; }
 case "$(uname -s)" in
   Linux) os=linux ;;
   Darwin) os=darwin ;;
-  MINGW* | MSYS* | CYGWIN*) die "on Windows use install.ps1 (PowerShell), or run this inside WSL" ;;
+  MINGW* | MSYS* | CYGWIN*) die "on Windows use install.ps1 (PowerShell) or Forge-setup.exe, or run this inside WSL" ;;
   *) die "unsupported system: $(uname -s)" ;;
 esac
 case "$(uname -m)" in
@@ -28,10 +28,10 @@ case "$(uname -m)" in
   aarch64 | arm64) arch=arm64 ;;
   *) die "unsupported processor: $(uname -m)" ;;
 esac
-asset="forge-$os-$arch"
+asset="forge-core-$os-$arch"
 
 if [ -n "$VERSION" ]; then
-  tag="core-v$VERSION"
+  tag="v$VERSION"
   base="https://github.com/$REPO/releases/download/$tag"
 else
   tag=""
@@ -48,7 +48,7 @@ fetch() { # url file
   else die "needs curl or wget"; fi
 }
 
-say "Downloading $asset${VERSION:+ $VERSION}…"
+say "Downloading Forge's engine${VERSION:+ $VERSION}…"
 if ! { fetch "$base/$asset" "$tmp/$asset" && fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS"; } 2>/dev/null; then
   # a private repository: the GitHub CLI downloads with the user's own sign-in
   if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
@@ -65,19 +65,11 @@ if command -v sha256sum >/dev/null 2>&1; then got="$(sha256sum "$tmp/$asset" | a
 else got="$(shasum -a 256 "$tmp/$asset" | awk '{ print $1 }')"; fi
 [ -n "$want" ] && [ "$want" = "$got" ] || die "$asset does not match SHA256SUMS; nothing was installed"
 
-mkdir -p "$DIR"
-cp "$tmp/$asset" "$DIR/.forge-install.tmp"
-chmod 755 "$DIR/.forge-install.tmp"
-mv -f "$DIR/.forge-install.tmp" "$DIR/forge" # a rename replaces even a running forge ui safely
-
-say "Installed forge $("$DIR/forge" --version) in $DIR/forge"
-case ":$PATH:" in
-  *":$DIR:"*) ;;
-  *) say "Add $DIR to your PATH, e.g. in ~/.bashrc or ~/.zshrc:  export PATH=\"$DIR:\$PATH\"" ;;
-esac
-# register the forge MCP server with the agents found here (Claude Code, Codex, OpenCode…); FORGE_NO_MCP=1 skips it
-if [ "${FORGE_NO_MCP:-}" != "1" ]; then
-  say "Registering the forge MCP server with your agents…"
-  "$DIR/forge" mcp install || say "Could not register the MCP server; run \`forge mcp install\` later."
+chmod 755 "$tmp/$asset"
+# through a pipe the script itself is the input, so the questions are read from the terminal
+if [ $# -eq 0 ] && [ ! -t 0 ]; then
+  if (: </dev/tty) 2>/dev/null; then "$tmp/$asset" setup </dev/tty
+  else die "nobody to ask here: say what you want, e.g. \`sh -s -- --yes\` for everything"; fi
+else
+  "$tmp/$asset" setup "$@"
 fi
-say "Start it with:  forge ui     ·  update later with:  forge update"

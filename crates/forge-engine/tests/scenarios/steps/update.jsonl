@@ -1,0 +1,37 @@
+// The preferences and the last check of the updates; the rest is in tests/update.rs.
+// Not here because it differs on purpose: a last check that found a `core-v…` release counts as none.
+{"op": "update.prefs", "args": []}
+{"op": "update.prefs.write", "args": [{}]}
+{"op": "update.prefs", "args": []}
+{"op": "update.prefs.write", "args": [{"check": false}]}
+{"op": "update.prefs", "args": []}
+{"op": "update.prefs.write", "args": [{"check": "x"}]}
+{"op": "update.prefs", "args": []}
+{"op": "update.prefs.write", "args": [{"check": null}]}
+{"op": "update.prefs", "args": []}
+{"op": "update.prefs.write", "args": [{"intervalMinutes": 30}]}
+{"op": "update.prefs", "args": []}
+{"op": "update.prefs.write", "args": [{"intervalMinutes": 31}]}
+{"op": "update.prefs", "args": []}
+{"op": "update.prefs.write", "args": [{"intervalMinutes": "30"}]}
+{"op": "update.prefs", "args": []}
+{"op": "update.prefs.write", "args": [{"check": true, "intervalMinutes": 10080}]}
+{"op": "update.prefs", "args": []}
+{"op": "write", "args": ["config.toml", "[updates]\ncheck = \"no\"\ninterval_minutes = 60.0\n"]}
+{"op": "update.prefs", "args": []}
+{"op": "write", "args": ["config.toml", "[updates]\ncheck = false\ninterval_minutes = 5\n"]}
+{"op": "update.prefs", "args": []}
+{"op": "write", "args": ["config.toml", "[updates\n"]}
+{"op": "update.prefs", "args": []}
+{"op": "update.newer", "args": ["0.10.0", "0.9.1"]}
+{"op": "update.newer", "args": ["0.2.0", "0.2.0"]}
+{"op": "update.newer", "args": ["1.0.0-beta", "1.0.0"]}
+{"op": "update.newer", "args": ["1", "0.9"]}
+{"op": "update.newer", "args": ["x", "0.0.1"]}
+{"op": "update.newer", "args": ["0.2.1", "0.2.0-1"]}
+{"op": "write", "args": ["local/update.json", "{\"checkedAt\": 1798221600000, \"latest\": \"0.3.0\", \"page\": \"https://github.com/a/b/releases/tag/v0.3.0\"}"]}
+{"op": "update.status", "args": []}
+{"op": "write", "args": ["local/update.json", "{\"checkedAt\": 1798221600000, \"latest\": null, \"page\": null, \"error\": \"GitHub did not answer\"}"]}
+{"op": "update.status", "args": []}
+{"op": "write", "args": ["local/update.json", "x"]}
+{"op": "update.status", "args": []}

@@ -1,0 +1,303 @@
+[["acme-portal",[{"kind":"file","mtime":1798000000000.0,"path":":root/pulse.md","size":312}],{"":"<home>/projects/acme-portal"}],["broken",[{"kind":"file","mtime":1798000000000.0,"path":":root/pulse.md","size":63}],{"":"<home>/projects/broken"}],["finannze",[{"kind":"file","mtime":1798000000000.0,"path":":root/pulse.md","size":243}],{"":"<home>/projects/finannze"}],["home-server",[{"kind":"file","mtime":1798000000000.0,"path":":root/pulse.md","size":177}],{"":"<home>/projects/home-server"}],["old-thing",[{"kind":"file","mtime":1798000000000.0,"path":":root/pulse.md","size":91}],{"":"<home>/projects/old-thing"}],["spanish-b2",[{"kind":"file","mtime":1798000000000.0,"path":":root/pulse.md","size":300}],{"":"<home>/projects/spanish-b2"}],["travel-map",[{"kind":"file","mtime":1798000000000.0,"path":":root/pulse.md","size":148}],{"":"<home>/projects/travel-map"}],["_general",[],{}]]
+"one"
+"two"
+[{"kind":"folder","mtime":0.0,"path":":activity","size":0},{"kind":"file","mtime":"<now>","path":":activity/<today>-work-laptop.jsonl","size":94},{"kind":"file","mtime":"<now>","path":":root/pulse.md","size":120}]
+[]
+[]
+{"error":"not-found","message":"no project \"no-such\""}
+{"error":"not-found","message":"no project \"no-such\""}
+{"body":"Comprar o **mapa** [aqui](http://x)\n\noutra linha","column":"todo","created":"<now>","due":null,"id":"<id 1>","labels":[],"madeBy":null,"order":1,"priority":null,"title":"","updated":"<now>"}
+{"body":"","column":"todo","created":"<now>","due":null,"id":"<id 2>","labels":[],"madeBy":"claude-code","order":2,"priority":null,"title":"By the agent","updated":"<now>"}
+{"author":"João","body":"olá","created":"<now>","edited":null,"id":"<id 3>","machine":"work laptop","madeBy":null}
+{"author":"João","body":"c","created":"<now>","edited":null,"id":"<id 4>","machine":"work laptop","madeBy":"codex"}
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+[{"kind":"folder","mtime":0.0,"path":":activity","size":0},{"kind":"file","mtime":"<now>","path":":activity/<today>-work-laptop.jsonl","size":708},{"kind":"folder","mtime":0.0,"path":":intents","size":0},{"kind":"folder","mtime":"<now>","path":":intents/0001-first","size":0,"title":"Relatório: mensal"},{"kind":"file","mtime":"<now>","path":":intents/0001-first/intent.yaml","size":261},{"kind":"file","mtime":"<now>","path":":intents/0001-first/prd.md","size":1},{"kind":"folder","mtime":"<now>","path":":intents/0002-broken","size":0,"title":"broken"},{"kind":"file","mtime":"<now>","path":":intents/0002-broken/intent.yaml","size":9},{"kind":"folder","mtime":"<now>","path":":intents/0003-empty","size":0},{"kind":"file","mtime":"<now>","path":":intents/0003-empty/spec.md","size":1},{"kind":"folder","mtime":"<now>","path":":intents/0004-no-title","size":0,"title":"no-title"},{"kind":"file","mtime":"<now>","path":":intents/0004-no-title/intent.yaml","size":10},{"kind":"folder","mtime":"<now>","path":":intents/Other","size":0},{"kind":"file","mtime":"<now>","path":":intents/Other/intent.yaml","size":246},{"kind":"folder","mtime":0.0,"path":":notes","size":0},{"kind":"folder","mtime":0.0,"path":":notes/.attachments","size":0},{"kind":"file","mtime":"<now>","note":"ideas.md","path":":notes/.attachments/a-1.png","shownIn":"ideas","size":3},{"kind":"file","mtime":"<now>","path":":notes/.attachments/lost-2.jpg","size":3},{"kind":"folder","mtime":"<now>","path":":notes/deep","size":0},{"kind":"file","madeBy":null,"mtime":"<now>","path":":notes/deep/plain.md","size":11,"title":"plain"},{"kind":"file","madeBy":null,"mtime":"<now>","path":":notes/ideas.md","size":68,"title":"ideas"},{"kind":"file","mtime":"<now>","path":":notes/not-a-note.txt","size":1},{"kind":"folder","mtime":"<now>","path":":root/extra","size":0},{"kind":"folder","mtime":"<now>","path":":root/extra/deep","size":0},{"kind":"file","mtime":"<now>","path":":root/extra/deep/a.txt","size":1},{"kind":"file","mtime":"<now>","path":":root/image.webp","size":1},{"kind":"file","mtime":"<now>","path":":root/project.yaml","size":15},{"kind":"file","mtime":"<now>","path":":root/pulse.md","size":120},{"kind":"folder","mtime":0.0,"path":":tasks","size":0},{"kind":"file","madeBy":"claude-code","mtime":"<now>","path":":tasks/by-the-agent.md","size":171,"task":"<id 2>","title":"By the agent"},{"kind":"folder","mtime":"<now>","path":":tasks/comments","size":0},{"kind":"folder","mtime":"<now>","path":":tasks/comments/by-the-agent","size":0,"task":"<id 2>","title":"By the agent"},{"comment":"<id 4>","kind":"file","madeBy":"codex","mtime":"<now>","path":":tasks/comments/by-the-agent/<when>-joao.md","size":146,"task":"<id 2>"},{"kind":"folder","mtime":"<now>","path":":tasks/comments/comprar-o-mapa-aqui-outra-linha","size":0,"task":"<id 1>","title":"Comprar o mapa aqui · outra linha"},{"comment":"<id 3>","kind":"file","madeBy":null,"mtime":"<now>","path":":tasks/comments/comprar-o-mapa-aqui-outra-linha/<when>-joao.md","size":132,"task":"<id 1>"},{"kind":"folder","mtime":"<now>","path":":tasks/comments/nobody","size":0},{"kind":"file","mtime":"<now>","path":":tasks/comments/nobody/x.md","size":8},{"kind":"file","madeBy":null,"mtime":"<now>","path":":tasks/comprar-o-mapa-aqui-outra-linha.md","size":186,"task":"<id 1>","title":"Comprar o mapa aqui · outra linha"},{"kind":"file","mtime":"<now>","path":":tasks/loose.md","size":14},{"kind":"folder","mtime":"<now>","path":":tasks/sub","size":0},{"kind":"file","mtime":"<now>","path":":tasks/sub/y.md","size":1}]
+[{"kind":"folder","mtime":0.0,"path":":notes","size":0},{"kind":"file","madeBy":null,"mtime":"<now>","path":":notes/n.md","size":17,"title":"N"},{"kind":"folder","mtime":0.0,"path":":tasks","size":0},{"kind":"file","mtime":"<now>","path":":tasks/loose-one.md","size":21}]
+[["acme-portal",[{"kind":"file","mtime":1798000000000.0,"path":":root/pulse.md","size":312}],{"":"<home>/projects/acme-portal"}],["broken",[{"kind":"file","mtime":1798000000000.0,"path":":root/pulse.md","size":63}],{"":"<home>/projects/broken"}],["finannze",[{"kind":"file","mtime":1798000000000.0,"path":":root/pulse.md","size":243}],{"":"<home>/projects/finannze"}],["home-server",[{"kind":"file","mtime":1798000000000.0,"path":":root/pulse.md","size":177}],{"":"<home>/projects/home-server"}],["old-thing",[{"kind":"file","mtime":1798000000000.0,"path":":root/pulse.md","size":91}],{"":"<home>/projects/old-thing"}],["one",[{"kind":"folder","mtime":0.0,"path":":activity","size":0},{"kind":"file","mtime":"<now>","path":":activity/<today>-work-laptop.jsonl","size":708},{"kind":"folder","mtime":0.0,"path":":intents","size":0},{"kind":"folder","mtime":"<now>","path":":intents/0001-first","size":0,"title":"Relatório: mensal"},{"kind":"file","mtime":"<now>","path":":intents/0001-first/intent.yaml","size":261},{"kind":"file","mtime":"<now>","path":":intents/0001-first/prd.md","size":1},{"kind":"folder","mtime":"<now>","path":":intents/0002-broken","size":0,"title":"broken"},{"kind":"file","mtime":"<now>","path":":intents/0002-broken/intent.yaml","size":9},{"kind":"folder","mtime":"<now>","path":":intents/0003-empty","size":0},{"kind":"file","mtime":"<now>","path":":intents/0003-empty/spec.md","size":1},{"kind":"folder","mtime":"<now>","path":":intents/0004-no-title","size":0,"title":"no-title"},{"kind":"file","mtime":"<now>","path":":intents/0004-no-title/intent.yaml","size":10},{"kind":"folder","mtime":"<now>","path":":intents/Other","size":0},{"kind":"file","mtime":"<now>","path":":intents/Other/intent.yaml","size":246},{"kind":"folder","mtime":0.0,"path":":notes","size":0},{"kind":"folder","mtime":0.0,"path":":notes/.attachments","size":0},{"kind":"file","mtime":"<now>","note":"ideas.md","path":":notes/.attachments/a-1.png","shownIn":"ideas","size":3},{"kind":"file","mtime":"<now>","path":":notes/.attachments/lost-2.jpg","size":3},{"kind":"folder","mtime":"<now>","path":":notes/deep","size":0},{"kind":"file","madeBy":null,"mtime":"<now>","path":":notes/deep/plain.md","size":11,"title":"plain"},{"kind":"file","madeBy":null,"mtime":"<now>","path":":notes/ideas.md","size":68,"title":"ideas"},{"kind":"file","mtime":"<now>","path":":notes/not-a-note.txt","size":1},{"kind":"folder","mtime":"<now>","path":":root/extra","size":0},{"kind":"folder","mtime":"<now>","path":":root/extra/deep","size":0},{"kind":"file","mtime":"<now>","path":":root/extra/deep/a.txt","size":1},{"kind":"file","mtime":"<now>","path":":root/image.webp","size":1},{"kind":"file","mtime":"<now>","path":":root/project.yaml","size":15},{"kind":"file","mtime":"<now>","path":":root/pulse.md","size":120},{"kind":"folder","mtime":0.0,"path":":tasks","size":0},{"kind":"file","madeBy":"claude-code","mtime":"<now>","path":":tasks/by-the-agent.md","size":171,"task":"<id 2>","title":"By the agent"},{"kind":"folder","mtime":"<now>","path":":tasks/comments","size":0},{"kind":"folder","mtime":"<now>","path":":tasks/comments/by-the-agent","size":0,"task":"<id 2>","title":"By the agent"},{"comment":"<id 4>","kind":"file","madeBy":"codex","mtime":"<now>","path":":tasks/comments/by-the-agent/<when>-joao.md","size":146,"task":"<id 2>"},{"kind":"folder","mtime":"<now>","path":":tasks/comments/comprar-o-mapa-aqui-outra-linha","size":0,"task":"<id 1>","title":"Comprar o mapa aqui · outra linha"},{"comment":"<id 3>","kind":"file","madeBy":null,"mtime":"<now>","path":":tasks/comments/comprar-o-mapa-aqui-outra-linha/<when>-joao.md","size":132,"task":"<id 1>"},{"kind":"folder","mtime":"<now>","path":":tasks/comments/nobody","size":0},{"kind":"file","mtime":"<now>","path":":tasks/comments/nobody/x.md","size":8},{"kind":"file","madeBy":null,"mtime":"<now>","path":":tasks/comprar-o-mapa-aqui-outra-linha.md","size":186,"task":"<id 1>","title":"Comprar o mapa aqui · outra linha"},{"kind":"file","mtime":"<now>","path":":tasks/loose.md","size":14},{"kind":"folder","mtime":"<now>","path":":tasks/sub","size":0},{"kind":"file","mtime":"<now>","path":":tasks/sub/y.md","size":1}],{"":"<home>/projects/one"}],["spanish-b2",[{"kind":"file","mtime":1798000000000.0,"path":":root/pulse.md","size":300}],{"":"<home>/projects/spanish-b2"}],["travel-map",[{"kind":"file","mtime":1798000000000.0,"path":":root/pulse.md","size":148}],{"":"<home>/projects/travel-map"}],["two",[{"kind":"folder","mtime":0.0,"path":":activity","size":0},{"kind":"file","mtime":"<now>","path":":activity/<today>-work-laptop.jsonl","size":94},{"kind":"file","mtime":"<now>","path":":root/pulse.md","size":120}],{"":"<home>/projects/two"}],["_general",[{"kind":"folder","mtime":0.0,"path":":notes","size":0},{"kind":"file","madeBy":null,"mtime":"<now>","path":":notes/n.md","size":17,"title":"N"},{"kind":"folder","mtime":0.0,"path":":tasks","size":0},{"kind":"file","mtime":"<now>","path":":tasks/loose-one.md","size":21}],{}]]
+{"":"<home>/projects/one"}
+{}
+"<home>/projects/one/notes/ideas.md"
+"<home>/projects/one/notes/.attachments/a-1.png"
+{"error":"not-found","message":"no file \":notes/deep/.attachments/a-1.png\""}
+{"error":"not-found","message":"no file \":notes/.hidden.md\""}
+{"error":"not-found","message":"no file \":notes\""}
+{"error":"not-found","message":"no file \":notes/\""}
+{"error":"not-found","message":"no file \":notes//ideas.md\""}
+{"error":"not-found","message":"no file \":notes/../pulse.md\""}
+{"error":"not-found","message":"no file \":notes/deep\""}
+{"error":"not-found","message":"no file \":nowhere/a\""}
+"<home>/projects/one/pulse.md"
+"<home>/projects/one/work/0001-first/intent.yaml"
+"<home>/projects/one/work/0001-first/prd.md"
+{"error":"not-found","message":"no \":code\" in the implementation folder"}
+{"error":"not-found","message":"no \":code/a\" in the implementation folder"}
+{"error":"not-found","message":"no file \"\""}
+{"error":"not-found","message":"no file \"pulse.md\""}
+{"error":"not-found","message":"no file \"é\""}
+{"at":"<home>/projects/one","folder":true}
+{"at":"<home>/projects/one/files","folder":true}
+{"at":"<home>/projects/one/notes","folder":true}
+{"at":"<home>/projects/one/tasks","folder":true}
+{"at":"<home>/projects/one/activity","folder":true}
+{"at":"<home>/projects/one/work","folder":true}
+{"at":"<home>/projects/one","folder":true}
+{"error":"not-found","message":"no \":code\" in the implementation folder"}
+{"error":"not-found","message":"no \":code/\" in the implementation folder"}
+{"error":"not-found","message":"no file \":nope\""}
+{"error":"not-found","message":"no file \":notes/..\""}
+{"error":"not-found","message":"no file \":root/../../x\""}
+{"at":"<home>/projects/one/notes/deep","folder":true}
+{"at":"<home>/projects/one/files/refs","folder":true}
+{"at":"<home>/projects/one/files/refs/a, b.png","folder":false}
+{"error":"not-found","message":"no \"nope.png\""}
+{"error":"invalid","message":"a name cannot be empty, start or end with a dot or use < > : \" | ? * \\"}
+{"error":"invalid","message":"a name cannot be empty, start or end with a dot or use < > : \" | ? * \\"}
+{"error":"not-found","message":"no \":notes/none.md\""}
+{"at":"<home>/projects/two","folder":true}
+{"at":"<home>","folder":true}
+{"at":"<home>/projects/two","folder":true}
+{"at":"<home>","folder":true}
+{"at":"<home>/projects/two","folder":true}
+{"at":"<home>/notes","folder":true}
+{"at":"<home>/projects/two","folder":true}
+{"error":"not-found","message":"no file \":intents\""}
+null
+null
+null
+null
+null
+null
+{"entries":[{"kind":"file","mtime":"<now>","path":":code/.env","size":3},{"kind":"folder","mtime":"<now>","path":":code/src","size":0}]}
+{"entries":[{"kind":"file","mtime":"<now>","path":":code/.env","size":3},{"kind":"folder","mtime":"<now>","path":":code/src","size":0}]}
+{"error":"not-found","message":"no \":code/\" in the implementation folder"}
+{"entries":[{"kind":"file","mtime":"<now>","path":":code/src/a.ts","size":1}]}
+{"error":"not-found","message":"no \":code/..\" in the implementation folder"}
+{"error":"not-found","message":"no \":code/src/../..\" in the implementation folder"}
+{"error":"not-found","message":"no \":code/node_modules\" in the implementation folder"}
+{"error":"invalid","message":"not a folder"}
+{"error":"not-found","message":"no \":code/none\" in the implementation folder"}
+{"entries":[{"kind":"file","mtime":"<now>","path":":code/.env","size":3},{"kind":"folder","mtime":"<now>","path":":code/src","size":0}]}
+{"entries":[{"kind":"file","mtime":"<now>","path":":code/.env","size":3},{"kind":"folder","mtime":"<now>","path":":code/src","size":0}]}
+{"entries":[{"kind":"file","mtime":"<now>","path":":code/.env","size":3},{"kind":"folder","mtime":"<now>","path":":code/src","size":0}]}
+{"error":"not-found","message":"no \":code/main\" in the implementation folder"}
+{"error":"not-found","message":"no \":code/main/src\" in the implementation folder"}
+{"error":"not-found","message":"no \":code/main (2)\" in the implementation folder"}
+{"error":"not-found","message":"no \":code/other\" in the implementation folder"}
+{"":"<home>/projects/one",":code":"<home>/local/code/main"}
+[{"kind":"folder","mtime":0.0,"path":":activity","size":0},{"kind":"file","mtime":"<now>","path":":activity/<today>-work-laptop.jsonl","size":812},{"kind":"folder","mtime":0.0,"path":":code","size":0},{"kind":"folder","mtime":0.0,"path":":intents","size":0},{"kind":"folder","mtime":"<now>","path":":intents/0001-first","size":0,"title":"Relatório: mensal"},{"kind":"file","mtime":"<now>","path":":intents/0001-first/intent.yaml","size":261},{"kind":"file","mtime":"<now>","path":":intents/0001-first/prd.md","size":1},{"kind":"folder","mtime":"<now>","path":":intents/0002-broken","size":0,"title":"broken"},{"kind":"file","mtime":"<now>","path":":intents/0002-broken/intent.yaml","size":9},{"kind":"folder","mtime":"<now>","path":":intents/0003-empty","size":0},{"kind":"file","mtime":"<now>","path":":intents/0003-empty/spec.md","size":1},{"kind":"folder","mtime":"<now>","path":":intents/0004-no-title","size":0,"title":"no-title"},{"kind":"file","mtime":"<now>","path":":intents/0004-no-title/intent.yaml","size":10},{"kind":"folder","mtime":"<now>","path":":intents/Other","size":0},{"kind":"file","mtime":"<now>","path":":intents/Other/intent.yaml","size":246},{"kind":"folder","mtime":0.0,"path":":notes","size":0},{"kind":"folder","mtime":0.0,"path":":notes/.attachments","size":0},{"kind":"file","mtime":"<now>","note":"ideas.md","path":":notes/.attachments/a-1.png","shownIn":"ideas","size":3},{"kind":"file","mtime":"<now>","path":":notes/.attachments/lost-2.jpg","size":3},{"kind":"folder","mtime":"<now>","path":":notes/deep","size":0},{"kind":"file","madeBy":null,"mtime":"<now>","path":":notes/deep/plain.md","size":11,"title":"plain"},{"kind":"file","madeBy":null,"mtime":"<now>","path":":notes/ideas.md","size":68,"title":"ideas"},{"kind":"file","mtime":"<now>","path":":notes/not-a-note.txt","size":1},{"kind":"folder","mtime":"<now>","path":":root/extra","size":0},{"kind":"folder","mtime":"<now>","path":":root/extra/deep","size":0},{"kind":"file","mtime":"<now>","path":":root/extra/deep/a.txt","size":1},{"kind":"file","mtime":"<now>","path":":root/image.webp","size":1},{"kind":"file","mtime":"<now>","path":":root/project.yaml","size":15},{"kind":"file","mtime":"<now>","path":":root/pulse.md","size":120},{"kind":"folder","mtime":0.0,"path":":tasks","size":0},{"kind":"file","madeBy":"claude-code","mtime":"<now>","path":":tasks/by-the-agent.md","size":171,"task":"<id 2>","title":"By the agent"},{"kind":"folder","mtime":"<now>","path":":tasks/comments","size":0},{"kind":"folder","mtime":"<now>","path":":tasks/comments/by-the-agent","size":0,"task":"<id 2>","title":"By the agent"},{"comment":"<id 4>","kind":"file","madeBy":"codex","mtime":"<now>","path":":tasks/comments/by-the-agent/<when>-joao.md","size":146,"task":"<id 2>"},{"kind":"folder","mtime":"<now>","path":":tasks/comments/comprar-o-mapa-aqui-outra-linha","size":0,"task":"<id 1>","title":"Comprar o mapa aqui · outra linha"},{"comment":"<id 3>","kind":"file","madeBy":null,"mtime":"<now>","path":":tasks/comments/comprar-o-mapa-aqui-outra-linha/<when>-joao.md","size":132,"task":"<id 1>"},{"kind":"folder","mtime":"<now>","path":":tasks/comments/nobody","size":0},{"kind":"file","mtime":"<now>","path":":tasks/comments/nobody/x.md","size":8},{"kind":"file","madeBy":null,"mtime":"<now>","path":":tasks/comprar-o-mapa-aqui-outra-linha.md","size":186,"task":"<id 1>","title":"Comprar o mapa aqui · outra linha"},{"kind":"file","mtime":"<now>","path":":tasks/loose.md","size":14},{"kind":"folder","mtime":"<now>","path":":tasks/sub","size":0},{"kind":"file","mtime":"<now>","path":":tasks/sub/y.md","size":1}]
+"<home>/local/code/main/src/a.ts"
+{"error":"not-found","message":"no file \":code/src\""}
+{"at":"<home>/local/code/main","folder":true}
+{"at":"<home>/local/code/main/src","folder":true}
+null
+{"entries":[{"kind":"folder","mtime":"<now>","path":":code/main","size":0},{"kind":"folder","mtime":"<now>","path":":code/main (2)","size":0},{"kind":"folder","mtime":"<now>","path":":code/other","size":0}]}
+{"entries":[{"kind":"folder","mtime":"<now>","path":":code/main","size":0},{"kind":"folder","mtime":"<now>","path":":code/main (2)","size":0},{"kind":"folder","mtime":"<now>","path":":code/other","size":0}]}
+{"error":"not-found","message":"no \":code/\" in the implementation folder"}
+{"error":"not-found","message":"no \":code/src\" in the implementation folder"}
+{"error":"not-found","message":"no \":code/..\" in the implementation folder"}
+{"error":"not-found","message":"no \":code/src/../..\" in the implementation folder"}
+{"error":"not-found","message":"no \":code/node_modules\" in the implementation folder"}
+{"error":"not-found","message":"no \":code/src/a.ts\" in the implementation folder"}
+{"error":"not-found","message":"no \":code/none\" in the implementation folder"}
+{"entries":[{"kind":"folder","mtime":"<now>","path":":code/main","size":0},{"kind":"folder","mtime":"<now>","path":":code/main (2)","size":0},{"kind":"folder","mtime":"<now>","path":":code/other","size":0}]}
+{"entries":[{"kind":"folder","mtime":"<now>","path":":code/main","size":0},{"kind":"folder","mtime":"<now>","path":":code/main (2)","size":0},{"kind":"folder","mtime":"<now>","path":":code/other","size":0}]}
+{"entries":[{"kind":"folder","mtime":"<now>","path":":code/main","size":0},{"kind":"folder","mtime":"<now>","path":":code/main (2)","size":0},{"kind":"folder","mtime":"<now>","path":":code/other","size":0}]}
+{"entries":[{"kind":"file","mtime":"<now>","path":":code/main/.env","size":3},{"kind":"folder","mtime":"<now>","path":":code/main/src","size":0}]}
+{"entries":[{"kind":"file","mtime":"<now>","path":":code/main/src/a.ts","size":1}]}
+{"entries":[{"kind":"file","mtime":"<now>","path":":code/main (2)/c.ts","size":1}]}
+{"entries":[{"kind":"file","mtime":"<now>","path":":code/other/b.ts","size":1}]}
+{"":"<home>/projects/one"}
+[{"kind":"folder","mtime":0.0,"path":":activity","size":0},{"kind":"file","mtime":"<now>","path":":activity/<today>-work-laptop.jsonl","size":915},{"kind":"folder","mtime":0.0,"path":":code","size":0},{"kind":"folder","mtime":0.0,"path":":intents","size":0},{"kind":"folder","mtime":"<now>","path":":intents/0001-first","size":0,"title":"Relatório: mensal"},{"kind":"file","mtime":"<now>","path":":intents/0001-first/intent.yaml","size":261},{"kind":"file","mtime":"<now>","path":":intents/0001-first/prd.md","size":1},{"kind":"folder","mtime":"<now>","path":":intents/0002-broken","size":0,"title":"broken"},{"kind":"file","mtime":"<now>","path":":intents/0002-broken/intent.yaml","size":9},{"kind":"folder","mtime":"<now>","path":":intents/0003-empty","size":0},{"kind":"file","mtime":"<now>","path":":intents/0003-empty/spec.md","size":1},{"kind":"folder","mtime":"<now>","path":":intents/0004-no-title","size":0,"title":"no-title"},{"kind":"file","mtime":"<now>","path":":intents/0004-no-title/intent.yaml","size":10},{"kind":"folder","mtime":"<now>","path":":intents/Other","size":0},{"kind":"file","mtime":"<now>","path":":intents/Other/intent.yaml","size":246},{"kind":"folder","mtime":0.0,"path":":notes","size":0},{"kind":"folder","mtime":0.0,"path":":notes/.attachments","size":0},{"kind":"file","mtime":"<now>","note":"ideas.md","path":":notes/.attachments/a-1.png","shownIn":"ideas","size":3},{"kind":"file","mtime":"<now>","path":":notes/.attachments/lost-2.jpg","size":3},{"kind":"folder","mtime":"<now>","path":":notes/deep","size":0},{"kind":"file","madeBy":null,"mtime":"<now>","path":":notes/deep/plain.md","size":11,"title":"plain"},{"kind":"file","madeBy":null,"mtime":"<now>","path":":notes/ideas.md","size":68,"title":"ideas"},{"kind":"file","mtime":"<now>","path":":notes/not-a-note.txt","size":1},{"kind":"folder","mtime":"<now>","path":":root/extra","size":0},{"kind":"folder","mtime":"<now>","path":":root/extra/deep","size":0},{"kind":"file","mtime":"<now>","path":":root/extra/deep/a.txt","size":1},{"kind":"file","mtime":"<now>","path":":root/image.webp","size":1},{"kind":"file","mtime":"<now>","path":":root/project.yaml","size":228},{"kind":"file","mtime":"<now>","path":":root/pulse.md","size":120},{"kind":"folder","mtime":0.0,"path":":tasks","size":0},{"kind":"file","madeBy":"claude-code","mtime":"<now>","path":":tasks/by-the-agent.md","size":171,"task":"<id 2>","title":"By the agent"},{"kind":"folder","mtime":"<now>","path":":tasks/comments","size":0},{"kind":"folder","mtime":"<now>","path":":tasks/comments/by-the-agent","size":0,"task":"<id 2>","title":"By the agent"},{"comment":"<id 4>","kind":"file","madeBy":"codex","mtime":"<now>","path":":tasks/comments/by-the-agent/<when>-joao.md","size":146,"task":"<id 2>"},{"kind":"folder","mtime":"<now>","path":":tasks/comments/comprar-o-mapa-aqui-outra-linha","size":0,"task":"<id 1>","title":"Comprar o mapa aqui · outra linha"},{"comment":"<id 3>","kind":"file","madeBy":null,"mtime":"<now>","path":":tasks/comments/comprar-o-mapa-aqui-outra-linha/<when>-joao.md","size":132,"task":"<id 1>"},{"kind":"folder","mtime":"<now>","path":":tasks/comments/nobody","size":0},{"kind":"file","mtime":"<now>","path":":tasks/comments/nobody/x.md","size":8},{"kind":"file","madeBy":null,"mtime":"<now>","path":":tasks/comprar-o-mapa-aqui-outra-linha.md","size":186,"task":"<id 1>","title":"Comprar o mapa aqui · outra linha"},{"kind":"file","mtime":"<now>","path":":tasks/loose.md","size":14},{"kind":"folder","mtime":"<now>","path":":tasks/sub","size":0},{"kind":"file","mtime":"<now>","path":":tasks/sub/y.md","size":1}]
+"<home>/local/code/z/main/c.ts"
+{"error":"not-found","message":"no \":code\" in the implementation folder"}
+{"entries":[]}
+{"error":"not-found","message":"no project \"no-such\""}
+null
+--- local/code/main/.env
+A=1
+--- local/code/main/node_modules/x/i.js
+x
+--- local/code/main/src/a.ts
+x
+--- local/code/other/b.ts
+y
+--- local/code/z/main/c.ts
+z
+--- local/machine.toml
+
+--- notes/n.md
+---
+title: N
+---
+--- projects/one/activity/<today>-work-laptop.jsonl
+{"at":"<now>","machine":"work laptop","kind":"project.created","to":"One"}
+{"at":"<now>","machine":"work laptop","kind":"task.created","ref":{"task":"<id 1>","title":"Comprar o mapa aqui · outra linha"}}
+{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"task.created","ref":{"task":"<id 2>","title":"By the agent"}}
+{"at":"<now>","machine":"work laptop","kind":"comment.added","ref":{"task":"<id 1>","title":"Comprar o mapa aqui · outra linha"}}
+{"at":"<now>","machine":"work laptop","by":"codex","kind":"comment.added","ref":{"task":"<id 2>","title":"By the agent"}}
+{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["folder"]}
+{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["repos"]}
+--- projects/one/extra/deep/a.txt
+x
+--- projects/one/files/refs/a, b.png
+x
+--- projects/one/image.webp
+x
+--- projects/one/notes/.attachments/a-1.png
+png
+--- projects/one/notes/.attachments/lost-2.jpg
+jpg
+--- projects/one/notes/.attachments/other.txt
+x
+--- projects/one/notes/.hidden.md
+x
+--- projects/one/notes/deep/plain.md
+sem título
+--- projects/one/notes/ideas.md
+---
+title: Ideias: é
+made_by: codex
+---
+x ![](.attachments/a-1.png)
+--- projects/one/notes/not-a-note.txt
+x
+--- projects/one/project.yaml
+description: x
+repos:
+  - name: local/code/other
+    remote: https://h/local/code/other
+  - name: local/code/z/main
+    remote: https://h/local/code/z/main
+  - name: local/code/main/src
+    remote: https://h/local/code/main/src
+--- projects/one/pulse.md
+---
+schema: 1
+name: "One"
+status: "active"
+updated: "<now>"
+machine: "work laptop"
+---
+
+## Summary
+--- projects/one/tasks/by-the-agent.md
+---
+id: "<id 2>"
+title: "By the agent"
+column: "todo"
+order: 2
+created: "<now>"
+updated: "<now>"
+made_by: "claude-code"
+---
+--- projects/one/tasks/comments/by-the-agent/<when>-joao.md
+---
+id: "<id 4>"
+task: "<id 2>"
+author: "João"
+machine: "work laptop"
+created: "<now>"
+made_by: "codex"
+---
+
+c
+--- projects/one/tasks/comments/comprar-o-mapa-aqui-outra-linha/<when>-joao.md
+---
+id: "<id 3>"
+task: "<id 1>"
+author: "João"
+machine: "work laptop"
+created: "<now>"
+---
+
+olá
+--- projects/one/tasks/comments/nobody/x.md
+no owner
+--- projects/one/tasks/comprar-o-mapa-aqui-outra-linha.md
+---
+id: "<id 1>"
+title: ""
+column: "todo"
+order: 1
+created: "<now>"
+updated: "<now>"
+---
+
+Comprar o **mapa** [aqui](http://x)
+
+outra linha
+--- projects/one/tasks/loose.md
+no frontmatter
+--- projects/one/tasks/sub/y.md
+x
+--- projects/one/work/0001-first/intent.yaml
+schema: 1
+title: "Relatório: mensal"
+status: active
+profile: null
+type: null
+origin:
+  kind: idea
+  text: x
+stages: {}
+decisions: []
+created: { at: '2026-12-01T10:00:00Z', who: a, via: ui, machine: m }
+last: { at: '2026-12-01T10:00:00Z', via: ui, machine: m }
+--- projects/one/work/0001-first/prd.md
+x
+--- projects/one/work/0002-broken/intent.yaml
+title: [a
+--- projects/one/work/0003-empty/spec.md
+x
+--- projects/one/work/0004-no-title/intent.yaml
+schema: 1
+--- projects/one/work/Other/intent.yaml
+schema: 1
+title: Other
+status: active
+profile: null
+type: null
+origin:
+  kind: idea
+  text: x
+stages: {}
+decisions: []
+created: { at: '2026-12-01T10:00:00Z', who: a, via: ui, machine: m }
+last: { at: '2026-12-01T10:00:00Z', via: ui, machine: m }
+--- projects/two/activity/<today>-work-laptop.jsonl
+{"at":"<now>","machine":"work laptop","kind":"project.created","to":"Two"}
+--- projects/two/pulse.md
+---
+schema: 1
+name: "Two"
+status: "active"
+updated: "<now>"
+machine: "work laptop"
+---
+
+## Summary
+--- tasks/loose-one.md
+---
+title: Loose
+---

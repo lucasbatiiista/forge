@@ -1,43 +1,82 @@
 name: Release
 
-# Pushing a tag `core-v<version>` (matching packages/core/package.json) publishes a GitHub Release with one forge
-# binary per platform and SHA256SUMS (D193). install.sh, install.ps1 and `forge update` download from it.
+# Pushing a tag `v<version>` (the one in Cargo.toml) publishes a GitHub Release with the three programs of every system,
+# the Windows installer and SHA256SUMS. install.sh, install.ps1, `forge-core setup` and `forge update` download from it.
 on:
   push:
-    tags: ["core-v*"]
+    tags: ["v*"]
 
 permissions:
   contents: write
 
 jobs:
-  release:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-22.04, name: linux-x64 }
+          - { os: ubuntu-22.04-arm, name: linux-arm64 }
+          - { os: macos-15-intel, name: darwin-x64 }
+          - { os: macos-latest, name: darwin-arm64 }
+          - { os: windows-latest, name: windows-x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
-      - run: bun install --frozen-lockfile
-      - name: Checks
-        run: bun run ci
-      - name: The tag matches the core version
+      - name: The tag matches the version
         run: |
-          version=$(bun -e 'console.log((await Bun.file("packages/core/package.json").json()).version)')
-          if [ "$GITHUB_REF_NAME" != "core-v$version" ]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match packages/core/package.json ($version)"
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match Cargo.toml ($version)"
             exit 1
           fi
-      - name: Build every platform
-        run: bun run build --all
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev
+      - if: runner.os == 'Windows'
+        run: choco install nsis --no-progress -y
+      - run: bun install --frozen-lockfile
+      - run: cargo test
+      - run: bun scripts/build.ts ${{ runner.os == 'Windows' && '--installer' || '' }}
+      - name: Name the files
+        run: |
+          mkdir release
+          for f in dist/*/forge*; do
+            base=$(basename "$f")
+            case "$base" in
+              *.exe) cp "$f" "release/${base%.exe}-${{ matrix.name }}.exe" ;;
+              *) cp "$f" "release/$base-${{ matrix.name }}" ;;
+            esac
+          done
+          if [ -f dist/Forge-setup.exe ]; then cp dist/Forge-setup.exe release/; fi
+          ls -l release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: release/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # a release drafted on GitHub's page already exists for the tag: attach the binaries to it
+          (cd release && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+          # a release drafted on GitHub's page already exists for the tag: attach the programs to it
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" packages/core/dist/release/* --clobber
+            gh release upload "$GITHUB_REF_NAME" release/* --clobber
           else
-            gh release create "$GITHUB_REF_NAME" packages/core/dist/release/* \
-              --title "forge ${GITHUB_REF_NAME#core-v}" --generate-notes
+            gh release create "$GITHUB_REF_NAME" release/* --title "Forge ${GITHUB_REF_NAME#v}" --generate-notes
           fi

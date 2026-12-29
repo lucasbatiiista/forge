@@ -1,0 +1,38 @@
+// What only shows in the whole: corrections, the user's word, and a correction that changes nothing
+{"op":"git.folder","args":["app"]}
+{"op":"project.create","args":[{"id":"one","name":"One"}]}
+{"op":"settings.write","args":["one",{"folder":"@1","review":{"spec":false}}]}
+{"op":"git","args":["app","init","-q","-b","main"]}
+{"op":"git","args":["app","config","user.name","Ana"]}
+{"op":"git","args":["app","config","user.email","ana@example.com"]}
+{"op":"git.write","args":["app","old.test.sh","true"]}
+{"op":"git.write","args":["app","old.txt","old"]}
+{"op":"git","args":["app","add","-A"]}
+{"op":"git","args":["app","commit","-qm","init"]}
+{"op":"build.tools","args":[[]]}
+{"op":"build.plays","args":[{"tests":[{"files":{"sum.test.sh":"grep -q 3 sum.txt"}}],"code":[{"files":{"sum.txt":"3"}},{"files":{"a.txt":"1"}},{"files":{"a.txt":"2"}},{"files":{"a.txt":"3"}},{"say":"It is already so"}],"whole-spec":[{"say":"{\"findings\":[{\"serious\":true,\"problem\":\"The parts\\n disagree\",\"evidence\":\"sum.txt:1\",\"suggestion\":\"Right\"}],\"criteria\":[]}"}]}]}
+{"op":"intent.create","args":["one",{"idea":"See the month 1","profile":"feature","type":"feat"}]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.interviewed","args":["one","1","claude-code"]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.submit","args":["one","1","prd",{"text":"# The month\n\n## 1. Contexto e problema\n\nAdded up by hand today.\n\n## 2. Users\n\nMe, once a month.\n\n## 3. Goals\n\nLess than a minute.\n\n## 4. Requirements\n\n- **R1 · See the month.** The month's transactions, as said in R9.\n  - **C1** · It shows.\n  - **C2** · A month with none says so.\n\n## 5. Out of scope\n\nPrinting.\n\n## 6. Constraints\n\nNone.\n\n## 7. Assumptions\n\n- **A1** · In one currency.\n","base":0},"claude-code"]}
+{"op":"intent.decide","args":["one","1",{"what":"prd","version":1}]}
+{"op":"intent.decide","args":["one","1",{"what":"level","level":"auto"}]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.submit","args":["one","1","spec",{"text":"# The month\n\n## 1. Approach\n\nMade from version 1 of the requirements. One more page.\n\n## 2. What was found\n\nPages are in one folder (origin).\n\n## 3. Parts affected\n\nThe page.\n\n## 4. Data and contracts\n\nNone.\n\n## 5. Dependencies\n\nNothing new.\n\n## 6. Where it is tested\n\n- **C1** · On the page.\n- **C2** · On the page, with an empty month.\n\n## 7. Alternatives and risks\n\nNone.\n\n## 8. Choices made by the agent\n\n- **D1 · Where.** A page of its own, since the home is full.\n","base":0,"requirements":1},"claude-code"]}
+{"op":"intent.decide","args":["one","1",{"what":"spec","version":1}]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.plan","args":["one","1",{"units":[{"title":"The base","description":"It is there.","criteria":["C1","C2"],"repos":[],"depends_on":[],"key":"base"}],"base":0,"spec":1},"claude-code"]}
+{"op":"intent.decide","args":["one","1",{"what":"plan","version":1}]}
+{"op":"build.start","args":["one","1",{"commands":{"prepare":"","test":"for t in *.test.sh; do sh ./$t || exit 1; done","checks":[]}}]}
+{"op":"build.view","args":["one","1"]}
+{"op":"build.start","args":["one","1",{"accept":true},"claude-code"]}
+{"op":"build.start","args":["one","1",{"text":"Join them"}]}
+{"op":"build.start","args":["one","1",{"accept":true}]}
+{"op":"build.start","args":["one","1",{"accept":true}]}
+{"op":"build.start","args":["one","1",{"accept":true}]}
+{"op":"build.evaluate","args":["one","1",{"criteria":[{"id":"C1","ok":true,"note":""},{"id":"C2","ok":true,"note":""}],"head":"read"}]}
+{"op":"build.view","args":["one","1"]}
+{"op":"build.asked","args":[]}
+{"op":"activity","args":["one",100]}
+{"op":"build.sorted","args":["one"]}

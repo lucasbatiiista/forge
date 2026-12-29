@@ -16,8 +16,7 @@
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
     "paths": {
-      "@/*": ["./packages/core/ui/*"],
-      "@forge/shared": ["./shared/src/index.ts"]
+      "@/*": ["./packages/app/ui/*"]
     }
   },
   "exclude": ["**/dist", "**/node_modules"]

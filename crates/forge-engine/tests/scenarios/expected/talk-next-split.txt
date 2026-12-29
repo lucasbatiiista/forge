@@ -1,0 +1,765 @@
+"<home>-work/code-one"
+"one"
+{"description":"","documents":null,"folder":{"exists":true,"path":"<home>-work/code-one"},"repos":[],"review":{"agent":null,"code":null,"requirements":null,"spec":null},"summaryTtl":null,"sync":"full"}
+{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"A big thing. With parts"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0001-a-big-thing","released":false,"requirements":null,"slug":"a-big-thing","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"A big thing","type":null}}
+[["0001-a-big-thing",[{"action":"work","deliver":{"cli":"forge intent propose 0001-a-big-thing --project one --profile <profile> --type <type> --title \"<title>\" --reason \"<reason>\"","fields":{"large":"true when it holds several deliveries (--large in the terminal)","profile":"bugfix | express | refactor | feature | exploration","reason":"one or two sentences, on one line","title":"3 to 8 words, up to 60 characters: what will exist when it is done, not the user's sentence","type":"feat | fix | refactor | perf | docs | test | build | chore"},"tool":"propose_profile"},"instructions":"Suggest … (7281 bytes, f15a997414ac7122)
+{"error":"invalid","message":"a split has from 2 to 20 deliveries"}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"claude-code"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"A big thing. With parts"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0001-a-big-thing","released":false,"requirements":null,"slug":"a-big-thing","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"running","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"running","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"A big thing","type":null}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"claude-code"},"madeBy":null,"needsYou":true,"order":null,"origin":{"kind":"idea","text":"A big thing. With parts"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","large":true,"machine":"work laptop","profile":"feature","reason":"large","title":"Big","type":"feat","via":"claude-code"},"ref":"0001-a-big-thing","released":false,"requirements":null,"slug":"a-big-thing","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"waiting","waitingFor":"profile"},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"waiting","waitingFor":"profile"},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Big","type":null}
+{"error":"invalid","message":"the user has not chosen to split this intent; that is decided in the triage"}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"A big thing. With parts"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","large":true,"machine":"work laptop","profile":"feature","reason":"large","title":"Big","type":"feat","via":"claude-code"},"ref":"0001-a-big-thing","released":false,"requirements":null,"slug":"a-big-thing","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"split","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"split","reason":null,"state":"pending","waitingFor":null},{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null}],"status":"active","title":"Big","type":null}
+[["0001-a-big-thing",[{"action":"work","deliver":{"cli":"forge interview ask 0001-a-big-thing --project one --questions @<file>","fields":{"questions":"list of { text, recommended, options?, why? }, one line each"},"tool":"ask_questions"},"instructions":"The user chose to split this intent into several, each one a delivery that can be used and approved separately. Do not change any file and do not start the work itself.\n1. If something functional that changes the list is not known yet (who it is for, which problem comes first, what stays out of the first version), ask it with the tool in \"de… (7071 bytes, 924ea3f22d6f9d83)
+{"error":"invalid","message":"the triage is already decided: split into several intents"}
+{"error":"invalid","message":"the triage is already decided: split into several intents"}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"claude-code"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"A big thing. With parts"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","large":true,"machine":"work laptop","profile":"feature","reason":"large","title":"Big","type":"feat","via":"claude-code"},"ref":"0001-a-big-thing","released":false,"requirements":null,"slug":"a-big-thing","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"split","reason":null,"state":"running","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"split","reason":null,"state":"running","waitingFor":null},{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null}],"status":"active","title":"Big","type":null}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"claude-code"},"madeBy":null,"needsYou":true,"order":null,"origin":{"kind":"idea","text":"A big thing. With parts"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","large":true,"machine":"work laptop","profile":"feature","reason":"large","title":"Big","type":"feat","via":"claude-code"},"ref":"0001-a-big-thing","released":false,"requirements":null,"slug":"a-big-thing","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"split","reason":null,"state":"waiting","waitingFor":"answers"},"stages":[{"at":"<now>","available":true,"id":"split","reason":null,"state":"waiting","waitingFor":"answers"},{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null}],"status":"active","title":"Big","type":null}
+{"error":"invalid","message":"there are questions waiting for the user; call next_step"}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"claude-code"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"A big thing. With parts"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","large":true,"machine":"work laptop","profile":"feature","reason":"large","title":"Big","type":"feat","via":"claude-code"},"ref":"0001-a-big-thing","released":false,"requirements":null,"slug":"a-big-thing","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"split","reason":null,"state":"running","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"split","reason":null,"state":"running","waitingFor":null},{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null}],"status":"active","title":"Big","type":null}
+[["0001-a-big-thing",[{"action":"work","deliver":{"cli":"forge interview ask 0001-a-big-thing --project one --questions @<file>","fields":{"questions":"list of { text, recommended, options?, why? }, one line each"},"tool":"ask_questions"},"instructions":"The user chose to split this intent into several, each one a delivery that can be used and approved separately. Do not change any file and do not start the work itself.\n1. If something functional that changes the list is not known yet (who it is for, which problem comes first, what stays out of the first version), ask it with the tool in \"de… (7722 bytes, 041c6740a1c94e57)
+{"error":"invalid","message":"the overview is required"}
+{"error":"invalid","message":"a split has from 2 to 20 deliveries"}
+{"error":"invalid","message":"the overview is required"}
+{"error":"invalid","message":"the overview takes up to 4000 characters"}
+{"error":"invalid","message":"a split has from 2 to 20 deliveries"}
+{"error":"invalid","message":"delivery 2 is not an object"}
+{"error":"invalid","message":"two deliveries have the same key"}
+{"error":"invalid","message":"delivery 1: the key has lowercase letters, numbers and hyphens, like \"sign-in\""}
+{"error":"invalid","message":"delivery 1: the title is required"}
+{"error":"invalid","message":"delivery 1: the description is required"}
+{"error":"invalid","message":"delivery 1: the description is required"}
+{"error":"invalid","message":"delivery 1: the profile is one of: bugfix, express, refactor, feature, exploration"}
+{"error":"invalid","message":"delivery 1: the type is one of: feat, fix, refactor, perf, docs, test, build, chore"}
+{"error":"invalid","message":"delivery 1: the reason is required"}
+{"error":"invalid","message":"delivery 1: depends_on is a list of keys"}
+{"error":"invalid","message":"\"a\" depends on \"z\", which is not in the list"}
+{"error":"invalid","message":"the dependencies go around in a circle: a → b → a"}
+{"error":"invalid","message":"a split has from 2 to 20 deliveries"}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"claude-code"},"madeBy":null,"needsYou":true,"order":null,"origin":{"kind":"idea","text":"A big thing. With parts"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","large":true,"machine":"work laptop","profile":"feature","reason":"large","title":"Big","type":"feat","via":"claude-code"},"ref":"0001-a-big-thing","released":false,"requirements":null,"slug":"a-big-thing","spec":null,"split":{"at":"<now>","items":[{"created":null,"depends_on":["pay","cat"],"description":"What sum does.\nMore","key":"sum","profile":"feature","reason":"because","title":"Title sum","type":"feat"},{"created":null,"depends_on":["base"],"description":"What pay does.\nMore","key":"pay","profile":"feature","reason":"because","title":"Title pay","type":"feat"},{"created":null,"depends_on":[],"description":"What base does.\nMore","key":"base","profile":"express","reason":"because","title":"Title base","type":"feat"},{"created":null,"depends_on":["base"],"description":"What cat does.\nMore","key":"cat","profile":"feature","reason":"because","title":"Title cat","type":"feat"}],"machine":"work laptop","overview":"The whole","version":1,"via":"claude-code"},"stage":{"at":"<now>","available":true,"id":"split","reason":null,"state":"waiting","waitingFor":"split"},"stages":[{"at":"<now>","available":true,"id":"split","reason":null,"state":"waiting","waitingFor":"split"},{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null}],"status":"active","title":"Big","type":null}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"claude-code"},"madeBy":null,"needsYou":true,"order":null,"origin":{"kind":"idea","text":"A big thing. With parts"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","large":true,"machine":"work laptop","profile":"feature","reason":"large","title":"Big","type":"feat","via":"claude-code"},"ref":"0001-a-big-thing","released":false,"requirements":null,"slug":"a-big-thing","spec":null,"split":{"at":"<now>","items":[{"created":null,"depends_on":["pay","cat"],"description":"What sum does.\nMore","key":"sum","profile":"feature","reason":"because","title":"Title sum","type":"feat"},{"created":null,"depends_on":["base"],"description":"What pay does.\nMore","key":"pay","profile":"feature","reason":"because","title":"Title pay","type":"feat"},{"created":null,"depends_on":[],"description":"What base does.\nMore","key":"base","profile":"express","reason":"because","title":"Title base","type":"feat"},{"created":null,"depends_on":["base"],"description":"What cat does.\nMore","key":"cat","profile":"feature","reason":"because","title":"Title cat","type":"feat"}],"machine":"work laptop","overview":"The whole again","version":2,"via":"claude-code"},"stage":{"at":"<now>","available":true,"id":"split","reason":null,"state":"waiting","waitingFor":"split"},"stages":[{"at":"<now>","available":true,"id":"split","reason":null,"state":"waiting","waitingFor":"split"},{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null}],"status":"active","title":"Big","type":null}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"claude-code"},"madeBy":null,"needsYou":true,"order":null,"origin":{"kind":"idea","text":"A big thing. With parts"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","large":true,"machine":"work laptop","profile":"feature","reason":"large","title":"Big","type":"feat","via":"claude-code"},"ref":"0001-a-big-thing","released":false,"requirements":null,"slug":"a-big-thing","spec":null,"split":{"at":"<now>","items":[{"created":null,"depends_on":["pay","cat"],"description":"What sum does.\nMore","key":"sum","profile":"feature","reason":"because","title":"Title sum","type":"feat"},{"created":null,"depends_on":["base"],"description":"What pay does.\nMore","key":"pay","profile":"feature","reason":"because","title":"Title pay","type":"feat"},{"created":null,"depends_on":[],"description":"What base does.\nMore","key":"base","profile":"express","reason":"because","title":"Title base","type":"feat"},{"created":null,"depends_on":["base"],"description":"What cat does.\nMore","key":"cat","profile":"feature","reason":"because","title":"Title cat","type":"feat"}],"machine":"work laptop","overview":"The whole again","version":2,"via":"claude-code"},"stage":{"at":"<now>","available":true,"id":"split","reason":null,"state":"waiting","waitingFor":"split"},"stages":[{"at":"<now>","available":true,"id":"split","reason":null,"state":"waiting","waitingFor":"split"},{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null}],"status":"active","title":"Big","type":null}
+[["0001-a-big-thing",[{"action":"ask_the_user","deliver":{"cli":"forge intent decide 0001-a-big-thing split --project one --version 2","fields":{"items":"the full list the user confirmed, as in read.items","verdict":"approved; or \"one\" when the user prefers to keep a single intent after all","version":"the version in read.version","what":"split"},"tool":"record_decision"},"instructions":"The intent waits for the user to adjust and confirm the list of deliveries. Show it by phase, with what each depends on, and ask whether to create them as they are or change something: remove, merge, rename,… (6339 bytes, b8f1cb3f5cb163b9)
+{"error":"stale","message":"the list changed: it is at version 2; look at it again"}
+{"error":"invalid","message":"a split has from 1 to 20 deliveries"}
+{"error":"invalid","message":"a split has from 1 to 20 deliveries"}
+{"children":{"done":0,"total":5},"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"approved","version":2,"via":"ui","what":"split","who":"João"},{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"A big thing. With parts"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","large":true,"machine":"work laptop","profile":"feature","reason":"large","title":"Big","type":"feat","via":"claude-code"},"ref":"0001-a-big-thing","released":false,"requirements":null,"slug":"a-big-thing","spec":null,"split":{"at":"<now>","confirmed":"<now>","items":[{"created":"0006-title-sum","depends_on":["pay","cat"],"description":"What sum does.\nMore","key":"sum","made_by":"claude-code","profile":"feature","reason":"because","title":"Title sum","type":"feat"},{"created":"0004-title-pay","depends_on":["base"],"description":"What pay does.\nMore","key":"pay","made_by":"claude-code","profile":"feature","reason":"because","title":"Title pay","type":"feat"},{"created":"0002-title-base","depends_on":[],"description":"What base does.\nMore","key":"base","made_by":"claude-code","profile":"express","reason":"because","title":"Title base","type":"feat"},{"created":"0005-title-cat","depends_on":["base"],"description":"What cat does.\nMore","key":"cat","made_by":"claude-code","profile":"feature","reason":"because","title":"Title cat","type":"feat"},{"created":"0003-title-mine","depends_on":[],"description":"What mine does.\nMore","key":"mine","profile":"bugfix","reason":"because","title":"Title mine","type":"feat"}],"machine":"work laptop","overview":"The whole again","version":2,"via":"claude-code"},"stage":{"at":"<now>","available":true,"id":"split","reason":null,"state":"done","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"split","reason":null,"state":"done","waitingFor":null},{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null}],"status":"active","title":"Big","type":null}
+"schema: 1\ntitle: Big\nstatus: active\nprofile: null\ntype: null\norigin:\n  kind: idea\n  text: A big thing. With parts\nstages:\n  triage:\n    state: done\n    at: <now>\n  split:\n    state: done\n    at: <now>\ndecisions:\n  - what: triage\n    verdict: split\n    who: João\n    at: <now>\n    via: ui\n    machine: work laptop\n  - what: split\n    verdict: approved\n    version: 2\n    who: João\n    at: <now>\n    via: ui\n    machine: work laptop\ncreated:\n  at: <now>\n  via: ui\n  machine: work laptop\n  who: João\nlast:\n  at: <now>\n  via: ui\n  machine: work laptop\nproposal:\n  profile: feature\n  type: feat\n  title: Big\n  reason: large\n  large: true\n  at: <now>\n  via: claude-code\n  machine: work laptop\nsplit:\n  version: 2\n  overview: The whole again\n  items:\n    - key: sum\n      title: Title sum\n      description: \"What sum does.\\nMore\"\n      profile: feature\n      type: feat\n      reason: because\n      depends_on:\n        - pay\n        - cat\n      created: 0006-title-sum\n      made_by: claude-code\n    - key: pay\n      title: Title pay\n      description: \"What pay does.\\nMore\"\n      profile: feature\n      type: feat\n      reason: because\n      depends_on:\n        - base\n      created: 0004-title-pay\n      made_by: claude-code\n    - key: base\n      title: Title base\n      description: \"What base does.\\nMore\"\n      profile: express\n      type: feat\n      reason: because\n      depends_on: []\n      created: 0002-title-base\n      made_by: claude-code\n    - key: cat\n      title: Title cat\n      description: \"What cat does.\\nMore\"\n      profile: feature\n      type: feat\n      reason: because\n      depends_on:\n        - base\n      created: 0005-title-cat\n      made_by: claude-code\n    - key: mine\n      title: Title mine\n      description: \"What mine does.\\nMore\"\n      profile: bugfix\n      type: feat\n      reason: because\n      depends_on: []\n      created: 0003-title-mine\n  at: <now>\n  via: claude-code\n  machine: work laptop\n  confirmed: <now>\n"
+[{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0002","invalid":null,"key":"base","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":"claude-code","needsYou":false,"order":3,"origin":{"kind":"idea","text":"What base does.\nMore"},"parent":{"done":false,"id":"0001","ref":"0001-a-big-thing","status":"active","title":"Big"},"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"w… (8511 bytes, 18fce628679e7bb0)
+{"children":{"done":0,"total":5},"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"approved","version":2,"via":"ui","what":"split","who":"João"},{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"A big thing. With parts"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","large":true,"machine":"work laptop","profile":"feature","reason":"large","title":"Big","type":"feat","via":"claude-code"},"ref":"0001-a-big-thing","released":false,"requirements":null,"slug":"a-big-thing","spec":null,"split":{"at":"<now>","confirmed":"<now>","items":[{"created":"0006-title-sum","depends_on":["pay","cat"],"description":"What sum does.\nMore","key":"sum","made_by":"claude-code","profile":"feature","reason":"because","title":"Title sum","type":"feat"},{"created":"0004-title-pay","depends_on":["base"],"description":"What pay does.\nMore","key":"pay","made_by":"claude-code","profile":"feature","reason":"because","title":"Title pay","type":"feat"},{"created":"0002-title-base","depends_on":[],"description":"What base does.\nMore","key":"base","made_by":"claude-code","profile":"express","reason":"because","title":"Title base","type":"feat"},{"created":"0005-title-cat","depends_on":["base"],"description":"What cat does.\nMore","key":"cat","made_by":"claude-code","profile":"feature","reason":"because","title":"Title cat","type":"feat"},{"created":"0003-title-mine","depends_on":[],"description":"What mine does.\nMore","key":"mine","profile":"bugfix","reason":"because","title":"Title mine","type":"feat"}],"machine":"work laptop","overview":"The whole again","version":2,"via":"claude-code"},"stage":{"at":"<now>","available":true,"id":"split","reason":null,"state":"done","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"split","reason":null,"state":"done","waitingFor":null},{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null}],"status":"active","title":"Big","type":null}
+{"error":"invalid","message":"this intent is already split"}
+{"error":"invalid","message":"this intent is already split; create_intent with parent adds another"}
+{"error":"invalid","message":"this intent is already split; create_intent with parent adds another"}
+[{"at":"<now>","by":"claude-code","kind":"intent.asked","machine":"work laptop","ref":{"intent":"0001-a-big-thing","title":"Big","via":"claude-code"},"scope":"one","to":"1"},{"at":"<now>","by":"claude-code","kind":"intent.proposed","machine":"work laptop","ref":{"intent":"0001-a-big-thing","title":"Big","via":"claude-code"},"scope":"one","to":"feature · feat"},{"at":"<now>","by":"claude-code","kind":"intent.split_proposed","machine":"work laptop","ref":{"intent":"0001-a-big-thing","title":"Big","via":"claude-code"},"scope":"one","to":"4"},{"at":"<now>","by":"claude-code","kind":"intent.split_proposed","machine":"work laptop","ref":{"intent":"0001-a-big-thing","title":"Big","via":"claude-code"},"scope":"one","to":"4"},{"at":"<now>","fields":["folder"],"kind":"project.settings","machine":"work laptop","scope":"one"},{"at":"<now>","kind":"intent.answered","machine":"work laptop","ref":{"intent":"0001-a-big-thing","title":"Big","via":"claude-code"},"scope":"one","to":"1"},{"at":"<now>","kind":"intent.created","machine":"work laptop","ref":{"intent":"0001-a-big-thing","title":"A big thing","via":"ui"},"scope":"one"},{"at":"<now>","kind":"intent.created","machine":"work laptop","ref":{"intent":"0002-title-base","title":"Title base","via":"ui"},"scope":"one"},{"at":"<now>","kind":"intent.created","machine":"work laptop","ref":{"intent":"0003-title-mine","title":"Title mine","via":"ui"},"scope":"one"},{"at":"<now>","kind":"intent.created","machine":"work laptop","ref":{"intent":"0004-title-pay","title":"Title pay","via":"ui"},"scope":"one"},{"at":"<now>","kind":"intent.created","machine":"work laptop","ref":{"intent":"0005-title-cat","title":"Title cat","via":"ui"},"scope":"one"},{"at":"<now>","kind":"intent.created","machine":"work laptop","ref":{"intent":"0006-title-sum","title":"Title sum","via":"ui"},"scope":"one"},{"at":"<now>","kind":"intent.dividing","machine":"work laptop","ref":{"intent":"0001-a-big-thing","title":"Big","via":"ui"},"scope":"one"},{"at":"<now>","kind":"intent.split","machine":"work laptop","ref":{"intent":"0001-a-big-thing","title":"Big","via":"ui"},"scope":"one","to":"5"},{"at":"<now>","kind":"project.created","machine":"work laptop","scope":"one","to":"One"}]
+[{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0002","invalid":null,"key":"base","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":"claude-code","needsYou":false,"order":3,"origin":{"kind":"idea","text":"What base does.\nMore"},"parent":{"done":false,"id":"0001","ref":"0001-a-big-thing","status":"active","title":"Big"},"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"w… (10897 bytes, ad70477ba6247546)
+{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0007","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"Another"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0007-another","released":false,"requirements":null,"slug":"another","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Another","type":null}}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0007","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"claude-code"},"madeBy":null,"needsYou":true,"order":null,"origin":{"kind":"idea","text":"Another"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"r","title":"Another","type":"feat","via":"claude-code"},"ref":"0007-another","released":false,"requirements":null,"slug":"another","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"waiting","waitingFor":"profile"},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"waiting","waitingFor":"profile"},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Another","type":null}
+[["0001-a-big-thing",[{"action":"stop","instructions":"This intent was split: the work happens in its deliveries (read.deliveries), each an intent of its own. Tell the user which can start now (no unmet dependency) and which wait for others; one that waits can still go up to its approved requirements. Ask which one to work on, and call next_step with it only after they choose. Do not start any by yourself.","intent":{"children":{"done":0,"total":5},"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","ve… (60910 bytes, 239cf1284e6eb980)
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[],"held":false,"id":"0007","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"Another"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"r","title":"Another","type":"feat","via":"claude-code"},"ref":"0007-another","released":false,"requirements":null,"slug":"another","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"split","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"split","reason":null,"state":"pending","waitingFor":null},{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null}],"status":"active","title":"Named","type":null}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[],"held":false,"id":"0007","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"claude-code"},"madeBy":null,"needsYou":true,"order":null,"origin":{"kind":"idea","text":"Another"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"r","title":"Another","type":"feat","via":"claude-code"},"ref":"0007-another","released":false,"requirements":null,"slug":"another","spec":null,"split":{"at":"<now>","items":[{"created":null,"depends_on":["pay","cat"],"description":"What sum does.\nMore","key":"sum","profile":"feature","reason":"because","title":"Title sum","type":"feat"},{"created":null,"depends_on":["base"],"description":"What pay does.\nMore","key":"pay","profile":"feature","reason":"because","title":"Title pay","type":"feat"},{"created":null,"depends_on":[],"description":"What base does.\nMore","key":"base","profile":"express","reason":"because","title":"Title base","type":"feat"},{"created":null,"depends_on":["base"],"description":"What cat does.\nMore","key":"cat","profile":"feature","reason":"because","title":"Title cat","type":"feat"}],"machine":"work laptop","overview":"o","version":1,"via":"claude-code"},"stage":{"at":"<now>","available":true,"id":"split","reason":null,"state":"waiting","waitingFor":"split"},"stages":[{"at":"<now>","available":true,"id":"split","reason":null,"state":"waiting","waitingFor":"split"},{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null}],"status":"active","title":"Named","type":null}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"one","via":"ui","what":"split","who":"João"},{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[],"held":false,"id":"0007","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":true,"order":null,"origin":{"kind":"idea","text":"Another"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"r","title":"Another","type":"feat","via":"claude-code"},"ref":"0007-another","released":false,"requirements":null,"slug":"another","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"waiting","waitingFor":"profile"},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"waiting","waitingFor":"profile"},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Named","type":null}
+[["0001-a-big-thing",[{"action":"stop","instructions":"This intent was split: the work happens in its deliveries (read.deliveries), each an intent of its own. Tell the user which can start now (no unmet dependency) and which wait for others; one that waits can still go up to its approved requirements. Ask which one to work on, and call next_step with it only after they choose. Do not start any by yourself.","intent":{"children":{"done":0,"total":5},"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","ve… (61091 bytes, 2082d4595108b902)
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"one","via":"ui","what":"split","who":"João"},{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"},{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[],"held":false,"id":"0007","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"Another"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"r","title":"Another","type":"feat","via":"claude-code"},"ref":"0007-another","released":false,"requirements":null,"slug":"another","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"split","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"split","reason":null,"state":"pending","waitingFor":null},{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null}],"status":"active","title":"Named","type":null}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"one","via":"ui","what":"split","who":"João"},{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"},{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[],"held":false,"id":"0007","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"claude-code"},"madeBy":null,"needsYou":true,"order":null,"origin":{"kind":"idea","text":"Another"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"r","title":"Another","type":"feat","via":"claude-code"},"ref":"0007-another","released":false,"requirements":null,"slug":"another","spec":null,"split":{"at":"<now>","items":[{"created":null,"depends_on":[],"description":"What base does.\nMore","key":"base","profile":"express","reason":"because","title":"Title base","type":"feat"},{"created":null,"depends_on":["base"],"description":"What cat does.\nMore","key":"cat","profile":"feature","reason":"because","title":"Title cat","type":"feat"}],"machine":"work laptop","overview":"o","version":1,"via":"claude-code"},"stage":{"at":"<now>","available":true,"id":"split","reason":null,"state":"waiting","waitingFor":"split"},"stages":[{"at":"<now>","available":true,"id":"split","reason":null,"state":"waiting","waitingFor":"split"},{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null}],"status":"active","title":"Named","type":null}
+null
+[["0001-a-big-thing",[{"action":"stop","instructions":"This intent was split: the work happens in its deliveries (read.deliveries), each an intent of its own. Tell the user which can start now (no unmet dependency) and which wait for others; one that waits can still go up to its approved requirements. Ask which one to work on, and call next_step with it only after they choose. Do not start any by yourself.","intent":{"children":{"done":0,"total":5},"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","ve… (60608 bytes, be9ecaa1bf58ad67)
+{"error":"invalid","message":"the list is confirmed; confirm it again to finish creating"}
+{"children":{"done":0,"total":2},"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"approved","version":1,"via":"ui","what":"split","who":"João"},{"at":"<now>","machine":"work laptop","verdict":"one","via":"ui","what":"split","who":"João"},{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"},{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[],"held":false,"id":"0007","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"Another"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"r","title":"Another","type":"feat","via":"claude-code"},"ref":"0007-another","released":false,"requirements":null,"slug":"another","spec":null,"split":{"at":"<now>","confirmed":"2026-12-01T00:00:00-03:00","items":[{"created":"0008-title-base","depends_on":[],"description":"What base does.\nMore","key":"base","profile":"express","reason":"because","title":"Title base","type":"feat"},{"created":"0009-title-cat","depends_on":["base"],"description":"What cat does.\nMore","key":"cat","profile":"feature","reason":"because","title":"Title cat","type":"feat"}],"machine":"work laptop","overview":"o","version":1,"via":"claude-code"},"stage":{"at":"<now>","available":true,"id":"split","reason":null,"state":"done","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"split","reason":null,"state":"done","waitingFor":null},{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null}],"status":"active","title":"Named","type":null}
+[{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0008","invalid":null,"key":"base","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":1,"origin":{"kind":"idea","text":"What base does.\nMore"},"parent":{"done":false,"id":"0007","ref":"0007-another","status":"active","title":"Named"},"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"express","reason":"because","title":"Title base","type":"feat","via":"claude-code"},"ref":"0008-title-base","released":false,"requirements":null,"slug":"title-base","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Title base","type":null},{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[{"done":false,"id":"0008","ref":"0008-title-base","status":"active","title":"Title base"}],"held":false,"id":"0009","invalid":null,"key":"cat","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":2,"origin":{"kind":"idea","text":"What cat does.\nMore"},"parent":{"done":false,"id":"0007","ref":"0007-another","status":"active","title":"Named"},"participation":null,"phase":2,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"because","title":"Title cat","type":"feat","via":"claude-code"},"ref":"0009-title-cat","released":false,"requirements":null,"slug":"title-cat","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Title cat","type":null}]
+{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[{"done":false,"id":"0008","ref":"0008-title-base","status":"active","title":"Title base"}],"held":false,"id":"0010","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":3,"origin":{"kind":"idea","text":"one more"},"parent":{"done":false,"id":"0007","ref":"0007-another","status":"active","title":"Named"},"participation":null,"phase":2,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0010-one-more","released":false,"requirements":null,"slug":"one-more","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"one more","type":null}}
+{"error":"invalid","message":"intent 0002 was not split; only a split intent takes other intents under it"}
+{"error":"invalid","message":"this intent is already a delivery of a split one, and there is only one level; suggest adding another delivery to its parent instead"}
+{"error":"invalid","message":"this intent is already a delivery of a split one, and there is only one level; suggest adding another delivery to its parent instead"}
+{"error":"invalid","message":"say what to change: depends_on, order, parent or release"}
+{"error":"invalid","message":"the order is a whole number from 1"}
+{"error":"invalid","message":"the order is a whole number from 1"}
+{"error":"invalid","message":"the order is a whole number from 1"}
+{"error":"invalid","message":"release is true or false"}
+{"error":"invalid","message":"depends_on is a list of intents"}
+{"error":"invalid","message":"that would go around in a circle: 0003 → 0003"}
+{"error":"not-found","message":"no intent \"99\" in one"}
+{"error":"invalid","message":"that would go around in a circle: 0003 → 0001 → 0003"}
+{"error":"invalid","message":"intent 0002 was not split; only a split intent takes other intents under it"}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0003","invalid":null,"key":"mine","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":5,"origin":{"kind":"idea","text":"What mine does.\nMore"},"parent":{"done":false,"id":"0001","ref":"0001-a-big-thing","status":"active","title":"Big"},"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"bugfix","reason":"because","title":"Title mine","type":"feat","via":"claude-code"},"ref":"0003-title-mine","released":false,"requirements":null,"slug":"title-mine","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Title mine","type":null}
+[["0001-a-big-thing",[{"action":"stop","instructions":"This intent was split: the work happens in its deliveries (read.deliveries), each an intent of its own. Tell the user which can start now (no unmet dependency) and which wait for others; one that waits can still go up to its approved requirements. Ask which one to work on, and call next_step with it only after they choose. Do not start any by yourself.","intent":{"children":{"done":0,"total":5},"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","ve… (85728 bytes, 0a58d079c66de6c6)
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0003","invalid":null,"key":"mine","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":5,"origin":{"kind":"idea","text":"What mine does.\nMore"},"parent":{"done":false,"id":"0001","ref":"0001-a-big-thing","status":"active","title":"Big"},"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"bugfix","reason":"because","title":"Title mine","type":"feat","via":"claude-code"},"ref":"0003-title-mine","released":false,"requirements":null,"slug":"title-mine","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Title mine","type":null}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0003","invalid":null,"key":"mine","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"What mine does.\nMore"},"parent":{"done":false,"id":"0001","ref":"0001-a-big-thing","status":"active","title":"Big"},"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"bugfix","reason":"because","title":"Title mine","type":"feat","via":"claude-code"},"ref":"0003-title-mine","released":false,"requirements":null,"slug":"title-mine","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Title mine","type":null}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0003","invalid":null,"key":"mine","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"What mine does.\nMore"},"parent":{"done":false,"id":"0001","ref":"0001-a-big-thing","status":"active","title":"Big"},"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"bugfix","reason":"because","title":"Title mine","type":"feat","via":"claude-code"},"ref":"0003-title-mine","released":false,"requirements":null,"slug":"title-mine","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Title mine","type":null}
+[["0001-a-big-thing",[{"action":"stop","instructions":"This intent was split: the work happens in its deliveries (read.deliveries), each an intent of its own. Tell the user which can start now (no unmet dependency) and which wait for others; one that waits can still go up to its approved requirements. Ask which one to work on, and call next_step with it only after they choose. Do not start any by yourself.","intent":{"children":{"done":0,"total":5},"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","ve… (85731 bytes, 6d8b79aff646ece2)
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[{"done":false,"id":"0005","ref":"0005-title-cat","status":"active","title":"Title cat"},{"done":false,"id":"0002","ref":"0002-title-base","status":"active","title":"Title base"}],"held":false,"id":"0003","invalid":null,"key":"mine","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"What mine does.\nMore"},"parent":{"done":false,"id":"0001","ref":"0001-a-big-thing","status":"active","title":"Big"},"participation":null,"phase":3,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"bugfix","reason":"because","title":"Title mine","type":"feat","via":"claude-code"},"ref":"0003-title-mine","released":false,"requirements":null,"slug":"title-mine","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Title mine","type":null}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[{"done":false,"id":"0002","ref":"0002-title-base","status":"active","title":"Title base"},{"done":false,"id":"0003","ref":"0003-title-mine","status":"active","title":"Title mine"}],"held":false,"id":"0004","invalid":null,"key":"pay","last":{"at":"<now>","machine":"work laptop","via":"claude-code"},"madeBy":"claude-code","needsYou":false,"order":9,"origin":{"kind":"idea","text":"What pay does.\nMore"},"parent":{"done":false,"id":"0001","ref":"0001-a-big-thing","status":"active","title":"Big"},"participation":null,"phase":4,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"because","title":"Title pay","type":"feat","via":"claude-code"},"ref":"0004-title-pay","released":false,"requirements":null,"slug":"title-pay","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Title pay","type":null}
+{"error":"invalid","message":"that would go around in a circle: 0002 → 0004 → 0002"}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[{"done":false,"id":"0002","ref":"0002-title-base","status":"active","title":"Title base"},{"done":false,"id":"0003","ref":"0003-title-mine","status":"active","title":"Title mine"}],"held":false,"id":"0004","invalid":null,"key":"pay","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":"claude-code","needsYou":false,"order":9,"origin":{"kind":"idea","text":"What pay does.\nMore"},"parent":{"done":false,"id":"0001","ref":"0001-a-big-thing","status":"active","title":"Big"},"participation":null,"phase":4,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"because","title":"Title pay","type":"feat","via":"claude-code"},"ref":"0004-title-pay","released":true,"requirements":null,"slug":"title-pay","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Title pay","type":null}
+[["0001-a-big-thing",[{"action":"stop","instructions":"This intent was split: the work happens in its deliveries (read.deliveries), each an intent of its own. Tell the user which can start now (no unmet dependency) and which wait for others; one that waits can still go up to its approved requirements. Ask which one to work on, and call next_step with it only after they choose. Do not start any by yourself.","intent":{"children":{"done":0,"total":5},"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","ve… (86505 bytes, 64bb63d090a806b9)
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[{"done":false,"id":"0002","ref":"0002-title-base","status":"active","title":"Title base"},{"done":false,"id":"0003","ref":"0003-title-mine","status":"active","title":"Title mine"}],"held":false,"id":"0004","invalid":null,"key":"pay","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":"claude-code","needsYou":false,"order":9,"origin":{"kind":"idea","text":"What pay does.\nMore"},"parent":{"done":false,"id":"0001","ref":"0001-a-big-thing","status":"active","title":"Big"},"participation":null,"phase":4,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"because","title":"Title pay","type":"feat","via":"claude-code"},"ref":"0004-title-pay","released":true,"requirements":null,"slug":"title-pay","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Title pay","type":null}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[{"done":false,"id":"0002","ref":"0002-title-base","status":"active","title":"Title base"}],"held":false,"id":"0004","invalid":null,"key":"pay","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":"claude-code","needsYou":false,"order":9,"origin":{"kind":"idea","text":"What pay does.\nMore"},"parent":{"done":false,"id":"0001","ref":"0001-a-big-thing","status":"active","title":"Big"},"participation":null,"phase":2,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"because","title":"Title pay","type":"feat","via":"claude-code"},"ref":"0004-title-pay","released":true,"requirements":null,"slug":"title-pay","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Title pay","type":null}
+{"error":"invalid","message":"that would go around in a circle: 0004 → 0006 → 0004"}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[{"done":false,"id":"0002","ref":"0002-title-base","status":"active","title":"Title base"}],"held":false,"id":"0004","invalid":null,"key":"pay","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":"claude-code","needsYou":false,"order":9,"origin":{"kind":"idea","text":"What pay does.\nMore"},"parent":{"done":false,"id":"0001","ref":"0001-a-big-thing","status":"active","title":"Big"},"participation":null,"phase":2,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"because","title":"Title pay","type":"feat","via":"claude-code"},"ref":"0004-title-pay","released":true,"requirements":null,"slug":"title-pay","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Title pay","type":null}
+[["0001-a-big-thing",[{"action":"stop","instructions":"This intent was split: the work happens in its deliveries (read.deliveries), each an intent of its own. Tell the user which can start now (no unmet dependency) and which wait for others; one that waits can still go up to its approved requirements. Ask which one to work on, and call next_step with it only after they choose. Do not start any by yourself.","intent":{"children":{"done":0,"total":5},"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","ve… (86267 bytes, adfb13757fd6d3d0)
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[{"done":false,"id":"0002","ref":"0002-title-base","status":"active","title":"Title base"}],"held":false,"id":"0004","invalid":null,"key":"pay","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":"claude-code","needsYou":false,"order":9,"origin":{"kind":"idea","text":"What pay does.\nMore"},"parent":{"done":false,"id":"0001","ref":"0001-a-big-thing","status":"active","title":"Big"},"participation":null,"phase":2,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"because","title":"Title pay","type":"feat","via":"claude-code"},"ref":"0004-title-pay","released":false,"requirements":null,"slug":"title-pay","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Title pay","type":null}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[{"done":false,"id":"0002","ref":"0002-title-base","status":"active","title":"Title base"}],"held":false,"id":"0004","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":"claude-code","needsYou":false,"order":9,"origin":{"kind":"idea","text":"What pay does.\nMore"},"parent":null,"participation":null,"phase":2,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"because","title":"Title pay","type":"feat","via":"claude-code"},"ref":"0004-title-pay","released":false,"requirements":null,"slug":"title-pay","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Title pay","type":null}
+{"error":"invalid","message":"that would go around in a circle: 0004 → 0001 → 0006 → 0004"}
+{"error":"invalid","message":"a split intent cannot go under another: there is only one level"}
+{"children":{"done":0,"total":4},"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"approved","version":2,"via":"ui","what":"split","who":"João"},{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[{"done":false,"id":"0004","ref":"0004-title-pay","status":"active","title":"Title pay"}],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"A big thing. With parts"},"parent":null,"participation":null,"phase":3,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","large":true,"machine":"work laptop","profile":"feature","reason":"large","title":"Big","type":"feat","via":"claude-code"},"ref":"0001-a-big-thing","released":false,"requirements":null,"slug":"a-big-thing","spec":null,"split":{"at":"<now>","confirmed":"<now>","items":[{"created":"0006-title-sum","depends_on":["pay","cat"],"description":"What sum does.\nMore","key":"sum","made_by":"claude-code","profile":"feature","reason":"because","title":"Title sum","type":"feat"},{"created":"0004-title-pay","depends_on":["base"],"description":"What pay does.\nMore","key":"pay","made_by":"claude-code","profile":"feature","reason":"because","title":"Title pay","type":"feat"},{"created":"0002-title-base","depends_on":[],"description":"What base does.\nMore","key":"base","made_by":"claude-code","profile":"express","reason":"because","title":"Title base","type":"feat"},{"created":"0005-title-cat","depends_on":["base"],"description":"What cat does.\nMore","key":"cat","made_by":"claude-code","profile":"feature","reason":"because","title":"Title cat","type":"feat"},{"created":"0003-title-mine","depends_on":[],"description":"What mine does.\nMore","key":"mine","profile":"bugfix","reason":"because","title":"Title mine","type":"feat"}],"machine":"work laptop","overview":"The whole again","version":2,"via":"claude-code"},"stage":{"at":"<now>","available":true,"id":"split","reason":null,"state":"done","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"split","reason":null,"state":"done","waitingFor":null},{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null}],"status":"active","title":"Big","type":null}
+[["0001-a-big-thing",[{"action":"stop","instructions":"This intent was split: the work happens in its deliveries (read.deliveries), each an intent of its own. Tell the user which can start now (no unmet dependency) and which wait for others; one that waits can still go up to its approved requirements. Ask which one to work on, and call next_step with it only after they choose. Do not start any by yourself.","intent":{"children":{"done":0,"total":4},"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","ve… (82205 bytes, 3609d9fd1b08b01c)
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0004","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":"claude-code","needsYou":false,"order":9,"origin":{"kind":"idea","text":"What pay does.\nMore"},"parent":{"done":false,"id":"0007","ref":"0007-another","status":"active","title":"Named"},"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"because","title":"Title pay","type":"feat","via":"claude-code"},"ref":"0004-title-pay","released":false,"requirements":null,"slug":"title-pay","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Title pay","type":null}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0004","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":"claude-code","needsYou":false,"order":null,"origin":{"kind":"idea","text":"What pay does.\nMore"},"parent":{"done":false,"id":"0007","ref":"0007-another","status":"active","title":"Named"},"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"because","title":"Title pay","type":"feat","via":"claude-code"},"ref":"0004-title-pay","released":false,"requirements":null,"slug":"title-pay","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Title pay","type":null}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[{"done":false,"id":"0004","ref":"0004-title-pay","status":"active","title":"Title pay"},{"done":false,"id":"0005","ref":"0005-title-cat","status":"active","title":"Title cat"}],"held":false,"id":"0006","invalid":null,"key":"sum","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":"claude-code","needsYou":false,"order":1,"origin":{"kind":"idea","text":"What sum does.\nMore"},"parent":{"done":false,"id":"0001","ref":"0001-a-big-thing","status":"active","title":"Big"},"participation":null,"phase":3,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"because","title":"Title sum","type":"feat","via":"claude-code"},"ref":"0006-title-sum","released":false,"requirements":null,"slug":"title-sum","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"canceled","title":"Title sum","type":null}
+[["0001-a-big-thing",[{"action":"stop","instructions":"This intent was split: the work happens in its deliveries (read.deliveries), each an intent of its own. Tell the user which can start now (no unmet dependency) and which wait for others; one that waits can still go up to its approved requirements. Ask which one to work on, and call next_step with it only after they choose. Do not start any by yourself.","intent":{"children":{"done":0,"total":3},"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","ve… (77384 bytes, a8f224fba74495b1)
+{"error":"invalid","message":"intent 0006 is canceled; nothing can depend on it"}
+{"error":"invalid","message":"intent 0006 is canceled"}
+[{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0002","invalid":null,"key":"base","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":"claude-code","needsYou":false,"order":3,"origin":{"kind":"idea","text":"What base does.\nMore"},"parent":{"done":false,"id":"0001","ref":"0001-a-big-thing","status":"active","title":"Big"},"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"w… (6973 bytes, 92599952ee5be091)
+[{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0008","invalid":null,"key":"base","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":1,"origin":{"kind":"idea","text":"What base does.\nMore"},"parent":{"done":false,"id":"0007","ref":"0007-another","status":"active","title":"Named"},"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop"… (6533 bytes, 889b22ab33abde00)
+[{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0002","invalid":null,"key":"base","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":"claude-code","needsYou":false,"order":3,"origin":{"kind":"idea","text":"What base does.\nMore"},"parent":{"done":false,"id":"0001","ref":"0001-a-big-thing","status":"active","title":"Big"},"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"w… (17911 bytes, 275614d38c9ee5c4)
+{"children":{"done":0,"total":3},"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"approved","version":2,"via":"ui","what":"split","who":"João"},{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[{"done":false,"id":"0004","ref":"0004-title-pay","status":"active","title":"Title pay"}],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"A big thing. With parts"},"parent":null,"participation":null,"phase":2,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","large":true,"machine":"work laptop","profile":"feature","reason":"large","title":"Big","type":"feat","via":"claude-code"},"ref":"0001-a-big-thing","released":false,"requirements":null,"slug":"a-big-thing","spec":null,"split":{"at":"<now>","confirmed":"<now>","items":[{"created":"0006-title-sum","depends_on":["pay","cat"],"description":"What sum does.\nMore","key":"sum","made_by":"claude-code","profile":"feature","reason":"because","title":"Title sum","type":"feat"},{"created":"0004-title-pay","depends_on":["base"],"description":"What pay does.\nMore","key":"pay","made_by":"claude-code","profile":"feature","reason":"because","title":"Title pay","type":"feat"},{"created":"0002-title-base","depends_on":[],"description":"What base does.\nMore","key":"base","made_by":"claude-code","profile":"express","reason":"because","title":"Title base","type":"feat"},{"created":"0005-title-cat","depends_on":["base"],"description":"What cat does.\nMore","key":"cat","made_by":"claude-code","profile":"feature","reason":"because","title":"Title cat","type":"feat"},{"created":"0003-title-mine","depends_on":[],"description":"What mine does.\nMore","key":"mine","profile":"bugfix","reason":"because","title":"Title mine","type":"feat"}],"machine":"work laptop","overview":"The whole again","version":2,"via":"claude-code"},"stage":{"at":"<now>","available":true,"id":"split","reason":null,"state":"done","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"split","reason":null,"state":"done","waitingFor":null},{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null}],"status":"canceled","title":"Big","type":null}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0002","invalid":null,"key":"base","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":"claude-code","needsYou":false,"order":3,"origin":{"kind":"idea","text":"What base does.\nMore"},"parent":{"done":false,"id":"0001","ref":"0001-a-big-thing","status":"canceled","title":"Big"},"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"express","reason":"because","title":"Title base","type":"feat","via":"claude-code"},"ref":"0002-title-base","released":false,"requirements":null,"slug":"title-base","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"canceled","title":"Title base","type":null}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[{"done":false,"id":"0005","ref":"0005-title-cat","status":"active","title":"Title cat"},{"done":false,"id":"0002","ref":"0002-title-base","status":"canceled","title":"Title base"}],"held":false,"id":"0003","invalid":null,"key":"mine","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"What mine does.\nMore"},"parent":{"done":false,"id":"0001","ref":"0001-a-big-thing","status":"canceled","title":"Big"},"participation":null,"phase":3,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"bugfix","reason":"because","title":"Title mine","type":"feat","via":"claude-code"},"ref":"0003-title-mine","released":false,"requirements":null,"slug":"title-mine","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"canceled","title":"Title mine","type":null}
+[["0001-a-big-thing",[{"action":"stop","instructions":"This intent is canceled. Do nothing on it; tell the user it can be reopened (reopen_intent).","intent":{"children":{"done":0,"total":1},"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"approved","version":2,"via":"ui","what":"split","who":"João"},{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[{"done":false,"id":"0004","ref":"0004-title-pay","status":"active","title":"Title… (62291 bytes, de8703d86f635fd2)
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0004","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":"claude-code","needsYou":false,"order":null,"origin":{"kind":"idea","text":"What pay does.\nMore"},"parent":{"done":false,"id":"0007","ref":"0007-another","status":"active","title":"Named"},"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"because","title":"Title pay","type":"feat","via":"claude-code"},"ref":"0004-title-pay","released":false,"requirements":null,"slug":"title-pay","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"canceled","title":"Title pay","type":null}
+{"error":"invalid","message":"intent 0005 came from it and is not canceled"}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[{"done":false,"id":"0002","ref":"0002-title-base","status":"canceled","title":"Title base"}],"held":false,"id":"0005","invalid":null,"key":"cat","last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":"claude-code","needsYou":false,"order":4,"origin":{"kind":"idea","text":"What cat does.\nMore"},"parent":{"done":false,"id":"0001","ref":"0001-a-big-thing","status":"canceled","title":"Big"},"participation":null,"phase":2,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"work laptop","profile":"feature","reason":"because","title":"Title cat","type":"feat","via":"claude-code"},"ref":"0005-title-cat","released":false,"requirements":null,"slug":"title-cat","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"canceled","title":"Title cat","type":null}
+{"id":"<id 1>"}
+[["0004-title-pay",[{"action":"stop","instructions":"This intent is canceled. Do nothing on it; tell the user it can be reopened (reopen_intent).","intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0004","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":"claude-code","needsYou":false,"order":null,"origin":{"kind":"idea","text":"What pay does.\nMore"},"parent":{"done":false,"id":"0007","ref":"0007-another","status":"active","title":"Named… (33636 bytes, 3a2d41f567ba1f9b)
+[{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0004","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":"claude-code","needsYou":false,"order":null,"origin":{"kind":"idea","text":"What pay does.\nMore"},"parent":{"done":false,"id":"0007","ref":"0007-another","status":"active","title":"Named"},"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":{"at":"<now>","machine":"wor… (8468 bytes, 67b357cc18e4ab8a)
+["0001-a-big-thing","0002-title-base","0003-title-mine","0005-title-cat","0006-title-sum"]
+{"error":"invalid","message":"this intent is canceled; the user can reopen it first"}
+[{"at":"<now>","by":"claude-code","kind":"intent.asked","machine":"work laptop","ref":{"intent":"0001-a-big-thing","title":"Big","via":"claude-code"},"scope":"one","to":"1"},{"at":"<now>","by":"claude-code","kind":"intent.proposed","machine":"work laptop","ref":{"intent":"0001-a-big-thing","title":"Big","via":"claude-code"},"scope":"one","to":"feature · feat"},{"at":"<now>","by":"claude-code","kind":"intent.proposed","machine":"work laptop","ref":{"intent":"0007-another","title":"Another","via":"claude-code"},"scope":"one","to":"feature · feat"},{"at":"<now>","by":"claude-code","kind":"intent.… (6261 bytes, 035248e3f3eeb95b)
+{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"approved","via":"ui","what":"triage","who":"João"}],"dependsOn":[{"done":false,"id":"0008","ref":"0008-title-base","status":"active","title":"Title base"}],"held":true,"id":"0011","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"waits"},"parent":null,"participation":null,"phase":2,"plan":null,"planApproved":null,"planRequest":null,"profile":"express","project":"one","proposal":null,"ref":"0011-waits","released":false,"requirements":null,"slug":"waits","spec":null,"split":null,"stage":{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"waits","type":"feat"}}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"approved","via":"ui","what":"triage","who":"João"}],"dependsOn":[{"done":false,"id":"0008","ref":"0008-title-base","status":"active","title":"Title base"}],"held":true,"id":"0011","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"waits"},"parent":null,"participation":null,"phase":2,"plan":null,"planApproved":null,"planRequest":null,"profile":"express","project":"one","proposal":null,"ref":"0011-waits","released":false,"requirements":null,"slug":"waits","spec":null,"split":null,"stage":{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"waits","type":"feat"}
+[["0001-a-big-thing",[{"action":"stop","instructions":"This intent is canceled. Do nothing on it; tell the user it can be reopened (reopen_intent).","intent":{"children":{"done":0,"total":0},"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"approved","version":2,"via":"ui","what":"split","who":"João"},{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[{"done":false,"id":"0004","ref":"0004-title-pay","status":"canceled","title":"Tit… (50909 bytes, aaeffed7cc1853aa)
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"approved","via":"ui","what":"triage","who":"João"}],"dependsOn":[{"done":false,"id":"0008","ref":"0008-title-base","status":"active","title":"Title base"}],"held":false,"id":"0011","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"waits"},"parent":null,"participation":null,"phase":2,"plan":null,"planApproved":null,"planRequest":null,"profile":"express","project":"one","proposal":null,"ref":"0011-waits","released":true,"requirements":null,"slug":"waits","spec":null,"split":null,"stage":{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"waits","type":"feat"}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"approved","via":"ui","what":"triage","who":"João"}],"dependsOn":[{"done":false,"id":"0008","ref":"0008-title-base","status":"active","title":"Title base"}],"held":false,"id":"0011","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"claude-code"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"waits"},"parent":null,"participation":null,"phase":2,"plan":null,"planApproved":null,"planRequest":null,"profile":"express","project":"one","proposal":null,"ref":"0011-waits","released":true,"requirements":null,"slug":"waits","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"spec","reason":null,"state":"running","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"done","waitingFor":null},{"at":"<now>","available":true,"id":"spec","reason":null,"state":"running","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"waits","type":"feat"}
+[["0001-a-big-thing",[{"action":"stop","instructions":"This intent is canceled. Do nothing on it; tell the user it can be reopened (reopen_intent).","intent":{"children":{"done":0,"total":0},"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[{"at":"<now>","machine":"work laptop","verdict":"approved","version":2,"via":"ui","what":"split","who":"João"},{"at":"<now>","machine":"work laptop","verdict":"split","via":"ui","what":"triage","who":"João"}],"dependsOn":[{"done":false,"id":"0004","ref":"0004-title-pay","status":"canceled","title":"Tit… (56972 bytes, 494ffe9f422202a0)
+--- local/machine.toml
+[machine]
+name = "work laptop"
+
+[projects.one]
+folder = "<home>-work/code-one"
+--- projects/one/activity/<today>-work-laptop.jsonl
+{"at":"<now>","machine":"work laptop","kind":"project.created","to":"One"}
+{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["folder"]}
+{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0001-a-big-thing","title":"A big thing","via":"ui"}}
+{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"intent.proposed","ref":{"intent":"0001-a-big-thing","title":"Big","via":"claude-code"},"to":"feature · feat"}
+{"at":"<now>","machine":"work laptop","kind":"intent.dividing","ref":{"intent":"0001-a-big-thing","title":"Big","via":"ui"}}
+{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"intent.asked","ref":{"intent":"0001-a-big-thing","title":"Big","via":"claude-code"},"to":"1"}
+{"at":"<now>","machine":"work laptop","kind":"intent.answered","ref":{"intent":"0001-a-big-thing","title":"Big","via":"claude-code"},"to":"1"}
+{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"intent.split_proposed","ref":{"intent":"0001-a-big-thing","title":"Big","via":"claude-code"},"to":"4"}
+{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"intent.split_proposed","ref":{"intent":"0001-a-big-thing","title":"Big","via":"claude-code"},"to":"4"}
+{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0002-title-base","title":"Title base","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0003-title-mine","title":"Title mine","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0004-title-pay","title":"Title pay","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0005-title-cat","title":"Title cat","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0006-title-sum","title":"Title sum","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.split","ref":{"intent":"0001-a-big-thing","title":"Big","via":"ui"},"to":"5"}
+{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0007-another","title":"Another","via":"ui"}}
+{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"intent.proposed","ref":{"intent":"0007-another","title":"Another","via":"claude-code"},"to":"feature · feat"}
+{"at":"<now>","machine":"work laptop","kind":"intent.dividing","ref":{"intent":"0007-another","title":"Named","via":"ui"}}
+{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"intent.split_proposed","ref":{"intent":"0007-another","title":"Named","via":"claude-code"},"to":"4"}
+{"at":"<now>","machine":"work laptop","kind":"intent.kept_one","ref":{"intent":"0007-another","title":"Named","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.dividing","ref":{"intent":"0007-another","title":"Named","via":"ui"}}
+{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"intent.split_proposed","ref":{"intent":"0007-another","title":"Named","via":"claude-code"},"to":"2"}
+{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0008-title-base","title":"Title base","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0009-title-cat","title":"Title cat","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.split","ref":{"intent":"0007-another","title":"Named","via":"ui"},"to":"2"}
+{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0010-one-more","title":"one more","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.related","ref":{"intent":"0003-title-mine","title":"Title mine","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.related","ref":{"intent":"0003-title-mine","title":"Title mine","via":"ui"},"to":"0005, 0002"}
+{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"intent.related","ref":{"intent":"0004-title-pay","title":"Title pay","via":"claude-code"},"to":"0002, 0003"}
+{"at":"<now>","machine":"work laptop","kind":"intent.released","ref":{"intent":"0004-title-pay","title":"Title pay","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.related","ref":{"intent":"0004-title-pay","title":"Title pay","via":"ui"},"to":"0002"}
+{"at":"<now>","machine":"work laptop","kind":"intent.held","ref":{"intent":"0004-title-pay","title":"Title pay","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.related","ref":{"intent":"0004-title-pay","title":"Title pay","via":"ui"},"to":"0002"}
+{"at":"<now>","machine":"work laptop","kind":"intent.related","ref":{"intent":"0001-a-big-thing","title":"Big","via":"ui"},"to":"0004"}
+{"at":"<now>","machine":"work laptop","kind":"intent.related","ref":{"intent":"0004-title-pay","title":"Title pay","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.related","ref":{"intent":"0004-title-pay","title":"Title pay","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.canceled","ref":{"intent":"0006-title-sum","title":"Title sum","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.canceled","ref":{"intent":"0001-a-big-thing","title":"Big","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.canceled","ref":{"intent":"0002-title-base","title":"Title base","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.canceled","ref":{"intent":"0003-title-mine","title":"Title mine","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.canceled","ref":{"intent":"0004-title-pay","title":"Title pay","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.canceled","ref":{"intent":"0005-title-cat","title":"Title cat","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0011-waits","title":"waits","via":"ui"}}
+{"at":"<now>","machine":"work laptop","kind":"intent.released","ref":{"intent":"0011-waits","title":"waits","via":"ui"}}
+--- projects/one/pulse.md
+---
+schema: 1
+name: "One"
+status: "active"
+updated: "<now>"
+machine: "work laptop"
+---
+
+## Summary
+--- projects/one/work/0001-a-big-thing/intent.yaml
+schema: 1
+title: Big
+status: canceled
+profile: null
+type: null
+origin:
+  kind: idea
+  text: A big thing. With parts
+stages:
+  triage:
+    state: done
+    at: <now>
+  split:
+    state: done
+    at: <now>
+decisions:
+  - what: triage
+    verdict: split
+    who: João
+    at: <now>
+    via: ui
+    machine: work laptop
+  - what: split
+    verdict: approved
+    version: 2
+    who: João
+    at: <now>
+    via: ui
+    machine: work laptop
+created:
+  at: <now>
+  via: ui
+  machine: work laptop
+  who: João
+last:
+  at: <now>
+  via: ui
+  machine: work laptop
+proposal:
+  profile: feature
+  type: feat
+  title: Big
+  reason: large
+  large: true
+  at: <now>
+  via: claude-code
+  machine: work laptop
+split:
+  version: 2
+  overview: The whole again
+  items:
+    - key: sum
+      title: Title sum
+      description: "What sum does.\nMore"
+      profile: feature
+      type: feat
+      reason: because
+      depends_on:
+        - pay
+        - cat
+      created: 0006-title-sum
+      made_by: claude-code
+    - key: pay
+      title: Title pay
+      description: "What pay does.\nMore"
+      profile: feature
+      type: feat
+      reason: because
+      depends_on:
+        - base
+      created: 0004-title-pay
+      made_by: claude-code
+    - key: base
+      title: Title base
+      description: "What base does.\nMore"
+      profile: express
+      type: feat
+      reason: because
+      depends_on: []
+      created: 0002-title-base
+      made_by: claude-code
+    - key: cat
+      title: Title cat
+      description: "What cat does.\nMore"
+      profile: feature
+      type: feat
+      reason: because
+      depends_on:
+        - base
+      created: 0005-title-cat
+      made_by: claude-code
+    - key: mine
+      title: Title mine
+      description: "What mine does.\nMore"
+      profile: bugfix
+      type: feat
+      reason: because
+      depends_on: []
+      created: 0003-title-mine
+  at: <now>
+  via: claude-code
+  machine: work laptop
+  confirmed: <now>
+depends_on:
+  - 0004-title-pay
+--- projects/one/work/0001-a-big-thing/interview.yaml
+schema: 1
+rounds:
+  - at: <now>
+    via: claude-code
+    stage: split
+    questions:
+      - id: Q1
+        text: how?
+        recommended: "Yes"
+        state: answered
+        answer: so
+        who: João
+        via: claude-code
+        at: <now>
+--- projects/one/work/0002-title-base/intent.yaml
+schema: 1
+title: Title base
+status: canceled
+profile: null
+type: null
+origin:
+  kind: idea
+  text: "What base does.\nMore"
+parent: 0001-a-big-thing
+key: base
+order: 3
+stages:
+  triage:
+    state: pending
+    at: <now>
+  interview:
+    state: pending
+    at: null
+  prd:
+    state: pending
+    at: null
+proposal:
+  profile: express
+  type: feat
+  title: Title base
+  reason: because
+  at: <now>
+  via: claude-code
+  machine: work laptop
+decisions: []
+created:
+  at: <now>
+  via: ui
+  machine: work laptop
+  who: João
+made_by: claude-code
+last:
+  at: <now>
+  via: ui
+  machine: work laptop
+--- projects/one/work/0003-title-mine/intent.yaml
+schema: 1
+title: Title mine
+status: canceled
+profile: null
+type: null
+origin:
+  kind: idea
+  text: "What mine does.\nMore"
+parent: 0001-a-big-thing
+key: mine
+stages:
+  triage:
+    state: pending
+    at: <now>
+  interview:
+    state: pending
+    at: null
+  prd:
+    state: pending
+    at: null
+proposal:
+  profile: bugfix
+  type: feat
+  title: Title mine
+  reason: because
+  at: <now>
+  via: claude-code
+  machine: work laptop
+decisions: []
+created:
+  at: <now>
+  via: ui
+  machine: work laptop
+  who: João
+last:
+  at: <now>
+  via: ui
+  machine: work laptop
+depends_on:
+  - 0005-title-cat
+  - 0002-title-base
+--- projects/one/work/0004-title-pay/intent.yaml
+schema: 1
+title: Title pay
+status: canceled
+profile: null
+type: null
+origin:
+  kind: idea
+  text: "What pay does.\nMore"
+stages:
+  triage:
+    state: pending
+    at: <now>
+  interview:
+    state: pending
+    at: null
+  prd:
+    state: pending
+    at: null
+proposal:
+  profile: feature
+  type: feat
+  title: Title pay
+  reason: because
+  at: <now>
+  via: claude-code
+  machine: work laptop
+decisions: []
+created:
+  at: <now>
+  via: ui
+  machine: work laptop
+  who: João
+made_by: claude-code
+last:
+  at: <now>
+  via: ui
+  machine: work laptop
+parent: 0007-another
+--- projects/one/work/0005-title-cat/intent.yaml
+schema: 1
+title: Title cat
+status: canceled
+profile: null
+type: null
+origin:
+  kind: idea
+  text: "What cat does.\nMore"
+parent: 0001-a-big-thing
+key: cat
+order: 4
+depends_on:
+  - 0002-title-base
+stages:
+  triage:
+    state: pending
+    at: <now>
+  interview:
+    state: pending
+    at: null
+  prd:
+    state: pending
+    at: null
+proposal:
+  profile: feature
+  type: feat
+  title: Title cat
+  reason: because
+  at: <now>
+  via: claude-code
+  machine: work laptop
+decisions: []
+created:
+  at: <now>
+  via: ui
+  machine: work laptop
+  who: João
+made_by: claude-code
+last:
+  at: <now>
+  via: ui
+  machine: work laptop
+--- projects/one/work/0006-title-sum/intent.yaml
+schema: 1
+title: Title sum
+status: canceled
+profile: null
+type: null
+origin:
+  kind: idea
+  text: "What sum does.\nMore"
+parent: 0001-a-big-thing
+key: sum
+order: 1
+depends_on:
+  - 0004-title-pay
+  - 0005-title-cat
+stages:
+  triage:
+    state: pending
+    at: <now>
+  interview:
+    state: pending
+    at: null
+  prd:
+    state: pending
+    at: null
+proposal:
+  profile: feature
+  type: feat
+  title: Title sum
+  reason: because
+  at: <now>
+  via: claude-code
+  machine: work laptop
+decisions: []
+created:
+  at: <now>
+  via: ui
+  machine: work laptop
+  who: João
+made_by: claude-code
+last:
+  at: <now>
+  via: ui
+  machine: work laptop
+--- projects/one/work/0007-another/intent.yaml
+schema: 1
+title: Named
+status: active
+profile: null
+type: null
+origin:
+  kind: idea
+  text: Another
+stages:
+  triage:
+    state: done
+    at: <now>
+  split:
+    state: done
+    at: <now>
+decisions:
+  - what: triage
+    verdict: split
+    who: João
+    at: <now>
+    via: ui
+    machine: work laptop
+  - what: split
+    verdict: one
+    who: João
+    at: <now>
+    via: ui
+    machine: work laptop
+  - what: triage
+    verdict: split
+    who: João
+    at: <now>
+    via: ui
+    machine: work laptop
+  - what: split
+    verdict: approved
+    version: 1
+    who: João
+    at: <now>
+    via: ui
+    machine: work laptop
+created:
+  at: <now>
+  via: ui
+  machine: work laptop
+  who: João
+last:
+  at: <now>
+  via: ui
+  machine: work laptop
+proposal:
+  profile: feature
+  type: feat
+  title: Another
+  reason: r
+  at: <now>
+  via: claude-code
+  machine: work laptop
+split:
+  version: 1
+  confirmed: 2026-12-01T00:00:00-03:00
+  overview: o
+  items:
+    - key: base
+      title: Title base
+      description: "What base does.\nMore"
+      profile: express
+      type: feat
+      reason: because
+      depends_on: []
+      created: 0008-title-base
+    - key: cat
+      title: Title cat
+      description: "What cat does.\nMore"
+      profile: feature
+      type: feat
+      reason: because
+      depends_on:
+        - base
+      created: 0009-title-cat
+  at: <now>
+  via: claude-code
+  machine: work laptop
+--- projects/one/work/0008-title-base/intent.yaml
+schema: 1
+title: Title base
+status: active
+profile: null
+type: null
+origin:
+  kind: idea
+  text: "What base does.\nMore"
+parent: 0007-another
+key: base
+order: 1
+stages:
+  triage:
+    state: pending
+    at: <now>
+  interview:
+    state: pending
+    at: null
+  prd:
+    state: pending
+    at: null
+proposal:
+  profile: express
+  type: feat
+  title: Title base
+  reason: because
+  at: <now>
+  via: claude-code
+  machine: work laptop
+decisions: []
+created:
+  at: <now>
+  via: ui
+  machine: work laptop
+  who: João
+last:
+  at: <now>
+  via: ui
+  machine: work laptop
+--- projects/one/work/0009-title-cat/intent.yaml
+schema: 1
+title: Title cat
+status: active
+profile: null
+type: null
+origin:
+  kind: idea
+  text: "What cat does.\nMore"
+parent: 0007-another
+key: cat
+order: 2
+depends_on:
+  - 0008-title-base
+stages:
+  triage:
+    state: pending
+    at: <now>
+  interview:
+    state: pending
+    at: null
+  prd:
+    state: pending
+    at: null
+proposal:
+  profile: feature
+  type: feat
+  title: Title cat
+  reason: because
+  at: <now>
+  via: claude-code
+  machine: work laptop
+decisions: []
+created:
+  at: <now>
+  via: ui
+  machine: work laptop
+  who: João
+last:
+  at: <now>
+  via: ui
+  machine: work laptop
+--- projects/one/work/0010-one-more/intent.yaml
+schema: 1
+title: one more
+status: active
+profile: null
+type: null
+origin:
+  kind: idea
+  text: one more
+parent: 0007-another
+order: 3
+depends_on:
+  - 0008-title-base
+stages:
+  triage:
+    state: pending
+    at: <now>
+  interview:
+    state: pending
+    at: null
+  prd:
+    state: pending
+    at: null
+decisions: []
+created:
+  at: <now>
+  via: ui
+  machine: work laptop
+  who: João
+last:
+  at: <now>
+  via: ui
+  machine: work laptop
+--- projects/one/work/0011-waits/intent.yaml
+schema: 1
+title: waits
+status: active
+profile: express
+type: feat
+origin:
+  kind: idea
+  text: waits
+depends_on:
+  - 0008-title-base
+stages:
+  triage:
+    state: done
+    at: <now>
+  interview:
+    state: pending
+    at: null
+  prd:
+    state: pending
+    at: null
+  spec:
+    state: running
+    at: <now>
+decisions:
+  - what: triage
+    verdict: approved
+    who: João
+    at: <now>
+    via: ui
+    machine: work laptop
+created:
+  at: <now>
+  via: ui
+  machine: work laptop
+  who: João
+last:
+  at: <now>
+  via: claude-code
+  machine: work laptop
+released:
+  at: <now>
+  via: ui
+  machine: work laptop
+  who: João

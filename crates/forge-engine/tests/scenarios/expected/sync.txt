@@ -1,0 +1,210 @@
+"# Managed by Forge: sync levels per project (D185). Changes here are overwritten.\nlocal/\n.DS_Store\n\n"
+{"ahead":0,"auto":true,"changes":0,"enabled":false,"intervalMinutes":10,"intervalRange":[1,120],"last":null,"remote":null,"running":false}
+{"auto":true,"intervalMinutes":10}
+{"error":"unavailable","message":"sync is not on"}
+{"error":"invalid","message":"use the repository's SSH or HTTPS address"}
+{"error":"invalid","message":"use the repository's SSH or HTTPS address"}
+{"error":"invalid","message":"use the repository's SSH or HTTPS address"}
+{"error":"invalid","message":"use the repository's SSH or HTTPS address"}
+{"error":"invalid","message":"use the repository's SSH or HTTPS address"}
+{"error":"invalid","message":"use the repository's SSH or HTTPS address"}
+{"error":"invalid","message":"use the repository's SSH or HTTPS address"}
+{"error":"invalid","message":"use the repository's SSH or HTTPS address"}
+{"error":"invalid","message":"use the repository's SSH or HTTPS address"}
+{"auto":false,"intervalMinutes":10}
+{"auto":false,"intervalMinutes":10}
+{"auto":false,"intervalMinutes":5}
+{"auto":false,"intervalMinutes":5}
+{"error":"invalid","message":"interval must be between 1 and 120 minutes"}
+{"auto":false,"intervalMinutes":5}
+{"error":"invalid","message":"interval must be between 1 and 120 minutes"}
+{"auto":false,"intervalMinutes":5}
+{"auto":false,"intervalMinutes":120}
+{"auto":false,"intervalMinutes":120}
+{"auto":false,"intervalMinutes":1}
+{"auto":false,"intervalMinutes":1}
+{"auto":true,"intervalMinutes":3}
+{"auto":true,"intervalMinutes":3}
+null
+{"auto":true,"intervalMinutes":120}
+null
+{"auto":true,"intervalMinutes":1}
+null
+{"auto":false,"intervalMinutes":10}
+null
+{"auto":true,"intervalMinutes":10}
+null
+{"auto":true,"intervalMinutes":10}
+"https://host/a.git"
+"git@host:a/b"
+"http://h/a@b"
+"p0"
+null
+"p1"
+null
+"p2"
+null
+"p3"
+null
+"p4"
+null
+"p5"
+null
+"p6"
+null
+"p7"
+null
+"# Managed by Forge: sync levels per project (D185). Changes here are overwritten.\nlocal/\n.DS_Store\n\n# p0: nothing\nprojects/p0/\n# p1: only the pulse\nprojects/p1/*\n!projects/p1/pulse.md\n# p3: nothing\nprojects/p3/\n# p6: only the pulse\nprojects/p6/*\n!projects/p6/pulse.md\n# p7: nothing\nprojects/p7/\n"
+"z0"
+null
+{"ahead":0,"auto":true,"changes":0,"enabled":false,"intervalMinutes":10,"intervalRange":[1,120],"last":null,"remote":null,"running":false}
+{"error":"exists","message":"sync is already on"}
+"z1"
+{"error":"not-found","message":"no project \"p1\""}
+null
+"z2"
+null
+{"ahead":0,"auto":true,"changes":0,"enabled":false,"intervalMinutes":10,"intervalRange":[1,120],"last":{"at":"2026-01-01T00:00:00.000Z","conflict":["a, b.md"],"message":"m","ok":false},"remote":null,"running":false}
+null
+{"ahead":0,"auto":true,"changes":0,"enabled":false,"intervalMinutes":10,"intervalRange":[1,120],"last":null,"remote":null,"running":false}
+null
+{"ahead":0,"auto":true,"changes":0,"enabled":false,"intervalMinutes":10,"intervalRange":[1,120],"last":null,"remote":null,"running":false}
+--- .gitignore
+# Managed by Forge: sync levels per project (D185). Changes here are overwritten.
+local/
+.DS_Store
+
+# p3: nothing
+projects/p3/
+# p6: only the pulse
+projects/p6/*
+!projects/p6/pulse.md
+# p7: nothing
+projects/p7/
+# z0: nothing
+projects/z0/
+# z1: only the pulse
+projects/z1/*
+!projects/z1/pulse.md
+--- config.toml
+
+--- local/sync.json
+x
+--- projects/p3/activity/<today>-work-laptop.jsonl
+{"at":"<now>","machine":"work laptop","kind":"project.created","to":"P"}
+--- projects/p3/config.yaml
+a: 1
+sync: 'none'
+--- projects/p3/pulse.md
+---
+schema: 1
+name: "P"
+status: "active"
+updated: "<now>"
+machine: "work laptop"
+---
+
+## Summary
+--- projects/p4/activity/<today>-work-laptop.jsonl
+{"at":"<now>","machine":"work laptop","kind":"project.created","to":"P"}
+--- projects/p4/config.yaml
+sync: nope
+--- projects/p4/pulse.md
+---
+schema: 1
+name: "P"
+status: "active"
+updated: "<now>"
+machine: "work laptop"
+---
+
+## Summary
+--- projects/p5/activity/<today>-work-laptop.jsonl
+{"at":"<now>","machine":"work laptop","kind":"project.created","to":"P"}
+--- projects/p5/config.yaml
+ sync: none
+--- projects/p5/pulse.md
+---
+schema: 1
+name: "P"
+status: "active"
+updated: "<now>"
+machine: "work laptop"
+---
+
+## Summary
+--- projects/p6/activity/<today>-work-laptop.jsonl
+{"at":"<now>","machine":"work laptop","kind":"project.created","to":"P"}
+--- projects/p6/config.yaml
+sync: "index"
+x: 1
+--- projects/p6/pulse.md
+---
+schema: 1
+name: "P"
+status: "active"
+updated: "<now>"
+machine: "work laptop"
+---
+
+## Summary
+--- projects/p7/activity/<today>-work-laptop.jsonl
+{"at":"<now>","machine":"work laptop","kind":"project.created","to":"P"}
+--- projects/p7/config.yaml
+x: [
+sync: none
+--- projects/p7/pulse.md
+---
+schema: 1
+name: "P"
+status: "active"
+updated: "<now>"
+machine: "work laptop"
+---
+
+## Summary
+--- projects/z0/activity/<today>-work-laptop.jsonl
+{"at":"<now>","machine":"work laptop","kind":"project.created","to":"P"}
+{"at":"<now>","machine":"work laptop","kind":"project.renamed","from":"p0","to":"z0"}
+--- projects/z0/config.yaml
+sync: none
+--- projects/z0/pulse.md
+---
+schema: 1
+name: "P"
+status: "active"
+updated: "<now>"
+machine: "work laptop"
+---
+
+## Summary
+--- projects/z1/activity/<today>-work-laptop.jsonl
+{"at":"<now>","machine":"work laptop","kind":"project.created","to":"P"}
+{"at":"<now>","machine":"work laptop","kind":"project.renamed","from":"p1","to":"z1"}
+--- projects/z1/config.yaml
+sync: index
+--- projects/z1/pulse.md
+---
+schema: 1
+name: "P"
+status: "active"
+updated: "<now>"
+machine: "work laptop"
+---
+
+## Summary
+--- projects/z2/activity/<today>-work-laptop.jsonl
+{"at":"<now>","machine":"work laptop","kind":"project.created","to":"P"}
+{"at":"<now>","machine":"work laptop","kind":"project.renamed","from":"p2","to":"z2"}
+--- projects/z2/config.yaml
+sync: full
+--- projects/z2/pulse.md
+---
+schema: 1
+name: "P"
+status: "active"
+updated: "<now>"
+machine: "work laptop"
+---
+
+## Summary

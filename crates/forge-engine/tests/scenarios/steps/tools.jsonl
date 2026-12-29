@@ -1,0 +1,180 @@
+{"op": "tool.schema", "args": ["overview"]}
+{"op": "tool.schema", "args": ["list_projects"]}
+{"op": "tool.schema", "args": ["get_project"]}
+{"op": "tool.schema", "args": ["list_areas"]}
+{"op": "tool.schema", "args": ["list_tasks"]}
+{"op": "tool.schema", "args": ["get_task"]}
+{"op": "tool.schema", "args": ["get_activity"]}
+{"op": "tool.schema", "args": ["list_notes"]}
+{"op": "tool.schema", "args": ["read_note"]}
+{"op": "tool.schema", "args": ["search_notes"]}
+{"op": "tool.schema", "args": ["create_task"]}
+{"op": "tool.schema", "args": ["update_task"]}
+{"op": "tool.schema", "args": ["add_comment"]}
+{"op": "tool.schema", "args": ["create_note"]}
+{"op": "tool.schema", "args": ["save_note"]}
+{"op": "tool.schema", "args": ["list_saved_files"]}
+{"op": "tool.schema", "args": ["reveal_file"]}
+{"op": "tool.schema", "args": ["save_file"]}
+{"op": "tool.schema", "args": ["create_file_folder"]}
+{"op": "tool.schema", "args": ["move_saved_file"]}
+{"op": "tool.schema", "args": ["order_saved_files"]}
+{"op": "tool.schema", "args": ["create_project"]}
+{"op": "tool.schema", "args": ["update_project"]}
+{"op": "tool.schema", "args": ["set_project_summary"]}
+{"op": "tool.schema", "args": ["set_summary_validity"]}
+{"op": "tool", "args": ["create_project", {"name": "Loja Nova", "description": "Uma loja."}], "agent": "claude-code"}
+{"op": "tool", "args": ["create_project", {"name": "Outra", "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+{"op": "tool", "args": ["create_project", {"name": "Outra", "description": "ok", "area": "nope"}]}
+{"op": "tool", "args": ["create_project", {"name": "Outra", "description": "ok", "status": "paused"}]}
+{"op": "tool", "args": ["create_project", {"description": "ok"}]}
+{"op": "tool", "args": ["create_project", {"name": "Dois", "description": "É outra", "status": "planned", "deadline": "2020-01-02", "id": "dois"}]}
+{"op": "tool", "args": ["get_project", {"project": "loja nova"}]}
+{"op": "tool", "args": ["list_tasks", {"project": "loja nova"}]}
+{"op": "tool", "args": ["list_notes", {"project": "loja nova"}]}
+{"op": "tool", "args": ["get_project", {"project": "LOJA NOVA"}]}
+{"op": "tool", "args": ["list_tasks", {"project": "LOJA NOVA"}]}
+{"op": "tool", "args": ["list_notes", {"project": "LOJA NOVA"}]}
+{"op": "tool", "args": ["get_project", {"project": "loja-nova"}]}
+{"op": "tool", "args": ["list_tasks", {"project": "loja-nova"}]}
+{"op": "tool", "args": ["list_notes", {"project": "loja-nova"}]}
+{"op": "tool", "args": ["get_project", {"project": "nope"}]}
+{"op": "tool", "args": ["list_tasks", {"project": "nope"}]}
+{"op": "tool", "args": ["list_notes", {"project": "nope"}]}
+{"op": "tool", "args": ["get_project", {"project": "_general"}]}
+{"op": "tool", "args": ["list_tasks", {"project": "_general"}]}
+{"op": "tool", "args": ["list_notes", {"project": "_general"}]}
+{"op": "tool", "args": ["get_project", {"project": "_nope"}]}
+{"op": "tool", "args": ["list_tasks", {"project": "_nope"}]}
+{"op": "tool", "args": ["list_notes", {"project": "_nope"}]}
+{"op": "tool", "args": ["get_project", {"project": ""}]}
+{"op": "tool", "args": ["list_tasks", {"project": ""}]}
+{"op": "tool", "args": ["list_notes", {"project": ""}]}
+{"op": "tool", "args": ["get_project", {"project": null}]}
+{"op": "tool", "args": ["list_tasks", {"project": null}]}
+{"op": "tool", "args": ["list_notes", {"project": null}]}
+{"op": "tool", "args": ["get_project", {"project": 3}]}
+{"op": "tool", "args": ["list_tasks", {"project": 3}]}
+{"op": "tool", "args": ["list_notes", {"project": 3}]}
+{"op": "tool", "args": ["get_project", {}]}
+{"op": "tool", "args": ["create_task", {"project": "loja-nova", "title": "Primeira", "description": "- [ ] a\n- [x] b", "status": "Doing", "priority": "high", "due": "2020-05-05", "labels": ["ui", "Ação"]}], "agent": "claude-code"}
+{"op": "tool", "args": ["create_task", {"project": "loja-nova", "title": "Primeira", "description": "- [ ] a\n- [x] b", "status": "In progress", "priority": "high", "due": "2020-05-05", "labels": ["ui", "Ação"]}], "agent": "claude-code"}
+{"op": "tool", "args": ["create_task", {"project": "_general", "description": "só texto **aqui**\n\nmais"}]}
+{"op": "tool", "args": ["create_task", {"project": "loja-nova", "title": "Sem status", "status": ""}]}
+{"op": "tool", "args": ["create_task", {"project": "loja-nova", "title": "Feita", "status": "done"}]}
+{"op": "tool", "args": ["create_task", {"project": "loja-nova"}]}
+{"op": "tool", "args": ["create_task", {"project": "loja-nova", "title": 3}]}
+{"op": "tool", "args": ["create_task", {"project": "loja-nova", "title": "x", "status": "nowhere"}]}
+{"op": "tool", "args": ["create_task", {"project": "loja-nova", "title": "x", "priority": "huge"}]}
+{"op": "tool", "args": ["list_tasks", {}]}
+{"op": "tool", "args": ["list_tasks", {"project": "loja-nova"}]}
+{"op": "tool", "args": ["list_tasks", {"category": "none"}]}
+{"op": "tool", "args": ["list_tasks", {"category": "done"}]}
+{"op": "tool", "args": ["list_tasks", {"include_done": true}]}
+{"op": "tool", "args": ["list_tasks", {"status": "done"}]}
+{"op": "tool", "args": ["list_tasks", {"status": "done", "project": "loja-nova"}]}
+{"op": "tool", "args": ["list_tasks", {"label": "AÇÃO"}]}
+{"op": "tool", "args": ["list_tasks", {"query": "SEM"}]}
+{"op": "tool", "args": ["list_tasks", {"made_by": "ai"}]}
+{"op": "tool", "args": ["list_tasks", {"made_by": "user"}]}
+{"op": "tool", "args": ["list_tasks", {"made_by": "x"}]}
+{"op": "tool", "args": ["list_tasks", {"limit": 1}]}
+{"op": "tool", "args": ["list_tasks", {"limit": 0}]}
+{"op": "tool", "args": ["list_tasks", {"limit": "3"}]}
+{"op": "tool", "args": ["list_tasks", {"limit": 1.5}]}
+{"op": "tool", "args": ["get_task", {"project": "loja-nova", "task": "$61"}]}
+{"op": "tool", "args": ["get_task", {"project": "loja-nova", "task": "nope"}]}
+{"op": "tool", "args": ["add_comment", {"project": "loja-nova", "task": "$61", "text": "Olá"}], "agent": "claude-code"}
+{"op": "tool", "args": ["add_comment", {"project": "loja-nova", "task": "$61", "text": ""}]}
+{"op": "tool", "args": ["add_comment", {"project": "loja-nova", "task": "$61", "text": "eu"}]}
+{"op": "tool", "args": ["get_task", {"project": "loja-nova", "task": "$61"}]}
+{"op": "tool", "args": ["update_task", {"project": "loja-nova", "task": "$61"}]}
+{"op": "tool", "args": ["update_task", {"project": "loja-nova", "task": "$61", "title": "Novo título"}]}
+{"op": "tool", "args": ["update_task", {"project": "loja-nova", "task": "$61", "description": "outra"}]}
+{"op": "tool", "args": ["update_task", {"project": "loja-nova", "task": "$61", "status": "done"}]}
+{"op": "tool", "args": ["update_task", {"project": "loja-nova", "task": "$61", "status": ""}]}
+{"op": "tool", "args": ["update_task", {"project": "loja-nova", "task": "$61", "status": null}]}
+{"op": "tool", "args": ["update_task", {"project": "loja-nova", "task": "$61", "status": "To do"}]}
+{"op": "tool", "args": ["update_task", {"project": "loja-nova", "task": "$61", "priority": ""}]}
+{"op": "tool", "args": ["update_task", {"project": "loja-nova", "task": "$61", "due": ""}]}
+{"op": "tool", "args": ["update_task", {"project": "loja-nova", "task": "$61", "due": "2026-13-01"}]}
+{"op": "tool", "args": ["update_task", {"project": "loja-nova", "task": "$61", "priority": null, "due": "2030-01-01"}]}
+{"op": "tool", "args": ["update_task", {"project": "loja-nova", "task": "$61", "labels": []}]}
+{"op": "tool", "args": ["update_task", {"project": "loja-nova", "task": "$61", "labels": "a"}]}
+{"op": "tool", "args": ["update_task", {"project": "loja-nova", "task": "$61", "title": ""}]}
+{"op": "tool", "args": ["update_task", {"project": "loja-nova", "task": "$61", "due": 4}]}
+{"op": "tool", "args": ["update_task", {"project": "loja-nova", "task": "$61", "title": "", "description": ""}]}
+{"op": "tool", "args": ["create_note", {"project": "loja-nova", "path": "Ideias/Mapa da cidade", "text": "# Oi\n\nção aqui"}], "agent": "claude-code"}
+{"op": "tool", "args": ["create_note", {"project": "loja-nova", "path": "Plano", "text": "x"}]}
+{"op": "tool", "args": ["create_note", {"project": "loja-nova", "path": "Plano.md"}]}
+{"op": "tool", "args": ["create_note", {"project": "loja-nova"}]}
+{"op": "tool", "args": ["create_note", {"project": "loja-nova", "path": "../fora"}]}
+{"op": "tool", "args": ["list_notes", {"project": "loja-nova"}]}
+{"op": "tool", "args": ["list_notes", {"project": "loja-nova", "made_by": "ai"}]}
+{"op": "tool", "args": ["list_notes", {"project": "loja-nova", "made_by": "user"}]}
+{"op": "tool", "args": ["read_note", {"project": "loja-nova", "path": "plano.md"}]}
+{"op": "tool", "args": ["read_note", {"project": "loja-nova", "path": "nada.md"}]}
+{"op": "tool", "args": ["read_note", {"project": "loja-nova"}]}
+{"op": "tool", "args": ["search_notes", {"query": "CAO"}]}
+{"op": "tool", "args": ["search_notes", {"query": "x", "project": "loja-nova"}]}
+{"op": "tool", "args": ["search_notes", {}]}
+{"op": "tool", "args": ["save_note", {"project": "loja-nova", "path": "plano", "text": "novo", "version": 1}]}
+{"op": "tool", "args": ["save_note", {"project": "loja-nova", "path": "nada", "text": "novo", "version": 1}]}
+{"op": "tool", "args": ["save_note", {"project": "loja-nova", "path": "plano", "text": "novo", "version": "1"}]}
+{"op": "tool", "args": ["create_file_folder", {"project": "loja-nova", "path": "refs"}]}
+{"op": "tool", "args": ["create_file_folder", {"project": "loja-nova", "path": "a/b"}]}
+{"op": "tool", "args": ["create_file_folder", {"project": "loja-nova"}]}
+{"op": "tool", "args": ["save_file", {"project": "loja-nova", "source": "{place}/hostname"}], "agent": "claude-code"}
+{"op": "tool", "args": ["save_file", {"project": "loja-nova", "source": "{place}/hostname", "folder": "refs", "name": "nome é.txt"}]}
+{"op": "tool", "args": ["save_file", {"project": "loja-nova", "source": "hostname"}]}
+{"op": "tool", "args": ["save_file", {"project": "loja-nova", "source": "{place}/nada-aqui"}]}
+{"op": "tool", "args": ["save_file", {"project": "loja-nova", "source": "{place}/hostname", "folder": "nope"}]}
+{"op": "tool", "args": ["save_file", {"project": "loja-nova"}]}
+{"op": "tool", "args": ["list_saved_files", {"project": "loja-nova"}]}
+{"op": "tool", "args": ["list_saved_files", {"project": "loja-nova", "query": "NOME"}]}
+{"op": "tool", "args": ["list_saved_files", {"project": "loja-nova", "made_by": "ai"}]}
+{"op": "tool", "args": ["move_saved_file", {"project": "loja-nova", "from": "hostname", "to": "refs/h"}]}
+{"op": "tool", "args": ["move_saved_file", {"project": "loja-nova", "from": "refs/h", "to": "h", "to_project": "_general"}]}
+{"op": "tool", "args": ["move_saved_file", {"project": "loja-nova", "from": "nada", "to": "h"}]}
+{"op": "tool", "args": ["move_saved_file", {"project": "loja-nova", "from": "refs"}]}
+{"op": "tool", "args": ["order_saved_files", {"project": "loja-nova", "folder": "refs", "names": ["nome é.txt"]}]}
+{"op": "tool", "args": ["order_saved_files", {"project": "loja-nova", "names": "x"}]}
+{"op": "tool", "args": ["order_saved_files", {"project": "loja-nova", "names": []}]}
+{"op": "tool", "args": ["update_project", {"project": "loja-nova"}]}
+{"op": "tool", "args": ["update_project", {"project": "loja-nova", "status": "waiting"}]}
+{"op": "tool", "args": ["update_project", {"project": "loja-nova", "status": "waiting", "waiting_on": "Ana"}]}
+{"op": "tool", "args": ["update_project", {"project": "loja-nova", "waiting_on": ""}]}
+{"op": "tool", "args": ["update_project", {"project": "loja-nova", "status": "active"}]}
+{"op": "tool", "args": ["update_project", {"project": "loja-nova", "waiting_on": ""}]}
+{"op": "tool", "args": ["update_project", {"project": "loja-nova", "deadline": "2030-01-01"}]}
+{"op": "tool", "args": ["update_project", {"project": "loja-nova", "deadline": "x"}]}
+{"op": "tool", "args": ["update_project", {"project": "loja-nova", "deadline": ""}]}
+{"op": "tool", "args": ["update_project", {"project": "loja-nova", "name": "Loja"}]}
+{"op": "tool", "args": ["update_project", {"project": "loja-nova", "name": ""}]}
+{"op": "tool", "args": ["update_project", {"project": "loja-nova", "status": "nope"}]}
+{"op": "tool", "args": ["update_project", {"project": "loja-nova", "status": "archived"}]}
+{"op": "tool", "args": ["update_project", {"project": "_general", "name": "x"}]}
+{"op": "tool", "args": ["list_projects", {}]}
+{"op": "tool", "args": ["list_projects", {"status": "archived"}]}
+{"op": "tool", "args": ["list_projects", {"area": "zzz"}]}
+{"op": "tool", "args": ["list_projects", {"area": "personal"}]}
+{"op": "tool", "args": ["set_project_summary", {"project": "dois", "headline": "Tudo bem", "summary": "Um\n\n- a"}], "agent": "claude-code"}
+{"op": "tool", "args": ["set_project_summary", {"project": "dois", "headline": "", "summary": "x"}]}
+{"op": "tool", "args": ["set_summary_validity", {"project": "dois", "minutes": null}]}
+{"op": "tool", "args": ["set_summary_validity", {"project": "dois", "minutes": 0}]}
+{"op": "tool", "args": ["set_summary_validity", {"project": "dois", "minutes": 60}]}
+{"op": "tool", "args": ["set_summary_validity", {"project": "dois", "minutes": 4}]}
+{"op": "tool", "args": ["set_summary_validity", {"project": "dois", "minutes": "5"}]}
+{"op": "tool", "args": ["set_summary_validity", {"project": "dois", "minutes": 1.5}]}
+{"op": "tool", "args": ["set_summary_validity", {"minutes": null}]}
+{"op": "tool", "args": ["set_summary_validity", {"minutes": 0}]}
+{"op": "tool", "args": ["set_summary_validity", {"minutes": 60}]}
+{"op": "tool", "args": ["set_summary_validity", {"minutes": 4}]}
+{"op": "tool", "args": ["set_summary_validity", {"project": "dois"}]}
+{"op": "tool", "args": ["set_summary_validity", {}]}
+{"op": "tool", "args": ["get_project", {"project": "dois"}]}
+{"op": "tool", "args": ["list_areas", {}]}
+{"op": "tool", "args": ["overview", {}]}
+{"op": "tool", "args": ["get_activity", {}]}
+{"op": "tool", "args": ["get_activity", {"project": "loja-nova", "limit": 5}]}
+{"op": "tool", "args": ["get_activity", {"project": "loja-nova", "before": "2000-01-01T00:00:00Z"}]}

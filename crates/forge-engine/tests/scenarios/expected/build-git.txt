@@ -1,0 +1,92 @@
+"<home>-work/a"
+""
+""
+""
+null
+null
+""
+""
+null
+"<home>-work/none"
+"<home>-work/a"
+null
+null
+["main","<commit 1>"]
+"<commit 1>"
+null
+"<commit 1>"
+"<commit 1>"
+"<commit 1>"
+null
+"<home>-work/a/.git"
+[]
+null
+null
+null
+null
+null
+["[a].txt","dir/","left/","new é.txt"]
+"<commit 2>"
+"<commit 2>"
+["[a].txt","dir/b.test.sh","new é.txt","old.txt"]
+["[a].txt","dir/b.test.sh","new é.txt","old.test.sh","old.txt"]
+{"added":5,"files":4,"removed":1}
+["diff --git a/[a].txt b/[a].txt\nnew file mode 100644\nindex 0000000..56a6051\n--- /dev/null\n+++ b/[a].txt\n@@ -0,0 +1 @@\n+1\n\\ No newline at end of file\ndiff --git a/dir/b.test.sh b/dir/b.test.sh\nnew file mode 100644\nindex 0000000..c1b0730\n--- /dev/null\n+++ b/dir/b.test.sh\n@@ -0,0 +1 @@\n+x\n\\ No newline at end of file\ndiff --git \"a/new \\303\\251.txt\" \"b/new \\303\\251.txt\"\nnew file mode 100644\nindex 0000000..1191247\n--- /dev/null\n+++ \"b/new \\303\\251.txt\"\t\n@@ -0,0 +1,2 @@\n+1\n+2\ndiff --git a/old.txt b/old.txt\nindex 489ce0f..21fb1ec 100644\n--- a/old.txt\n+++ b/old.txt\n@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+changed\n\\ No newline at end of file",false]
+["diff --git a/web/[a].txt b/web/[a].txt\nnew file mode 100644\nindex 0000000..56a6051\n--- /dev/null\n+++ b/web/[a].txt\n@@ -0,0 +1 @@\n+1\n\\ No newline at end of file\ndiff --git a/web/dir/b.test.sh b/web/dir/b.test.sh\nnew file mode 100644\nindex 0000000..c1b0730\n--- /dev/null\n+++ b/web/dir/b.test.sh\n@@ -0,0 +1 @@\n+x\n\\ No newline at end of file\ndiff --git \"a/web/new \\303\\251.txt\" \"b/web/new \\303\\251.txt\"\nnew file mode 100644\nindex 0000000..1191247\n--- /dev/null\n+++ \"b/web/new \\303\\251.txt\"\t\n@@ -0,0 +1,2 @@\n+1\n+2\ndiff --git a/web/old.txt b/web/old.txt\nindex 489ce0f..21fb1ec 100644\n--- a/web/old.txt\n+++ b/web/old.txt\n@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+changed\n\\ No newline at end of file",false]
+["diff --git a/[a].txt b/[a].txt\nnew file mode 100644\nindex 0000000..56a6051\n--- /dev/null\n+++ b/[a].txt\n@@ -0,0 +1 @@\n+1\n",true]
+{"[a].txt":"<commit 4>","gone":"","new é.txt":"<commit 5>","old.txt":"<commit 3>"}
+{}
+null
+null
+null
+["left/"]
+"?? left/\n"
+null
+null
+null
+"?? gone.txt\n?? left/\n"
+null
+"<commit 6>"
+null
+"<commit 7>"
+"<commit 1>"
+true
+false
+"<commit 8>"
+null
+"<commit 8>"
+{"error":"not-found","message":"the branch gone is gone"}
+null
+"<home>-work/a"
+{"error":"invalid","message":"the folder <home>-work/a has changes that are not committed, in the branch main; commit them or put them away, and try again"}
+""
+null
+null
+{"error":"stale","message":"the branch feat/x/intent conflicts with the latest code of the repo; join them in git first"}
+""
+["main","<commit 9>"]
+["main","<commit 9>"]
+"## main\n"
+{"error":"not-found","message":"the branch nope is gone"}
+null
+null
+{"error":"invalid","message":"git worktree did not work: fatal: invalid reference: 0000"}
+null
+null
+null
+"fatal: 'origin' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists."
+false
+["repo",[],[]]
+["inside",[],[]]
+["new",[],[]]
+["new",[],[]]
+["repo",[],[]]
+["inside",[],[]]
+null
+null
+["main","<commit 10>"]
+["repo",[],[]]
+{"error":"invalid","message":"the repo has no main or master branch with a commit to start from"}
+{"error":"invalid","message":"the repo has no main or master branch with a commit to start from"}
+"Ana <ana@example.com> Merge it\n\nAna <ana@example.com> Merge é\nBody\nAna <ana@example.com> feat: one\n\nAna <ana@example.com> init\n\n"
+"Ana <ana@example.com> build: lock\n\nAna <ana@example.com> build: lock\n\nAna <ana@example.com> feat: one\n\nAna <ana@example.com> init\n\n"

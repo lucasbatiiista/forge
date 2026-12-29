@@ -1,0 +1,114 @@
+{"op": "llm.providers", "args": []}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "agent", "agent": "codex"}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "agent", "agent": "codex"}, 1]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "agent", "agent": "x"}, 0]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "agent"}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "openai", "model": " gpt \"5\" é "}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "openai", "model": "m", "baseUrl": "HTTPS://Api.Example.com:443/v1//", "keyEnv": " MY_KEY "}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "openai", "model": "m", "keyEnv": "my key"}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "openai", "model": "m", "keyEnv": 7}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "openai", "model": "m", "keyEnv": "  "}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "nope", "baseUrl": "http://127.0.0.1:1234/v1", "model": "q"}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"model": "m"}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "custom", "model": "m"}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "custom", "baseUrl": "http://h/a b?q=1#x", "model": "m"}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "local", "model": null}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "local", "model": 7}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "local", "model": ""}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "local", "model": "  "}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "local", "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "local", "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "local", "model": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "anthropic", "model": "claude-opus-5-5", "apiKey": "  "}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "gemini", "model": "g"}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "openrouter", "model": "a/b:free"}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "local", "baseUrl": "ftp://x", "model": "m"}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "local", "baseUrl": 7, "model": "m"}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "agent", "baseUrl": "", "agent": "codex"}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"baseUrl": ""}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"baseUrl": null}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "openai", "baseUrl": "", "model": "m"}]}
+{"op": "llm", "args": []}
+{"op": "machine.put", "args": ["[machine]\nname = \"x\"\n\n[llm]\nbase_url = \"http://a/v1\"\nmodel = \"m\"\n"]}
+{"op": "llm", "args": []}
+{"op": "machine.put", "args": ["[llm]\nprovider = \"openai\"\nbase_url = \"http://a\"\nmodel = \"m\"\napi_key_env = \"bad name\"\n"]}
+{"op": "llm", "args": []}
+{"op": "machine.put", "args": ["[llm]\nprovider = \"agent\"\n"]}
+{"op": "llm", "args": []}
+{"op": "machine.put", "args": ["[llm]\nprovider = \"agent\"\nagent = \"\"\n"]}
+{"op": "llm", "args": []}
+{"op": "machine.put", "args": ["[llm]\nprovider = \"agent\"\nagent = 7\n"]}
+{"op": "llm", "args": []}
+{"op": "machine.put", "args": ["[llm]\nbase_url = \"\"\nmodel = \"m\"\n"]}
+{"op": "llm", "args": []}
+{"op": "machine.put", "args": ["[llm]\nbase_url = \"http://a\"\nmodel = 7\n"]}
+{"op": "llm", "args": []}
+{"op": "machine.put", "args": ["llm = 7\n"]}
+{"op": "llm", "args": []}
+{"op": "machine.put", "args": ["[llm\n"]}
+{"op": "llm", "args": []}
+{"op": "machine.put", "args": ["# mine\n[llm]\nprovider = 7\nbase_url = \"x y\"\nmodel = \"m\"\napi_key_env = \"A1\"\n[other]\na = 1\n"]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"provider": "local", "model": "z"}]}
+{"op": "llm", "args": []}
+{"op": "llm.write", "args": [{"baseUrl": ""}]}
+{"op": "llm", "args": []}
+{"op": "llm.url", "args": [" http://a/ "]}
+{"op": "llm.url", "args": ["http://a//"]}
+{"op": "llm.url", "args": ["HTTP://É.com/ü"]}
+{"op": "llm.url", "args": ["http://1.2.3/"]}
+{"op": "llm.url", "args": ["http://[::1]:80/"]}
+{"op": "llm.url", "args": ["https://u:p@h/x/"]}
+{"op": "llm.url", "args": ["x"]}
+{"op": "llm.url", "args": ["//a"]}
+{"op": "llm.url", "args": ["http:a"]}
+{"op": "llm.url", "args": ["http://"]}
+{"op": "llm.url", "args": [""]}
+{"op": "llm.url", "args": ["file:///a"]}
+{"op": "llm.url", "args": ["javascript:x"]}
+{"op": "llm.url", "args": [null]}
+{"op": "llm.url", "args": [7]}
+{"op": "llm.url", "args": [{}]}
+{"op": "llm.url", "args": ["http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}
+{"op": "llm.url", "args": ["http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}
+{"op": "llm.url", "args": ["\tht\ntp://a\n"]}
+{"op": "llm.object", "args": ["{\"a\":1}"]}
+{"op": "llm.object", "args": ["x {\"b\":2,\"a\":{\"c\":[1.0,1e3]}} y"]}
+{"op": "llm.object", "args": ["<think>{\"x\":1}</think>{\"a\":1}"]}
+{"op": "llm.object", "args": ["<think>a"]}
+{"op": "llm.object", "args": ["```json\n{\"a\":\"}\"}\n```"]}
+{"op": "llm.object", "args": ["[1]"]}
+{"op": "llm.object", "args": ["}{"]}
+{"op": "llm.object", "args": [""]}
+{"op": "llm.object", "args": ["{\"a\":1} {\"b\":2}"]}
+{"op": "llm.object", "args": ["{\"a\":1,\"a\":2}"]}
+{"op": "llm.object", "args": ["null"]}

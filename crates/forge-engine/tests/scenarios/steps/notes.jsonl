@@ -1,0 +1,124 @@
+{"op": "project.create", "args": [{"id": "one", "name": "One", "description": "First"}]}
+{"op": "project.create", "args": [{"id": "two", "name": "Two", "description": "Second"}]}
+{"op": "note.create", "args": ["one", {"path": "x.md", "title": "Ideias do Mapa", "body": "# Oi\n\ntexto é bom\n"}]}
+{"op": "note.create", "args": ["one", {"path": "x.md", "title": "ÉGIDE — é isso?", "body": "# Oi\n\ntexto é bom\n"}]}
+{"op": "note.create", "args": ["one", {"path": "x.md", "title": "  spaced   out  ", "body": "# Oi\n\ntexto é bom\n"}]}
+{"op": "note.create", "args": ["one", {"path": "x.md", "title": "日本", "body": "# Oi\n\ntexto é bom\n"}]}
+{"op": "note.create", "args": ["one", {"path": "x.md", "title": "CON", "body": "# Oi\n\ntexto é bom\n"}]}
+{"op": "note.create", "args": ["one", {"path": "x.md", "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "body": "# Oi\n\ntexto é bom\n"}]}
+{"op": "note.create", "args": ["one", {"path": "Minha Nota.md", "body": "---\ntags: [a, b]\n---\nother program"}], "agent": "Claude Code"}
+{"op": "note.create", "args": ["one", {"path": "sub/deep/In Folder.md", "body": "![](../../../files/refs/map%20%281%29.png) and [x](../../../files/doc.pdf)\n"}]}
+{"op": "note.create", "args": ["one", {"path": "x.md", "title": "ideias DO mapa"}]}
+{"op": "note.create", "args": ["one", {"path": "../x.md"}]}
+{"op": "note.create", "args": ["one", {"path": ".h.md"}]}
+{"op": "note.create", "args": ["one", {"path": "a.txt"}]}
+{"op": "note.create", "args": ["one", {"path": "q.md", "title": ""}]}
+{"op": "note.create", "args": ["no", {"path": "q.md"}]}
+{"op": "note.create", "args": ["one", {"path": "z.md", "title": "say \"hi\": #1 \\ x", "body": "---\ntitle: not ours: [\n---\nx"}]}
+{"op": "file.folder", "args": ["one", "refs"]}
+{"op": "file.folder", "args": ["one", "refs"]}
+{"op": "file.folder", "args": ["one", "REFS"]}
+{"op": "file.folder", "args": ["one", "no/there"]}
+{"op": "file.folder", "args": ["one", "CON"]}
+{"op": "file.folder", "args": ["one", "x."]}
+{"op": "file.add", "args": ["one", "refs", "map (1).png", "imagebytes"], "agent": "Codex"}
+{"op": "file.add", "args": ["one", "refs", "map (1).png", "again"]}
+{"op": "file.add", "args": ["one", null, "doc.pdf", "%PDF"]}
+{"op": "file.add", "args": ["one", "", "we:ird?.txt", "t"]}
+{"op": "file.add", "args": ["one", "", "empty.txt", ""]}
+{"op": "file.add", "args": ["one", "nope", "a.txt", "t"]}
+{"op": "file.add", "args": ["one", "", " ", "t"]}
+{"op": "file.add", "args": ["one", "", "résumé 100%.svg", "<svg/>"]}
+{"op": "files.shown", "args": ["one"]}
+{"op": "file.order", "args": ["one", "", ["refs", "doc.pdf", "doc.pdf", "ghost", ".x"]]}
+{"op": "file.order", "args": ["one", "refs", ["map (1).png"]]}
+{"op": "file.order", "args": ["one", "", "x"]}
+{"op": "file.move", "args": ["one", {"from": "refs", "to": "pictures"}]}
+{"op": "note", "args": ["one", "sub/deep/in-folder.md"]}
+{"op": "file.move", "args": ["one", {"from": "pictures", "to": "pictures/in"}]}
+{"op": "file.move", "args": ["one", {"from": "pictures", "to": "Pictures"}]}
+{"op": "file.move", "args": ["one", {"from": "doc.pdf", "to": "Pictures/doc.pdf", "order": ["doc.pdf", "map (1).png"]}]}
+{"op": "file.move", "args": ["one", {"from": "doc.pdf", "to": "x.pdf"}]}
+{"op": "files", "args": ["one"]}
+{"op": "file.serve", "args": ["one", "Pictures/map (1).png", null, false, true]}
+{"op": "file.serve", "args": ["one", "Pictures/map (1).png", "bytes=0-3", false, true]}
+{"op": "file.serve", "args": ["one", "Pictures/map (1).png", "bytes=2-", false, true]}
+{"op": "file.serve", "args": ["one", "Pictures/map (1).png", "bytes=99-", false, true]}
+{"op": "file.serve", "args": ["one", "Pictures/map (1).png", "bytes=1-900", false, true]}
+{"op": "file.serve", "args": ["one", "résumé 100%.svg", null, true, false]}
+{"op": "file.serve", "args": ["one", "Pictures/doc.pdf", null, false, false]}
+{"op": "file.serve", "args": ["one", "we-ird-.txt", null, false, false]}
+{"op": "note.order", "args": ["one", "", ["minha-nota.md", "ideias-do-mapa.md", "sub", "ghost.md"]]}
+{"op": "note.order", "args": ["one", "sub", ["deep"]]}
+{"op": "note.move", "args": ["one", {"from": "ideias-do-mapa.md", "to": "ideias-do-mapa.md", "title": "Outro Título"}]}
+{"op": "note.move", "args": ["one", {"from": "ideias-do-mapa.md", "to": "ideias-do-mapa.md", "title": "Outro Título"}]}
+{"op": "note.move", "args": ["one", {"from": "minha-nota.md", "to": "sub/minha-nota.md"}]}
+{"op": "note.move", "args": ["one", {"from": "sub/minha-nota.md", "to": "sub/minha-nota.md", "title": "MINHA  nota"}]}
+{"op": "note.move", "args": ["one", {"from": "sub/deep/in-folder.md", "to": "in-folder.md", "order": ["in-folder.md", "outro-titulo.md"]}]}
+{"op": "note", "args": ["one", "in-folder.md"]}
+{"op": "note.move", "args": ["one", {"from": "in-folder.md", "to": "sub/deep/Renamed Here.md"}]}
+{"op": "note.move", "args": ["one", {"from": "sub", "to": "sub/x"}]}
+{"op": "note.move", "args": ["one", {"from": "sub", "to": "Sub"}]}
+{"op": "note.move", "args": ["one", {"from": "Sub", "to": "area"}]}
+{"op": "note.move", "args": ["one", {"from": "area/deep", "to": "deep"}]}
+{"op": "note.move", "args": ["one", {"from": "deep", "to": "area"}]}
+{"op": "note.move", "args": ["one", {"from": "ghost.md", "to": "g.md"}]}
+{"op": "notes", "args": ["one"]}
+{"op": "note.image", "args": ["one", "image/png", "bytes", "deep/renamed-here.md"]}
+{"op": "note.image", "args": ["one", "image/png; x", "bytes", ""]}
+{"op": "note.image", "args": ["one", "text/plain", "b", ""]}
+{"op": "note.image", "args": ["one", "image/gif", "", ""]}
+{"op": "note.create", "args": ["one", {"path": "deep/With Image.md", "body": "![](../.attachments/pic-a.png) ![](../../files/Pictures/map%20%281%29.png) ![](../../files/none.png)"}]}
+{"op": "note.images", "args": ["one"]}
+{"op": "note.transfer", "args": [{"fromProject": "one", "toProject": "two", "from": "deep", "to": "moved"}]}
+{"op": "notes", "args": ["two"]}
+{"op": "files", "args": ["two"]}
+{"op": "note", "args": ["two", "moved/with-image.md"]}
+{"op": "notes", "args": ["one"]}
+{"op": "note.transfer", "args": [{"fromProject": "two", "toProject": "_general", "from": "moved/with-image.md", "to": "with-image.md"}]}
+{"op": "note", "args": ["_general", "with-image.md"]}
+{"op": "note.transfer", "args": [{"fromProject": "two", "toProject": "two", "from": "moved", "to": "again", "order": ["again"]}]}
+{"op": "note.transfer", "args": [{"fromProject": "two"}]}
+{"op": "note.create", "args": ["one", {"path": "shows.md", "body": "![](../files/Pictures/map%20%281%29.png)\n[d](../files/Pictures/doc.pdf)"}]}
+{"op": "file.transfer", "args": [{"fromProject": "one", "toProject": "two", "from": "Pictures", "to": "Got"}]}
+{"op": "note", "args": ["one", "shows.md"]}
+{"op": "note.images", "args": ["one"]}
+{"op": "files", "args": ["one"]}
+{"op": "files", "args": ["two"]}
+{"op": "file.transfer", "args": [{"fromProject": "two", "toProject": "_general", "from": "Got/doc.pdf", "to": "doc.pdf", "order": ["doc.pdf"]}]}
+{"op": "files", "args": ["_general"]}
+{"op": "note.delete", "args": ["one", "shows.md"]}
+{"op": "note.restore", "args": ["one", "@90"]}
+{"op": "note.restore", "args": ["one", "@90"]}
+{"op": "note.delete", "args": ["one", "area"]}
+{"op": "note.folder", "args": ["one", "area"]}
+{"op": "note.restore", "args": ["one", "@93"]}
+{"op": "note.folder", "args": ["one", "a.md"]}
+{"op": "note.delete", "args": ["one", ".attachments/pic.png"]}
+{"op": "note.delete", "args": ["one", ".attachments/../x"]}
+{"op": "note.restore", "args": ["one", {"trash": "../..", "path": "x.md"}]}
+{"op": "file.delete", "args": ["two", "Got"]}
+{"op": "file.restore", "args": ["two", "@100"]}
+{"op": "file.restore", "args": ["two", "@100"]}
+{"op": "file.delete", "args": ["two", "none"]}
+{"op": "file.delete", "args": ["two", "Got/map (1).png"]}
+{"op": "file.restore", "args": ["two", "@104"]}
+{"op": "files", "args": ["two"]}
+{"op": "note.save", "args": ["one", {"path": "outro-titulo.md", "body": "new\r\nbody", "base": 1}]}
+{"op": "note.save", "args": ["one", {"path": "Outro Título.md", "body": "new\r\nbody"}]}
+{"op": "note.save", "args": ["one", {"path": "outro-titulo.md", "body": "new\r\nbody"}]}
+{"op": "note.save", "args": ["one", {"path": "outro-titulo.md"}]}
+{"op": "note", "args": ["one", "Outro Título.md"]}
+{"op": "note.search", "args": ["one", "NEW"]}
+{"op": "note.search", "args": ["one", "titulo"]}
+{"op": "note.search", "args": ["one", "é bom"]}
+{"op": "note.search", "args": ["one", "zzz"]}
+{"op": "note.search", "args": ["one", ""]}
+{"op": "note.search", "args": ["one", " egide "]}
+{"op": "notes.recent", "args": [["one", "two", "_general", "none"]]}
+{"op": "activity", "args": ["one", 300]}
+{"op": "activity", "args": ["two", 300]}
+{"op": "activity", "args": ["_general", 300]}
+{"op": "notes.old", "args": [["one", "two", "_general"]]}
+{"op": "project.rename", "args": ["one", "uno"]}
+{"op": "notes", "args": ["uno"]}

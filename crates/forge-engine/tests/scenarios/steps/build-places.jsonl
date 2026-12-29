@@ -1,0 +1,82 @@
+// Where each repo is, what the user can choose, and what is wrong with it
+{"op":"git.folder","args":["app"]}
+{"op":"project.create","args":[{"id":"one","name":"One"}]}
+{"op":"settings.write","args":["one",{"folder":"@1","review":{"spec":false}}]}
+{"op":"build.tools","args":[["gh"]]}
+{"op":"build.plays","args":[{"code":[{"files":{"base.txt":"base","base.test.sh":"grep -q base base.txt"},"say":"Done.\nCOMMANDS: {\"prepare\":\"\",\"test\":\"for t in *.test.sh; do sh ./$t || exit 1; done\",\"checks\":[]}"}]}]}
+{"op":"intent.create","args":["one",{"idea":"See the month 1","profile":"feature","type":"feat"}]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.interviewed","args":["one","1","claude-code"]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.submit","args":["one","1","prd",{"text":"# The month\n\n## 1. Contexto e problema\n\nAdded up by hand today.\n\n## 2. Users\n\nMe, once a month.\n\n## 3. Goals\n\nLess than a minute.\n\n## 4. Requirements\n\n- **R1 · See the month.** The month's transactions, as said in R9.\n  - **C1** · It shows.\n  - **C2** · A month with none says so.\n\n## 5. Out of scope\n\nPrinting.\n\n## 6. Constraints\n\nNone.\n\n## 7. Assumptions\n\n- **A1** · In one currency.\n","base":0},"claude-code"]}
+{"op":"intent.decide","args":["one","1",{"what":"prd","version":1}]}
+{"op":"intent.decide","args":["one","1",{"what":"level","level":"auto"}]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.submit","args":["one","1","spec",{"text":"# The month\n\n## 1. Approach\n\nMade from version 1 of the requirements. One more page.\n\n## 2. What was found\n\nPages are in one folder (origin).\n\n## 3. Parts affected\n\nThe page.\n\n## 4. Data and contracts\n\nNone.\n\n## 5. Dependencies\n\nNothing new.\n\n## 6. Where it is tested\n\n- **C1** · On the page.\n- **C2** · On the page, with an empty month.\n\n## 7. Alternatives and risks\n\nNone.\n\n## 8. Choices made by the agent\n\n- **D1 · Where.** A page of its own, since the home is full.\n","base":0,"requirements":1},"claude-code"]}
+{"op":"intent.decide","args":["one","1",{"what":"spec","version":1}]}
+{"op":"intent.begin","args":["one","1","claude-code"]}
+{"op":"intent.plan","args":["one","1",{"units":[{"title":"The base","description":"It is there.","criteria":["C1","C2"],"repos":[],"depends_on":[],"key":"base"}],"base":0,"spec":1},"claude-code"]}
+{"op":"intent.decide","args":["one","1",{"what":"plan","version":1}]}
+{"op":"git.folder","args":["taken/in"]}
+{"op":"git","args":["taken","init","-q","-b","main"]}
+{"op":"git","args":["taken","commit","-q","--allow-empty","-m","x"]}
+{"op":"build.put","args":["a-file","x"]}
+{"op":"build.view","args":["one","1",[{"name":"one","folder":"."}]]}
+{"op":"build.view","args":["one","1",[{"name":"one","folder":"web"}]]}
+{"op":"build.view","args":["one","1",[{"name":"one","folder":"@own/app/web"}]]}
+{"op":"build.view","args":["one","1",[{"name":"one","folder":"@own/app"}]]}
+{"op":"build.view","args":["one","1",[{"name":"one","folder":"@own/else/shop"}]]}
+{"op":"build.view","args":["one","1",[{"name":"one","folder":"@own/taken"}]]}
+{"op":"build.view","args":["one","1",[{"name":"one","folder":"@own/taken/in"}]]}
+{"op":"build.view","args":["one","1",[{"name":"one","folder":"@own/a-file"}]]}
+{"op":"build.view","args":["one","1",[{"name":"one","folder":"@own/a-file/x"}]]}
+{"op":"build.view","args":["one","1",[{"name":"one","folder":"@own/x/../y"}]]}
+{"op":"build.view","args":["one","1",[{"name":"one","folder":"../x"}]]}
+{"op":"build.view","args":["one","1",[{"name":"one","folder":"/"}]]}
+{"op":"build.view","args":["one","1",[{"name":"one","folder":""}]]}
+{"op":"build.view","args":["one","1",[{"name":"a","folder":"x"},{"name":"a","folder":"x"}]]}
+{"op":"build.view","args":["one","1","x"]}
+{"op":"build.view","args":["one","9"]}
+{"op":"git.write","args":["app","notes.md","mine"]}
+{"op":"git.write","args":["app","app.js","1"]}
+{"op":"git.write","args":["app",".env","K=1"]}
+{"op":"git.write","args":["app","node_modules/x/a.js","1"]}
+{"op":"git.write","args":["app","é x.txt","1"]}
+{"op":"build.view","args":["one","1"]}
+{"op":"build.start","args":["one","1",{},"claude-code"]}
+{"op":"build.start","args":["one","1",{"commands":{"prepare":"","test":"for t in *.test.sh; do sh ./$t || exit 1; done","checks":[]}}]}
+{"op":"build.put","args":["refuse",""]}
+{"op":"build.start","args":["one","1",{"files":true}]}
+{"op":"build.start","args":["one","1",{"commands":{"prepare":"","test":"for t in *.test.sh; do sh ./$t || exit 1; done","checks":[]},"files":true,"repos":[{"name":"one","folder":".","host":"github"}]}]}
+{"op":"build.view","args":["one","1"]}
+{"op":"build.gone","args":["refuse"]}
+{"op":"build.start","args":["one","1",{"commands":{"prepare":"","test":"for t in *.test.sh; do sh ./$t || exit 1; done","checks":[]},"files":true,"repos":[{"name":"one","folder":".","host":"github"}]}]}
+{"op":"build.view","args":["one","1"]}
+{"op":"settings","args":["one"]}
+{"op":"build.hosts","args":[]}
+{"op":"git","args":["app","ls-files"]}
+{"op":"git","args":["up.git","log","--format=%s","main"]}
+{"op":"intent.create","args":["one",{"idea":"See the month 2","profile":"feature","type":"feat"}]}
+{"op":"intent.begin","args":["one","2","claude-code"]}
+{"op":"intent.interviewed","args":["one","2","claude-code"]}
+{"op":"intent.begin","args":["one","2","claude-code"]}
+{"op":"intent.submit","args":["one","2","prd",{"text":"# The month\n\n## 1. Contexto e problema\n\nAdded up by hand today.\n\n## 2. Users\n\nMe, once a month.\n\n## 3. Goals\n\nLess than a minute.\n\n## 4. Requirements\n\n- **R1 · See the month.** The month's transactions, as said in R9.\n  - **C1** · It shows.\n  - **C2** · A month with none says so.\n\n## 5. Out of scope\n\nPrinting.\n\n## 6. Constraints\n\nNone.\n\n## 7. Assumptions\n\n- **A1** · In one currency.\n","base":0},"claude-code"]}
+{"op":"intent.decide","args":["one","2",{"what":"prd","version":1}]}
+{"op":"intent.decide","args":["one","2",{"what":"level","level":"auto"}]}
+{"op":"intent.begin","args":["one","2","claude-code"]}
+{"op":"intent.submit","args":["one","2","spec",{"text":"# The month\n\n## 1. Approach\n\nMade from version 1 of the requirements. One more page.\n\n## 2. What was found\n\nPages are in one folder (origin).\n\n## 3. Parts affected\n\nThe page.\n\n## 4. Data and contracts\n\nNone.\n\n## 5. Dependencies\n\nNothing new.\n\n## 6. Where it is tested\n\n- **C1** · On the page.\n- **C2** · On the page, with an empty month.\n\n## 7. Alternatives and risks\n\nNone.\n\n## 8. Choices made by the agent\n\n- **D1 · Where.** A page of its own, since the home is full.\n","base":0,"requirements":1},"claude-code"]}
+{"op":"intent.decide","args":["one","2",{"what":"spec","version":1}]}
+{"op":"intent.begin","args":["one","2","claude-code"]}
+{"op":"intent.plan","args":["one","2",{"units":[{"title":"The x","description":"It is there.","criteria":["C1","C2"],"repos":["inner"],"depends_on":[],"key":"x"}],"repos":[{"name":"inner","folder":"inner"}],"base":0,"spec":1},"claude-code"]}
+{"op":"intent.decide","args":["one","2",{"what":"plan","version":1}]}
+{"op":"build.view","args":["one","2"]}
+{"op":"build.start","args":["one","2",{}]}
+{"op":"build.diff","args":["one","2"]}
+{"op":"build.evaluate","args":["one","2",{}]}
+{"op":"build.merge","args":["one","2",{}]}
+{"op":"build.mode","args":["one","2","auto"]}
+{"op":"build.refresh","args":["one","2"]}
+{"op":"settings.write","args":["one",{"folder":""}]}
+{"op":"build.view","args":["one","2"]}
+{"op":"build.start","args":["one","2",{}]}
+{"op":"build.sorted","args":["one"]}

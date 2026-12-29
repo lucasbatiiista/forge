@@ -1,0 +1,119 @@
+{"anthropic":{"baseUrl":"https://api.anthropic.com","keyEnv":"ANTHROPIC_API_KEY","name":"Anthropic","needsKey":true,"protocol":"anthropic"},"custom":{"baseUrl":"","keyEnv":null,"name":"Other (OpenAI API)","needsKey":false,"protocol":"openai"},"gemini":{"baseUrl":"https://generativelanguage.googleapis.com/v1beta/openai","keyEnv":"GEMINI_API_KEY","name":"Google Gemini","needsKey":true,"protocol":"openai"},"local":{"baseUrl":"http://127.0.0.1:11434/v1","keyEnv":null,"name":"Local server","needsKey":false,"protocol":"openai"},"openai":{"baseUrl":"https://api.openai.com/v1","keyEnv":"OPENAI_API_KEY","name":"OpenAI","needsKey":true,"protocol":"openai"},"openrouter":{"baseUrl":"https://openrouter.ai/api/v1","keyEnv":"OPENROUTER_API_KEY","name":"OpenRouter","needsKey":true,"protocol":"openai"}}
+null
+{"agent":"codex","provider":"agent"}
+{"agent":"codex","provider":"agent"}
+{"error":"invalid","message":"pick an agent installed here: claude-code"}
+{"agent":"codex","provider":"agent"}
+{"error":"invalid","message":"pick an agent installed here"}
+{"agent":"codex","provider":"agent"}
+{"error":"invalid","message":"pick an agent installed here: claude-code, codex"}
+{"agent":"codex","provider":"agent"}
+{"baseUrl":"https://api.openai.com/v1","keyEnv":null,"model":"gpt \"5\" é","provider":"openai"}
+{"baseUrl":"https://api.openai.com/v1","keyEnv":null,"model":"gpt \"5\" é","provider":"openai"}
+{"baseUrl":"https://api.example.com/v1","keyEnv":"MY_KEY","model":"m","provider":"openai"}
+{"baseUrl":"https://api.example.com/v1","keyEnv":"MY_KEY","model":"m","provider":"openai"}
+{"error":"invalid","message":"invalid variable name"}
+{"baseUrl":"https://api.example.com/v1","keyEnv":"MY_KEY","model":"m","provider":"openai"}
+{"baseUrl":"https://api.openai.com/v1","keyEnv":null,"model":"m","provider":"openai"}
+{"baseUrl":"https://api.openai.com/v1","keyEnv":null,"model":"m","provider":"openai"}
+{"baseUrl":"https://api.openai.com/v1","keyEnv":null,"model":"m","provider":"openai"}
+{"baseUrl":"https://api.openai.com/v1","keyEnv":null,"model":"m","provider":"openai"}
+{"baseUrl":"http://127.0.0.1:1234/v1","keyEnv":null,"model":"q","provider":"local"}
+{"baseUrl":"http://127.0.0.1:1234/v1","keyEnv":null,"model":"q","provider":"local"}
+{"baseUrl":"http://127.0.0.1:11434/v1","keyEnv":null,"model":"m","provider":"local"}
+{"baseUrl":"http://127.0.0.1:11434/v1","keyEnv":null,"model":"m","provider":"local"}
+{"error":"invalid","message":"invalid address"}
+{"baseUrl":"http://127.0.0.1:11434/v1","keyEnv":null,"model":"m","provider":"local"}
+{"baseUrl":"http://h/a%20b?q=1#x","keyEnv":null,"model":"m","provider":"custom"}
+{"baseUrl":"http://h/a%20b?q=1#x","keyEnv":null,"model":"m","provider":"custom"}
+{"error":"invalid","message":"pick a model"}
+{"baseUrl":"http://h/a%20b?q=1#x","keyEnv":null,"model":"m","provider":"custom"}
+{"error":"invalid","message":"pick a model"}
+{"baseUrl":"http://h/a%20b?q=1#x","keyEnv":null,"model":"m","provider":"custom"}
+{"error":"invalid","message":"pick a model"}
+{"baseUrl":"http://h/a%20b?q=1#x","keyEnv":null,"model":"m","provider":"custom"}
+{"error":"invalid","message":"pick a model"}
+{"baseUrl":"http://h/a%20b?q=1#x","keyEnv":null,"model":"m","provider":"custom"}
+{"baseUrl":"http://127.0.0.1:11434/v1","keyEnv":null,"model":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","provider":"local"}
+{"baseUrl":"http://127.0.0.1:11434/v1","keyEnv":null,"model":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","provider":"local"}
+{"error":"invalid","message":"pick a model"}
+{"baseUrl":"http://127.0.0.1:11434/v1","keyEnv":null,"model":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","provider":"local"}
+{"error":"invalid","message":"pick a model"}
+{"baseUrl":"http://127.0.0.1:11434/v1","keyEnv":null,"model":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","provider":"local"}
+{"baseUrl":"https://api.anthropic.com","keyEnv":null,"model":"claude-opus-5-5","provider":"anthropic"}
+{"baseUrl":"https://api.anthropic.com","keyEnv":null,"model":"claude-opus-5-5","provider":"anthropic"}
+{"baseUrl":"https://generativelanguage.googleapis.com/v1beta/openai","keyEnv":null,"model":"g","provider":"gemini"}
+{"baseUrl":"https://generativelanguage.googleapis.com/v1beta/openai","keyEnv":null,"model":"g","provider":"gemini"}
+{"baseUrl":"https://openrouter.ai/api/v1","keyEnv":null,"model":"a/b:free","provider":"openrouter"}
+{"baseUrl":"https://openrouter.ai/api/v1","keyEnv":null,"model":"a/b:free","provider":"openrouter"}
+{"error":"invalid","message":"invalid address"}
+{"baseUrl":"https://openrouter.ai/api/v1","keyEnv":null,"model":"a/b:free","provider":"openrouter"}
+{"error":"invalid","message":"invalid address"}
+{"baseUrl":"https://openrouter.ai/api/v1","keyEnv":null,"model":"a/b:free","provider":"openrouter"}
+{"agent":"codex","provider":"agent"}
+{"agent":"codex","provider":"agent"}
+null
+null
+null
+null
+null
+null
+null
+{"baseUrl":"http://a/v1","keyEnv":null,"model":"m","provider":"local"}
+null
+{"baseUrl":"http://a","keyEnv":null,"model":"m","provider":"openai"}
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+{"baseUrl":"x y","keyEnv":"A1","model":"m","provider":"local"}
+{"baseUrl":"http://127.0.0.1:11434/v1","keyEnv":null,"model":"z","provider":"local"}
+{"baseUrl":"http://127.0.0.1:11434/v1","keyEnv":null,"model":"z","provider":"local"}
+null
+null
+"http://a"
+"http://a"
+"http://xn--9ca.com/%C3%BC"
+"http://1.2.0.3"
+"http://[::1]"
+"https://u:p@h/x"
+{"error":"invalid","message":"invalid address"}
+{"error":"invalid","message":"invalid address"}
+"http://a"
+{"error":"invalid","message":"invalid address"}
+{"error":"invalid","message":"invalid address"}
+{"error":"invalid","message":"invalid address"}
+{"error":"invalid","message":"invalid address"}
+{"error":"invalid","message":"invalid address"}
+{"error":"invalid","message":"invalid address"}
+{"error":"invalid","message":"invalid address"}
+"http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+{"error":"invalid","message":"invalid address"}
+"http://a"
+{"a":1}
+{"a":{"c":[1.0,1000.0]},"b":2}
+{"a":1}
+{"error":"bad-answer","message":"the model's answer was not the expected JSON"}
+{"a":"}"}
+{"error":"bad-answer","message":"the model's answer was not the expected JSON"}
+{"error":"bad-answer","message":"the model's answer was not the expected JSON"}
+{"error":"bad-answer","message":"the model's answer was not the expected JSON"}
+{"error":"bad-answer","message":"the model's answer was not the expected JSON"}
+{"a":2}
+{"error":"bad-answer","message":"the model's answer was not the expected JSON"}
+--- local/machine.toml
+# mine
+
+[other]
+a = 1

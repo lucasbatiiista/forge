@@ -41,6 +41,14 @@ export function Glyph({ system }: { system: string }) {
 }
 
 const SYSTEMS: Record<string, string> = { windows: "Windows", macos: "macOS", linux: "Linux" };
+/* Windows, and each distro of WSL: nothing to choose on a computer with only one */
+export const systemsOf = (here: Machines["here"]) =>
+  here.system === "windows" && !here.fixed && (here.distros.length > 0 || here.wsl)
+    ? ["", ...new Set([...here.distros, ...(here.wsl ? [here.wsl] : [])])]
+    : [];
+const WINDOWS = "windows"; // a Select shows an empty value as nothing chosen
+export const systemName = (wsl: string) => (wsl ? `${wsl} (WSL)` : "Windows");
+export const workIn = (wsl: string) => call("machines.here", wsl ? { wsl } : {});
 const systemOf = (here: Machines["here"]) => (here.wsl ? `WSL (${here.wsl})` : (SYSTEMS[here.system] ?? here.system));
 
 /* ---------- the switcher, at the bottom of the sidebar ---------- */
@@ -58,18 +66,42 @@ export function MachineSwitcher({
   const all = useMachines();
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [going, setGoing] = useState(false);
+  const [why, setWhy] = useState<Trouble | null>(null);
   const ref = useRef<HTMLButtonElement>(null);
-  const name = isAway ? (all?.machines.find((m) => m.id === machine)?.name ?? machineName) : t("mc.here");
+  const name = isAway
+    ? (all?.machines.find((m) => m.id === machine)?.name ?? machineName)
+    : all && systemsOf(all.here).length
+      ? systemName(all.here.wsl ?? "")
+      : t("mc.here");
   const label = `${t("mc.title")}: ${name}`;
-  const row = (id: string, title: string, hint: string) => (
+  /* Windows and WSL are one computer, but each has its own Forge */
+  const system = async (wsl: string) => {
+    if (going) return;
+    setOpen(false);
+    if (wsl === (all?.here.wsl ?? "")) {
+      if (isAway) goTo(HERE);
+      return;
+    }
+    setGoing(true);
+    try {
+      await workIn(wsl);
+      goTo(HERE); // other data: nothing on the screen is of it
+    } catch (e) {
+      setWhy({ ...(e as Trouble), wsl });
+      setGoing(false);
+    }
+  };
+  const systems = all ? systemsOf(all.here) : [];
+  const row = (id: string, title: string, hint: string, on = id === machine, go = () => goTo(id, title)) => (
     <button
-      key={id}
+      key={`${id}/${title}`}
       type="button"
       role="menuitemradio"
-      aria-checked={id === machine}
+      aria-checked={on}
       onClick={() => {
         setOpen(false);
-        if (id !== machine) goTo(id, title);
+        if (!on) go();
       }}
       className="hover:bg-muted flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm"
     >
@@ -78,7 +110,7 @@ export function MachineSwitcher({
         <span className="block truncate">{title}</span>
         <span className="text-muted-foreground block truncate text-xs">{hint}</span>
       </span>
-      <Check className={cn("text-primary size-4 shrink-0", id !== machine && "invisible")} />
+      <Check className={cn("text-primary size-4 shrink-0", !on && "invisible")} />
     </button>
   );
   const act =
@@ -101,7 +133,7 @@ export function MachineSwitcher({
         )}
       >
         <span className="relative shrink-0">
-          <Monitor className="size-4" />
+          {going ? <Loader2 className="size-4 animate-spin" /> : <Monitor className="size-4" />}
           {isAway && !live && <span className="bg-warning absolute -top-0.5 -right-0.5 size-1.5 rounded-full" />}
         </span>
         <span className={cn("min-w-0 flex-1 truncate font-medium transition-opacity", collapsed && "opacity-0")}>
@@ -116,7 +148,11 @@ export function MachineSwitcher({
           <p className="text-muted-foreground px-2 pt-1 pb-1.5 text-[0.7rem] font-semibold tracking-wide uppercase">
             {t("mc.title")}
           </p>
-          {row(HERE, t("mc.here"), all ? systemOf(all.here) : "")}
+          {systems.length
+            ? systems.map((s) =>
+                row(HERE, systemName(s), t("mc.here"), !isAway && s === (all?.here.wsl ?? ""), () => void system(s)),
+              )
+            : row(HERE, t("mc.here"), all ? systemOf(all.here) : "")}
           {all?.machines.map((m) => row(m.id, m.name, m.target))}
           <div className="bg-border my-1 h-px" />
           <button
@@ -143,10 +179,22 @@ export function MachineSwitcher({
           </button>
         </div>
       </Popover>
-      <AnimatePresence>{adding && <AddDialog onClose={() => setAdding(false)} />}</AnimatePresence>
+      <AnimatePresence>
+        {adding && <AddDialog onClose={() => setAdding(false)} />}
+        {why && (
+          <Modal
+            title={t("mc.out", { name: systemName(why.wsl) })}
+            onClose={() => setWhy(null)}
+            footer={<Button onClick={() => setWhy(null)}>{t("mc.close")}</Button>}
+          >
+            <Why why={why} />
+          </Modal>
+        )}
+      </AnimatePresence>
     </>
   );
 }
+type Trouble = { code: string; message: string; wsl: string };
 
 /* ---------- Settings → Machines ---------- */
 
@@ -200,7 +248,7 @@ function Here({ all, live }: { all: Machines; live: boolean }) {
     setBusy(true);
     setWhy(null);
     try {
-      await call("machines.here", wsl ? { wsl } : {});
+      await workIn(wsl);
       if (isAway) changed();
       else goTo(HERE); // other data: nothing on the screen is of it
     } catch (e) {
@@ -208,11 +256,8 @@ function Here({ all, live }: { all: Machines; live: boolean }) {
     }
     setBusy(false);
   };
-  const choice = here.system === "windows" && (here.distros.length > 0 || here.wsl);
-  const options = [
-    { value: "", label: "Windows" },
-    ...[...new Set([...here.distros, ...(here.wsl ? [here.wsl] : [])])].map((d) => ({ value: d, label: `${d} (WSL)` })),
-  ];
+  const options = systemsOf(here).map((s) => ({ value: s || WINDOWS, label: systemName(s) }));
+  const choice = options.length > 0;
   return (
     <Section title={t("mc.here")} description={t(choice ? "mc.hereHint" : "mc.hereOnly")}>
       <div className="flex flex-wrap items-center gap-3">
@@ -223,10 +268,10 @@ function Here({ all, live }: { all: Machines; live: boolean }) {
         </div>
         {busy && <Loader2 className="text-muted-foreground size-4 animate-spin" />}
         <Dot on={!isAway && !busy} live={live} />
-        {choice && !here.fixed && (
+        {choice && (
           <Select
-            value={here.wsl ?? ""}
-            onChange={(v) => !busy && v !== (here.wsl ?? "") && setAsking(v)}
+            value={here.wsl ?? WINDOWS}
+            onChange={(v) => !busy && v !== (here.wsl ?? WINDOWS) && setAsking(v === WINDOWS ? "" : v)}
             options={options}
             ariaLabel={t("mc.where")}
             className="w-52"
@@ -237,7 +282,7 @@ function Here({ all, live }: { all: Machines; live: boolean }) {
       <AnimatePresence>
         {asking !== null && (
           <Modal
-            title={t("mc.changeTitle", { name: asking ? `${asking} (WSL)` : "Windows" })}
+            title={t("mc.changeTitle", { name: systemName(asking) })}
             onClose={() => setAsking(null)}
             footer={
               <>

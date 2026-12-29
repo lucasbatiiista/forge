@@ -33,6 +33,12 @@ fn restart(app: tauri::AppHandle) {
 fn main() {
     let mut context = tauri::generate_context!();
     let settings = Settings::read(&context.config().identifier);
+    // the engine that Forge Dev starts on this side is for development too: never on the real data
+    if settings.as_ref().is_ok_and(Settings::is_dev)
+        && let Err(why) = forge_protocol::home::use_development()
+    {
+        eprintln!("forge-app: {why}");
+    }
     if let Some(page) = settings.as_ref().ok().and_then(|s| Url::parse(&s.page).ok()) {
         context.config_mut().build.dev_url = Some(page);
     }

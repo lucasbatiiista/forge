@@ -40,6 +40,16 @@ impl Settings {
         !self.relay.is_empty() || !self.home.is_empty()
     }
 
+    /// The distro of WSL that the relay goes into, to say where this Forge really works.
+    pub fn distro(&self) -> Option<&str> {
+        let at = self.relay.iter().position(|a| a == "-d")?;
+        self.relay.get(at + 1).map(String::as_str)
+    }
+    /// Forge Dev: its page and its engine change under the window.
+    pub fn is_dev(&self) -> bool {
+        !self.page.is_empty()
+    }
+
     pub async fn keeper(&self, machine: &str) -> Result<Keeper, String> {
         if machine != HERE {
             return Ok(Keeper::new(Way::Machine(machine.into()), "app", Some(BTreeMap::new())));

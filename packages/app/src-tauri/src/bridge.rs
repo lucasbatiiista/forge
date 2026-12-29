@@ -93,7 +93,8 @@ pub async fn call(bridge: State<'_, Bridge>, machine: String, action: String, in
 
 /// The list of computers is of this one: no engine answers for it.
 async fn of_here(bridge: &Bridge, action: &str, input: &Value) -> Result<Value, Failure> {
-    let fixed = bridge.settings()?.is_fixed();
+    let settings = bridge.settings()?;
+    let fixed = settings.is_fixed();
     if fixed && action == "machines.here" {
         return Err(failure(
             "invalid",
@@ -103,6 +104,9 @@ async fn of_here(bridge: &Bridge, action: &str, input: &Value) -> Result<Value, 
     let mut done = machines::act(action, input).await?;
     if action == "machines.list" {
         done["here"]["fixed"] = json!(fixed);
+        if fixed {
+            done["here"]["wsl"] = json!(settings.distro());
+        }
     }
     // the next use connects as the list now says: another computer may get the id of one that left
     let changed = match action {
@@ -119,7 +123,8 @@ async fn of_here(bridge: &Bridge, action: &str, input: &Value) -> Result<Value, 
 /// Whether the computer the page is of can be used, before anything of it shows. `again`: the user asked.
 #[tauri::command]
 pub async fn connect(bridge: State<'_, Bridge>, machine: String, again: bool) -> Result<Value, Failure> {
-    let fixed = bridge.settings()?.is_fixed();
+    let settings = bridge.settings()?;
+    let fixed = settings.is_fixed();
     if machine == HERE && !fixed && machines::is_first_time()? {
         let distros = machines::distros().await;
         if !distros.is_empty() {
@@ -132,7 +137,7 @@ pub async fn connect(bridge: State<'_, Bridge>, machine: String, again: bool) ->
     }
     let engine = keeper.client().await?.engine.clone();
     // one of this same computer is replaced by itself when it is older; Forge Dev's changes under the window
-    let far = machine != HERE || (!fixed && machines::wsl()?.is_some());
+    let far = machine != HERE || (!fixed && !settings.is_dev() && machines::wsl()?.is_some());
     Ok(json!({ "version": engine.version, "catalogue": engine.catalogue, "far": far, "own": VERSION }))
 }
 

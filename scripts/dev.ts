@@ -16,6 +16,7 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   watch,
@@ -318,21 +319,33 @@ async function app() {
   const program = wsl
     ? join(own, "Programs/Forge Dev/forge-app-dev.exe")
     : join(root, "packages/app/src-tauri/target/debug/forge-app");
-  const settings = wsl
-    ? {
-        relay: [
-          ..."wsl.exe -d".split(" "),
-          // "\\wsl.localhost\<name>\": the variable with the name is not in every shell
-          toWindows("/").split("\\")[3] ?? "",
-          ..."--cd ~ -e env".split(" "),
-          ...Object.entries(env).map(([k, v]) => `${k}=${v}`),
-          `PATH=${process.env.PATH}`,
-          core,
-          "relay",
-        ],
-        page,
-      }
-    : { page };
+  /* With the data of Forge Dev the user chooses between Windows and WSL, as in the installed one; sample or real data is
+     only of this side. */
+  const choice = wsl && !live && !demo;
+  // "\\wsl.localhost\<name>\": the variable with the name is not in every shell
+  const distro = wsl ? (toWindows("/").split("\\")[3] ?? "") : "";
+  if (choice) {
+    const list = join(windowsFolder("APPDATA"), "Forge/machines-dev.json");
+    if (!existsSync(list)) {
+      mkdirSync(join(list, ".."), { recursive: true });
+      writeFileSync(list, JSON.stringify({ wsl: distro, chosen: true }));
+    }
+  }
+  const settings =
+    wsl && !choice
+      ? {
+          relay: [
+            ..."wsl.exe -d".split(" "),
+            distro,
+            ..."--cd ~ -e env".split(" "),
+            ...Object.entries(env).map(([k, v]) => `${k}=${v}`),
+            `PATH=${process.env.PATH}`,
+            core,
+            "relay",
+          ],
+          page,
+        }
+      : { page };
   const file = join(wsl ? join(own, "forge-build") : join(root, "target"), "engine-dev.json");
   mkdirSync(join(file, ".."), { recursive: true });
   writeFileSync(file, JSON.stringify(settings, null, 2));
@@ -345,7 +358,8 @@ async function app() {
         ...process.env,
         ...env,
         FORGE_APP_CONFIG: wsl ? toWindows(file) : file,
-        WSLENV: [process.env.WSLENV, "FORGE_APP_CONFIG"].filter(Boolean).join(":"),
+        FORGE_WSL_CORE: core,
+        WSLENV: [process.env.WSLENV, "FORGE_APP_CONFIG", choice && "FORGE_WSL_CORE"].filter(Boolean).join(":"),
       },
       stdio: ["ignore", "inherit", "inherit"],
     });
@@ -373,6 +387,36 @@ async function app() {
     mkdirSync(join(program, ".."), { recursive: true });
     await must(["cp", join(from, "packages/app/src-tauri/target/debug/forge-app.exe"), program]);
     return true;
+  };
+  /* the engine of the Windows side, beside the window */
+  const coreMark = join(root, "target/.windows-core");
+  const makeCore = async () => {
+    if (!choice) return;
+    const files = ["crates/**/*.{rs,toml,md}", "Cargo.lock"].flatMap((p) => [...new Bun.Glob(p).scanSync(root)]);
+    const now = files
+      .sort()
+      .map((f) => Bun.hash(readFileSync(join(root, f))))
+      .join();
+    const to = join(program, "../forge-core.exe");
+    if (existsSync(to) && read(coreMark) === now) return;
+    say("building the engine for Windows…");
+    const from = await windowsCopy();
+    if (!(await windowsCargo(["build", "-p", "forge-core"], { cwd: from })).ok)
+      return say("the engine for Windows does not build: the one before goes on");
+    mkdirSync(join(program, ".."), { recursive: true });
+    /* one at work does not leave, and its file cannot be written: it is put aside until the next time */
+    if (existsSync(to)) {
+      await run([to, "leave"], { cwd: own, quiet: true });
+      const aside = join(program, "../forge-core.old.exe");
+      try {
+        rmSync(aside, { force: true });
+        renameSync(to, aside);
+      } catch {
+        return say("the engine for Windows is at work: the new one comes in with the next change");
+      }
+    }
+    await must(["cp", join(from, "target/debug/forge-core.exe"), to]);
+    writeFileSync(coreMark, now);
   };
   /* the window only passes things on: it is built once, and when its own code changes */
   const mark = join(root, "target/.window");
@@ -410,9 +454,11 @@ async function app() {
       break;
     await Bun.sleep(250);
   }
+  await makeCore();
   close();
   open();
   ending.push(close);
+  onChange(["crates"], makeCore);
   onChange(["packages/app/src-tauri", "crates/forge-protocol/src"], async () => {
     const before = read(mark);
     if (!(await renew())) return say("the window does not build: the one that is open goes on");

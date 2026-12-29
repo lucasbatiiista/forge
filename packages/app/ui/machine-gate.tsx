@@ -9,7 +9,7 @@ import { goTo, HERE, isAway, link, machine, machineName } from "@/lib/machine";
 import { CATALOGUE } from "@/model/actions";
 import type { Machines } from "@/model/answers";
 import { t } from "@/model/i18n";
-import { Glyph } from "./machines";
+import { Glyph, systemName, systemsOf, workIn } from "./machines";
 import { TitleBar } from "./title-bar";
 
 type Reached = { version: string; catalogue: string; far: boolean; own: string };
@@ -134,12 +134,13 @@ function Command({ text }: { text: string }) {
 function Out({ why, again }: { why: Trouble; again: () => void }) {
   const [all, setAll] = useState<Machines | null>(null);
   useEffect(() => void call("machines.list").then(setAll, () => {}), []);
-  const [busy, setBusy] = useState(false);
-  const windows = async () => {
-    setBusy(true);
-    await call("machines.here", {}).then(again, (e: Error) => toast.error(e.message));
-    setBusy(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const go = async (wsl: string) => {
+    setBusy(wsl);
+    await workIn(wsl).then(again, (e: Error) => toast.error(e.message));
+    setBusy(null);
   };
+  const systems = !isAway && all ? systemsOf(all.here).filter((s) => s !== (all.here.wsl ?? "")) : [];
   const others = all?.machines.filter((m) => m.id !== machine) ?? [];
   return (
     <div className="bg-card w-full max-w-md space-y-5 rounded-2xl border p-6">
@@ -154,11 +155,13 @@ function Out({ why, again }: { why: Trouble; again: () => void }) {
         <RefreshCw />
         {t("mc.again")}
       </Button>
-      {(isAway || others.length > 0 || all?.here.wsl) && (
+      {(isAway || others.length > 0 || systems.length > 0) && (
         <div className="space-y-1 border-t pt-4">
           <p className="text-muted-foreground px-2 text-xs">{t("mc.instead")}</p>
           {isAway && <Go name={t("mc.here")} onClick={() => goTo(HERE)} />}
-          {!isAway && all?.here.wsl && <Go name="Windows" busy={busy} onClick={windows} />}
+          {systems.map((s) => (
+            <Go key={s} name={systemName(s)} busy={busy === s} onClick={() => void go(s)} />
+          ))}
           {others.map((m) => (
             <Go key={m.id} name={m.name} onClick={() => goTo(m.id, m.name)} />
           ))}

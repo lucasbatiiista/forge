@@ -409,6 +409,22 @@ fn away_name() -> Option<String> {
     Some(all.into_iter().find(|m| m.id == id).map_or(id, |m| m.name))
 }
 
+/// Where Forge can work on this computer: Windows (empty) and each distro of WSL. None when there is nothing to choose.
+fn systems_of(here: &Value) -> Vec<String> {
+    let given = here["distros"].as_array().into_iter().flatten().chain([&here["wsl"]]);
+    let mut all: Vec<String> = Vec::new();
+    for distro in given.filter_map(Value::as_str) {
+        if !all.iter().any(|d| d == distro) {
+            all.push(distro.into());
+        }
+    }
+    if here["system"] != "windows" || all.is_empty() {
+        return Vec::new();
+    }
+    all.insert(0, String::new());
+    all
+}
+
 /// The computers of the user, to go on with another one.
 fn choose_machine(cx: &mut Cx) {
     cx.ask("machines.list", json!({}), |app, answer| match answer {
@@ -423,13 +439,42 @@ fn choose_machine(cx: &mut Cx) {
                 ids.push((text("id"), text("name"), text("target")));
             }
             let now = engine::machine();
-            let choices = ids
-                .iter()
-                .map(|(id, name, note)| Choice::new(name.clone()).note(note.clone()).now(*id == now))
-                .chain([Choice::new(t("machines.add"))])
-                .collect();
+            let systems = systems_of(&v["here"]);
+            let works = v["here"]["wsl"].as_str().unwrap_or_default().to_string();
+            // Windows and each distro of WSL in place of "this computer": each has its own Forge
+            let own = systems.iter().map(|s| {
+                let name = if s.is_empty() {
+                    "Windows".into()
+                } else {
+                    format!("{} (WSL)", line(s))
+                };
+                let here = now == machines::HERE && *s == works;
+                Choice::new(name).note(t("machines.this.title")).now(here)
+            });
+            let skip = usize::from(!systems.is_empty());
+            let far = ids.iter().skip(skip);
+            let far = far.map(|(id, name, note)| Choice::new(name.clone()).note(note.clone()).now(*id == now));
+            let choices = own.chain(far).chain([Choice::new(t("machines.add"))]).collect();
             app.cx.open(Menu::new(t("machines.title"), choices, move |app, i| {
-                match ids.get(i) {
+                if let Some(system) = systems.get(i) {
+                    if *system == works {
+                        if engine::is_away() {
+                            app.cx.wishes.push(Wish::Machine(machines::HERE.into()));
+                        }
+                        return;
+                    }
+                    let input = if system.is_empty() {
+                        json!({})
+                    } else {
+                        json!({ "wsl": system })
+                    };
+                    app.cx.ask("machines.here", input, |app, answer| match answer {
+                        Ok(_) => app.cx.wishes.push(Wish::Machine(machines::HERE.into())),
+                        Err(e) => app.cx.fail(&e),
+                    });
+                    return;
+                }
+                match ids.get(i - systems.len() + skip) {
                     Some((id, _, _)) if *id != now => app.cx.wishes.push(Wish::Machine(id.clone())),
                     Some(_) => {}
                     None => add_machine(&mut app.cx),
@@ -960,4 +1005,18 @@ pub fn frame(f: &mut Frame, area: Rect, size: (u16, u16), title: &str) -> Rect {
     let inside = block.inner(place);
     f.render_widget(block, place);
     Rect::new(inside.x + 1, inside.y, inside.width.saturating_sub(2), inside.height)
+}
+
+#[cfg(test)]
+mod systems {
+    use super::*;
+
+    #[test]
+    fn windows_and_each_distro_once() {
+        let here = |system: &str| json!({ "system": system, "wsl": "Ubuntu", "distros": ["Ubuntu", "Debian"] });
+        assert_eq!(systems_of(&here("windows")), ["", "Ubuntu", "Debian"]);
+        assert!(systems_of(&here("linux")).is_empty());
+        let none = json!({ "system": "windows", "wsl": null, "distros": [] });
+        assert!(systems_of(&none).is_empty());
+    }
 }

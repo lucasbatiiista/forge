@@ -160,10 +160,12 @@ pub fn wsl() -> Result<Option<String>, Failure> {
     Ok(read()?.wsl)
 }
 
-/// A program of the distro, started in the user's folder there.
+/// A program of the distro, started in the user's folder there. `FORGE_WSL_CORE` names another one: `forge-dev` has the
+/// window use the engine being edited.
 fn in_distro(distro: &str, args: &[String]) -> Vec<String> {
     let program = program_named("FORGE_WSL", "wsl.exe");
-    let start = [program.as_str(), "-d", distro, "--cd", "~", "-e", AT_UNIX];
+    let core = program_named("FORGE_WSL_CORE", AT_UNIX);
+    let start = [program.as_str(), "-d", distro, "--cd", "~", "-e", core.as_str()];
     start
         .into_iter()
         .map(String::from)

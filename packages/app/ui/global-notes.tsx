@@ -23,6 +23,7 @@ import { Select } from "@/components/ui/select";
    organized by project on the left (respecting the project filter and full-text search) and editing live on the
    right without leaving /notes. Clicking "Open in project" (or opening a note from Home/Overview) stays seamless. */
 import { call } from "@/lib/engine";
+import { ownStorage } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import { t } from "@/model/i18n";
 import { navTo } from "./crumbs";
@@ -121,14 +122,14 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
   /* collapsed projects and expanded folders per project, persisted in localStorage */
   const [closedProjects, setClosedProjects] = useState<Set<string>>(() => {
     try {
-      return new Set(JSON.parse(localStorage.getItem("forge-gnotes-closed-proj") ?? "[]") as string[]);
+      return new Set(JSON.parse(ownStorage.getItem("forge-gnotes-closed-proj") ?? "[]") as string[]);
     } catch {
       return new Set();
     }
   });
   useEffect(() => {
     try {
-      localStorage.setItem("forge-gnotes-closed-proj", JSON.stringify([...closedProjects]));
+      ownStorage.setItem("forge-gnotes-closed-proj", JSON.stringify([...closedProjects]));
     } catch {}
   }, [closedProjects]);
   const toggleProject = (pid: string) =>
@@ -141,7 +142,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
 
   const [openFolders, setOpenFolders] = useState<Record<string, Set<string>>>(() => {
     try {
-      const raw = JSON.parse(localStorage.getItem("forge-gnotes-folders") ?? "{}") as Record<string, string[]>;
+      const raw = JSON.parse(ownStorage.getItem("forge-gnotes-folders") ?? "{}") as Record<string, string[]>;
       return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, new Set(v)]));
     } catch {
       return {};
@@ -149,7 +150,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
   });
   const saveFolders = (next: Record<string, Set<string>>) => {
     try {
-      localStorage.setItem(
+      ownStorage.setItem(
         "forge-gnotes-folders",
         JSON.stringify(Object.fromEntries(Object.entries(next).map(([k, v]) => [k, [...v]]))),
       );

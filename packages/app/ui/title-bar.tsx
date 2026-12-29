@@ -119,7 +119,7 @@ export function Brand({ collapsed, onHome }: { collapsed: boolean; onHome: () =>
 }
 
 /** Over the content, with no line of its own until the page scrolls under it. */
-export function TitleBar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+export function TitleBar({ collapsed, onToggle }: { collapsed?: boolean; onToggle?: () => void }) {
   const { maximized, fullscreen, focused } = useWindow();
   const ways = useWays();
   const [scrolled, setScrolled] = useState(false);
@@ -148,17 +148,19 @@ export function TitleBar({ collapsed, onToggle }: { collapsed: boolean; onToggle
           !focused && "opacity-60",
         )}
       >
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={onToggle}
-          aria-label={toggle}
-          aria-expanded={!collapsed}
-          title={toggle}
-          className="hidden md:inline-flex"
-        >
-          {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-        </Button>
+        {onToggle && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={onToggle}
+            aria-label={toggle}
+            aria-expanded={!collapsed}
+            title={toggle}
+            className="hidden md:inline-flex"
+          >
+            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="icon-sm"

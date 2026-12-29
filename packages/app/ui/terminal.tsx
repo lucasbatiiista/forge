@@ -1,6 +1,7 @@
 "use client";
 /* The agent's own terminal inside the page (D215): a panel under whatever page is open, since these programs need the
    width of a screen. It goes on while the user walks around Forge; the server keeps it until it ends. */
+import { isAway, ownSession } from "@/lib/machine";
 import { viaName } from "./made-by";
 import "@xterm/xterm/css/xterm.css";
 import type { FitAddon } from "@xterm/addon-fit";
@@ -9,7 +10,7 @@ import { ExternalLink, Minus, PanelBottomOpen, SquareTerminal, X } from "lucide-
 import { type PointerEvent, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { call, open } from "@/lib/engine";
+import { call, EngineError, type Going, open } from "@/lib/engine";
 import { cn } from "@/lib/utils";
 import { t } from "@/model/i18n";
 import { type IntentView, type TerminalEvent, which } from "@/model/intents";
@@ -28,7 +29,7 @@ const readers = new Set<() => void>();
 function current(): State {
   if (!state)
     try {
-      state = { ...NOTHING, ...(JSON.parse(sessionStorage.getItem(KEPT) ?? "{}") as Partial<State>) };
+      state = { ...NOTHING, ...(JSON.parse(ownSession.getItem(KEPT) ?? "{}") as Partial<State>) };
     } catch {
       state = NOTHING;
     }
@@ -37,7 +38,7 @@ function current(): State {
 function change(next: Partial<State>) {
   state = { ...current(), ...next };
   try {
-    sessionStorage.setItem(KEPT, JSON.stringify(state));
+    ownSession.setItem(KEPT, JSON.stringify(state));
   } catch {
     /* a private window: it is only not remembered after a reload */
   }
@@ -102,9 +103,10 @@ const theme = (): ITheme => ({
   blue: color("--info"),
 });
 
-type Ending = { code: number | null } | "lost" | "taken";
+/* "away": the connection fell, and the agent goes on */
+type Ending = { code: number | null } | "lost" | "taken" | "away";
 
-function Screen({ shown, small, onEnd }: { shown: Shown; small: boolean; onEnd: (e: Ending) => void }) {
+function Screen({ shown, small, onEnd }: { shown: Shown; small: boolean; onEnd: (e: Ending | null) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const tools = useRef<{ term: Terminal; fit: () => void } | null>(null);
   const ended = useRef(onEnd);
@@ -200,6 +202,8 @@ function Screen({ shown, small, onEnd }: { shown: Shown; small: boolean; onEnd: 
 
       let shownAny = false;
       let ending = false;
+      let going: Going<unknown>;
+      let again: ReturnType<typeof setTimeout> | undefined;
       const over = (e: Ending) => {
         ending = true;
         going.close();
@@ -217,40 +221,50 @@ function Screen({ shown, small, onEnd }: { shown: Shown; small: boolean; onEnd: 
         });
       };
       let waiting = 0;
-      const going = open(
-        "terminal.watch",
-        { terminal },
-        {
-          event: (e: TerminalEvent) => {
-            if (e.type === "all") {
-              shownAny = true;
-              replaying = !e.first;
-              waiting = e.size;
-              if (!waiting) start(new Uint8Array());
-            } else if (e.type === "taken") over("taken");
-            else {
-              if (e.stopped) change(NOTHING);
-              over({ code: e.code });
-            }
-          },
-          bytes: (b) => {
-            if (!waiting) return term.write(b);
-            waiting = 0;
-            start(b);
-          },
+      const on = {
+        event: (e: TerminalEvent) => {
+          if (e.type === "all") {
+            ended.current(null); // connected, or connected again
+            shownAny = true;
+            replaying = !e.first;
+            waiting = e.size;
+            if (!waiting) start(new Uint8Array());
+          } else if (e.type === "taken") over("taken");
+          else {
+            if (e.stopped) change(NOTHING);
+            over({ code: e.code });
+          }
         },
-      );
-      const lost = () => {
+        bytes: (b: Uint8Array) => {
+          if (!waiting) return term.write(b);
+          waiting = 0;
+          start(b);
+        },
+      };
+      const lost = (e?: unknown) => {
         if (gone || ending) return;
+        /* the engine did not say it: it was not reached, or left for a newer one */
+        if (e instanceof EngineError && e.code !== "not-found") {
+          replaying = true;
+          waiting = 0;
+          ended.current("away");
+          again = setTimeout(connect, 1500);
+          return;
+        }
         /* a page that was reloaded after it ended has nothing of it to show */
         if (!shownAny) change(NOTHING);
         over("lost");
       };
-      going.done.then(lost, lost);
+      const connect = () => {
+        going = open("terminal.watch", { terminal }, on);
+        going.done.then(() => lost(), lost);
+      };
+      connect();
       tools.current = { term, fit };
       term.focus();
       clean = () => {
         going.close();
+        clearTimeout(again);
         clearTimeout(resizing);
         watch.disconnect();
         look.disconnect();
@@ -292,10 +306,10 @@ export function TerminalDock() {
     return () => window.removeEventListener("resize", again);
   }, []);
   const id = shown?.id;
-  const onEnd = useCallback((how: Ending) => id && setEnding({ of: id, how }), [id]);
+  const onEnd = useCallback((how: Ending | null) => id && setEnding(how && { of: id, how }), [id]);
   if (!shown || !height) return null;
   const how = ending?.of === shown.id ? ending.how : null;
-  const over = how !== null && how !== "taken";
+  const over = how !== null && how !== "taken" && how !== "away";
   const sure = !how && armed?.of === shown.id ? armed.to : null;
   const agent = viaName(shown.agent);
   const keep = (h: number) => {
@@ -346,11 +360,13 @@ export function TerminalDock() {
       ? t("tm.taken")
       : how === "lost"
         ? t("tm.lost")
-        : how
-          ? how.code
-            ? t("tm.failed", { code: how.code })
-            : t("tm.ended")
-          : null;
+        : how === "away"
+          ? t("tm.away", { agent })
+          : how
+            ? how.code
+              ? t("tm.failed", { code: how.code })
+              : t("tm.ended")
+            : null;
   return (
     <section
       aria-label={t("tm.title", { agent })}
@@ -417,7 +433,7 @@ export function TerminalDock() {
             {t(sure === "end" ? "tm.endSure" : "tm.windowSure", { agent })}
           </Button>
         )}
-        {!how && !small && !sure && (
+        {!how && !small && !sure && !isAway && (
           <Tool label={t("tm.window")} onClick={() => setArmed({ of: shown.id, to: "window" })}>
             <ExternalLink />
           </Tool>

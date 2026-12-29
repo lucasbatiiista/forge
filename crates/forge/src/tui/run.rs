@@ -15,6 +15,7 @@ use crossterm::event::{Event, EventStream, KeyEventKind};
 use forge_protocol::{
     client::Part,
     keeper::{Keeper, Way},
+    machines,
     wire::Failure,
 };
 use futures_core::Stream;
@@ -73,6 +74,14 @@ impl Driver {
         self.next += 1;
         let id = self.next;
         self.waiting.insert(id, then);
+        if action.starts_with("machines.") {
+            let to = self.to.clone();
+            tokio::task::spawn_local(async move {
+                let answer = machines::act(&action, &input).await;
+                let _ = to.send(News::Answer(id, answer));
+            });
+            return;
+        }
         let (keeper, to) = (self.keeper.clone(), self.to.clone());
         tokio::task::spawn_local(async move {
             let run = async {
@@ -202,18 +211,49 @@ impl Driver {
 pub async fn run() -> Result<()> {
     theme::choose(theme::of_terminal());
     // what is wrong before the screen opens is said as by any command
-    let client = engine::connect().await?;
-    let catalogue = engine::catalogue(&client).await?;
-    drop(client);
-    let app = App::new(catalogue);
-    let done = LocalSet::new().run_until(go(app)).await;
-    terminal::give_back();
-    match done {
-        Ok(None) => Ok(()),
-        // as a program that a signal ended
-        Ok(Some(signal)) => std::process::exit(128 + signal),
-        Err(e) => Err(Fail::environment("terminal", e.to_string())),
+    let mut app = opened().await?;
+    loop {
+        let done = LocalSet::new().run_until(go(app)).await;
+        terminal::give_back();
+        match done {
+            Ok(Left::Quit) => return Ok(()),
+            // as a program that a signal ended
+            Ok(Left::Signal(signal)) => std::process::exit(128 + signal),
+            Ok(Left::For(machine)) => {
+                let before = engine::machine();
+                engine::use_machine(&machine);
+                app = match opened().await {
+                    Ok(app) => app,
+                    // one that does not answer leaves the user where they were
+                    Err(why) => {
+                        engine::use_machine(&before);
+                        let mut app = opened().await?;
+                        app.cx.fail(&Failure {
+                            code: why.code,
+                            message: why.message,
+                            hint: why.hint,
+                        });
+                        app
+                    }
+                };
+            }
+            Err(e) => return Err(Fail::environment("terminal", e.to_string())),
+        }
     }
+}
+
+/// The screen for the computer chosen now, with what its engine has.
+async fn opened() -> Result<App> {
+    let client = engine::connect().await?;
+    Ok(App::new(engine::catalogue(&client).await?))
+}
+
+/// Why the screen closed.
+enum Left {
+    Quit,
+    Signal(i32),
+    /// Another computer was chosen: its data, in a screen that knows nothing of the one before.
+    For(String),
 }
 
 async fn next_event(keys: &mut Option<EventStream>) -> Option<io::Result<Event>> {
@@ -223,8 +263,8 @@ async fn next_event(keys: &mut Option<EventStream>) -> Option<io::Result<Event>>
     }
 }
 
-async fn go(mut app: App) -> io::Result<Option<i32>> {
-    let (mut driver, mut news) = Driver::new(Way::Usual, None);
+async fn go(mut app: App) -> io::Result<Left> {
+    let (mut driver, mut news) = Driver::new(engine::way(), None);
     let mut signals = Signals::new()?;
     let mut screen = terminal::open()?;
     let mut keys = Some(EventStream::new());
@@ -248,7 +288,11 @@ async fn go(mut app: App) -> io::Result<Option<i32>> {
                 Wish::Follow(what) => driver.follow(what),
                 Wish::Quit => {
                     let _ = timeout(LEAVING, driver.finish(&mut app, &mut news)).await;
-                    return Ok(None);
+                    return Ok(Left::Quit);
+                }
+                Wish::Machine(id) => {
+                    let _ = timeout(LEAVING, driver.finish(&mut app, &mut news)).await;
+                    return Ok(Left::For(id));
                 }
                 Wish::Redraw => terminal::redraw(&mut screen)?,
                 Wish::Suspend => {
@@ -267,7 +311,7 @@ async fn go(mut app: App) -> io::Result<Option<i32>> {
                                 signal = signals.next() => match signal {
                                     Signal::Stop => terminal::pause(),
                                     Signal::End(SIGNAL_INT) => {}
-                                    Signal::End(n) => return Ok(Some(n)),
+                                    Signal::End(n) => return Ok(Left::Signal(n)),
                                 },
                             }
                         }
@@ -290,7 +334,7 @@ async fn go(mut app: App) -> io::Result<Option<i32>> {
             event = next_event(&mut keys) => match event {
                 Some(Ok(event)) => dirty = take(&mut app, event),
                 Some(Err(e)) => return Err(e),
-                None => return Ok(None), // the terminal is gone
+                None => return Ok(Left::Quit), // the terminal is gone
             },
             Some(n) = news.recv() => {
                 driver.tell(&mut app, n);
@@ -309,7 +353,7 @@ async fn go(mut app: App) -> io::Result<Option<i32>> {
                     terminal::stop(&mut screen)?;
                     terminal_ready(&mut keys);
                 }
-                Signal::End(n) => return Ok(Some(n)),
+                Signal::End(n) => return Ok(Left::Signal(n)),
             },
         }
     }

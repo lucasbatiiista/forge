@@ -48,6 +48,8 @@ fn main() {
         )
         .invoke_handler(tauri::generate_handler![
             bridge::call,
+            bridge::connect,
+            bridge::update_own,
             bridge::open,
             bridge::send,
             bridge::close,

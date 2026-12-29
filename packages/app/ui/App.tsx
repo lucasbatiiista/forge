@@ -52,6 +52,7 @@ import { Button } from "@/components/ui/button";
 /* Forge Home: the start screen (projects, software or not; knowledge; the software factory on top of them).
    A view of the engine's Home data (D190), live. Exploration phase: fast iterations, consolidate later. */
 import { call, follow, trayWords } from "@/lib/engine";
+import { titled } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import type { HomeEvent } from "@/model/answers";
 import { added, flowed } from "@/model/grid";
@@ -69,6 +70,8 @@ import {
   QuickNoteWidget,
   useHomeData,
 } from "./home-widgets";
+import { MachineGate } from "./machine-gate";
+import { MachineSwitcher } from "./machines";
 import { Markdown, plain } from "./md";
 import { railFade, swapIn, swapMotion, swapOut } from "./swap";
 import { SyncButton } from "./sync";
@@ -1118,6 +1121,7 @@ function Sidebar({
           at its end saying so (the user's own things live with the user, not with the system's sections). */}
       <div className="border-t px-2 py-3">
         <SyncButton collapsed={collapsed} />
+        <MachineSwitcher collapsed={collapsed} live={live} onManage={() => navTo("/settings?tab=machines")} />
         <button
           type="button"
           onClick={() => go("settings")}
@@ -1567,7 +1571,16 @@ function HomeGrid({
 
 /* ---------- page ---------- */
 
-export function App() {
+export function Root() {
+  useLang(); // the first screen is before any page
+  return (
+    <MachineGate>
+      <App />
+    </MachineGate>
+  );
+}
+
+function App() {
   const [bp, setBp] = useState<Bp>("lg");
   useEffect(() => {
     if (bp !== "lg") setEditing(false);
@@ -1598,7 +1611,7 @@ export function App() {
   /* the window's title follows the language */
   useEffect(() => {
     if (view === "project") return; // the project page names the tab after the project
-    document.title = `${t(VIEW_TITLE[view])} · Forge`;
+    document.title = titled(t(VIEW_TITLE[view]));
   }, [lang, view]);
   useEffect(() => {
     if (view !== "home") setEditing(false);
@@ -2109,6 +2122,7 @@ export function App() {
                     <SettingsPage
                       api={profile}
                       machine={data?.machine.name ?? null}
+                      live={live}
                       preferences={
                         <>
                           <div className="space-y-1.5">

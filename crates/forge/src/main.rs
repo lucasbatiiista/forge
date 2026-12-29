@@ -19,6 +19,7 @@ use std::{
 };
 
 use failure::{Fail, Result};
+use forge_protocol::machines;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
@@ -28,7 +29,11 @@ async fn main() -> ExitCode {
         .map(|a| a.to_string_lossy().into_owned())
         .collect();
     let as_json = args.iter().take_while(|a| *a != "--").any(|a| a == "--json");
-    match run(&args).await {
+    let done = match on_machine(&args) {
+        Ok(rest) => run(rest).await,
+        Err(fail) => Err(fail),
+    };
+    match done {
         Ok(()) => ExitCode::SUCCESS,
         Err(fail) => {
             out::failed(&fail, as_json);
@@ -37,12 +42,31 @@ async fn main() -> ExitCode {
     }
 }
 
+/// `--machine <name>` comes before the command: what follows happens on that computer.
+fn on_machine(args: &[String]) -> Result<&[String]> {
+    let (name, rest) = match args {
+        [flag, name, rest @ ..] if flag == "--machine" => (name.as_str(), rest),
+        [first, rest @ ..] if first.starts_with("--machine=") => (&first["--machine=".len()..], rest),
+        [flag] if flag == "--machine" => {
+            return Err(Fail::usage(lang::tv("err.no-value", &[("name", &"machine")]), None));
+        }
+        _ => return Ok(args),
+    };
+    engine::use_machine(&machines::find(name)?);
+    // what is about the programs of this computer, or opens a window on its screen
+    let of_here = ["app", "setup", "mcp", "machines", "completions"];
+    if let Some(command) = rest
+        .first()
+        .filter(|c| engine::is_away() && of_here.contains(&c.as_str()))
+    {
+        return Err(Fail::usage(lang::tv("err.of-here", &[("name", command)]), None));
+    }
+    Ok(rest)
+}
+
 async fn run(args: &[String]) -> Result<()> {
     match args.first().map(String::as_str) {
-        None if io::stdin().is_terminal() && io::stdout().is_terminal() => {
-            engine::home()?;
-            tui::run().await
-        }
+        None if io::stdin().is_terminal() && io::stdout().is_terminal() => tui::run().await,
         None => show_overview(args).await,
         Some("--json") => show_overview(args).await,
         Some("help") if args.len() > 1 => {

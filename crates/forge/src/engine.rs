@@ -3,18 +3,23 @@
 use std::{
     fs::File,
     io::{self, IsTerminal, Read, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
+    sync::{Mutex, PoisonError},
 };
 
 use forge_protocol::{
     client::{Client, Part},
-    home, place,
+    home,
+    keeper::Way,
+    machines::{self, HERE},
+    place,
 };
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
 use crate::{
     catalogue::Catalogue,
+    commands::explained,
     failure::{Fail, Result},
     lang::{t, tv},
     out,
@@ -22,12 +27,34 @@ use crate::{
 
 const PIECE: usize = 256 * 1024;
 
-pub fn home() -> Result<PathBuf> {
-    home::home().map_err(|why| Fail::environment("home", why))
+/// The computer that this program works on (`--machine`), by its id; this one when it says nothing.
+static MACHINE: Mutex<Option<String>> = Mutex::new(None);
+
+pub fn machine() -> String {
+    let chosen = MACHINE.lock().unwrap_or_else(PoisonError::into_inner);
+    chosen.clone().unwrap_or_else(|| HERE.into())
+}
+pub fn use_machine(id: &str) {
+    *MACHINE.lock().unwrap_or_else(PoisonError::into_inner) = Some(id.into());
+}
+/// The files of this computer are not in the one it works on.
+pub fn is_away() -> bool {
+    machine() != HERE
+}
+
+pub fn way() -> Way {
+    match machine() {
+        id if id == HERE => Way::Usual,
+        id => Way::Machine(id),
+    }
 }
 
 pub async fn connect() -> Result<Client> {
-    let client = Client::connect(&home()?, "terminal").await;
+    let route = machines::route(&machine()).map_err(Fail::from)?;
+    let client = route.connect("terminal", || std::env::vars().collect()).await;
+    if route.is_far() {
+        return client.map_err(explained);
+    }
     client.map_err(|e| {
         let missing = e.code == "not-started" && !forge_protocol::client::engine_program().is_file();
         let fail = Fail::from(e);
@@ -42,6 +69,9 @@ pub async fn catalogue(client: &Client) -> Result<Catalogue> {
 
 /// The engine that runs now, if one does. It is not started for this.
 pub async fn running() -> Option<Client> {
+    if is_away() || machines::wsl().is_ok_and(|w| w.is_some()) {
+        return connect().await.ok();
+    }
     let home = home::home().ok()?;
     let stream = place::connect(&place::read(&home)?.address).await.ok()?;
     Client::over(stream, "terminal", std::env::vars().collect()).await.ok()
@@ -63,8 +93,14 @@ pub async fn run(
     bytes: Bytes,
     mut heard: impl FnMut(&Value),
 ) -> Result<Value> {
+    let mut input = input;
+    // a file of this computer goes to the other one piece by piece
+    let own = input["source"].as_str().filter(|_| is_away()).map(PathBuf::from);
+    let mut pieces = match own {
+        Some(path) => Some(from_file(&path, &mut input)?),
+        None => sends.then(|| pieces_of(io::stdin())),
+    };
     let mut call = client.open(action, input, None).await;
-    let mut pieces = sends.then(standard_input);
     let mut file = Taking::new(bytes);
     loop {
         let sending = pieces.is_some();
@@ -93,10 +129,28 @@ pub async fn run(
     }
 }
 
-fn standard_input() -> mpsc::Receiver<io::Result<Vec<u8>>> {
+/// Its bytes, and in the input what the engine would have seen in the file itself.
+fn from_file(path: &Path, input: &mut Value) -> Result<mpsc::Receiver<io::Result<Vec<u8>>>> {
+    let why = |e: io::Error| Fail::usage(tv("err.file", &[("file", &path.display()), ("why", &e)]), None);
+    let file = File::open(path).map_err(why)?;
+    let size = file.metadata().map_err(why)?.len();
+    if let Some(given) = input.as_object_mut() {
+        given.remove("source");
+        given.insert("size".into(), json!(size));
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        given.entry("name").or_insert_with(|| json!(name));
+        let kind = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
+        given.insert(
+            "type".into(),
+            json!(format!("image/{}", if kind == "jpg" { "jpeg" } else { &kind })),
+        );
+    }
+    Ok(pieces_of(file))
+}
+
+fn pieces_of(mut input: impl Read + Send + 'static) -> mpsc::Receiver<io::Result<Vec<u8>>> {
     let (to, from) = mpsc::channel(4);
     std::thread::spawn(move || {
-        let mut input = io::stdin().lock();
         loop {
             let mut piece = vec![0; PIECE];
             let read = input.read(&mut piece);

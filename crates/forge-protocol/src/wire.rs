@@ -28,6 +28,9 @@ pub enum Message {
         version: String,
         entry: String,
         env: BTreeMap<String, String>,
+        /// The screen is of another computer: nothing may open on the one of the engine.
+        #[serde(default)]
+        away: bool,
     },
     /// First, from the engine.
     Welcome {
@@ -36,6 +39,9 @@ pub enum Message {
         build: String,
         pid: u32,
         home: String,
+        /// Which actions it has: two builds of one version may differ.
+        #[serde(default)]
+        catalogue: String,
     },
     /// `agent`: the name of the one on the other side of the MCP server.
     Call {

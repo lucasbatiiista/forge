@@ -2,6 +2,7 @@
 import { ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { ownStorage } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 /* The Home's Intents widget: the area's intents, those waiting for the user first, with quick filters by where each
    stands. A divided one is a line with its progress, and opens to show its own. */
@@ -24,7 +25,7 @@ const OPENED = "forge-intents-widget-opened";
 function useKept(key: string, initial: string[]) {
   const [list, setList] = useState<string[]>(() => {
     try {
-      const v = JSON.parse(localStorage.getItem(key) ?? "null");
+      const v = JSON.parse(ownStorage.getItem(key) ?? "null");
       return Array.isArray(v) ? v : initial;
     } catch {
       return initial;
@@ -32,7 +33,7 @@ function useKept(key: string, initial: string[]) {
   });
   const keep = (next: string[]) => {
     setList(next);
-    localStorage.setItem(key, JSON.stringify(next));
+    ownStorage.setItem(key, JSON.stringify(next));
   };
   return [list, keep] as const;
 }

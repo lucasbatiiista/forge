@@ -166,7 +166,7 @@ impl Demo {
                     Wish::Edit { text, then } => self.app.edited(then, format!("{text}{}", self.editor)),
                     Wish::Follow(what) => self.driver.follow(what),
                     Wish::Quit => self.quits = true,
-                    Wish::Suspend | Wish::Redraw => {}
+                    Wish::Suspend | Wish::Redraw | Wish::Machine(_) => {}
                 }
             }
             if !self.driver.is_waiting() {

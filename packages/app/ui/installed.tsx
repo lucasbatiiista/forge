@@ -1,10 +1,12 @@
 /* Settings → General → What is installed: the terminal's command, and which agents reach Forge. The app does not take
    itself away: the terminal does, or the system's own list of programs. */
+
 import { Check, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { call } from "@/lib/engine";
+import { link } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import type { Registration, Setup } from "@/model/answers";
 import { t } from "@/model/i18n";
@@ -62,7 +64,7 @@ export function InstalledSettings() {
   return (
     <Section title={t("st.title")} description={t("st.desc")}>
       <ul className="divide-y rounded-lg border">
-        <li className={ROW}>
+        <li className={cn(ROW, link.far && "hidden")}>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium">{t("st.app")}</p>
             <p className="text-muted-foreground text-xs">{t("st.appHint")}</p>

@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import { call } from "@/lib/engine";
+import { ownStorage } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import type { Actions } from "@/model/actions";
 import { DOCUMENTS_PATH, type Documents, fillPath, suggestedRepo } from "@/model/documents";
@@ -61,22 +62,21 @@ const ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 function migrateLocalStorage(oldId: string, newId: string) {
   try {
     for (const prefix of ["forge-notes-open:", "forge-notes-last:"]) {
-      const v = localStorage.getItem(prefix + oldId);
+      const v = ownStorage.getItem(prefix + oldId);
       if (v !== null) {
-        localStorage.setItem(prefix + newId, v);
-        localStorage.removeItem(prefix + oldId);
+        ownStorage.setItem(prefix + newId, v);
+        ownStorage.removeItem(prefix + oldId);
       }
     }
-    if (localStorage.getItem("forge-quick-note-project") === oldId)
-      localStorage.setItem("forge-quick-note-project", newId);
-    const closed = JSON.parse(localStorage.getItem("forge-gnotes-closed-proj") ?? "[]") as string[];
+    if (ownStorage.getItem("forge-quick-note-project") === oldId) ownStorage.setItem("forge-quick-note-project", newId);
+    const closed = JSON.parse(ownStorage.getItem("forge-gnotes-closed-proj") ?? "[]") as string[];
     if (closed.includes(oldId))
-      localStorage.setItem("forge-gnotes-closed-proj", JSON.stringify(closed.map((x) => (x === oldId ? newId : x))));
-    const folders = JSON.parse(localStorage.getItem("forge-gnotes-folders") ?? "{}") as Record<string, string[]>;
+      ownStorage.setItem("forge-gnotes-closed-proj", JSON.stringify(closed.map((x) => (x === oldId ? newId : x))));
+    const folders = JSON.parse(ownStorage.getItem("forge-gnotes-folders") ?? "{}") as Record<string, string[]>;
     if (oldId in folders) {
       folders[newId] = folders[oldId]!;
       delete folders[oldId];
-      localStorage.setItem("forge-gnotes-folders", JSON.stringify(folders));
+      ownStorage.setItem("forge-gnotes-folders", JSON.stringify(folders));
     }
   } catch {}
 }

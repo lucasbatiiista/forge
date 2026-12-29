@@ -14,7 +14,7 @@ use std::{
 
 use forge_engine::{
     actions::{self, Context, Link, Out},
-    clear, clock, data,
+    clear, clock, data, places,
     sync::{self, Auto},
     system, work,
 };
@@ -216,8 +216,17 @@ async fn entry(engine: &Arc<Engine>, stream: Stream) -> io::Result<()> {
     let (mut from, mut to) = tokio::io::split(stream);
     let (env, name) = match wire::read(&mut from).await? {
         Frame::Message(Message::Hello {
-            protocol, env, entry, ..
-        }) if protocol == PROTOCOL => (Arc::new(env), entry),
+            protocol,
+            mut env,
+            entry,
+            away,
+            ..
+        }) if protocol == PROTOCOL => {
+            if away {
+                env.insert(places::AWAY.into(), "1".into());
+            }
+            (Arc::new(env), entry)
+        }
         Frame::Message(Message::Hello { version, .. }) => {
             let message =
                 format!("this entry is Forge {version} and the engine is {VERSION}: install the same version of both");
@@ -238,13 +247,20 @@ async fn entry(engine: &Arc<Engine>, stream: Stream) -> io::Result<()> {
         }
         _ => return Err(io::Error::new(io::ErrorKind::InvalidData, "did not say who it is")),
     };
-    *engine.env.lock().expect("environment") = env.clone();
+    // what runs by itself uses what the last one brought, but not what ends with an ssh connection
+    {
+        let mut own = engine.env.lock().expect("environment");
+        if own.is_empty() || !env.contains_key(places::AWAY) {
+            *own = env.clone();
+        }
+    }
     let welcome = Message::Welcome {
         protocol: PROTOCOL,
         version: VERSION.into(),
         build: engine.build.clone(),
         pid: std::process::id(),
         home: engine.home.to_string_lossy().into_owned(),
+        catalogue: actions::fingerprint(),
     };
     wire::write(&mut to, &Frame::Message(welcome)).await?;
 

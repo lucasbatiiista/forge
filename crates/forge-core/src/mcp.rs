@@ -14,8 +14,8 @@ use forge_engine::{actions::tools, llm::api::MAX_CALLS, mcp as registry, prompts
 use forge_protocol::{
     VERSION,
     client::Part,
-    home,
     keeper::{Keeper, Way},
+    machines,
     wire::Failure,
 };
 use serde_json::{Value, json};
@@ -30,7 +30,8 @@ const PROTOCOLS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11
 const NAMES: [(&str, &str); 2] = [("antigravity-client", "antigravity"), ("codex-mcp-client", "codex")];
 
 struct Session {
-    engine: Keeper,
+    /// The computer the conversation is about: the one where the agent runs, until the user asks for another.
+    engine: Mutex<Arc<Keeper>>,
     /// Signs what the agent writes. The program says it once, when it connects; no tool takes it as an argument.
     agent: Mutex<String>,
     kind: Kind,
@@ -73,7 +74,7 @@ pub fn run(args: &[&str]) -> Result<(), String> {
         ["--summary", project] => Kind::Summary((*project).to_string()),
         _ => return Err("usage: forge-core mcp [install|uninstall|status] [<agent>…]".into()),
     };
-    home::home()?; // said now, not at the first tool
+    machines::usual().map_err(|e| e.message)?; // said now, not at the first tool
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -83,7 +84,7 @@ pub fn run(args: &[&str]) -> Result<(), String> {
 
 async fn serve(kind: Kind) -> io::Result<()> {
     let session = Arc::new(Session {
-        engine: Keeper::new(Way::Usual, "agent", None),
+        engine: Mutex::new(keeper(machines::HERE)),
         agent: Mutex::new("agent".into()),
         kind,
         left: AtomicUsize::new(MAX_CALLS),
@@ -109,6 +110,33 @@ async fn serve(kind: Kind) -> io::Result<()> {
     }
     while running.join_next().await.is_some() {}
     Ok(())
+}
+
+fn keeper(machine: &str) -> Arc<Keeper> {
+    let way = match machine {
+        machines::HERE => Way::Usual,
+        other => Way::Machine(other.into()),
+    };
+    Arc::new(Keeper::new(way, "agent", None))
+}
+
+/// What is of the computer the agent is at, and no engine answers. None: it is any other tool.
+async fn of_here(session: &Session, name: &str, input: &Value) -> Option<Result<Value, Failure>> {
+    Some(match name {
+        "list_machines" => machines::act("machines.list", input).await,
+        "check_machine" => machines::act("machines.check", input).await,
+        "use_machine" => {
+            let choose = async {
+                let id = machines::find(input["machine"].as_str().unwrap_or_default())?;
+                let new = keeper(&id);
+                let engine = new.client().await?.engine.clone(); // one that does not answer is not chosen
+                *session.engine.lock().unwrap_or_else(PoisonError::into_inner) = new;
+                Ok(json!({ "machine": id, "home": engine.home, "version": engine.version }))
+            };
+            choose.await
+        }
+        _ => return None,
+    })
 }
 
 fn is_call(m: &Value) -> bool {
@@ -224,6 +252,11 @@ fn name_of(info: &Value) -> String {
 }
 
 async fn call(session: &Session, name: &str, input: Value) -> Result<Value, Failure> {
+    if matches!(session.kind, Kind::Whole)
+        && let Some(done) = of_here(session, name, &input).await
+    {
+        return done;
+    }
     let agent = session.agent.lock().unwrap_or_else(PoisonError::into_inner).clone();
     let (action, input) = match &session.kind {
         Kind::Summary(project) => {
@@ -242,7 +275,8 @@ async fn call(session: &Session, name: &str, input: Value) -> Result<Value, Fail
         }
         _ => (format!("tool:{name}"), input),
     };
-    let mut call = session.engine.client().await?.open(&action, input, Some(agent)).await;
+    let engine = session.engine.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let mut call = engine.client().await?.open(&action, input, Some(agent)).await;
     loop {
         match call.next().await {
             Part::Done(v) => return Ok(v),

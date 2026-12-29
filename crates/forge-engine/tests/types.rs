@@ -32,7 +32,8 @@ fn text() -> String {
             a.title, a.id, a.gives
         );
     }
-    out + "}\n"
+    out += "}\n\n/** Which catalogue this is: an engine that has another one is of another build. */\n";
+    out + &format!("export const CATALOGUE = \"{}\";\n", actions::fingerprint())
 }
 
 /// Every action by area, with what it takes and how each entry reaches it, or why one does not.

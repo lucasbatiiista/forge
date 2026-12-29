@@ -28,7 +28,7 @@ use std::{
 };
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use forge_protocol::wire::Failure;
+use forge_protocol::{machines, wire::Failure};
 use jiff::{ZonedDateTime, civil::Date};
 use ratatui::{
     Frame,
@@ -47,6 +47,7 @@ use self::{
 use crate::{
     catalogue::{Catalogue, Effect},
     commands::generic::restoring,
+    engine,
     lang::{t, tv},
     text::{self, line, width},
 };
@@ -73,6 +74,8 @@ pub enum Wish {
         text: String,
         then: Then<String>,
     },
+    /// Goes on with the Forge of another computer.
+    Machine(String),
     Suspend,
     Redraw,
     Quit,
@@ -175,6 +178,8 @@ pub struct Cx {
     pub now: ZonedDateTime,
     /// Why there is no engine now.
     pub lost: Option<String>,
+    /// What the computer is called when it is not this one.
+    pub away: Option<String>,
     wishes: Vec<Wish>,
     layers: Vec<Box<dyn Layer>>,
     later: Vec<Once>,
@@ -197,6 +202,7 @@ impl Cx {
             data: Data::default(),
             now: text::now(),
             lost: None,
+            away: away_name(),
             wishes: Vec::new(),
             layers: Vec::new(),
             later: Vec::new(),
@@ -395,6 +401,59 @@ pub struct App {
     following: Option<(u64, (String, Value))>,
     /// What a click on the bars does.
     spots: Vec<(Rect, KeyEvent)>,
+}
+
+fn away_name() -> Option<String> {
+    let id = engine::is_away().then(engine::machine)?;
+    let all = machines::read().ok()?.machines;
+    Some(all.into_iter().find(|m| m.id == id).map_or(id, |m| m.name))
+}
+
+/// The computers of the user, to go on with another one.
+fn choose_machine(cx: &mut Cx) {
+    cx.ask("machines.list", json!({}), |app, answer| match answer {
+        Ok(v) => {
+            let mut ids = vec![(
+                machines::HERE.to_string(),
+                t("machines.this.title").to_string(),
+                String::new(),
+            )];
+            for m in v["machines"].as_array().into_iter().flatten() {
+                let text = |k: &str| line(m[k].as_str().unwrap_or_default());
+                ids.push((text("id"), text("name"), text("target")));
+            }
+            let now = engine::machine();
+            let choices = ids
+                .iter()
+                .map(|(id, name, note)| Choice::new(name.clone()).note(note.clone()).now(*id == now))
+                .chain([Choice::new(t("machines.add"))])
+                .collect();
+            app.cx.open(Menu::new(t("machines.title"), choices, move |app, i| {
+                match ids.get(i) {
+                    Some((id, _, _)) if *id != now => app.cx.wishes.push(Wish::Machine(id.clone())),
+                    Some(_) => {}
+                    None => add_machine(&mut app.cx),
+                }
+            }));
+        }
+        Err(e) => app.cx.fail(&e),
+    });
+}
+
+fn add_machine(cx: &mut Cx) {
+    let fields = vec![
+        form::Field::line("target", t("machines.target"), "").about(t("machines.target.about")),
+        form::Field::line("name", t("field.name"), "").about(t("machines.name.about")),
+    ];
+    let send = |f: &form::Form, _: bool| {
+        let input = json!({ "target": f.value("target"), "name": f.value("name") });
+        Ok(vec![("machines.add".to_string(), input)])
+    };
+    let form = form::Form::new(cx, t("machines.add"), fields, send, |app, _, answer| {
+        let name = line(answer["name"].as_str().unwrap_or_default());
+        app.cx.say(tv("machines.added", &[("name", &name)]));
+    });
+    cx.open(form);
 }
 
 /// Goes on in a screen: it is found again by its type, wherever the answer comes.
@@ -604,6 +663,7 @@ impl App {
             KeyCode::Char('q') => self.quit(),
             KeyCode::Char('u') => self.cx.take_back(),
             KeyCode::Char('a') => screens::settings::choose_area(&mut self.cx),
+            KeyCode::Char('@') => choose_machine(&mut self.cx),
             KeyCode::Char(c) => {
                 let i = c.to_digit(10).map(|n| n as usize);
                 if let Some(i) = i.filter(|i| (1..=self.screens.len()).contains(i)) {
@@ -742,6 +802,11 @@ impl App {
         }
         let left = area.right().saturating_sub(x + 2) as usize;
         let mut right = Vec::new();
+        // on another computer it is said first, and it does not look like the rest
+        if let Some(name) = &self.cx.away {
+            right.push(span(format!(" {name} "), theme::selected()));
+            right.push(span("  ", theme::plain()));
+        }
         let sync = &self.cx.data.sync;
         if sync["enabled"] == true {
             let failed = sync["last"]["ok"] == false;
@@ -836,6 +901,7 @@ const COMMON: &[Hint] = &[
     ("1-6 Tab", "key.screens"),
     (": Ctrl+K", "key.palette"),
     ("a", "key.area"),
+    ("@", "key.machine"),
     ("u", "key.undo"),
     ("Esc", "key.back"),
     ("Ctrl+L", "key.redraw"),

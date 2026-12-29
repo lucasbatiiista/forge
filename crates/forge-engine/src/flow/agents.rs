@@ -485,6 +485,9 @@ pub struct Opening {
 }
 /// Checks that it can be opened, and takes the intent over. Two steps, since only this one writes and the other waits.
 pub fn prepare_open(home: &Path, project: &str, name: &str, wanted: &Value) -> Result<Opening> {
+    if places::is_away() {
+        return invalid("its window would open on the screen of the other computer: open the agent here in Forge");
+    }
     let intent = get_intent(home, project, name)?;
     openable(&intent)?;
     live::need_rest(home, &intent)?;

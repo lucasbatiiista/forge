@@ -28,6 +28,7 @@ import type {
   Layout,
   LiveView,
   Machine,
+  Machines,
   Note,
   NoteHit,
   NoteList,
@@ -39,6 +40,7 @@ import type {
   ProjectList,
   ProjectSettings,
   Registration,
+  RemoteMachine,
   Resume,
   ReviewSettings,
   Served,
@@ -314,6 +316,18 @@ export interface Actions {
   "agent.register": { input: { agents?: string[] }; gives: Registration[] };
   /** Take Forge out of the agents */
   "agent.unregister": { input: { agents?: string[] }; gives: Registration[] };
+  /** The computers of the user */
+  "machines.list": { input: Record<string, never>; gives: Machines };
+  /** Whether the Forge of a computer answers */
+  "machines.check": { input: { machine: string }; gives: { version: string; home: string } };
+  /** Add a computer */
+  "machines.add": { input: { target: string; name?: string; unchecked?: boolean; via?: string[] }; gives: RemoteMachine };
+  /** Change what a computer is called */
+  "machines.rename": { input: { machine: string; name: string }; gives: RemoteMachine };
+  /** Take a computer out of the list */
+  "machines.remove": { input: { machine: string }; gives: RemoteMachine };
+  /** Choose Windows or WSL */
+  "machines.here": { input: { wsl?: string }; gives: Machines };
   /** What of Forge is here */
   "setup.get": { input: Record<string, never>; gives: Setup };
   /** Choose what of Forge is here */
@@ -335,3 +349,6 @@ export interface Actions {
   /** Change when it looks for updates */
   "update.save-preferences": { input: { check?: boolean; intervalMinutes?: number }; gives: { check: boolean; intervalMinutes: number } };
 }
+
+/** Which catalogue this is: an engine that has another one is of another build. */
+export const CATALOGUE = "800937403095a919";

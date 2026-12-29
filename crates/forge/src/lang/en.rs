@@ -222,6 +222,60 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("help.everywhere", "Everywhere"),
     ("help.writing", "Where text is written"),
     ("help.mouse", "A click opens and chooses; the wheel scrolls."),
+    ("machines.title", "Machines"),
+    ("machines.this", "this computer"),
+    ("machines.this.title", "This computer"),
+    (
+        "machines.none",
+        "No other machines yet: forge machines add <user@computer>",
+    ),
+    ("machines.add", "Add a machine"),
+    ("machines.added", "“{name}” was added."),
+    (
+        "machines.removed",
+        "“{name}” is no longer in the list. Its Forge and its data stay there.",
+    ),
+    (
+        "machines.answers",
+        "It answers: Forge {version}, with the data in {home}.",
+    ),
+    (
+        "machines.entering",
+        "ssh has something to ask before Forge can use this machine:",
+    ),
+    ("machines.target", "Address"),
+    (
+        "machines.target.about",
+        "How ssh reaches it: user@computer, user@computer:port, or a Host of ~/.ssh/config",
+    ),
+    ("machines.name.about", "What to call it here; empty: its address"),
+    (
+        "machines.why.host-key",
+        "enter it once with ssh in a terminal, and confirm that it is the right one",
+    ),
+    (
+        "machines.why.host-changed",
+        "it is not the machine ssh knew by this address: find out why first. If it was installed again, ssh-keygen -R <address> forgets the old one",
+    ),
+    (
+        "machines.why.needs-login",
+        "Forge enters only with a key: ssh-copy-id <user@computer> puts yours there",
+    ),
+    (
+        "machines.why.unreachable",
+        "it has to be on, accept ssh and be reachable from this network",
+    ),
+    (
+        "machines.why.not-installed",
+        "install Forge there; add --unchecked to keep it in the list meanwhile",
+    ),
+    ("machines.why.other-version", "forge update on the one that is behind"),
+    ("err.of-here", "“{name}” is about this machine: run it on the other one"),
+    ("key.machine", "change the machine"),
+    (
+        "own.machines",
+        "Your machines, whose Forge you can use from here: forge --machine <name> <command>",
+    ),
     ("palette.title", "Every action"),
     // forms
     ("form.edit", "Edit “{name}”"),
@@ -410,7 +464,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("settings.you", "You"),
     ("settings.name", "Your name"),
     ("settings.name.about", "Signs your comments"),
-    ("settings.machine", "This machine"),
+    ("settings.machine", "This computer"),
     (
         "settings.machine.about",
         "Shown in what is done here; empty: the system's own name",

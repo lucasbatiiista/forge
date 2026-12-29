@@ -6,6 +6,7 @@ use std::{collections::BTreeMap, env, fs, path::PathBuf};
 use forge_protocol::{
     home,
     keeper::{Keeper, Way, shell_environment},
+    machines::HERE,
 };
 use serde::Deserialize;
 
@@ -34,7 +35,15 @@ impl Settings {
         }
     }
 
-    pub async fn keeper(&self) -> Result<Keeper, String> {
+    /// Said when it was started: the user does not choose it in the window.
+    pub fn is_fixed(&self) -> bool {
+        !self.relay.is_empty() || !self.home.is_empty()
+    }
+
+    pub async fn keeper(&self, machine: &str) -> Result<Keeper, String> {
+        if machine != HERE {
+            return Ok(Keeper::new(Way::Machine(machine.into()), "app", Some(BTreeMap::new())));
+        }
         if !self.relay.is_empty() {
             return Ok(Keeper::new(
                 Way::Program(self.relay.clone()),

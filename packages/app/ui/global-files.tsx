@@ -8,6 +8,7 @@ import { Select } from "@/components/ui/select";
    own tab does (files.tsx), so an item is also dragged from one project to another. The search looks in all of them, notes,
    tasks and intents included. */
 import { useLive } from "@/lib/live";
+import { ownStorage } from "@/lib/machine";
 import { t } from "@/model/i18n";
 import { isLoose } from "./areas";
 import {
@@ -41,7 +42,7 @@ import { MenuItem } from "./tasks";
 const CLOSED = "forge-gfiles-closed";
 const readClosed = () => {
   try {
-    return new Set(JSON.parse(localStorage.getItem(CLOSED) ?? "[]") as string[]);
+    return new Set(JSON.parse(ownStorage.getItem(CLOSED) ?? "[]") as string[]);
   } catch {
     return new Set<string>();
   }
@@ -152,7 +153,7 @@ export function GlobalFilesPage({ tick, locale }: { tick: unknown; locale: strin
   const toggle = (id: string) => {
     const next = new Set(closed);
     if (!next.delete(id)) next.add(id);
-    localStorage.setItem(CLOSED, JSON.stringify([...next]));
+    ownStorage.setItem(CLOSED, JSON.stringify([...next]));
     setClosed(next);
   };
   const askWhere = () => (only === "all" ? setPicking(true) : send(only));

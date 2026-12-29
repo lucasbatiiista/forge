@@ -24,6 +24,7 @@ import { Popover } from "@/components/ui/popover";
    the right in the same formatted editor as the tasks, saved by itself about a second after typing stops. The files
    are plain markdown in projects/<id>/notes/ (src/projects/notes.ts): the file name is the title, folders are real. */
 import { askedBy, call, EngineError, fileUrl, upload } from "@/lib/engine";
+import { ownStorage } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import { t } from "@/model/i18n";
 import { decodePath, encodePath, slugOf } from "@/model/slug";
@@ -211,12 +212,12 @@ export function NotesView({
       if (current) navigate(noteUrl(projectId), true);
       return;
     }
-    const last = localStorage.getItem(lastKey);
+    const last = ownStorage.getItem(lastKey);
     const pick = notes.find((n) => n.path === last) ?? [...notes].sort((a, z) => z.mtime - a.mtime)[0]!;
     navigate(noteUrl(projectId, pick.path), true);
   }, [entries, current, exists]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (current && exists) localStorage.setItem(lastKey, current);
+    if (current && exists) ownStorage.setItem(lastKey, current);
   }, [current, exists, lastKey]);
 
   const [titleFocus, setTitleFocus] = useState<string | null>(null);
@@ -420,13 +421,13 @@ function Sidebar({
   const openKey = `forge-notes-open:${projectId}`;
   const [open, setOpen] = useState<Set<string>>(() => {
     try {
-      return new Set(JSON.parse(localStorage.getItem(openKey) ?? "[]") as string[]);
+      return new Set(JSON.parse(ownStorage.getItem(openKey) ?? "[]") as string[]);
     } catch {
       return new Set();
     }
   });
   useEffect(() => {
-    localStorage.setItem(openKey, JSON.stringify([...open]));
+    ownStorage.setItem(openKey, JSON.stringify([...open]));
   }, [open, openKey]);
   /* the open note's folders are always unfolded */
   useEffect(() => {

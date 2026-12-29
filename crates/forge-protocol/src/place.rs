@@ -84,6 +84,48 @@ pub fn log_here(home: &Path) -> io::Result<()> {
     }
 }
 
+/// Whether the engine that said this is still there: one that did not end well leaves its file behind.
+#[cfg(unix)]
+pub fn is_running(place: &Place) -> bool {
+    let Ok(pid) = i32::try_from(place.pid) else {
+        return false;
+    };
+    // SAFETY: signal 0 only asks whether the process is there
+    pid > 0 && unsafe { libc::kill(pid, 0) } == 0
+}
+/// Only asked inside WSL.
+#[cfg(windows)]
+pub fn is_running(_: &Place) -> bool {
+    false
+}
+
+/// Whether this program runs as an administrator, as one that ssh starts for an account that is one.
+#[cfg(windows)]
+pub fn is_elevated() -> bool {
+    use std::ptr::null_mut;
+    use windows_sys::Win32::{
+        Foundation::CloseHandle,
+        Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation},
+        System::Threading::{GetCurrentProcess, OpenProcessToken},
+    };
+    let (mut token, mut size) = (null_mut(), 0);
+    let mut said = TOKEN_ELEVATION { TokenIsElevated: 0 };
+    // SAFETY: places for the answers, of the size said, and a handle that is closed once
+    unsafe {
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw mut token) == 0 {
+            return false;
+        }
+        let most = size_of::<TOKEN_ELEVATION>() as u32;
+        let asked = GetTokenInformation(token, TokenElevation, (&raw mut said).cast(), most, &raw mut size);
+        CloseHandle(token);
+        asked != 0 && said.TokenIsElevated != 0
+    }
+}
+#[cfg(not(windows))]
+pub fn is_elevated() -> bool {
+    false
+}
+
 /// Which build this program is: two of the same version differ while Forge is being developed.
 pub fn build() -> String {
     let meta = std::env::current_exe().and_then(fs::metadata);

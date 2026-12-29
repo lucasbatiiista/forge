@@ -64,6 +64,7 @@ import { Select } from "@/components/ui/select";
    The address says the folder or the file open: /projects/<id>/files/<path>. */
 import { call, save, fileUrl as served, upload } from "@/lib/engine";
 import { useLive } from "@/lib/live";
+import { ownStorage } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import { t } from "@/model/i18n";
 import { isLoose } from "./areas";
@@ -195,11 +196,11 @@ export const useSystem = () => {
 };
 function useKept<T extends string>(key: string, all: readonly T[]) {
   const [v, setV] = useState<T>(() => {
-    const kept = localStorage.getItem(key) as T | null;
+    const kept = ownStorage.getItem(key) as T | null;
     return kept && all.includes(kept) ? kept : all[0]!;
   });
   const keep = (next: T) => {
-    localStorage.setItem(key, next);
+    ownStorage.setItem(key, next);
     setV(next);
   };
   return [v, keep] as const;

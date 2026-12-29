@@ -15,12 +15,39 @@ pub fn default_home() -> PathBuf {
 /// The file that says where the data is, when the user chose another place. Always in the same folder of the user's,
 /// whatever the environment says: an app opened from the desktop and a terminal must not open different data.
 fn own_pointer() -> PathBuf {
-    let settings = if cfg!(windows) {
+    settings().join("data-folder")
+}
+/// What is of this computer and not of the data: it stays when the data moves, and it never syncs.
+pub(crate) fn settings() -> PathBuf {
+    if cfg!(windows) {
         user().join("AppData").join("Roaming").join("Forge")
     } else {
         user().join(".config").join("forge")
-    };
-    settings.join("data-folder")
+    }
+}
+/// A build made for development, that was not told to use the user's real data.
+pub fn is_development() -> bool {
+    let told = |name: &str| env::var(name).as_deref() == Ok("1");
+    (cfg!(debug_assertions) || told("FORGE_DEV")) && !told("FORGE_LIVE")
+}
+
+/// For a program that a development build of another system started: from here on it is one too, with the data of Forge
+/// Dev. Only at the start of a program, before anything else runs.
+pub fn use_development() -> Result<(), String> {
+    let set = |name: &str| env::var_os(name).is_some_and(|v| !v.is_empty());
+    // SAFETY: nothing else runs yet
+    unsafe { env::set_var("FORGE_DEV", "1") };
+    if set("FORGE_HOME") || set("FORGE_DATA_FILE") {
+        return Ok(());
+    }
+    let (file, folder) = (user().join(".forge-dev-folder"), user().join(".forge-dev"));
+    // SAFETY: as above
+    unsafe { env::set_var("FORGE_DATA_FILE", &file) };
+    if !file.exists() {
+        fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+        fs::write(&file, format!("{}\n", folder.display())).map_err(|e| format!("{}: {e}", file.display()))?;
+    }
+    Ok(())
 }
 
 /// Forge Dev has one of its own (`FORGE_DATA_FILE`, from `forge-dev`), so moving its data never touches the user's.
@@ -113,7 +140,7 @@ pub fn home() -> Result<PathBuf, String> {
 pub fn check(home: &Path) -> Result<(), String> {
     let real =
         || same(home, &default_home()) || pointed(&own_pointer()).is_ok_and(|p| p.is_some_and(|p| same(home, &p)));
-    if cfg!(debug_assertions) && env::var("FORGE_LIVE").as_deref() != Ok("1") && real() {
+    if is_development() && real() {
         return Err(format!(
             "this is a development build and {} is your real data: use forge-dev, with --live to open it",
             home.display()

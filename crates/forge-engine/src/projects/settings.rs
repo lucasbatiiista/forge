@@ -126,8 +126,17 @@ pub fn expand(p: &str) -> PathBuf {
     match p.strip_prefix("~/") {
         Some(rest) => user_dir().join(rest),
         None if p == "~" => user_dir(),
-        None => p.into(),
+        None => of_windows(p).unwrap_or_else(|| p.into()),
     }
+}
+/// Inside WSL, whoever asks may be in Windows: its paths are found from here.
+fn of_windows(p: &str) -> Option<PathBuf> {
+    let is = p.starts_with(r"\\") || p.as_bytes().get(1..3).is_some_and(|b| b == b":\\" || b == b":/");
+    if !is || !crate::places::is_wsl() {
+        return None;
+    }
+    let distro = system::var("WSL_DISTRO_NAME").unwrap_or_default();
+    forge_protocol::client::in_wsl(p, &distro).map(PathBuf::from)
 }
 /// With "~", so a file reads the same on any account.
 pub fn tilde(p: &Path) -> String {

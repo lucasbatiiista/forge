@@ -3,8 +3,10 @@
 
 mod completions;
 pub mod generic;
+mod machines;
 mod mcp;
 mod overview;
+pub use machines::explained;
 pub use overview::{is_warning, signal};
 mod programs;
 mod update;
@@ -53,6 +55,24 @@ pub const OWN: &[Own] = &[
         "own.continue",
         &["--project", "--agent"],
         programs::go_on
+    ),
+    own!(
+        "machines",
+        "forge machines",
+        "own.machines",
+        &[
+            "list",
+            "check",
+            "add",
+            "rename",
+            "remove",
+            "here",
+            "--name",
+            "--unchecked",
+            "--via",
+            "--json"
+        ],
+        machines::run
     ),
     own!(
         "mcp",

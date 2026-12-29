@@ -42,6 +42,7 @@ import { Select } from "@/components/ui/select";
 /* Global Tasks (/tasks): every task across every project, grouped by project, status category or flat,
    with project picker, search and filter popover. Clicking a task opens the quick-view modal in place. */
 import { call } from "@/lib/engine";
+import { ownStorage } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import { t } from "@/model/i18n";
 import { navTo } from "./crumbs";
@@ -156,7 +157,7 @@ export function GlobalTasksPage({ tick, locale }: { tick: unknown; locale: strin
   const [filter, setFilter] = useState<GlobalFilter>(EMPTY_FILTER);
   const [group, setGroup] = useState<GroupMode>(() => {
     try {
-      const s = localStorage.getItem("forge-global-tasks-group");
+      const s = ownStorage.getItem("forge-global-tasks-group");
       if (s === "project" || s === "status" || s === "flat") return s;
     } catch {}
     return "project";
@@ -164,12 +165,12 @@ export function GlobalTasksPage({ tick, locale }: { tick: unknown; locale: strin
   const setGroupMode = (m: GroupMode) => {
     setGroup(m);
     try {
-      localStorage.setItem("forge-global-tasks-group", m);
+      ownStorage.setItem("forge-global-tasks-group", m);
     } catch {}
   };
   const [sort, setSort] = useState<SortMode>(() => {
     try {
-      const s = localStorage.getItem("forge-global-tasks-sort");
+      const s = ownStorage.getItem("forge-global-tasks-sort");
       if (SORT_MODES.includes(s as SortMode)) return s as SortMode;
     } catch {}
     return "manual";
@@ -177,7 +178,7 @@ export function GlobalTasksPage({ tick, locale }: { tick: unknown; locale: strin
   const setSortMode = (m: SortMode) => {
     setSort(m);
     try {
-      localStorage.setItem("forge-global-tasks-sort", m);
+      ownStorage.setItem("forge-global-tasks-sort", m);
     } catch {}
   };
 

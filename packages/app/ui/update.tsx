@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { call } from "@/lib/engine";
+import { link } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import type { UpdateStatus } from "@/model/answers";
 import { t } from "@/model/i18n";
@@ -74,8 +75,10 @@ async function runUpdate(latest: string) {
     duration: Number.POSITIVE_INFINITY,
   });
   try {
+    /* this computer's programs first: the page is of their version, and would not open the other's */
+    if (link.far) await invoke("update_own");
     const done = await call("update.install");
-    if (!done.updated) toast.success(t("update.upToDate"), { ...base, duration: 4000 });
+    if (!done.updated && !link.far) toast.success(t("update.upToDate"), { ...base, duration: 4000 });
     else {
       installed = done.latest;
       /* the user says when: what is being written on the page would be lost */

@@ -1539,6 +1539,65 @@ Remove Forge's tools from the agents of this machine.
 - Agents: no: the user chooses which agents reach Forge, in the app or the terminal
 - Takes `agents`: Their ids; left out, all of them
 
+## machines
+
+### The computers of the user
+
+This computer, and the others whose Forge can be used from it.
+
+- App: `call("machines.list", …)`
+- Terminal: `forge forge machines`
+- Agents: `list_machines`
+
+### Whether the Forge of a computer answers
+
+Connect to the Forge of one of the user's computers; it answers its version, or why it cannot be used.
+
+- App: `call("machines.check", …)`
+- Terminal: `forge forge machines check`
+- Agents: `check_machine`
+- Takes `machine`, needed: Its name or its id; "here" is the computer the user is at
+
+### Add a computer
+
+Use the Forge of another computer from this one, over ssh. It has to have Forge, and ssh has to enter with a key.
+
+- App: `call("machines.add", …)`
+- Terminal: `forge forge machines add`
+- Agents: no: which computers Forge may reach is for the user to choose, in the app or with `forge machines`
+- Takes `target`, needed: How ssh reaches it: user@computer, user@computer:port, or a Host of ~/.ssh/config
+- Takes `name`: What to call it here; left out, the computer's address
+- Takes `unchecked`: Keep it even when its Forge does not answer yet
+- Takes `via`: Another program in place of ssh, with its arguments, ending in the forge-core of the other side
+
+### Change what a computer is called
+
+Only here: nothing changes on that computer.
+
+- App: `call("machines.rename", …)`
+- Terminal: `forge forge machines rename`
+- Agents: no: which computers Forge may reach is for the user to choose, in the app or with `forge machines`
+- Takes `machine`, needed: Its name or its id; "here" is the computer the user is at
+- Takes `name`, needed: Up to 40 characters
+
+### Take a computer out of the list
+
+Its Forge and its data stay there, and what is running goes on.
+
+- App: `call("machines.remove", …)`
+- Terminal: `forge forge machines remove`
+- Agents: no: which computers Forge may reach is for the user to choose, in the app or with `forge machines`
+- Takes `machine`, needed: Its name or its id; "here" is the computer the user is at
+
+### Choose Windows or WSL
+
+Where Forge works on this computer with Windows: in Windows itself, or inside a distro of WSL. Each has data of its own, and nothing moves from one to the other.
+
+- App: `call("machines.here", …)`
+- Terminal: `forge forge machines here`
+- Agents: no: which computers Forge may reach is for the user to choose, in the app or with `forge machines`
+- Takes `wsl`: The distro's name; left out, Windows
+
 ## setup
 
 ### What of Forge is here

@@ -25,6 +25,7 @@ import { Select } from "@/components/ui/select";
    each widget renders only its content (the Home wraps it in its panel). */
 import { call, type EngineError } from "@/lib/engine";
 import { useLive } from "@/lib/live";
+import { ownStorage } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import { t } from "@/model/i18n";
 import type { IntentView } from "@/model/intents";
@@ -742,7 +743,7 @@ export function QuickNoteWidget({ home, locale }: { home: Home; locale: string }
   const { d } = home;
   const loose = useLooseProjects();
   const [project, setProject] = useState(() =>
-    typeof window === "undefined" ? "" : (localStorage.getItem("forge-quick-note-project") ?? ""),
+    typeof window === "undefined" ? "" : (ownStorage.getItem("forge-quick-note-project") ?? ""),
   );
   const title = "";
   const [body, setBody] = useState("");
@@ -788,7 +789,7 @@ export function QuickNoteWidget({ home, locale }: { home: Home; locale: string }
           value={pid}
           onChange={(v) => {
             setProject(v);
-            localStorage.setItem("forge-quick-note-project", v);
+            ownStorage.setItem("forge-quick-note-project", v);
           }}
           ariaLabel={t("hw.qn.project")}
           className="min-w-0 flex-1"

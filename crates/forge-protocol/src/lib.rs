@@ -5,7 +5,9 @@ pub mod client;
 pub mod home;
 pub mod keeper;
 pub mod language;
+pub mod machines;
 pub mod place;
+pub mod program;
 pub mod wire;
 
 /// Changes only when an entry of one version cannot talk to an engine of another.

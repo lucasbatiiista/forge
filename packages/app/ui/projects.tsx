@@ -62,6 +62,7 @@ import { Button } from "@/components/ui/button";
    asks which project to pause, and never blocks. Nothing is deleted: archive, and restore from Archived. */
 import { DatePicker } from "@/components/ui/date-picker";
 import { call, fileUrl, upload } from "@/lib/engine";
+import { titled } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import type { Actions } from "@/model/actions";
 import { t } from "@/model/i18n";
@@ -1346,7 +1347,7 @@ export function ProjectPage({
   const actions = useActions(data, load);
   const p = data?.all.find((x) => x.id === id) ?? null;
   useEffect(() => {
-    if (p && !taskId && !intentRef) document.title = `${p.name} · Forge`;
+    if (p && !taskId && !intentRef) document.title = titled(p.name);
   }, [p?.name, tick, taskId, intentRef]);
   if (!data) return null;
   if (!p) {

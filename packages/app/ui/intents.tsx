@@ -38,6 +38,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { call } from "@/lib/engine";
 import { useLive } from "@/lib/live";
+import { ownStorage, titled } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import type { Actions } from "@/model/actions";
 /* The software factory's intents on screen (src/flow/): a project's Intents tab, the intent's page, the area's list
@@ -224,7 +225,7 @@ export function RowTitle({ intent, className }: { intent: IntentView; className?
 const CLOSED_KEY = "forge-intents-closed";
 const readClosed = (): string[] => {
   try {
-    const v = JSON.parse(localStorage.getItem(CLOSED_KEY) ?? "[]");
+    const v = JSON.parse(ownStorage.getItem(CLOSED_KEY) ?? "[]");
     return Array.isArray(v) ? v : [];
   } catch {
     return [];
@@ -237,7 +238,7 @@ function IntentCard({ intent, under, locale }: { intent: IntentView; under: Inte
   const [open, setOpen] = useState(() => !readClosed().includes(key));
   const toggle = () => {
     const others = readClosed().filter((k) => k !== key);
-    localStorage.setItem(CLOSED_KEY, JSON.stringify(open ? [...others, key] : others));
+    ownStorage.setItem(CLOSED_KEY, JSON.stringify(open ? [...others, key] : others));
     setOpen(!open);
   };
   const gone = under.filter((c) => c.status !== "active");
@@ -456,7 +457,7 @@ export function IntentPage({
   const intent = data?.intent;
   const [shown, pick] = useStage(intent);
   useEffect(() => {
-    if (intent) document.title = `${intent.id} ${intent.title} · ${projectName} · Forge`;
+    if (intent) document.title = titled(`${intent.id} ${intent.title} · ${projectName}`);
   }, [intent?.id, intent?.title, projectName]);
   if (data === undefined) return null;
   if (!intent)

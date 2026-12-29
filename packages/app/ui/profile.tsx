@@ -6,6 +6,7 @@ import type { Area } from "react-easy-crop";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { call, fileUrl, upload } from "@/lib/engine";
+import { isAway, machineName } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import type { Machine } from "@/model/answers";
 import { t } from "@/model/i18n";
@@ -19,6 +20,7 @@ import { DataFolderSettings } from "./data-folder";
 import { fileOf, ImagePicker } from "./image-choice";
 import { InstalledSettings } from "./installed";
 import { LlmSettings } from "./llm-settings";
+import { MachinesSettings } from "./machines";
 import { ReviewSettings } from "./review-settings";
 import { SummarySettings } from "./summary";
 import { Swap } from "./swap";
@@ -287,7 +289,7 @@ function MachineSettings() {
   const current = saved.name === saved.hostname ? "" : saved.name;
   return (
     <Section
-      title={t("set.machine")}
+      title={isAway ? machineName : t("set.machine")}
       description={t("set.machineDesc")}
       footer={
         <SaveBar
@@ -349,20 +351,22 @@ function WindowSettings() {
   );
 }
 
-type SettingsTab = "profile" | "areas" | "general";
+type SettingsTab = "profile" | "areas" | "machines" | "general";
 const readTab = (): SettingsTab => {
   const v = typeof window === "undefined" ? null : new URLSearchParams(location.search).get("tab");
-  return v === "areas" || v === "general" ? v : "profile";
+  return v === "areas" || v === "machines" || v === "general" ? v : "profile";
 };
 
 export function SettingsPage({
   api,
   preferences,
   machine,
+  live,
 }: {
   api: ProfileApi;
   preferences: ReactNode;
   machine?: string | null;
+  live: boolean;
 }) {
   const p = api.profile;
   /* the tab lives in the address (?tab=areas), so reload, back and "Manage areas" land on it */
@@ -418,11 +422,13 @@ export function SettingsPage({
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">{t("set.title")}</h1>
-        <p className="text-muted-foreground mt-1 text-sm">{t("set.lead")}</p>
+        <p className="text-muted-foreground mt-1 text-sm">
+          {isAway ? t("mc.lead", { name: machineName }) : t("set.lead")}
+        </p>
       </div>
 
       <div role="tablist" className="flex gap-1 border-b">
-        {(["profile", "areas", "general"] as const).map((k) => (
+        {(["profile", "areas", "machines", "general"] as const).map((k) => (
           <button
             key={k}
             type="button"
@@ -447,7 +453,7 @@ export function SettingsPage({
       </div>
 
       {/* Profile: who you are, and how the page looks for you. Areas: each area's identity and focus.
-          General: what holds for the whole Forge (this machine, the AI model, sync). */}
+          Machines: the computers whose Forge is used here. General: what holds for the whole Forge (this machine, the AI model, sync). */}
       <Swap id={tab} className="space-y-6">
         {tab === "profile" ? (
           <>
@@ -552,11 +558,13 @@ export function SettingsPage({
           </>
         ) : tab === "areas" ? (
           <AreasSettings range={range} />
+        ) : tab === "machines" ? (
+          <MachinesSettings live={live} />
         ) : (
           <>
             <MachineSettings />
             <DataFolderSettings />
-            <WindowSettings />
+            {!isAway && <WindowSettings />}
             <InstalledSettings />
             <ToolsSettings />
             <LlmSettings machine={machine ?? null} />

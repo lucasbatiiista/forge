@@ -8,9 +8,10 @@ use std::{
     time::Duration,
 };
 
-use forge_protocol::client::engine_program;
+use forge_protocol::{client::engine_program, machines};
 
 use crate::{
+    engine,
     failure::{Fail, Result},
     lang::{t, tv},
     out,
@@ -42,7 +43,14 @@ pub async fn setup(args: Vec<String>) -> Result<()> {
 
 /// `forge continue`: the agent takes this terminal.
 pub async fn go_on(args: Vec<String>) -> Result<()> {
-    passed_on("continue", args).await
+    if !engine::is_away() {
+        return passed_on("continue", args).await;
+    }
+    let line = [vec!["continue".to_string()], args].concat();
+    let command = machines::taken(&engine::machine(), &line).map_err(Fail::from)?;
+    let done = Command::new(&command[0]).args(&command[1..]).status();
+    let done = done.map_err(|e| Fail::environment("not-started", format!("{}: {e}", command[0])))?;
+    std::process::exit(done.code().unwrap_or(1));
 }
 
 fn has_question() -> bool {

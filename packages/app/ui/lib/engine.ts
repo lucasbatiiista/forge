@@ -1,6 +1,7 @@
 /* The only way from the interface to the engine: the app's window passes calls on (src-tauri). */
 import { Channel, convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import type { Actions } from "@/model/actions";
+import { machine } from "./machine";
 import { said } from "./said";
 
 type Input<K extends keyof Actions> = Actions[K]["input"];
@@ -32,7 +33,7 @@ type Given<K extends keyof Actions> =
       : [input: Input<K>];
 
 export const call = <K extends keyof Actions>(action: K, ...[input]: Given<K>): Promise<Gives<K>> =>
-  invoke<Gives<K>>("call", { action, input: input ?? {} }).catch((e) => {
+  invoke<Gives<K>>("call", { machine, action, input: input ?? {} }).catch((e) => {
     throw failed(action, e);
   });
 
@@ -66,7 +67,7 @@ export function open<K extends keyof Actions, E = unknown>(
         else resolve(m.done as Gives<K>);
       }
     };
-    invoke("open", { id, action, input, on: channel }).catch((e) => {
+    invoke("open", { machine, id, action, input, on: channel }).catch((e) => {
       over = true;
       reject(failed(action, e));
     });
@@ -135,7 +136,10 @@ export const fileUrl = <K extends FileAction>(
 ) =>
   FILES +
   /* also what would end a link in markdown */
-  encodeURIComponent(JSON.stringify([action, input])).replace(/[()']/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
+  encodeURIComponent(JSON.stringify([action, input, machine])).replace(
+    /[()']/g,
+    (c) => `%${c.charCodeAt(0).toString(16)}`,
+  );
 /** What one of these addresses asks for. */
 export function askedBy(url: string): [FileAction, Record<string, unknown>] | null {
   if (!url.startsWith(FILES)) return null;
@@ -170,6 +174,6 @@ export const maximizeAt = (x: number, y: number, width: number, height: number) 
 
 /** Asks where to keep a file and writes it there. False: the user gave up. */
 export const save = <K extends FileAction>(name: string, action: K, input: Input<K>) =>
-  invoke<boolean>("save", { action, input, name }).catch((e) => {
+  invoke<boolean>("save", { machine, action, input, name }).catch((e) => {
     throw failed(action, e);
   });

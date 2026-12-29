@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { DatePicker, formatDate } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import { call } from "@/lib/engine";
+import { titled } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import { t } from "@/model/i18n";
 import { navTo, RootCrumbs, Sep } from "./crumbs";
@@ -159,7 +160,7 @@ export function TaskPage({
 }) {
   const x = useTask(projectId, taskId, tick);
   useEffect(() => {
-    if (x.task) document.title = `${taskName(x.task, 80)} · ${projectName} · Forge`;
+    if (x.task) document.title = titled(`${taskName(x.task, 80)} · ${projectName}`);
   }, [x.task?.title, x.task?.body, projectName]);
   if (!x.board) return null;
   if (!x.task) return <Gone onBack={onTasks} />;

@@ -20,7 +20,7 @@ pub struct Fail {
 pub type Result<T> = std::result::Result<T, Fail>;
 
 /// The engine, a program or a service that is missing: nothing is wrong with what was asked.
-const ENVIRONMENT: [&str; 14] = [
+const ENVIRONMENT: [&str; 21] = [
     "not-started",
     "gone",
     "busy",
@@ -35,6 +35,13 @@ const ENVIRONMENT: [&str; 14] = [
     "unreachable",
     "unsupported",
     "home",
+    "host-key",
+    "host-changed",
+    "needs-login",
+    "no-distro",
+    "other-version",
+    "elevated",
+    "settings",
 ];
 
 impl From<Failure> for Fail {

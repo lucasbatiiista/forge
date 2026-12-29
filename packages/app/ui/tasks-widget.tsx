@@ -7,6 +7,7 @@ import { Select } from "@/components/ui/select";
 /* The Home's Tasks widget: every task of the area, with quick filters by status on top, grouped, sorted and drawn the
    way the user chose. The choices are kept in config.toml, so they follow the user. */
 import { call } from "@/lib/engine";
+import { ownStorage } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import { t } from "@/model/i18n";
 import {
@@ -290,7 +291,7 @@ export function TasksWidget({ home, settings, locale }: { home: Home; settings: 
   useEffect(() => setMoved({}), [saved]);
   const [folded, setFolded] = useState<string[]>(() => {
     try {
-      const v = JSON.parse(localStorage.getItem(FOLDED) ?? "[]");
+      const v = JSON.parse(ownStorage.getItem(FOLDED) ?? "[]");
       return Array.isArray(v) ? v : [];
     } catch {
       return [];
@@ -333,7 +334,7 @@ export function TasksWidget({ home, settings, locale }: { home: Home; settings: 
   const fold = (key: string) => {
     const next = toggled(folded, `${w.group}:${key}`);
     setFolded(next);
-    localStorage.setItem(FOLDED, JSON.stringify(next));
+    ownStorage.setItem(FOLDED, JSON.stringify(next));
   };
 
   if (!home.d) return null;

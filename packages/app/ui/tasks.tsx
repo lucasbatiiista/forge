@@ -50,6 +50,7 @@ import { Button } from "@/components/ui/button";
    (one .md per task, board.yaml for the columns), Forge's own format. Moving a card sends only that card. */
 import { Select } from "@/components/ui/select";
 import { call } from "@/lib/engine";
+import { ownStorage } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import { t } from "@/model/i18n";
 import { taskLabel } from "@/model/title";
@@ -301,12 +302,12 @@ export function TasksView({ projectId, tick, locale }: { projectId: string; tick
   const { board, change, load } = useBoard(projectId, tick);
   /* the List is the default view; the choice is kept */
   const [mode, setMode] = useState<ViewMode>(() =>
-    typeof localStorage !== "undefined" && localStorage.getItem("forge-tasks-view") === "board" ? "board" : "list",
+    ownStorage.getItem("forge-tasks-view") === "board" ? "board" : "list",
   );
   const [filter, setFilter] = useState<TaskFilter>(NO_FILTER);
   const [creating, setCreating] = useState<string | null>(null);
   useEffect(() => {
-    localStorage.setItem("forge-tasks-view", mode);
+    ownStorage.setItem("forge-tasks-view", mode);
   }, [mode]);
   /* C opens "New task" (Linear/Jira), unless typing or a dialog is open */
   useEffect(() => {

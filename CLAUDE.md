@@ -12,7 +12,7 @@ Three programs, one installation: `forge-core` (the engine, in the background, a
 |---|---|
 | `ACTIONS.md` | Every action and how each entry reaches it, written from the catalogue |
 | `crates/forge-engine/` | Everything Forge does, in Rust: the actions (`actions/`), the data (`projects/`), the software factory (`flow/`), the AI (`llm/`, `prompts/`), sync, installing and updating; its tests and the demo data (`fixtures/home`) |
-| `crates/forge-core/` | The engine as a program: `serve`, `mcp`, `setup`, `continue`, `relay` |
+| `crates/forge-core/` | The engine as a program: `serve`, `mcp`, `setup`, `continue`, `relay`, `hold` |
 | `crates/forge-protocol/` | The channel between the entries and the engine |
 | `crates/forge/` | The terminal: a screen (`tui/`) and a command per action |
 | `packages/app/ui/` | The interface: Next.js 16 static export, React 19, Tailwind v4; its tests in `packages/app/test/` |

@@ -74,6 +74,13 @@ export type HomeNotes = {
 export type HomeEvent = { kind: "home"; home: HomeData } | { kind: "config" } | { kind: "sync" };
 export type Layout = { lg?: { i: string; x: number; y: number; w: number; h: number }[] };
 export type Machine = { name: string; hostname: string; max: number; closeToTray: boolean };
+/** A computer reached over ssh. `login`: what the user types once in a terminal when ssh has to ask something. */
+export type RemoteMachine = { id: string; name: string; target: string; system: string; login: string | null };
+/** This computer (`wsl`: the distribution its Forge works in) and the others whose Forge is used from it. */
+export type Machines = {
+  here: { system: string; wsl: string | null; distros: string[]; chosen: boolean; fixed?: boolean };
+  machines: RemoteMachine[];
+};
 /** `fixed`: set from outside, it does not change here. */
 export type DataFolder = {
   path: string;

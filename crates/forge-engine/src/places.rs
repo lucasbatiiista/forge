@@ -30,6 +30,13 @@ pub fn is_wsl() -> bool {
             || fs::read_to_string("/proc/version").is_ok_and(|v| v.to_lowercase().contains("microsoft")))
 }
 
+/// Whoever asks is at another computer: a window would open where nobody sees it. The engine says it in the environment of
+/// the entry, so what the entry's agents ask is told apart too.
+pub fn is_away() -> bool {
+    system::var(AWAY).is_some()
+}
+pub const AWAY: &str = "FORGE_AWAY";
+
 fn on() -> On {
     if cfg!(windows) {
         On::Windows
@@ -57,6 +64,9 @@ fn neutral(on: On) -> Option<&'static Path> {
 
 /// Which one shows files here, for the app to call it by its name.
 pub fn manager() -> Option<&'static str> {
+    if is_away() {
+        return None;
+    }
     match on() {
         On::Mac => Some("finder"),
         On::Windows => Some("explorer"),
@@ -87,6 +97,9 @@ fn reveal_command(manager: &str, windows: bool, path: &str, folder: bool) -> (&'
 }
 
 pub fn reveal(path: &Path, folder: bool) -> Result<()> {
+    if is_away() {
+        return invalid("it would open on the screen of the other computer");
+    }
     let path = path.to_string_lossy();
     let on = on();
     let shown = match manager() {
@@ -175,6 +188,9 @@ fn dialog(on: On, title: &str, start: &str) -> Option<Dialog> {
 }
 
 pub fn can_pick() -> bool {
+    if is_away() {
+        return false;
+    }
     dialog(on(), "", "").is_some()
 }
 

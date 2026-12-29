@@ -37,7 +37,15 @@ fn leave() -> Result<(), String> {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let mut args: Vec<&str> = args.iter().map(String::as_str).collect();
+    // a development build of another system says it: here it opens the data of Forge Dev too
+    if let Some(at) = args.iter().position(|a| *a == "--dev") {
+        args.remove(at);
+        if let Err(why) = home::use_development() {
+            eprintln!("forge-core: {why}");
+            return ExitCode::FAILURE;
+        }
+    }
     let done = match args[..] {
         ["serve", "--home", folder] => {
             let folder = PathBuf::from(folder);
@@ -53,8 +61,12 @@ fn main() -> ExitCode {
                 .and_then(|()| forge_protocol::place::log_here(&folder).map_err(|e| e.to_string()))
                 .and_then(|()| serve::run(folder))
         }
-        ["relay"] => relay::run(),
+        ["relay", ref rest @ ..] => relay::run(rest),
+        ["hold"] => relay::hold(),
         ["leave"] => leave(),
+        ["update"] => forge_engine::update::apply(|v| println!("{v}"))
+            .map(drop)
+            .map_err(|e| e.message),
         ["setup", ref rest @ ..] => setup::run(rest),
         ["continue", ref rest @ ..] => go_on::run(rest),
         ["mcp", ref rest @ ..] => mcp::run(rest),

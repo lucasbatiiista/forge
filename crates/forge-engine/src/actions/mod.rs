@@ -8,6 +8,7 @@ mod files;
 mod flow;
 mod home;
 mod intents;
+mod machines;
 mod notes;
 mod preferences;
 mod projects;
@@ -200,6 +201,18 @@ fn scope_of(home: &Path, given: &Value) -> Result<String> {
     }
 }
 
+/// Says whether two builds have the same actions, whatever their version: the app's screens are made for one catalogue.
+pub fn fingerprint() -> String {
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64; // FNV-1a: the same in every system
+    for a in all() {
+        let line = format!("{}|{}|{}\n", a.id, schema::typescript(a.input), a.gives);
+        for b in line.bytes() {
+            hash = (hash ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    format!("{hash:016x}")
+}
+
 /// Every action as the terminal needs it: `forge` keeps no list of its own. `command` is null when it has its own way to
 /// do it (`by`) or none (`not`). `file` is one whose answer is a file.
 fn commands() -> Value {
@@ -377,6 +390,7 @@ pub fn all() -> impl Iterator<Item = &'static Action> {
         flow::ACTIONS,
         preferences::ACTIONS,
         ai::ACTIONS,
+        machines::ACTIONS,
         upkeep::ACTIONS,
     ]
     .into_iter()

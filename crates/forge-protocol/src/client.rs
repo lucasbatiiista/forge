@@ -26,6 +26,8 @@ use crate::{
 };
 
 const START_LIMIT: Duration = Duration::from_secs(30); // the first run may be checked by an antivirus
+/// How often a side that is far hears something; it gives up after some that did not come (`relay`).
+pub const BEAT: Duration = Duration::from_secs(20);
 const LEAVE_LIMIT: Duration = Duration::from_secs(15);
 
 pub fn failure(code: &str, message: impl Into<String>) -> Failure {
@@ -53,6 +55,7 @@ pub struct Client {
     calls: Calls,
     next: Arc<AtomicU32>,
     gone: Arc<AtomicBool>,
+    cwd: Cwd,
     pub engine: Arc<Engine>,
 }
 
@@ -62,6 +65,63 @@ pub struct Engine {
     pub build: String,
     pub pid: u32,
     pub home: String,
+    pub catalogue: String,
+}
+
+/// The folder each call says it comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Cwd {
+    Own,
+    /// As the distro of WSL with this name sees it.
+    Wsl(String),
+    /// On another computer it would name some other folder.
+    None,
+}
+
+impl Cwd {
+    fn now(&self) -> Option<String> {
+        let here = env::current_dir().ok()?.to_string_lossy().into_owned();
+        match self {
+            Self::Own => Some(here),
+            Self::Wsl(distro) => in_wsl(&here, distro),
+            Self::None => None,
+        }
+    }
+}
+
+/// `C:\\x` is `/mnt/c/x` there, and `\\\\wsl.localhost\\<distro>\\x` is `/x`.
+pub fn in_wsl(path: &str, distro: &str) -> Option<String> {
+    let path = path.strip_prefix(r"\\?\").unwrap_or(path).replace('\\', "/");
+    if let Some(shared) = path.strip_prefix("//").or_else(|| path.strip_prefix("UNC/")) {
+        let mut parts = shared.splitn(3, '/');
+        let (server, name) = (parts.next()?.to_lowercase(), parts.next()?);
+        let own = ["wsl.localhost", "wsl$"].contains(&server.as_str()) && name.eq_ignore_ascii_case(distro);
+        return own.then(|| format!("/{}", parts.next().unwrap_or_default()));
+    }
+    let (disk, rest) = path.split_once(':')?;
+    let letter = disk
+        .chars()
+        .next()
+        .filter(|c| disk.len() == 1 && c.is_ascii_alphabetic())?;
+    Some(format!("/mnt/{}{rest}", letter.to_ascii_lowercase()))
+}
+
+/// How the other side of a pair of streams is spoken to.
+#[derive(Debug, Clone)]
+pub struct Manner {
+    pub cwd: Cwd,
+    pub away: bool,
+    /// It hears something now and then, so that a side whose connection was lost ends.
+    pub beats: bool,
+}
+impl Default for Manner {
+    fn default() -> Self {
+        Self {
+            cwd: Cwd::Own,
+            away: false,
+            beats: false,
+        }
+    }
 }
 
 /// A call that is running. Dropped, the engine is told that nobody waits for it.
@@ -106,12 +166,25 @@ impl Client {
     where
         S: AsyncRead + AsyncWrite + Send + 'static,
     {
+        Self::over_as(stream, entry, env, Manner::default()).await
+    }
+
+    pub async fn over_as<S>(
+        stream: S,
+        entry: &str,
+        env: BTreeMap<String, String>,
+        manner: Manner,
+    ) -> Result<Self, Failure>
+    where
+        S: AsyncRead + AsyncWrite + Send + 'static,
+    {
         let (mut from, mut to) = tokio::io::split(stream);
         let hello = Message::Hello {
             protocol: PROTOCOL,
             version: VERSION.into(),
             entry: entry.into(),
             env,
+            away: manner.away,
         };
         let io = |e: io::Error| failure("gone", format!("the engine of Forge did not answer: {e}"));
         wire::write(&mut to, &Frame::Message(hello)).await.map_err(io)?;
@@ -121,12 +194,14 @@ impl Client {
                 build,
                 pid,
                 home,
+                catalogue,
                 ..
             }) => Engine {
                 version,
                 build,
                 pid,
                 home,
+                catalogue,
             },
             Frame::Message(Message::Failed { error, .. }) => return Err(error),
             _ => return Err(failure("gone", "the engine of Forge did not answer")),
@@ -134,7 +209,17 @@ impl Client {
         let (out, mut waiting) = mpsc::channel::<Frame>(64);
         let calls: Calls = Arc::default();
         tokio::spawn(async move {
-            while let Some(frame) = waiting.recv().await {
+            loop {
+                let frame = if manner.beats {
+                    match timeout(BEAT, waiting.recv()).await {
+                        Ok(frame) => frame,
+                        // no call has this number: only a sign of life, which every engine understands
+                        Err(_) => Some(Frame::Message(Message::Cancel { id: 0 })),
+                    }
+                } else {
+                    waiting.recv().await
+                };
+                let Some(frame) = frame else { break };
                 if wire::write(&mut to, &frame).await.is_err() {
                     break;
                 }
@@ -172,6 +257,7 @@ impl Client {
             calls,
             next: Arc::new(AtomicU32::new(1)),
             gone,
+            cwd: manner.cwd,
             engine: Arc::new(engine),
         })
     }
@@ -217,7 +303,7 @@ impl Client {
             }
             // one that was leaving when this one looked keeps the lock for a moment: ask again
             if started.is_none_or(|at| at.elapsed() > Duration::from_secs(2)) {
-                start(home).map_err(|e| failure("not-started", e))?;
+                start(home, &env).map_err(|e| failure("not-started", e))?;
                 started = Some(Instant::now());
             }
             sleep(Duration::from_millis(15)).await;
@@ -228,7 +314,7 @@ impl Client {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let (to, parts) = mpsc::unbounded_channel();
         self.calls.lock().expect("calls").insert(id, to);
-        let cwd = env::current_dir().ok().map(|d| d.to_string_lossy().into_owned());
+        let cwd = self.cwd.now();
         let call = Message::Call {
             id,
             action: action.into(),
@@ -315,14 +401,15 @@ pub fn engine_program() -> PathBuf {
     )
 }
 
-/// On its own: it goes on when the entry that started it ends.
+/// On its own: it goes on when the entry that started it ends. With the environment of who asks, which over ssh is not the
+/// one of this program.
 #[cfg(unix)]
-fn start(home: &Path) -> Result<(), String> {
+fn start(home: &Path, env: &BTreeMap<String, String>) -> Result<(), String> {
     use std::os::unix::process::CommandExt;
     let program = engine_program();
     let said = place::log_file(home).map_err(|e| format!("{}: {e}", home.display()))?;
     let mut command = Command::new(&program);
-    command.arg("serve").arg("--home").arg(home);
+    command.arg("serve").arg("--home").arg(home).envs(env);
     command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(said);
     command.current_dir(home); // never the folder of the entry, which could then not be removed
     // SAFETY: setsid is safe to call between fork and exec
@@ -338,14 +425,21 @@ fn start(home: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Whoever reads what this program writes, or what called it writes, waits until every copy of that output is closed: the
-/// engine gets none, or that would only be when it leaves. The standard library always passes them on, so it is started
-/// by hand, and with `--log` it opens its own log.
 #[cfg(windows)]
-fn start(home: &Path) -> Result<(), String> {
+fn start(home: &Path, _: &BTreeMap<String, String>) -> Result<(), String> {
+    std::fs::create_dir_all(place::local(home)).map_err(|e| format!("{}: {e}", home.display()))?;
+    let args = ["serve".as_ref(), "--home".as_ref(), home.as_os_str(), "--log".as_ref()];
+    // never the folder of the entry, which could then not be removed
+    detached(&engine_program(), &args, home)
+}
+
+/// Whoever reads what this program writes, or what called it writes, waits until every copy of that output is closed: a
+/// program that goes on after this one gets none, or that would only be when it ends. The standard library always passes
+/// them on, so it is started by hand, and the engine, with `--log`, opens its own log.
+#[cfg(windows)]
+pub(crate) fn detached(program: &Path, args: &[&std::ffi::OsStr], folder: &Path) -> Result<(), String> {
     use std::{
         ffi::{OsStr, OsString},
-        fs,
         iter::once,
         mem::zeroed,
         os::windows::ffi::OsStrExt,
@@ -358,19 +452,9 @@ fn start(home: &Path) -> Result<(), String> {
             STARTUPINFOW,
         },
     };
-    let program = engine_program();
-    fs::create_dir_all(place::local(home)).map_err(|e| format!("{}: {e}", home.display()))?;
     let wide = |s: &OsStr| -> Vec<u16> { s.encode_wide().chain(once(0)).collect() };
     let mut line = OsString::new();
-    for (n, part) in [
-        program.as_os_str(),
-        "serve".as_ref(),
-        "--home".as_ref(),
-        home.as_os_str(),
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    for (n, part) in once(program.as_os_str()).chain(args.iter().copied()).enumerate() {
         line.push(if n == 0 { "\"" } else { " \"" });
         line.push(part);
         // a path has no quotes, but a slash at its end would take the one that closes it
@@ -380,9 +464,10 @@ fn start(home: &Path) -> Result<(), String> {
             "\""
         });
     }
-    line.push(" --log");
-    let name = wide(program.as_os_str());
-    let folder = wide(home.as_os_str()); // never the folder of the entry, which could then not be removed
+    // one with only a name is looked for in the PATH
+    let name = program.parent().is_some_and(|p| !p.as_os_str().is_empty());
+    let name = name.then(|| wide(program.as_os_str()));
+    let folder = wide(folder.as_os_str());
     let run = |flags: u32| {
         let mut line = wide(&line);
         // SAFETY: every text ends in zero and outlives the call; the handles that come back are closed once
@@ -393,7 +478,7 @@ fn start(home: &Path) -> Result<(), String> {
             };
             let mut made: PROCESS_INFORMATION = zeroed();
             let ok = CreateProcessW(
-                name.as_ptr(),
+                name.as_ref().map_or(null(), |n| n.as_ptr()),
                 line.as_mut_ptr(),
                 null(),
                 null(),
@@ -416,4 +501,20 @@ fn start(home: &Path) -> Result<(), String> {
     run(flags | CREATE_BREAKAWAY_FROM_JOB)
         .or_else(|_| run(flags)) // the entry's group of processes does not let go of any
         .map_err(|e| format!("{}: {e}", program.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::in_wsl;
+
+    #[test]
+    fn a_folder_of_windows_is_found_in_wsl() {
+        let of = |p: &str| in_wsl(p, "Ubuntu");
+        assert_eq!(of(r"C:\Users\ana\código"), Some("/mnt/c/Users/ana/código".into()));
+        assert_eq!(of(r"\\wsl.localhost\Ubuntu\home\ana"), Some("/home/ana".into()));
+        assert_eq!(of(r"\\wsl$\ubuntu"), Some("/".into()));
+        assert_eq!(of(r"\\wsl.localhost\Debian\home"), None);
+        assert_eq!(of(r"\\server\share\x"), None);
+        assert_eq!(of("/home/ana"), None);
+    }
 }

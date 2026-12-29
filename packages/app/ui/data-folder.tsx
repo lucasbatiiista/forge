@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { call } from "@/lib/engine";
+import { isAway, machineName } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import type { DataFolder, DataTarget } from "@/model/answers";
 import { t } from "@/model/i18n";
@@ -120,6 +121,7 @@ function MoveDialog({ onClose, onMoved }: { onClose: () => void; onMoved: (path:
         }}
       >
         <p className="text-muted-foreground text-sm">{t("df.moveDesc")}</p>
+        {isAway && <p className="text-sm font-medium">{t("mc.on", { name: machineName })}</p>}
         <div className="flex gap-2">
           <input
             autoFocus

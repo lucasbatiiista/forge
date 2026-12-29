@@ -34,7 +34,7 @@ It asks what you want. Only the engine is always there; everything else is your 
 | Terminal (`forge`) | A screen in the terminal, and a command for everything the app does |
 | Agents | Forge's tools in Claude Code, Codex, Gemini CLI, OpenCode and Antigravity, so that you can use Forge from a conversation |
 
-In WSL the app is off unless you ask for it (`forge setup --app`): the usual one is that of Windows, and each side has its own data. The programs go to `~/.local/bin`, or `%LOCALAPPDATA%\Programs\Forge` on Windows. `FORGE_VERSION=0.2.0` installs a given release; `FORGE_INSTALL_DIR` changes the folder. Each download is checked against `SHA256SUMS`.
+In WSL the app is off unless you ask for it (`forge setup --app`): the usual one is that of Windows, which can work inside WSL too (Settings → Machines). Each side has its own data. The programs go to `~/.local/bin`, or `%LOCALAPPDATA%\Programs\Forge` on Windows. `FORGE_VERSION=0.2.0` installs a given release; `FORGE_INSTALL_DIR` changes the folder. Each download is checked against `SHA256SUMS`.
 
 The programs are not signed yet: Windows SmartScreen and macOS may warn.
 
@@ -45,6 +45,7 @@ The programs are not signed yet: Windows SmartScreen and macOS may warn.
 - **App:** open Forge from the menu, or `forge app`. Closing the window leaves it in the system tray; **Quit** is there.
 - **Terminal:** `forge` opens the screen; `forge overview` sums everything up; `forge task create`, `forge intent list`, `forge construction start`… do what the app does (`forge --help`, and `--json` for scripts). Every action is in [`ACTIONS.md`](ACTIONS.md).
 - **Agents:** ask in a conversation ("what is late in my projects?"). `forge mcp install`, `status` and `uninstall` choose the agents.
+- **Another computer:** Settings → Machines, or `forge machines add you@computer`, uses from here the Forge of another of your computers, over your ssh: its projects, terminals and agents, with everything running there. It needs the same version of Forge and an ssh key. On Windows, the same page makes Forge work inside WSL.
 
 `forge update` installs the newest version; the app also offers it when there is one (Settings → General → Updates).
 

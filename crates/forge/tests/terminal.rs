@@ -12,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use common::Home;
+use common::{Home, two::Two};
 use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
 
 struct Screen {
@@ -288,4 +288,40 @@ fn nothing_is_done_while_nothing_happens() {
     std::thread::sleep(Duration::from_secs(3));
     assert!(used() - before <= 1, "{} ticks", used() - before);
     assert_eq!(s.all(), "", "it draws with nothing new");
+}
+
+#[test]
+fn it_goes_to_another_machine_and_comes_back() {
+    let two = Two::new();
+    two.data(&["machines", "add", "box", "--name", "Desk"]);
+    two.data(&[
+        "--machine",
+        "desk",
+        "project",
+        "create",
+        "--name",
+        "Loja",
+        "--description",
+        "Uma",
+    ]);
+    let home = Home::demo();
+    let reached = two.reached();
+    let reached: Vec<(&str, &str)> = reached.iter().map(|(n, v)| (*n, v.as_str())).collect();
+    let mut s = Screen::open(&home, &reached);
+    s.press("@");
+    s.sees("Desk");
+    s.press("\x1b[B\r");
+    s.sees("Loja");
+    s.press("3n");
+    s.sees("New task");
+    s.press("\x1b[200~De longe\x1b[201~\x13");
+    s.sees("Created");
+    assert!(has(&two.home_there().join("projects"), "De longe"));
+    s.press("1@");
+    s.sees("Desk");
+    s.press("\x1b[A\r");
+    s.sees("Acme Portal");
+    s.press("q");
+    assert_eq!(s.ends(), 0);
+    s.is_given_back();
 }

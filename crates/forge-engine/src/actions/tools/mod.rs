@@ -5,6 +5,7 @@
 mod code;
 mod flow;
 mod intents;
+mod machines;
 mod projects;
 pub(super) mod views;
 
@@ -85,7 +86,11 @@ impl Tool {
 }
 
 fn written() -> impl Iterator<Item = &'static Tool> {
-    projects::TOOLS.iter().chain(intents::TOOLS).chain(flow::TOOLS)
+    projects::TOOLS
+        .iter()
+        .chain(intents::TOOLS)
+        .chain(flow::TOOLS)
+        .chain(machines::TOOLS)
 }
 
 /// The actions an agent calls as they are.

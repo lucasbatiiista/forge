@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { call } from "@/lib/engine";
+import { isAway, machineName, ownStorage } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import type { ClearPart, ClearPreview } from "@/model/answers";
 import { t } from "@/model/i18n";
@@ -52,10 +53,10 @@ export function ClearDataSettings() {
 
 /* what the window itself keeps. The language stays: the next screen has to be read */
 function forget(parts: Set<string>) {
-  for (const key of Object.keys(localStorage)) {
+  for (const key of ownStorage.keys()) {
     const ofProjects = key === "forge-quick-note-project" || key.startsWith("forge-gnotes-");
     const goes = parts.has("preferences") ? key.startsWith("forge-") && key !== "forge-lang" : ofProjects;
-    if (goes && (parts.has("preferences") || parts.has("projects"))) localStorage.removeItem(key);
+    if (goes && (parts.has("preferences") || parts.has("projects"))) ownStorage.removeItem(key);
   }
 }
 
@@ -156,6 +157,7 @@ function ClearDialog({ onClose }: { onClose: () => void }) {
           <AlertTriangle className="text-destructive mt-0.5 size-4 shrink-0" />
           <div>
             <p className="text-destructive font-medium">{t("cd.alert")}</p>
+            {isAway && <p className="mt-0.5 font-medium">{t("mc.on", { name: machineName })}</p>}
             <p className="text-muted-foreground mt-0.5">{t("cd.alertDesc")}</p>
           </div>
         </div>

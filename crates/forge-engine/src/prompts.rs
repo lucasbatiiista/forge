@@ -142,6 +142,7 @@ const TEXTS: &[(&str, &str)] = &[
     ("intents/work-plan-revision", prompt!("intents/work-plan-revision")),
     ("json-only", prompt!("json-only")),
     ("mcp-server", prompt!("mcp-server")),
+    ("mcp-server-side", prompt!("mcp-server-side")),
     ("review/answer", prompt!("review/answer")),
     ("review/material", prompt!("review/material")),
     ("review/requirements", prompt!("review/requirements")),

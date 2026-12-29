@@ -162,15 +162,19 @@ pub fn wsl() -> Result<Option<String>, Failure> {
 
 /// A program of the distro, started in the user's folder there. `FORGE_WSL_CORE` names another one: `forge-dev` has the
 /// window use the engine being edited.
-fn in_distro(distro: &str, args: &[String]) -> Vec<String> {
+pub fn in_distro(distro: &str, args: &[String]) -> Vec<String> {
+    let mut line = run_in(distro, &[&program_named("FORGE_WSL_CORE", AT_UNIX)]);
+    line.extend_from_slice(args);
+    line
+}
+/// What says whether the distro has it, by its exit code: 0 or 1. Another code is WSL's own failure.
+pub fn ask_for_core(distro: &str) -> Vec<String> {
+    run_in(distro, &["test", "-e", &program_named("FORGE_WSL_CORE", AT_UNIX)])
+}
+fn run_in(distro: &str, command: &[&str]) -> Vec<String> {
     let program = program_named("FORGE_WSL", "wsl.exe");
-    let core = program_named("FORGE_WSL_CORE", AT_UNIX);
-    let start = [program.as_str(), "-d", distro, "--cd", "~", "-e", core.as_str()];
-    start
-        .into_iter()
-        .map(String::from)
-        .chain(args.iter().cloned())
-        .collect()
+    let start = [program.as_str(), "-d", distro, "--cd", "~", "-e"];
+    start.iter().chain(command).map(ToString::to_string).collect()
 }
 
 fn to_distro(distro: &str) -> Program {
@@ -180,6 +184,39 @@ fn to_distro(distro: &str) -> Program {
         cwd: Cwd::Wsl(distro.into()),
         away: false, // the same screen
         hold: in_distro(distro, &as_here(["hold".into()])),
+    }
+}
+
+/// One side of this computer, whatever it is set to: the server of an agent stays on the side it was registered for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Side {
+    /// Windows, or the only system there is.
+    Own,
+    /// A distro, from Windows.
+    Distro(String),
+}
+impl Side {
+    /// `windows`, `wsl` or `wsl:<distro>`.
+    pub fn read(text: &str) -> Result<Self, Failure> {
+        let distro = text.strip_prefix("wsl").map(|d| d.trim_start_matches(':'));
+        match (text, distro) {
+            ("windows", _) if cfg!(windows) => Ok(Self::Own),
+            (_, Some(_)) if !cfg!(windows) => Ok(Self::Own), // it is inside it
+            (_, Some(d)) if !d.is_empty() => Ok(Self::Distro(d.into())),
+            _ => invalid(format!("\"{text}\" is not a side of this computer")),
+        }
+    }
+    pub fn route(&self) -> Result<Route, Failure> {
+        match self {
+            Self::Own => home::home().map(Route::Home).map_err(|why| failure("home", why)),
+            Self::Distro(d) => Ok(Route::Far(to_distro(d))),
+        }
+    }
+    pub fn distro(&self) -> Option<&str> {
+        match self {
+            Self::Own => None,
+            Self::Distro(d) => Some(d),
+        }
     }
 }
 
@@ -318,13 +355,27 @@ pub fn login_command(target: &str) -> Result<Vec<String>, Failure> {
 
 // ---------- what an entry asks ----------
 
+/// What lists the distros, one by line.
+pub fn ask_distros() -> [String; 3] {
+    [program_named("FORGE_WSL", "wsl.exe"), "-l".into(), "-q".into()]
+}
+pub fn distros_in(said: &str) -> Vec<String> {
+    // it is UTF-16 unless told otherwise, and what is not looks the same once the zeros are gone
+    said.replace('\0', "")
+        .lines()
+        .map(|l| l.trim().trim_start_matches('\u{feff}').to_string())
+        .filter(|l| !l.is_empty() && !l.starts_with("docker-desktop"))
+        .collect()
+}
+
 /// The distros of WSL on this Windows, without those of a program (Docker's).
 pub async fn distros() -> Vec<String> {
     if !cfg!(windows) {
         return Vec::new();
     }
-    let line = [program_named("FORGE_WSL", "wsl.exe"), "-l".into(), "-q".into()];
-    let Ok(mut ask) = command(&line) else { return Vec::new() };
+    let Ok(mut ask) = command(&ask_distros()) else {
+        return Vec::new();
+    };
     ask.stdin(Stdio::null()).stderr(Stdio::null());
     let Ok(Ok(said)) = timeout(Duration::from_secs(10), ask.output()).await else {
         return Vec::new();
@@ -339,11 +390,7 @@ pub async fn distros() -> Vec<String> {
         .iter()
         .map(|c| u16::from_le_bytes(*c))
         .collect();
-    String::from_utf16_lossy(&wide)
-        .lines()
-        .map(|l| l.trim().trim_start_matches('\u{feff}').to_string())
-        .filter(|l| !l.is_empty() && !l.starts_with("docker-desktop"))
-        .collect()
+    distros_in(&String::from_utf16_lossy(&wide))
 }
 
 /// Whether Forge already has data on this side: then nothing is asked at the start.
@@ -565,7 +612,28 @@ async fn use_here(input: &Value) -> Result<Value, Failure> {
         list.chosen = true;
         Ok(())
     })?;
+    if let Some(distro) = &wanted {
+        complete_agents(distro);
+    }
     listed().await
+}
+
+/// The agents of both sides that have Forge get the server of the other, when it came after they were set up. On its own:
+/// the switch does not wait for it, and each engine leaves alone the agents that have both or none.
+fn complete_agents(distro: &str) {
+    let words = ["mcp", "refresh", "--missing"].map(String::from);
+    let here = [
+        &[crate::client::engine_program().to_string_lossy().into_owned()],
+        &words[..],
+    ]
+    .concat();
+    let there = in_distro(distro, &[&words[..], &["--afar".into()]].concat());
+    for line in [here, there] {
+        if let Ok(mut c) = command(&line) {
+            c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+            let _ = c.kill_on_drop(false).spawn();
+        }
+    }
 }
 
 /// `--afar`: neither ssh nor `wsl.exe` gives a program what the user's shell sets there, the PATH of the agents included.

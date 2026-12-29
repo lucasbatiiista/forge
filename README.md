@@ -44,7 +44,7 @@ The programs are not signed yet: Windows SmartScreen and macOS may warn.
 
 - **App:** open Forge from the menu, or `forge app`. Closing the window leaves it in the system tray; **Quit** is there.
 - **Terminal:** `forge` opens the screen; `forge overview` sums everything up; `forge task create`, `forge intent list`, `forge construction start`… do what the app does (`forge --help`, and `--json` for scripts). Every action is in [`ACTIONS.md`](ACTIONS.md).
-- **Agents:** ask in a conversation ("what is late in my projects?"). `forge mcp install`, `status` and `uninstall` choose the agents.
+- **Agents:** ask in a conversation ("what is late in my projects?"). `forge mcp install`, `status` and `uninstall` choose the agents. With Forge in Windows and in WSL, they get both: `forge` is Windows and `forge-wsl` is WSL.
 - **Another computer:** Settings → Machines, or `forge machines add you@computer`, uses from here the Forge of another of your computers, over your ssh: its projects, terminals and agents, with everything running there. It needs the same version of Forge and an ssh key. On Windows, the same page makes Forge work inside WSL.
 
 `forge update` installs the newest version; the app also offers it when there is one (Settings → General → Updates).

@@ -139,6 +139,7 @@ The engine was TypeScript until 0.1; the files it wrote are read and written the
 - **Deleting:** only what the user asked for in the conversation, and always to the trash (`delete_*`, `restore_*`); the tools' texts say so.
 - What an agent does is signed with its name from `initialize`'s `clientInfo`; no tool takes it as an argument.
 - `mcp.rs` of the engine registers `forge-core mcp` with each agent's own program, at user scope: Claude Code, Codex, Gemini CLI, OpenCode, Antigravity. An existing registration is replaced. The user chooses which agents, in the setup, the app or `forge mcp`. Status reads the agents' files. A failed one says its manual step.
+- **Two Forges on one computer** (`sides.rs`, D259): the agents of Windows and of WSL get `forge` (Windows) and `forge-wsl` (WSL), each started with `--on <side>`, which ignores the choice in `machines.json`. `Agent::server()` says which one is of this side, for the message to an agent that Forge opens: never write the name `forge` there. The other side is asked with `mcp side` before it is registered (an older one does not know `--on`), and told with `mcp refresh`; `machines.here` runs `mcp refresh --missing` on both when WSL is chosen. One that does not answer loses nothing. A build for development registers only itself; `FORGE_OTHER_CORE` names the other program in tests.
 - `forge-core mcp --page <tools>` gives only those tools: it is what an agent inside the app gets.
 
 ## AI model (`llm/api.rs`)

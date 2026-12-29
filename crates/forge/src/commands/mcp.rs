@@ -64,7 +64,14 @@ fn render(agents: &[Value], look: Look) -> String {
     for a in agents {
         let state = match (&a["found"], &a["registered"]) {
             (Value::Bool(false), _) => look.dim(t("mcp.not-found")),
-            (_, Value::Bool(true)) => t("mcp.on").into(),
+            (_, Value::Bool(true)) => {
+                let all = a["servers"].as_array().map(Vec::as_slice).unwrap_or_default();
+                let names: Vec<String> = all.iter().filter_map(Value::as_str).map(clean).collect();
+                match names.len() {
+                    0 | 1 => t("mcp.on").into(),
+                    _ => format!("{} ({})", t("mcp.on"), names.join(", ")),
+                }
+            }
             (_, Value::Bool(false)) => t("mcp.off").into(),
             _ => t("mcp.unknown").into(),
         };
@@ -88,7 +95,7 @@ mod tests {
     #[test]
     fn each_agent_says_how_it_stands() {
         let agents = json!([
-            { "agent": "claude", "name": "Claude Code", "found": true, "registered": true, "ok": true },
+            { "agent": "claude", "name": "Claude Code", "found": true, "registered": true, "servers": ["forge", "forge-wsl"], "ok": true },
             { "agent": "codex", "name": "Codex", "found": true, "registered": null, "ok": false, "message": "it did not answer", "manual": "codex mcp add forge" },
             { "agent": "agy", "name": "Agy", "found": false, "registered": false, "ok": true },
         ]);
@@ -99,7 +106,7 @@ mod tests {
                 width: None,
             },
         );
-        let want = "Claude Code  has Forge\nCodex        not known\n             it did not answer\n             codex mcp add forge\nAgy          not on this machine";
+        let want = "Claude Code  has Forge (forge, forge-wsl)\nCodex        not known\n             it did not answer\n             codex mcp add forge\nAgy          not on this machine";
         assert_eq!(text, want);
     }
 }

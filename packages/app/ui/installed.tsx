@@ -93,7 +93,9 @@ export function InstalledSettings() {
       <div className="space-y-2">
         <div>
           <p className="text-sm font-medium">{t("st.agents")}</p>
-          <p className="text-muted-foreground text-xs">{t("st.agentsHint")}</p>
+          <p className="text-muted-foreground text-xs">
+            {t("st.agentsHint")} {agents.some((a) => a.servers.length > 1) && t("st.two")}
+          </p>
         </div>
         {agents.length ? (
           <ul className="divide-y rounded-lg border">
@@ -101,6 +103,9 @@ export function InstalledSettings() {
               <li key={a.agent} className={ROW}>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{a.name}</p>
+                  {a.servers.length > 1 && (
+                    <p className="text-muted-foreground font-mono text-xs">{a.servers.join(" · ")}</p>
+                  )}
                   {a.registered === null && <p className="text-warning text-xs">{t("st.unknown")}</p>}
                 </div>
                 {busy === a.agent && <Loader2 className="text-muted-foreground size-4 animate-spin" />}

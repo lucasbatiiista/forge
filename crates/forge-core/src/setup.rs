@@ -13,6 +13,7 @@ use forge_engine::{
     error::Result,
     mcp::{self, Outcome},
     setup::{self, From, Part, Setup},
+    sides,
 };
 use forge_protocol::{home, language};
 
@@ -201,7 +202,15 @@ fn apply(choice: &Choice, now: &Setup, t: &Texts) -> Result<()> {
             tell(&a, if a.ok { t.unregistered } else { t.by_hand });
         }
     }
+    if choice.agents.is_none() {
+        let all = mcp::refresh(Some(&setup::program(&now.folder, "forge-core")), false)?;
+        all.iter().filter(|a| !a.ok).for_each(|a| tell(a, t.by_hand));
+    }
+    sides::tell_other();
     let after = setup::read();
+    if after.agents.iter().any(|a| a.servers.len() > 1) {
+        println!("\n{}", t.two);
+    }
     println!("\n{}", fill(t.done, &[("version", after.version)]));
     if after.app {
         println!("{}", t.open_app);

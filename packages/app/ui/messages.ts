@@ -231,6 +231,7 @@ register("en", {
   "st.source": "This Forge runs from source: what is installed is chosen in an installed one.",
   "st.agents": "Agents",
   "st.agentsHint": "Those that can reach your projects from any conversation of theirs.",
+  "st.two": "In them, forge is the Forge of Windows and forge-wsl the one of WSL.",
   "st.noAgents": "No agent that Forge knows was found on this machine.",
   "st.unknown": "Its settings could not be read",
   "st.give": "Give Forge to {agent}",
@@ -1966,6 +1967,8 @@ register("en", {
   "mc.changeTitle": "Use Forge in {name}",
   "mc.changeText":
     "Windows and WSL each have their own projects, tasks and notes. Nothing is deleted or copied: you can come back at any time. To have the same data in both, turn sync on in both.",
+  "mc.changeAgents":
+    "The agents that have Forge keep reaching both: forge is the one of Windows and forge-wsl the one of WSL.",
   "mc.others": "Other machines",
   "mc.othersHint":
     "Use the Forge of another computer from here. Everything runs there: its terminals, its agents, its folders and its data.",
@@ -2328,6 +2331,7 @@ register("pt", {
   "st.source": "Este Forge roda do código-fonte: o que está instalado se escolhe em um Forge instalado.",
   "st.agents": "Agentes",
   "st.agentsHint": "Os que alcançam seus projetos em qualquer conversa deles.",
+  "st.two": "Neles, forge é o Forge do Windows e forge-wsl é o do WSL.",
   "st.noAgents": "Nenhum agente que o Forge conhece foi encontrado nesta máquina.",
   "st.unknown": "Não foi possível ler a configuração dele",
   "st.give": "Dar o Forge ao {agent}",
@@ -4066,6 +4070,8 @@ register("pt", {
   "mc.changeTitle": "Usar o Forge em {name}",
   "mc.changeText":
     "O Windows e o WSL têm cada um os seus projetos, tarefas e notas. Nada é apagado nem copiado: você pode voltar quando quiser. Para ter os mesmos dados nos dois, ligue a sincronização nos dois.",
+  "mc.changeAgents":
+    "Os agentes que têm o Forge continuam alcançando os dois: forge é o do Windows e forge-wsl é o do WSL.",
   "mc.others": "Outras máquinas",
   "mc.othersHint":
     "Use daqui o Forge de outro computador. Tudo roda lá: os terminais, os agentes, as pastas e os dados dele.",

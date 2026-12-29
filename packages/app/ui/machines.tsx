@@ -261,6 +261,7 @@ function Here({ all, live }: { all: Machines; live: boolean }) {
             }
           >
             <p className="text-sm">{t("mc.changeText")}</p>
+            <p className="text-muted-foreground mt-3 text-sm">{t("mc.changeAgents")}</p>
           </Modal>
         )}
       </AnimatePresence>

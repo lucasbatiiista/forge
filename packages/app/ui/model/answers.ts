@@ -197,6 +197,8 @@ export type Registration = {
   name: string;
   found: boolean;
   registered: boolean | null;
+  /** The names of its servers of Forge: two with Forge in Windows and in WSL. */
+  servers: string[];
   ok: boolean;
   message?: string;
   manual?: string;

@@ -16,6 +16,8 @@ use crate::{client::Client, machines, program::Program, wire::Failure};
 pub enum Way {
     /// The one of this computer, wherever it is each time: the data may have been moved, or WSL chosen.
     Usual,
+    /// The one of a side of this computer, whichever is chosen.
+    Side(machines::Side),
     /// The one of this folder, on this system.
     Home(PathBuf),
     /// Through a program that passes the channel on (`forge-core relay`, inside WSL while Forge is developed).
@@ -108,6 +110,7 @@ impl Keeper {
                 return (Program::plain(command.clone()).connect(&self.entry, own()).await, false);
             }
             Way::Usual => machines::usual(),
+            Way::Side(side) => side.route(),
             Way::Machine(id) => machines::route(id),
         };
         match route {

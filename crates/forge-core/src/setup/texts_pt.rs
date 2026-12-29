@@ -16,6 +16,7 @@ pub const PT: Texts = Texts {
     path: "Adicione {folder} ao seu PATH para usar pelo nome, por exemplo em ~/.bashrc ou ~/.zshrc:\n  export PATH=\"{folder}:$PATH\"",
     registered: "{name}: registrado. As conversas abertas a partir de agora já têm.",
     unregistered: "{name}: não registrado.",
+    two: "Nos agentes, forge é o Forge do Windows e forge-wsl é o do WSL.",
     missing: "{name}: não está nesta máquina.",
     by_hand: "{name}: {why}. À mão: {manual}",
     open_app: "Abra pelos seus aplicativos.",

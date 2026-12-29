@@ -27,7 +27,7 @@ use crate::{
     places,
     projects::settings,
     prompts::{fill, piece, whole},
-    re,
+    re, sides,
     system::{self, Options, find_program, has_program},
     text::{quoted, trim},
 };
@@ -203,10 +203,12 @@ pub fn agent_run(home: &Path, project: Option<&str>, name: &str, wanted: &Value)
     };
     take_over(&at, &agent)?;
     let session = at.resumable(&agent.id);
-    let mut message = message_for(&i, mcp::SERVER);
+    // where there are two Forges, the other has other data
+    let server = mcp::find(&agent.id).and_then(Agent::server).unwrap_or(sides::MAIN);
+    let mut message = message_for(&i, server);
     if session.is_some() {
         // a conversation of the app that goes on in a terminal was told of the app and of its server
-        message = format!("{} {message}", whole("agents/terminal"));
+        message = format!("{} {message}", fill(whole("agents/terminal"), &[("server", &server)]));
     }
     let mut cmd = vec![program.to_string_lossy().into_owned()];
     cmd.extend(arguments(&agent.id, message, session));

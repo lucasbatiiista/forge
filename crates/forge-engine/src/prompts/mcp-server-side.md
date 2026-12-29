@@ -1,0 +1,1 @@
+This computer has two Forges, each with its own data: this server, {{name}}, is the one of {{system}}, and {{other}} is the one of {{other_system}}. When the user does not say which, use forge, and say which one you wrote to.

@@ -153,6 +153,7 @@ pub fn remove_all() -> Result<Vec<Outcome>> {
     leave_path(&folder());
     windows::unregister();
     take_out(&program(&folder(), "forge-core"))?;
+    crate::sides::tell_other();
     Ok(agents)
 }
 

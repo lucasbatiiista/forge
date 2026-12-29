@@ -20,6 +20,7 @@ pub mod projects;
 pub mod prompts;
 pub mod pty;
 pub mod setup;
+pub mod sides;
 pub mod sync;
 pub mod system;
 pub mod text;

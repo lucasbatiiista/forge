@@ -217,3 +217,25 @@ fn the_channel_passes_through_a_program_and_the_engine_is_found_again() {
         assert!(two.call("task.list", json!({ "project": "loja" })).await.is_ok());
     });
 }
+
+/// Registered for one side of a computer with two Forges, it says which one it is.
+#[cfg(unix)]
+#[test]
+fn a_server_of_one_side_says_which() {
+    let home = tempfile::tempdir().expect("a folder");
+    let mut a = Agent::start(home.path(), &["--on", "wsl"]);
+    let hello = a.hello("claude-code");
+    let said = hello["result"]["instructions"].as_str().unwrap_or_default();
+    assert!(said.contains("this server, forge-wsl, is the one of WSL"), "{said}");
+    assert_eq!(a.tool("list_projects", json!({})).unwrap(), json!([]));
+    let here = a.tool("use_machine", json!({ "machine": "here" })).unwrap();
+    assert_eq!(here["home"], json!(home.path()));
+    drop(a);
+
+    let wrong = Command::new(env!("CARGO_BIN_EXE_forge-core"))
+        .args(["mcp", "--on", "windows"])
+        .env("FORGE_HOME", home.path())
+        .output()
+        .expect("forge-core");
+    assert!(!wrong.status.success());
+}

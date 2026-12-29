@@ -8,6 +8,19 @@ use serde_json::{Value, json};
 const USAGE: &str = "usage: forge continue <intent> [--project <p>] [--agent <a>]
 The agent opens in the project's folder; without --agent, the one of the intent, or the last used in the project.";
 
+/// What the user's shell sets here, for a program started from the other side: the PATH of the agents, first of all.
+pub fn take_shell_environment() -> Result<(), String> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| e.to_string())?;
+    for (name, value) in runtime.block_on(shell_environment()).unwrap_or_default() {
+        // SAFETY: this program has one thread
+        unsafe { std::env::set_var(name, value) };
+    }
+    Ok(())
+}
+
 pub fn run(args: &[&str]) -> Result<(), String> {
     // Forge is in WSL, with the agent and the project's folder: all of this happens there
     let line: Vec<String> = ["continue"].iter().chain(args).map(|a| (*a).to_string()).collect();
@@ -28,10 +41,7 @@ pub fn run(args: &[&str]) -> Result<(), String> {
                 return Ok(());
             }
             "--afar" => {
-                for (name, value) in runtime.block_on(shell_environment()).unwrap_or_default() {
-                    // SAFETY: this program has one thread
-                    unsafe { std::env::set_var(name, value) };
-                }
+                take_shell_environment()?;
                 continue;
             }
             "--cwd" => {

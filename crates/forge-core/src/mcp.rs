@@ -10,12 +10,12 @@ use std::{
     },
 };
 
-use forge_engine::{actions::tools, llm::api::MAX_CALLS, mcp as registry, prompts};
+use forge_engine::{actions::tools, llm::api::MAX_CALLS, mcp as registry, prompts, sides};
 use forge_protocol::{
     VERSION,
     client::Part,
     keeper::{Keeper, Way},
-    machines,
+    machines::{self, Side},
     wire::Failure,
 };
 use serde_json::{Value, json};
@@ -30,6 +30,8 @@ const PROTOCOLS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11
 const NAMES: [(&str, &str); 2] = [("antigravity-client", "antigravity"), ("codex-mcp-client", "codex")];
 
 struct Session {
+    /// The side of this computer it was registered for; none: what this computer is set to.
+    side: Option<Side>,
     /// The computer the conversation is about: the one where the agent runs, until the user asks for another.
     engine: Mutex<Arc<Keeper>>,
     /// Signs what the agent writes. The program says it once, when it connects; no tool takes it as an argument.
@@ -57,6 +59,16 @@ pub fn run(args: &[&str]) -> Result<(), String> {
         ["install", ids @ ..] => Some(registry::install(agents(ids).as_deref())),
         ["uninstall", ids @ ..] => Some(registry::uninstall(agents(ids).as_deref())),
         ["status"] => Some(Ok(registry::status())),
+        ["refresh", how @ ..] => {
+            if how.contains(&"--afar") {
+                crate::go_on::take_shell_environment()?;
+            }
+            Some(registry::refresh(None, how.contains(&"--missing")))
+        }
+        ["side"] => {
+            println!("{}", sides::KNOWS);
+            return Ok(());
+        }
         _ => None,
     };
     if let Some(done) = done {
@@ -68,23 +80,30 @@ pub fn run(args: &[&str]) -> Result<(), String> {
             Err("an agent was left out".into())
         };
     }
+    let side = match args {
+        ["--on", side] => Some(Side::read(side).map_err(|e| e.message)?),
+        _ => None,
+    };
     let kind = match args {
-        [] => Kind::Whole,
+        [] | ["--on", _] => Kind::Whole,
         ["--page", tools] => Kind::Page(tools.split(',').map(str::to_string).collect()),
         ["--summary", project] => Kind::Summary((*project).to_string()),
         _ => return Err("usage: forge-core mcp [install|uninstall|status] [<agent>…]".into()),
     };
-    machines::usual().map_err(|e| e.message)?; // said now, not at the first tool
+    side.as_ref()
+        .map_or_else(machines::usual, Side::route)
+        .map_err(|e| e.message)?; // said now, not at the first tool
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(|e| e.to_string())?;
-    runtime.block_on(serve(kind)).map_err(|e| e.to_string())
+    runtime.block_on(serve(kind, side)).map_err(|e| e.to_string())
 }
 
-async fn serve(kind: Kind) -> io::Result<()> {
+async fn serve(kind: Kind, side: Option<Side>) -> io::Result<()> {
     let session = Arc::new(Session {
-        engine: Mutex::new(keeper(machines::HERE)),
+        engine: Mutex::new(keeper(machines::HERE, side.as_ref())),
+        side,
         agent: Mutex::new("agent".into()),
         kind,
         left: AtomicUsize::new(MAX_CALLS),
@@ -112,9 +131,9 @@ async fn serve(kind: Kind) -> io::Result<()> {
     Ok(())
 }
 
-fn keeper(machine: &str) -> Arc<Keeper> {
+fn keeper(machine: &str, side: Option<&Side>) -> Arc<Keeper> {
     let way = match machine {
-        machines::HERE => Way::Usual,
+        machines::HERE => side.map_or(Way::Usual, |s| Way::Side(s.clone())),
         other => Way::Machine(other.into()),
     };
     Arc::new(Keeper::new(way, "agent", None))
@@ -123,12 +142,17 @@ fn keeper(machine: &str) -> Arc<Keeper> {
 /// What is of the computer the agent is at, and no engine answers. None: it is any other tool.
 async fn of_here(session: &Session, name: &str, input: &Value) -> Option<Result<Value, Failure>> {
     Some(match name {
-        "list_machines" => machines::act("machines.list", input).await,
+        "list_machines" => machines::act("machines.list", input).await.map(|mut all| {
+            if let Some(side) = &session.side {
+                all["here"]["wsl"] = json!(side.distro());
+            }
+            all
+        }),
         "check_machine" => machines::act("machines.check", input).await,
         "use_machine" => {
             let choose = async {
                 let id = machines::find(input["machine"].as_str().unwrap_or_default())?;
-                let new = keeper(&id);
+                let new = keeper(&id, session.side.as_ref());
                 let engine = new.client().await?.engine.clone(); // one that does not answer is not chosen
                 *session.engine.lock().unwrap_or_else(PoisonError::into_inner) = new;
                 Ok(json!({ "machine": id, "home": engine.home, "version": engine.version }))
@@ -189,7 +213,7 @@ async fn handle(session: &Session, m: &Value) -> Option<Value> {
                     "protocolVersion": version,
                     "capabilities": { "tools": { "listChanged": false } },
                     "serverInfo": { "name": "forge", "title": "Forge", "version": VERSION },
-                    "instructions": prompts::whole("mcp-server"),
+                    "instructions": instructions(session.side.as_ref()),
                 }),
             )
         }
@@ -223,6 +247,29 @@ async fn handle(session: &Session, m: &Value) -> Option<Value> {
         }
         _ => refusal(id, -32601, &format!("method not found: {method}")),
     })
+}
+
+/// With two Forges on this computer, each server says which one it is.
+fn instructions(side: Option<&Side>) -> String {
+    let all = prompts::whole("mcp-server");
+    let Some(side) = side else { return all.into() };
+    let own = (sides::own_name(), if cfg!(windows) { "Windows" } else { "WSL" });
+    let (name, system) = match side {
+        Side::Own => own,
+        Side::Distro(_) => (sides::WSL, "WSL"),
+    };
+    let (other, other_system) = if name == sides::WSL {
+        (sides::MAIN, "Windows")
+    } else {
+        (sides::WSL, "WSL")
+    };
+    let values: [(&str, &dyn std::fmt::Display); 4] = [
+        ("name", &name),
+        ("system", &system),
+        ("other", &other),
+        ("other_system", &other_system),
+    ];
+    format!("{}\n{all}", prompts::fill(prompts::whole("mcp-server-side"), &values))
 }
 
 fn offered(kind: &Kind) -> Vec<Value> {

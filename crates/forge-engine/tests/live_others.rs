@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 
 const COMMON: &str = r#"#!/bin/sh
 say() { printf '%s\n' "$1"; }
-field() { printf '%s' "$line" | sed -n 's/.*"'"$1"'":\("[^"]*"\|[0-9]*\).*/\1/p'; }
+field() { printf '%s' "$line" | sed -nE 's/.*"'"$1"'":("[^"]*"|[0-9]*).*/\1/p'; }
 "#;
 const AGY: &str = r#"
 while read -r line; do

@@ -97,8 +97,12 @@ impl Screen {
         unsafe { libc::kill(self.pid(), signal) };
     }
     fn state(&self) -> char {
-        let stat = fs::read_to_string(format!("/proc/{}/stat", self.pid())).unwrap_or_default();
-        stat.rsplit(") ").next().and_then(|s| s.chars().next()).unwrap_or('?')
+        let pid = self.pid().to_string();
+        let said = std::process::Command::new("ps")
+            .args(["-o", "stat=", "-p", &pid])
+            .output();
+        let said = String::from_utf8(said.expect("ps").stdout).unwrap_or_default();
+        said.trim_start().chars().next().unwrap_or('?')
     }
     /// Everything it changed is as before.
     fn is_given_back(&self) {

@@ -213,6 +213,9 @@ fn every_scenario_ends_as_recorded() {
                 && !n.starts_with("build-")
         });
     }
+    if cfg!(target_os = "macos") {
+        names.retain(|n| n != "agents-commands"); // two folders that only differ in the case
+    }
     let next = AtomicUsize::new(0);
     let write = env::var_os("FORGE_WRITE").is_some();
     let bad: Vec<String> = thread::scope(|s| {

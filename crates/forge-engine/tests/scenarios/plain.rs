@@ -64,6 +64,7 @@ pub struct Plain {
     http: Regex,
     file: Regex,
     yaml: Regex,
+    missing: Regex,
 }
 
 fn millis() -> i64 {
@@ -86,12 +87,16 @@ impl Plain {
             computer: {
                 let said = std::process::Command::new("hostname").output().unwrap();
                 let name = String::from_utf8_lossy(&said.stdout).trim().to_string();
-                // the name of a file has it in kebab-case
+                // the name of a file has it in kebab-case, and cut
                 let slug = Regex::new("[^A-Za-z0-9]+")
                     .unwrap()
                     .replace_all(&name, "-")
                     .into_owned();
-                re(&format!("(?i){}|{}", regex::escape(&name), regex::escape(&slug)))
+                re(&format!(
+                    "(?i){}|{}",
+                    regex::escape(&name),
+                    regex::escape(&slug[..slug.len().min(40)])
+                ))
             },
             here: re(r"(the reviewing agent is [^:]*: )[a-z, -]*"),
             seen: HashMap::new(),
@@ -101,6 +106,7 @@ impl Plain {
             number: re(r#""(mtime|updated|created|version|at)":(\d{13})(?:\.\d+)?"#),
             http: re(r#""last-modified":"[^"]+""#),
             file: re(r"\d{4}-\d\d-\d\d-\d{4}\b"),
+            missing: re(r"sh: (?:0: cannot open )?([^\s:]+): No such file(?: or directory)?"),
             yaml: re(r#"(is not valid YAML: )[^"\n]*"#),
         }
     }
@@ -158,6 +164,8 @@ impl Plain {
         let text = self.named(&text, "commit");
         let text = self.named(&text, "id");
         let text = self.yaml.replace_all(&text, "$1<why>");
+        // each shell says it its way
+        let text = self.missing.replace_all(&text, "sh: no file $1");
         let text = self.here.replace_all(&text, "$1<the agents here>");
         let known = &self.known;
         let text = self.date.replace_all(&text, |c: &Captures| {

@@ -290,7 +290,7 @@ fn the_users_agent_reads_only_the_project_and_keeps_nothing() {
     assert_eq!(done.used, ["read_activity"]);
     let said = fs::read_to_string(p.dir.path().join("args")).unwrap();
     let args: Vec<&str> = said.lines().collect();
-    assert_eq!(args[0], p.home().join("local/agent").display().to_string());
+    assert_eq!(Path::new(args[0]), p.home().join("local/agent").canonicalize().unwrap());
     assert!(args.contains(&"--no-session-persistence") && !args.contains(&"--add-dir"));
     assert!(said.contains("mcp__forge__repo_log") && said.contains(&format!("\"--summary\",\"{P}\"")));
     let line = fs::read_to_string(p.dir.path().join("line")).unwrap();

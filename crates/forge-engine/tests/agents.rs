@@ -25,7 +25,10 @@ fn the_script_survives_spaces_and_quotes_and_deletes_itself() {
         ];
         let text = agents::script_for(&argv.map(String::from), &p.root, &dir, On::Linux);
         fs::write(&script, text).unwrap();
-        let ran = Command::new("/bin/sh").arg(&script).env("SHELL", "/bin/true").status();
+        let ran = Command::new("/bin/sh")
+            .arg(&script)
+            .env("SHELL", "/usr/bin/true")
+            .status();
         assert!(ran.unwrap().success());
         let said = fs::read_to_string(&out).unwrap();
         assert_eq!(said, format!("{}\nit's; $HOME\n", p.root.display()));

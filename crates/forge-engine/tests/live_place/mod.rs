@@ -116,7 +116,10 @@ fn copy(from: &Path, to: &Path) {
 /// With Claude Code installed, and no other agent. `f` runs with that machine's variables.
 pub fn with_place(name: &str, f: impl FnOnce(&Place)) {
     let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
-    let root = std::env::temp_dir().join(format!("forge-live-{}-{name}", std::process::id()));
+    let root = std::env::temp_dir()
+        .canonicalize()
+        .unwrap()
+        .join(format!("forge-live-{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(root.join("bin")).unwrap();
     let root = root.canonicalize().unwrap();

@@ -247,7 +247,7 @@ fn other_programs_take_their_arguments_as_they_are() {
     assert_eq!(bad.status.code(), Some(3));
     assert!(
         home.command(&["app"])
-            .env("FORGE_APP", "/bin/true")
+            .env("FORGE_APP", "/usr/bin/true")
             .status()
             .unwrap()
             .success()

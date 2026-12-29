@@ -22,7 +22,7 @@ use serde_json::Value;
 const COMMON: &str = r#"#!/bin/sh
 log() { printf '%s\n' "$1" >> "$ROOT/calls.jsonl"; }
 say() { printf '%s\n' "$1"; }
-field() { printf '%s' "$line" | sed -n 's/.*"'"$1"'":\("[^"]*"\|[0-9]*\).*/\1/p'; }
+field() { printf '%s' "$line" | sed -nE 's/.*"'"$1"'":("[^"]*"|[0-9]*).*/\1/p'; }
 "#;
 
 const CLAUDE: &str = r#"
@@ -154,7 +154,9 @@ type Seen = Arc<Mutex<Vec<TurnEvent>>>;
 /// A machine of its own: what is installed here is only the stand-ins.
 fn place(name: &str) -> Place {
     use std::os::unix::fs::PermissionsExt;
-    let root = std::env::temp_dir().join(format!("forge-turns-{}-{name}", std::process::id()));
+    // the real one: on macOS it is behind a link, and what runs in it says the real one
+    let temporary = std::env::temp_dir().canonicalize().unwrap();
+    let root = temporary.join(format!("forge-turns-{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     for d in ["bin", "work", "home"] {
         fs::create_dir_all(root.join(d)).unwrap();

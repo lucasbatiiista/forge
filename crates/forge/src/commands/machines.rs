@@ -123,15 +123,7 @@ pub fn explained(e: impl Into<Fail>) -> Fail {
 
 fn render(all: &Value, look: Look) -> String {
     let here = &all["here"];
-    let system = match here["wsl"].as_str() {
-        Some(distro) => format!("WSL ({distro})"),
-        None => match here["system"].as_str().unwrap_or_default() {
-            "windows" => "Windows".into(),
-            "macos" => "macOS".into(),
-            _ => "Linux".into(),
-        },
-    };
-    let mut rows = vec![(HERE.to_string(), format!("{}, {system}", t("machines.this")))];
+    let mut rows = vec![(HERE.to_string(), format!("{}, {}", name_here(here), t("machines.this")))];
     for m in all["machines"].as_array().into_iter().flatten() {
         let text = |k: &str| clean(m[k].as_str().unwrap_or_default());
         rows.push((text("name"), text("target")));
@@ -147,6 +139,23 @@ fn render(all: &Value, look: Look) -> String {
     out.join("\n")
 }
 
+/// This computer and the system its Forge works in: "PC (Windows)", "PC (Ubuntu)".
+pub fn name_here(here: &Value) -> String {
+    let text = |k: &str| clean(here[k].as_str().unwrap_or_default());
+    let distro = text("wsl");
+    let system = match (distro.as_str(), text("system").as_str()) {
+        ("", "windows") => "Windows".into(),
+        ("", "macos") => "macOS".into(),
+        ("", _) => "Linux".into(),
+        // without its version
+        (d, _) => match d.rsplit_once('-') {
+            Some((name, v)) if v.chars().all(|c| c.is_ascii_digit() || c == '.') => name.to_string(),
+            _ => d.to_string(),
+        },
+    };
+    format!("{} ({system})", text("name"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -158,12 +167,12 @@ mod tests {
             width: None,
         };
         let all = json!({
-            "here": { "system": "windows", "wsl": "Ubuntu", "distros": ["Ubuntu"], "chosen": true },
+            "here": { "name": "PC", "system": "windows", "wsl": "Ubuntu-24.04", "distros": ["Ubuntu-24.04"], "chosen": true },
             "machines": [{ "id": "studio", "name": "Studio", "target": "ana@studio" }],
         });
         assert_eq!(
             render(&all, look),
-            "here    this computer, WSL (Ubuntu)\nStudio  ana@studio"
+            "here    PC (Ubuntu), this computer\nStudio  ana@studio"
         );
     }
 }

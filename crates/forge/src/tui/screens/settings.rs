@@ -5,16 +5,18 @@ use ratatui::{Frame, layout::Rect, text::Span};
 use serde_json::{Value, json};
 
 use crate::{
+    commands::machines::name_here,
+    engine,
     lang::{any, count, t, tv},
     text::{ago, line, moment, pad},
     tui::{
-        Answer, Cx, Hint, Screen, Tone,
+        Answer, Cx, Hint, Screen, Tone, choose_system,
         data::ALL,
         form::{Field, Form},
         menu::{Choice, Menu},
         on,
         rows::{Click, Row, Rows, span},
-        theme,
+        systems_of, theme,
     },
 };
 
@@ -24,6 +26,8 @@ pub struct Settings {
     profile: Value,
     machine: Value,
     folder: Value,
+    /// This computer, where its Forge can work in more than one system.
+    here: Value,
     update: Value,
     asked: bool,
 }
@@ -312,6 +316,9 @@ impl Settings {
         let mut out = vec![Row::head(t("settings.you"), None)];
         out.push(row("name", t("settings.name"), text(word(&self.profile["name"]))));
         out.push(row("machine", t("settings.machine"), text(word(&self.machine["name"]))));
+        if !systems_of(&self.here).is_empty() {
+            out.push(row("system", t("settings.system"), text(name_here(&self.here))));
+        }
         let stays = if self.machine["closeToTray"] == false {
             t("no")
         } else {
@@ -481,6 +488,7 @@ impl Settings {
                 self.machine["closeToTray"] = json!(stays);
                 cx.act("machine.save", json!({ "closeToTray": stays }), t("toast.done"));
             }
+            "system" => choose_system(cx, &self.here),
             "folder" => folder_menu(cx, &self.folder),
             "clear" => clear_data(cx),
             "area+" => write_area(cx, None),
@@ -623,6 +631,10 @@ impl Screen for Settings {
         read("profile.get", |s, v| s.profile = v);
         read("machine.get", |s, v| s.machine = v);
         read("data.folder", |s, v| s.folder = v);
+        // set on the computer the user is at, so not from the screen of another
+        if !engine::is_away() {
+            read("machines.list", |s, v| s.here = v["here"].clone());
+        }
         read("update.status", |s, v| s.update = v);
     }
     fn changed(&mut self, _cx: &mut Cx) {

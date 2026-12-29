@@ -78,7 +78,7 @@ export type Machine = { name: string; hostname: string; max: number; closeToTray
 export type RemoteMachine = { id: string; name: string; target: string; system: string; login: string | null };
 /** This computer (`wsl`: the distribution its Forge works in) and the others whose Forge is used from it. */
 export type Machines = {
-  here: { system: string; wsl: string | null; distros: string[]; chosen: boolean; fixed?: boolean };
+  here: { name: string; system: string; wsl: string | null; distros: string[]; chosen: boolean; fixed?: boolean };
   machines: RemoteMachine[];
 };
 /** `fixed`: set from outside, it does not change here. */

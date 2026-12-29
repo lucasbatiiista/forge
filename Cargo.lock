@@ -572,6 +572,7 @@ dependencies = [
 name = "forge-protocol"
 version = "0.2.0"
 dependencies = [
+ "gethostname",
  "libc",
  "serde",
  "serde_json",

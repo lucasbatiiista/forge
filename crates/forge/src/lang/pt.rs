@@ -462,6 +462,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("settings.name", "Seu nome"),
     ("settings.name.about", "Assina seus comentários"),
     ("settings.machine", "Este computador"),
+    ("settings.system", "Forge trabalha em"),
     (
         "settings.machine.about",
         "Aparece no que é feito aqui; vazio: o nome do sistema",

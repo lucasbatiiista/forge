@@ -1963,7 +1963,6 @@ register("en", {
   "mc.fixed": "Chosen by the program that started this Forge, so it does not change here.",
   "mc.where": "Where Forge works on this computer",
   "mc.change": "Change",
-  "mc.close": "Close",
   "mc.changeTitle": "Use Forge in {name}",
   "mc.changeText":
     "Windows and WSL each have their own projects, tasks and notes. Nothing is deleted or copied: you can come back at any time. To have the same data in both, turn sync on in both.",
@@ -4064,7 +4063,6 @@ register("pt", {
   "mc.fixed": "Escolhido pelo programa que abriu este Forge, por isso não muda aqui.",
   "mc.where": "Onde o Forge trabalha neste computador",
   "mc.change": "Mudar",
-  "mc.close": "Fechar",
   "mc.changeTitle": "Usar o Forge em {name}",
   "mc.changeText":
     "O Windows e o WSL têm cada um os seus projetos, tarefas e notas. Nada é apagado nem copiado: você pode voltar quando quiser. Para ter os mesmos dados nos dois, ligue a sincronização nos dois.",

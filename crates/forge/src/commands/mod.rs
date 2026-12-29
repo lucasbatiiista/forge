@@ -3,7 +3,7 @@
 
 mod completions;
 pub mod generic;
-mod machines;
+pub mod machines;
 mod mcp;
 mod overview;
 pub use machines::explained;

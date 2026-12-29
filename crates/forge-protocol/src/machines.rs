@@ -361,6 +361,7 @@ async fn listed() -> Result<Value, Failure> {
     let distros = distros().await;
     Ok(json!({
         "here": {
+            "name": gethostname::gethostname().to_string_lossy(),
             "system": env::consts::OS,
             "wsl": wsl()?,
             "distros": distros,

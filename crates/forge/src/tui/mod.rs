@@ -410,7 +410,7 @@ fn away_name() -> Option<String> {
 }
 
 /// Where Forge can work on this computer: Windows (empty) and each distro of WSL. None when there is nothing to choose.
-fn systems_of(here: &Value) -> Vec<String> {
+pub fn systems_of(here: &Value) -> Vec<String> {
     let given = here["distros"].as_array().into_iter().flatten().chain([&here["wsl"]]);
     let mut all: Vec<String> = Vec::new();
     for distro in given.filter_map(Value::as_str) {
@@ -425,56 +425,55 @@ fn systems_of(here: &Value) -> Vec<String> {
     all
 }
 
+/// What this computer is set to, in the settings: its Forge works in Windows or in WSL.
+pub fn choose_system(cx: &mut Cx, here: &Value) {
+    let systems = systems_of(here);
+    let works = here["wsl"].as_str().unwrap_or_default().to_string();
+    let name = |s: &String| {
+        if s.is_empty() {
+            "Windows".into()
+        } else {
+            format!("{} (WSL)", line(s))
+        }
+    };
+    let choices = systems.iter().map(|s| Choice::new(name(s)).now(*s == works)).collect();
+    cx.open(Menu::new(t("settings.system"), choices, move |app, i| {
+        if systems[i] == works {
+            return;
+        }
+        let input = if systems[i].is_empty() {
+            json!({})
+        } else {
+            json!({ "wsl": systems[i] })
+        };
+        app.cx.ask("machines.here", input, |app, answer| match answer {
+            Ok(_) => app.cx.wishes.push(Wish::Machine(machines::HERE.into())), // other data: opened again
+            Err(e) => app.cx.fail(&e),
+        });
+    }));
+}
+
 /// The computers of the user, to go on with another one.
 fn choose_machine(cx: &mut Cx) {
     cx.ask("machines.list", json!({}), |app, answer| match answer {
         Ok(v) => {
             let mut ids = vec![(
                 machines::HERE.to_string(),
+                crate::commands::machines::name_here(&v["here"]),
                 t("machines.this.title").to_string(),
-                String::new(),
             )];
             for m in v["machines"].as_array().into_iter().flatten() {
                 let text = |k: &str| line(m[k].as_str().unwrap_or_default());
                 ids.push((text("id"), text("name"), text("target")));
             }
             let now = engine::machine();
-            let systems = systems_of(&v["here"]);
-            let works = v["here"]["wsl"].as_str().unwrap_or_default().to_string();
-            // Windows and each distro of WSL in place of "this computer": each has its own Forge
-            let own = systems.iter().map(|s| {
-                let name = if s.is_empty() {
-                    "Windows".into()
-                } else {
-                    format!("{} (WSL)", line(s))
-                };
-                let here = now == machines::HERE && *s == works;
-                Choice::new(name).note(t("machines.this.title")).now(here)
-            });
-            let skip = usize::from(!systems.is_empty());
-            let far = ids.iter().skip(skip);
-            let far = far.map(|(id, name, note)| Choice::new(name.clone()).note(note.clone()).now(*id == now));
-            let choices = own.chain(far).chain([Choice::new(t("machines.add"))]).collect();
+            let choices = ids
+                .iter()
+                .map(|(id, name, note)| Choice::new(name.clone()).note(note.clone()).now(*id == now))
+                .chain([Choice::new(t("machines.add"))])
+                .collect();
             app.cx.open(Menu::new(t("machines.title"), choices, move |app, i| {
-                if let Some(system) = systems.get(i) {
-                    if *system == works {
-                        if engine::is_away() {
-                            app.cx.wishes.push(Wish::Machine(machines::HERE.into()));
-                        }
-                        return;
-                    }
-                    let input = if system.is_empty() {
-                        json!({})
-                    } else {
-                        json!({ "wsl": system })
-                    };
-                    app.cx.ask("machines.here", input, |app, answer| match answer {
-                        Ok(_) => app.cx.wishes.push(Wish::Machine(machines::HERE.into())),
-                        Err(e) => app.cx.fail(&e),
-                    });
-                    return;
-                }
-                match ids.get(i - systems.len() + skip) {
+                match ids.get(i) {
                     Some((id, _, _)) if *id != now => app.cx.wishes.push(Wish::Machine(id.clone())),
                     Some(_) => {}
                     None => add_machine(&mut app.cx),
@@ -516,7 +515,7 @@ pub fn on<S: Screen, T>(f: impl FnOnce(&mut S, &mut Cx, T) + 'static) -> impl Fn
 
 /// The ones that only look are quick, though the engine does not call them `read`.
 fn looks(action: &str) -> bool {
-    [".status", ".get", ".look", ".diff"]
+    [".status", ".get", ".look", ".diff", ".list"]
         .iter()
         .any(|end| action.ends_with(end))
 }

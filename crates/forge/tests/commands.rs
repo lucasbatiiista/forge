@@ -208,7 +208,7 @@ fn the_overview_is_for_a_person_or_a_program() {
         "{}",
         text.out
     );
-    assert_eq!(home.data(&["overview"])["machine"]["name"], "work laptop");
+    assert_eq!(home.data(&["overview"])["machine"]["name"], "laptop");
 }
 
 #[cfg(unix)]

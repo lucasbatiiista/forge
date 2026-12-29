@@ -5,26 +5,26 @@ null
 {"error":"tool-missing","message":"GitHub issues are read with gh, which is not installed; see https://cli.github.com"}
 {"error":"tool-missing","message":"GitLab issues are read with glab, which is not installed; see https://gitlab.com/gitlab-org/cli#installation"}
 null
-{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"cli","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"cli"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"github","number":12,"title":"A title","url":"https://github.com/a/b/issues/12"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0001-a-title","released":false,"requirements":null,"slug":"a-title","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"A title","type":null}}
+{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"laptop","via":"cli","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"laptop","via":"cli"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"github","number":12,"title":"A title","url":"https://github.com/a/b/issues/12"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0001-a-title","released":false,"requirements":null,"slug":"a-title","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"A title","type":null}}
 "---\nurl: https://github.com/a/b/issues/12\ntitle: A title\nstate: open\nauthor: bob\ncreated: 2026-01-02T03:04:05Z\nlabels:\n  - bug\n  - x\n---\n\nBody\nhere <!-- hidden --> ![x](y)\n\n## Comments (2)\n\n### al · 2026-01-03\n\none\n\n### ? · \n\ntwo\n"
 "Body\nhere  ![x](y)\n\n## Comments (2)\n\n### al · 2026-01-03\n\none\n\n### ? · \n\ntwo"
-{"existing":true,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"cli","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"cli"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"github","number":12,"title":"A title","url":"https://github.com/a/b/issues/12"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0001-a-title","released":false,"requirements":null,"slug":"a-title","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"A title","type":null}}
-{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"cli","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"cli"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"github","number":12,"title":"A title","url":"https://github.com/a/b/issues/12"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0001-a-title","released":false,"requirements":null,"slug":"a-title","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"A title","type":null}
-"schema: 1\ntitle: A title\nstatus: active\nprofile: null\ntype: null\norigin:\n  kind: github\n  url: https://github.com/a/b/issues/12\n  number: 12\n  title: A title\n  imported: <now>\nstages:\n  triage:\n    state: pending\n    at: <now>\n  interview:\n    state: pending\n    at: null\n  prd:\n    state: pending\n    at: null\ndecisions: []\ncreated:\n  at: <now>\n  via: cli\n  machine: work laptop\n  who: João\nlast:\n  at: <now>\n  via: cli\n  machine: work laptop\n"
-{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"cli","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"github","number":12,"title":"A title","url":"https://github.com/a/b/issues/12"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0001-a-title","released":false,"requirements":null,"slug":"a-title","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"canceled","title":"A title","type":null}
-{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0002","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"github","number":12,"title":"A title","url":"https://github.com/a/b/issues/12"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0002-mine","released":false,"requirements":null,"slug":"mine","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Mine","type":null}}
+{"existing":true,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"laptop","via":"cli","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"laptop","via":"cli"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"github","number":12,"title":"A title","url":"https://github.com/a/b/issues/12"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0001-a-title","released":false,"requirements":null,"slug":"a-title","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"A title","type":null}}
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"laptop","via":"cli","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"laptop","via":"cli"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"github","number":12,"title":"A title","url":"https://github.com/a/b/issues/12"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0001-a-title","released":false,"requirements":null,"slug":"a-title","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"A title","type":null}
+"schema: 1\ntitle: A title\nstatus: active\nprofile: null\ntype: null\norigin:\n  kind: github\n  url: https://github.com/a/b/issues/12\n  number: 12\n  title: A title\n  imported: <now>\nstages:\n  triage:\n    state: pending\n    at: <now>\n  interview:\n    state: pending\n    at: null\n  prd:\n    state: pending\n    at: null\ndecisions: []\ncreated:\n  at: <now>\n  via: cli\n  machine: laptop\n  who: João\nlast:\n  at: <now>\n  via: cli\n  machine: laptop\n"
+{"children":null,"construction":null,"created":{"at":"<now>","machine":"laptop","via":"cli","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"github","number":12,"title":"A title","url":"https://github.com/a/b/issues/12"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0001-a-title","released":false,"requirements":null,"slug":"a-title","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"canceled","title":"A title","type":null}
+{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0002","invalid":null,"key":null,"last":{"at":"<now>","machine":"laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"github","number":12,"title":"A title","url":"https://github.com/a/b/issues/12"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0002-mine","released":false,"requirements":null,"slug":"mine","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Mine","type":null}}
 {"error":"exists","message":"its issue already has another intent in progress: 0002-mine"}
 ["","gh issue view https://github.com/a/b/issues/12 --json number,title,body,state,labels,comments,author,createdAt,url","gh issue view https://github.com/a/b/issues/12 --json number,title,body,state,labels,comments,author,createdAt,url"]
 null
 {"error":"invalid","message":"#13 is a pull request, not an issue"}
 null
-{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0003","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"github","number":14,"title":"#14","url":"https://github.com/a/b/issues/14"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0003-14","released":false,"requirements":null,"slug":"14","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"#14","type":null}}
+{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0003","invalid":null,"key":null,"last":{"at":"<now>","machine":"laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"github","number":14,"title":"#14","url":"https://github.com/a/b/issues/14"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0003-14","released":false,"requirements":null,"slug":"14","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"#14","type":null}}
 null
 {"error":"unavailable","message":"gh answered something Forge does not understand; update it"}
 null
-{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0004","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"github","number":16,"title":"A title","url":"https://github.com/a/b/issues/16"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0004-a-title","released":false,"requirements":null,"slug":"a-title","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"A title","type":null}}
+{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0004","invalid":null,"key":null,"last":{"at":"<now>","machine":"laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"github","number":16,"title":"A title","url":"https://github.com/a/b/issues/16"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0004-a-title","released":false,"requirements":null,"slug":"a-title","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"A title","type":null}}
 null
-{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0005","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"github","number":17,"title":"A title","url":"https://github.com/a/b/issues/17"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0005-a-title","released":false,"requirements":null,"slug":"a-title","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"A title","type":null}}
+{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0005","invalid":null,"key":null,"last":{"at":"<now>","machine":"laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"github","number":17,"title":"A title","url":"https://github.com/a/b/issues/17"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0005-a-title","released":false,"requirements":null,"slug":"a-title","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"A title","type":null}}
 "---\nurl: https://github.com/a/b/issues/17\ntitle: A title\nstate: open\nauthor: bob\ncreated: 2026-01-02T03:04:05Z\nlabels:\n  - bug\n  - x\n---\n\nb\n\n## Comments (3)\n\n### ? · \n\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… (60248 bytes, 53de8888f6b558bf)
 null
 {"error":"no-access","message":"https://github.com/a/b/issues/20 does not exist, or your GitHub login cannot see it; to check the account, run: gh auth status --hostname github.com"}
@@ -37,13 +37,13 @@ null
 null
 {"error":"unavailable","message":"gh could not read https://github.com/a/b/issues/20: exit 1"}
 null
-{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0006","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"gitlab","number":2,"title":"Lab","url":"https://gitlab.com/g/s/r/-/issues/2"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0006-lab","released":false,"requirements":null,"slug":"lab","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Lab","type":null}}
+{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0006","invalid":null,"key":null,"last":{"at":"<now>","machine":"laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"gitlab","number":2,"title":"Lab","url":"https://gitlab.com/g/s/r/-/issues/2"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0006-lab","released":false,"requirements":null,"slug":"lab","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Lab","type":null}}
 "---\nurl: https://gitlab.com/g/s/r/-/issues/2\ntitle: Lab\nstate: opened\nauthor: eva\ncreated: 2026-02-02T00:00:00Z\nlabels:\n  - a\n  - b\n---\n\nd\n\n## Comments (2)\n\n### u1 · 2026-01-02\n\nnote 1\n\n### u5 · 2026-01-06\n\nnote 5\n"
 null
-{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0007","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"gitlab","number":3,"title":"Lab","url":"https://gitlab.com/g/s/r/-/issues/3"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0007-lab","released":false,"requirements":null,"slug":"lab","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Lab","type":null}}
+{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0007","invalid":null,"key":null,"last":{"at":"<now>","machine":"laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"gitlab","number":3,"title":"Lab","url":"https://gitlab.com/g/s/r/-/issues/3"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0007-lab","released":false,"requirements":null,"slug":"lab","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"Lab","type":null}}
 "---\nurl: https://gitlab.com/g/s/r/-/issues/3\ntitle: Lab\nstate: opened\nauthor: eva\ncreated: 2026-02-02T00:00:00Z\nlabels:\n  - a\n  - b\n---\n\nd\n\n## Comments (250)\n\n### u1 · 2026-01-02\n\nnote 1\n\n### u29 · 2026-01-02\n\nnote 29\n\n### u57 · 2026-01-02\n\nnote 57\n\n### u85 · 2026-01-02\n\nnote 85\n\n### u1 · 2026-01-02\n\nnote 1\n\n### u29 · 2026-01-02\n\nnote 29\n\n### u57 · 2026-01-02\n\nnote 57\n\n### u85 · 2026-01-02\n\nnote 85\n\n### u1 · 2026-01-02\n\nnote 1\n\n### u29 · 2026-01-02\n\nnote 29\n\n### u57 · 2026-01-02\n\nnote 57\n\n### u85 · 2026-01-02\n\nnote 85\n\n### u1 · 20… (9205 bytes, ece1682ee2fa5843)
 null
-{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0008","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"gitlab","number":4,"title":"t= h=1","url":"https://git.corp.io:8443/g/r/-/issues/4"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0008-t-h-1","released":false,"requirements":null,"slug":"t-h-1","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"t= h=1","type":null}}
+{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0008","invalid":null,"key":null,"last":{"at":"<now>","machine":"laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"imported":"<now>","kind":"gitlab","number":4,"title":"t= h=1","url":"https://git.corp.io:8443/g/r/-/issues/4"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0008-t-h-1","released":false,"requirements":null,"slug":"t-h-1","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"t= h=1","type":null}}
 []
 {"description":"","documents":null,"folder":{"exists":true,"path":"<home>-work/code-one"},"repos":[{"found":false,"key":"github.com/a/b","name":"hub","path":null,"remote":"git@github.com:a/b.git"},{"found":false,"key":"gitlab.com/g/s/r","name":"lab","path":null,"remote":"https://gitlab.com/g/s/r.git"},{"found":false,"key":"git.corp.io/x/y","name":"other","path":null,"remote":"https://git.corp.io/x/y.git"},{"found":false,"key":"local/one/here","name":"here","path":null,"remote":""}],"review":{"agent":null,"code":null,"requirements":null,"spec":null},"summaryTtl":null,"sync":"full"}
 null
@@ -74,23 +74,23 @@ null
 {"error":"invalid","message":"glab did not work: it did not say why"}
 --- local/machine.toml
 [machine]
-name = "work laptop"
+name = "laptop"
 
 [projects.one]
 folder = "<home>-work/code-one"
---- projects/one/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.created","to":"One"}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["folder"]}
-{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0001-a-title","title":"A title","via":"cli"}}
-{"at":"<now>","machine":"work laptop","kind":"intent.canceled","ref":{"intent":"0001-a-title","title":"A title","via":"ui"}}
-{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0002-mine","title":"Mine","via":"ui"}}
-{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0003-14","title":"#14","via":"ui"}}
-{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0004-a-title","title":"A title","via":"ui"}}
-{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0005-a-title","title":"A title","via":"ui"}}
-{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0006-lab","title":"Lab","via":"ui"}}
-{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0007-lab","title":"Lab","via":"ui"}}
-{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0008-t-h-1","title":"t= h=1","via":"ui"}}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["repos"]}
+--- projects/one/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.created","to":"One"}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["folder"]}
+{"at":"<now>","machine":"laptop","kind":"intent.created","ref":{"intent":"0001-a-title","title":"A title","via":"cli"}}
+{"at":"<now>","machine":"laptop","kind":"intent.canceled","ref":{"intent":"0001-a-title","title":"A title","via":"ui"}}
+{"at":"<now>","machine":"laptop","kind":"intent.created","ref":{"intent":"0002-mine","title":"Mine","via":"ui"}}
+{"at":"<now>","machine":"laptop","kind":"intent.created","ref":{"intent":"0003-14","title":"#14","via":"ui"}}
+{"at":"<now>","machine":"laptop","kind":"intent.created","ref":{"intent":"0004-a-title","title":"A title","via":"ui"}}
+{"at":"<now>","machine":"laptop","kind":"intent.created","ref":{"intent":"0005-a-title","title":"A title","via":"ui"}}
+{"at":"<now>","machine":"laptop","kind":"intent.created","ref":{"intent":"0006-lab","title":"Lab","via":"ui"}}
+{"at":"<now>","machine":"laptop","kind":"intent.created","ref":{"intent":"0007-lab","title":"Lab","via":"ui"}}
+{"at":"<now>","machine":"laptop","kind":"intent.created","ref":{"intent":"0008-t-h-1","title":"t= h=1","via":"ui"}}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["repos"]}
 --- projects/one/project.yaml
 repos:
   - name: hub
@@ -107,7 +107,7 @@ schema: 1
 name: "One"
 status: "active"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 ---
 
 ## Summary
@@ -137,12 +137,12 @@ decisions: []
 created:
   at: <now>
   via: cli
-  machine: work laptop
+  machine: laptop
   who: João
 last:
   at: <now>
   via: ui
-  machine: work laptop
+  machine: laptop
 --- projects/one/work/0001-a-title/issue.md
 ---
 url: https://github.com/a/b/issues/12
@@ -193,12 +193,12 @@ decisions: []
 created:
   at: <now>
   via: ui
-  machine: work laptop
+  machine: laptop
   who: João
 last:
   at: <now>
   via: ui
-  machine: work laptop
+  machine: laptop
 --- projects/one/work/0002-mine/issue.md
 ---
 url: https://github.com/a/b/issues/12
@@ -249,12 +249,12 @@ decisions: []
 created:
   at: <now>
   via: ui
-  machine: work laptop
+  machine: laptop
   who: João
 last:
   at: <now>
   via: ui
-  machine: work laptop
+  machine: laptop
 --- projects/one/work/0003-14/issue.md
 ---
 url: https://github.com/a/b/issues/14
@@ -292,12 +292,12 @@ decisions: []
 created:
   at: <now>
   via: ui
-  machine: work laptop
+  machine: laptop
   who: João
 last:
   at: <now>
   via: ui
-  machine: work laptop
+  machine: laptop
 --- projects/one/work/0004-a-title/issue.md
 ---
 url: https://github.com/a/b/issues/16
@@ -343,12 +343,12 @@ decisions: []
 created:
   at: <now>
   via: ui
-  machine: work laptop
+  machine: laptop
   who: João
 last:
   at: <now>
   via: ui
-  machine: work laptop
+  machine: laptop
 --- projects/one/work/0005-a-title/issue.md
 ---
 url: https://github.com/a/b/issues/17
@@ -396,12 +396,12 @@ decisions: []
 created:
   at: <now>
   via: ui
-  machine: work laptop
+  machine: laptop
   who: João
 last:
   at: <now>
   via: ui
-  machine: work laptop
+  machine: laptop
 --- projects/one/work/0006-lab/issue.md
 ---
 url: https://gitlab.com/g/s/r/-/issues/2
@@ -451,12 +451,12 @@ decisions: []
 created:
   at: <now>
   via: ui
-  machine: work laptop
+  machine: laptop
   who: João
 last:
   at: <now>
   via: ui
-  machine: work laptop
+  machine: laptop
 --- projects/one/work/0007-lab/issue.md
 ---
 url: https://gitlab.com/g/s/r/-/issues/3
@@ -1500,12 +1500,12 @@ decisions: []
 created:
   at: <now>
   via: ui
-  machine: work laptop
+  machine: laptop
   who: João
 last:
   at: <now>
   via: ui
-  machine: work laptop
+  machine: laptop
 --- projects/one/work/0008-t-h-1/issue.md
 ---
 url: https://git.corp.io:8443/g/r/-/issues/4

@@ -37,7 +37,7 @@ paths:
 - **Alignment and rhythm:** texts in one block share one left edge; an icon never indents a line out of that edge (it goes in a gutter or after the text); spacing follows one rhythm. Measure edges in the browser after a layout change.
 - **Forms:** one text field look (`inputCls` in `ui/profile.tsx`). In a settings card, controls share one column (`max-w-2xl`): inputs and field+button rows fill it and end on the same right edge; switches sit at its right; compact controls (steppers, segmented choices, chips) keep their own width.
 - **Outcomes go to toasts** (bottom right): saved, failed with the reason, created, changed; never an inline "Saved". Destructive or status changes offer Undo; a stale save offers Reload.
-- **Help texts, descriptions and placeholders are generic:** never the current machine's name, hostname, paths, models or repos; generic examples instead ("e.g. Work laptop"). Data shown as data is fine.
+- **Help texts, descriptions and placeholders are generic:** never the current machine's name, hostname, paths, models or repos; generic examples instead ("e.g. Laptop"). Data shown as data is fine.
 - Every clickable element has `cursor: pointer`; disabled ones `not-allowed`.
 - Scrollbars are thin, rounded, without arrows, in token colors; inside widgets the thumb shows only on hover.
 

@@ -3,7 +3,7 @@
 {"error":"invalid","message":"this project has no implementation folder on this machine, where the agent works; set it in the project's settings"}
 {"description":"","documents":null,"folder":{"exists":true,"path":"<home>-work/code-one"},"repos":[],"review":{"agent":null,"code":null,"requirements":null,"spec":null},"summaryTtl":null,"sync":"full"}
 "<home>-work/code-one"
-{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"work laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"work laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"It grows"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0001-it-grows","released":false,"requirements":null,"slug":"it-grows","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"It grows","type":null}}
+{"existing":false,"intent":{"children":null,"construction":null,"created":{"at":"<now>","machine":"laptop","via":"ui","who":"João"},"decisions":[],"dependsOn":[],"held":false,"id":"0001","invalid":null,"key":null,"last":{"at":"<now>","machine":"laptop","via":"ui"},"madeBy":null,"needsYou":false,"order":null,"origin":{"kind":"idea","text":"It grows"},"parent":null,"participation":null,"phase":1,"plan":null,"planApproved":null,"planRequest":null,"profile":null,"project":"one","proposal":null,"ref":"0001-it-grows","released":false,"requirements":null,"slug":"it-grows","spec":null,"split":null,"stage":{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},"stages":[{"at":"<now>","available":true,"id":"triage","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"interview","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"prd","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"spec","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"plan","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"construction","reason":null,"state":"pending","waitingFor":null},{"at":null,"available":true,"id":"closing","reason":null,"state":"pending","waitingFor":null}],"status":"active","title":"It grows","type":null}}
 {"error":"invalid","message":"/tmp/not-there is not a folder on this machine"}
 null
 [{"agent":{"id":"claude-code","inside":true,"name":"Claude Code","registered":true},"cmd":["<home>-talk/bin/claude","Work on Forge intent 0001-it-grows of project one. Call the next_step tool of the forge MCP server with intent 0001-it-grows and project one, and follow what it says. Answer in the language of the intent."],"cwd":"<home>-work/code-one"},"{\"cmd\":[\"<home>-talk/bin/claude\",\"Work on Forge intent 0001-it-grows of project one. Call the next_step tool of the forge MCP server with intent 0001-it-grows and project one, and follow what it says. Answer in the language of the intent.\"],\"cwd\":\"<home>-work/code-one\",\"agent\":{\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":true,\"inside\":true}}"]
@@ -69,11 +69,11 @@ null
 [{"id":"codex","inside":true,"name":"Codex","registered":true},"{\"id\":\"codex\",\"name\":\"Codex\",\"registered\":true,\"inside\":true}"]
 [{"id":"codex","inside":true,"name":"Codex","registered":true},"{\"id\":\"codex\",\"name\":\"Codex\",\"registered\":true,\"inside\":true}"]
 null
-"[machine]\nname = \"work laptop\"\n\n[projects.one]\nfolder = \"<home>-work/code-one\"\n\n[intents.agents]\n\"one\" = \"codex\"\n\"two\\\"x\" = \"gemini\"\n"
+"[machine]\nname = \"laptop\"\n\n[projects.one]\nfolder = \"<home>-work/code-one\"\n\n[intents.agents]\n\"one\" = \"codex\"\n\"two\\\"x\" = \"gemini\"\n"
 null
 null
 null
-"name = \"work laptop\"\n[intents.agents]\n\"one\" = \"gemini\"\n\"two\" = \"codex\"\n"
+"name = \"laptop\"\n[intents.agents]\n\"one\" = \"gemini\"\n\"two\" = \"codex\"\n"
 null
 [[{"id":"claude-code","inside":true,"installed":true,"name":"Claude Code","registered":true},{"id":"codex","inside":true,"installed":true,"name":"Codex","registered":true},{"id":"gemini","inside":false,"installed":true,"name":"Gemini","registered":true},{"id":"opencode","inside":false,"installed":true,"name":"OpenCode","registered":true},{"id":"antigravity","inside":true,"installed":true,"name":"Antigravity","registered":true}],"[{\"installed\":true,\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":true,\"inside\":true},{\"installed\":true,\"id\":\"codex\",\"name\":\"Codex\",\"registered\":true,\"inside\":true},{\"installed\":true,\"id\":\"gemini\",\"name\":\"Gemini\",\"registered\":true,\"inside\":false},{\"installed\":true,\"id\":\"opencode\",\"name\":\"OpenCode\",\"registered\":true,\"inside\":false},{\"installed\":true,\"id\":\"antigravity\",\"name\":\"Antigravity\",\"registered\":true,\"inside\":true}]"]
 [[{"id":"claude-code","inside":true,"name":"Claude Code","registered":true},{"id":"codex","inside":true,"name":"Codex","registered":true},{"id":"gemini","inside":false,"name":"Gemini","registered":true},{"id":"opencode","inside":false,"name":"OpenCode","registered":true},{"id":"antigravity","inside":true,"name":"Antigravity","registered":true}],"[{\"id\":\"claude-code\",\"name\":\"Claude Code\",\"registered\":true,\"inside\":true},{\"id\":\"codex\",\"name\":\"Codex\",\"registered\":true,\"inside\":true},{\"id\":\"gemini\",\"name\":\"Gemini\",\"registered\":true,\"inside\":false},{\"id\":\"opencode\",\"name\":\"OpenCode\",\"registered\":true,\"inside\":false},{\"id\":\"antigravity\",\"name\":\"Antigravity\",\"registered\":true,\"inside\":true}]"]
@@ -164,17 +164,17 @@ claude-code:terminal
 "money" = "codex"
 --- projects/money/activity/<today>-<computer>.jsonl
 {"at":"<now>","machine":"<computer>","kind":"project.renamed","from":"one","to":"money"}
---- projects/money/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.created","to":"One"}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["folder"]}
-{"at":"<now>","machine":"work laptop","kind":"intent.created","ref":{"intent":"0001-it-grows","title":"It grows","via":"ui"}}
+--- projects/money/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.created","to":"One"}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["folder"]}
+{"at":"<now>","machine":"laptop","kind":"intent.created","ref":{"intent":"0001-it-grows","title":"It grows","via":"ui"}}
 --- projects/money/pulse.md
 ---
 schema: 1
 name: "One"
 status: "active"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 ---
 
 ## Summary
@@ -201,12 +201,12 @@ decisions: []
 created:
   at: <now>
   via: ui
-  machine: work laptop
+  machine: laptop
   who: João
 last:
   at: <now>
   via: ui
-  machine: work laptop
+  machine: laptop
 --- projects/money/work/0003-bad/intent.yaml
 schema: 1
 title: [

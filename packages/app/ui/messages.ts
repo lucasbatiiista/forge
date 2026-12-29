@@ -79,7 +79,7 @@ register("en", {
   "set.machineName": "Machine name",
   "set.machineHint":
     "Empty uses the computer's own name. Projects already saved keep the old name until their next update.",
-  "set.machinePh": "e.g. Work laptop",
+  "set.machinePh": "e.g. Laptop",
   "df.title": "Data folder",
   "df.desc": "Where Forge keeps your projects, tasks, notes and settings.",
   "df.move": "Move to another folder",
@@ -355,7 +355,7 @@ register("en", {
   "ps.sync.fullHint": "Pulse, notes, boards, drafts and settings go to every machine.",
   "ps.sync.index": "Only the summary",
   "ps.sync.indexHint":
-    "The other machines see the name and the summary; the content stays here. For a project of your employer on its laptop.",
+    "The other machines see the name and the summary; the content stays here. For a project whose content must not leave this machine.",
   "ps.sync.none": "Nothing",
   "ps.sync.noneHint": "The project exists only on this machine.",
   "ps.syncPending": "Sync between machines is not built yet: the choice is saved now and applies once it is.",
@@ -2173,7 +2173,7 @@ register("pt", {
   "set.machineName": "Nome da máquina",
   "set.machineHint":
     "Vazio usa o próprio nome do computador. Projetos já salvos mantêm o nome antigo até a próxima atualização.",
-  "set.machinePh": "ex.: Notebook do trabalho",
+  "set.machinePh": "ex.: Notebook",
   "df.title": "Pasta dos dados",
   "df.desc": "Onde o Forge guarda seus projetos, tarefas, notas e configurações.",
   "df.move": "Mover para outra pasta",
@@ -2454,7 +2454,7 @@ register("pt", {
   "ps.sync.fullHint": "Pulso, notas, quadros, rascunhos e configurações vão para todas as máquinas.",
   "ps.sync.index": "Só o resumo",
   "ps.sync.indexHint":
-    "As outras máquinas veem o nome e o resumo; o conteúdo fica aqui. Para um projeto da empresa, no notebook dela.",
+    "As outras máquinas veem o nome e o resumo; o conteúdo fica aqui. Para um projeto cujo conteúdo não pode sair desta máquina.",
   "ps.sync.none": "Nada",
   "ps.sync.noneHint": "O projeto existe só nesta máquina.",
   "ps.syncPending": "O sync entre máquinas ainda não existe: a escolha fica salva e passa a valer quando ele existir.",

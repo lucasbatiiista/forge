@@ -76,7 +76,7 @@ fn signals_by_the_day() {
 #[test]
 fn what_is_in_it_and_in_which_order() {
     let d = at("2026-12-20");
-    assert_eq!(d.machine.name, "work laptop");
+    assert_eq!(d.machine.name, "laptop");
     assert!(
         !d.projects
             .iter()

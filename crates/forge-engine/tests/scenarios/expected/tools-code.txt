@@ -33,20 +33,20 @@
 {"file":"src/mcp/tools.ts","folder":"<place>/code/packages/core","from":1,"lines":3001,"text":"export const line1 = 1; // ação\nexport const line2 = 2; // ação\nexport const line3 = 3; // ação\nexport const line4 = 4; // ação\nexport const line5 = 5; // ação\nexport const line6 = 6; // ação\nexport const line7 = 7; // ação\nexport const line8 = 8; // ação\nexport const line9 = 9; // ação\nexport const line10 = 10; // ação\nexport const line11 = 11; // ação\nexport const line12 = 12; // ação\nexport const line13 = 13; // ação\nexport const line14 = 14; // ação\nexport const line15 = 15; // ação… (23279 bytes, ec1b20da567d33a5)
 --- local/machine.toml
 [machine]
-name = "work laptop"
+name = "laptop"
 
 [projects.one]
 folder = "<place>/code/packages/core"
---- projects/one/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.created","to":"One"}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["folder"]}
+--- projects/one/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.created","to":"One"}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["folder"]}
 --- projects/one/pulse.md
 ---
 schema: 1
 name: "One"
 status: "active"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 ---
 
 ## Summary

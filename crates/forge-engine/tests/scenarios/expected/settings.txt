@@ -76,7 +76,7 @@ null
 {"agent":"intent","code":true,"requirements":true,"spec":true}
 [{"key":"gitlab.com/acme/back/api","name":"api","path":"<place>/code/api","remote":"https://gitlab.com/acme/back/api"},{"key":"github.com/acme/web","name":"web","path":"<place>/code/web","remote":"git@github.com:acme/web.git"}]
 []
-[{"at":"<now>","fields":["description"],"kind":"project.settings","machine":"work laptop","scope":"one"},{"at":"<now>","fields":["documents"],"kind":"project.settings","machine":"work laptop","scope":"one"},{"at":"<now>","fields":["documents"],"kind":"project.settings","machine":"work laptop","scope":"one"},{"at":"<now>","fields":["documents"],"kind":"project.settings","machine":"work laptop","scope":"one"},{"at":"<now>","fields":["folder"],"kind":"project.settings","machine":"work laptop","scope":"one"},{"at":"<now>","fields":["folder"],"kind":"project.settings","machine":"work laptop","scope":"one"},{"at":"<now>","fields":["folder"],"kind":"project.settings","machine":"work laptop","scope":"one"},{"at":"<now>","fields":["repos"],"kind":"project.settings","machine":"work laptop","scope":"one"},{"at":"<now>","fields":["repos"],"kind":"project.settings","machine":"work laptop","scope":"one"},{"at":"<now>","fields":["repos"],"kind":"project.settings","machine":"work laptop","scope":"one"},{"at":"<now>","fields":["review"],"kind":"project.settings","machine":"work laptop","scope":"one"},{"at":"<now>","fields":["review"],"kind":"project.settings","machine":"work laptop","scope":"one"},{"at":"<now>","fields":["review"],"kind":"project.settings","machine":"work laptop","scope":"one"},{"at":"<now>","fields":["summaryTtl","sync"],"kind":"project.settings","machine":"work laptop","scope":"one"},{"at":"<now>","fields":["summaryTtl"],"kind":"project.settings","machine":"work laptop","scope":"one"},{"at":"<now>","fields":["summaryTtl"],"kind":"project.settings","machine":"work laptop","scope":"one"},{"at":"<now>","fields":["sync"],"kind":"project.settings","machine":"work laptop","scope":"one"},{"at":"<now>","kind":"project.created","machine":"work laptop","scope":"one","to":"One"}]
+[{"at":"<now>","fields":["description"],"kind":"project.settings","machine":"laptop","scope":"one"},{"at":"<now>","fields":["documents"],"kind":"project.settings","machine":"laptop","scope":"one"},{"at":"<now>","fields":["documents"],"kind":"project.settings","machine":"laptop","scope":"one"},{"at":"<now>","fields":["documents"],"kind":"project.settings","machine":"laptop","scope":"one"},{"at":"<now>","fields":["folder"],"kind":"project.settings","machine":"laptop","scope":"one"},{"at":"<now>","fields":["folder"],"kind":"project.settings","machine":"laptop","scope":"one"},{"at":"<now>","fields":["folder"],"kind":"project.settings","machine":"laptop","scope":"one"},{"at":"<now>","fields":["repos"],"kind":"project.settings","machine":"laptop","scope":"one"},{"at":"<now>","fields":["repos"],"kind":"project.settings","machine":"laptop","scope":"one"},{"at":"<now>","fields":["repos"],"kind":"project.settings","machine":"laptop","scope":"one"},{"at":"<now>","fields":["review"],"kind":"project.settings","machine":"laptop","scope":"one"},{"at":"<now>","fields":["review"],"kind":"project.settings","machine":"laptop","scope":"one"},{"at":"<now>","fields":["review"],"kind":"project.settings","machine":"laptop","scope":"one"},{"at":"<now>","fields":["summaryTtl","sync"],"kind":"project.settings","machine":"laptop","scope":"one"},{"at":"<now>","fields":["summaryTtl"],"kind":"project.settings","machine":"laptop","scope":"one"},{"at":"<now>","fields":["summaryTtl"],"kind":"project.settings","machine":"laptop","scope":"one"},{"at":"<now>","fields":["sync"],"kind":"project.settings","machine":"laptop","scope":"one"},{"at":"<now>","kind":"project.created","machine":"laptop","scope":"one","to":"One"}]
 --- config.toml
 [user]
 name = "João"
@@ -89,29 +89,29 @@ requirements = true
 agent = "intent"
 --- local/machine.toml
 [machine]
-name = "work laptop"
+name = "laptop"
 
 [repos]
 "github.com/a/api" = "/usr"
---- projects/one/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.created","to":"One"}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["description"]}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["sync"]}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["summaryTtl"]}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["summaryTtl"]}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["repos"]}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["documents"]}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["documents"]}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["review"]}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["review"]}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["review"]}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["documents"]}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["repos"]}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["repos"]}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["folder"]}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["folder"]}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["folder"]}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["sync","summaryTtl"]}
+--- projects/one/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.created","to":"One"}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["description"]}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["sync"]}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["summaryTtl"]}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["summaryTtl"]}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["repos"]}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["documents"]}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["documents"]}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["review"]}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["review"]}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["review"]}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["documents"]}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["repos"]}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["repos"]}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["folder"]}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["folder"]}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["folder"]}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["sync","summaryTtl"]}
 --- projects/one/config.yaml
 {}
 --- projects/one/project.yaml
@@ -122,7 +122,7 @@ schema: 1
 name: "One"
 status: "active"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 ---
 
 ## Summary

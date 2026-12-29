@@ -71,7 +71,7 @@
 {"op": "agents.choose", "args": ["one", null, false]}
 {"op": "agents.remember", "args": ["two\"x", "gemini"]}
 {"op": "hand.read", "args": ["local/machine.toml"]}
-{"op": "machine.put", "args": ["name = \"work laptop\"\n[intents.agents]\none = 7\ntwo = \"codex\"\n"]}
+{"op": "machine.put", "args": ["name = \"laptop\"\n[intents.agents]\none = 7\ntwo = \"codex\"\n"]}
 {"op": "agents.last", "args": ["one"]}
 {"op": "agents.remember", "args": ["one", "gemini"]}
 {"op": "hand.read", "args": ["local/machine.toml"]}

@@ -29,13 +29,13 @@
 {"error":"invalid","message":"status is active or planned"}
 {"error":"invalid","message":"name is required"}
 {"id":"dois","name":"Dois","status":"planned"}
-{"area":"personal","deadline":null,"description":"Uma loja.","folder":null,"headline":"","id":"loja-nova","last_update":"<now>","made_by":"claude-code","name":"Loja Nova","recent_activity":[{"at":"<now>","by":"claude-code","fields":["description"],"kind":"project.settings","machine":"work laptop","scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"project.created","machine":"work laptop","scope":"loja-nova","to":"Loja Nova"}],"repos":[],"signals":[],"status":"active","summary":"","summary_expired":false,"summary_ttl_minutes":120,"summary_ttl_of_its_own":false,"summary_updated":"<now>","tasks_by_status":{},"waiting_on":null}
+{"area":"personal","deadline":null,"description":"Uma loja.","folder":null,"headline":"","id":"loja-nova","last_update":"<now>","made_by":"claude-code","name":"Loja Nova","recent_activity":[{"at":"<now>","by":"claude-code","fields":["description"],"kind":"project.settings","machine":"laptop","scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"project.created","machine":"laptop","scope":"loja-nova","to":"Loja Nova"}],"repos":[],"signals":[],"status":"active","summary":"","summary_expired":false,"summary_ttl_minutes":120,"summary_ttl_of_its_own":false,"summary_updated":"<now>","tasks_by_status":{},"waiting_on":null}
 {"tasks":[],"total":0,"truncated":false}
 []
-{"area":"personal","deadline":null,"description":"Uma loja.","folder":null,"headline":"","id":"loja-nova","last_update":"<now>","made_by":"claude-code","name":"Loja Nova","recent_activity":[{"at":"<now>","by":"claude-code","fields":["description"],"kind":"project.settings","machine":"work laptop","scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"project.created","machine":"work laptop","scope":"loja-nova","to":"Loja Nova"}],"repos":[],"signals":[],"status":"active","summary":"","summary_expired":false,"summary_ttl_minutes":120,"summary_ttl_of_its_own":false,"summary_updated":"<now>","tasks_by_status":{},"waiting_on":null}
+{"area":"personal","deadline":null,"description":"Uma loja.","folder":null,"headline":"","id":"loja-nova","last_update":"<now>","made_by":"claude-code","name":"Loja Nova","recent_activity":[{"at":"<now>","by":"claude-code","fields":["description"],"kind":"project.settings","machine":"laptop","scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"project.created","machine":"laptop","scope":"loja-nova","to":"Loja Nova"}],"repos":[],"signals":[],"status":"active","summary":"","summary_expired":false,"summary_ttl_minutes":120,"summary_ttl_of_its_own":false,"summary_updated":"<now>","tasks_by_status":{},"waiting_on":null}
 {"tasks":[],"total":0,"truncated":false}
 []
-{"area":"personal","deadline":null,"description":"Uma loja.","folder":null,"headline":"","id":"loja-nova","last_update":"<now>","made_by":"claude-code","name":"Loja Nova","recent_activity":[{"at":"<now>","by":"claude-code","fields":["description"],"kind":"project.settings","machine":"work laptop","scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"project.created","machine":"work laptop","scope":"loja-nova","to":"Loja Nova"}],"repos":[],"signals":[],"status":"active","summary":"","summary_expired":false,"summary_ttl_minutes":120,"summary_ttl_of_its_own":false,"summary_updated":"<now>","tasks_by_status":{},"waiting_on":null}
+{"area":"personal","deadline":null,"description":"Uma loja.","folder":null,"headline":"","id":"loja-nova","last_update":"<now>","made_by":"claude-code","name":"Loja Nova","recent_activity":[{"at":"<now>","by":"claude-code","fields":["description"],"kind":"project.settings","machine":"laptop","scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"project.created","machine":"laptop","scope":"loja-nova","to":"Loja Nova"}],"repos":[],"signals":[],"status":"active","summary":"","summary_expired":false,"summary_ttl_minutes":120,"summary_ttl_of_its_own":false,"summary_updated":"<now>","tasks_by_status":{},"waiting_on":null}
 {"tasks":[],"total":0,"truncated":false}
 []
 {"error":"not-found","message":"no project \"nope\"; known: acme-portal, broken, dois, finannze, home-server, loja-nova, old-thing, spanish-b2, travel-map"}
@@ -84,10 +84,10 @@
 {"error":"invalid","message":"limit must be a positive integer"}
 {"category":"doing","checklist":{"done":1,"total":2},"comments":[],"created":"<now>","description":"- [ ] a\n- [x] b","due":"2020-05-05","id":"<id 2>","intent":null,"labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","project_name":"Loja Nova","status":"In progress","status_id":"doing","statuses":[{"category":"todo","id":"todo","name":"To do"},{"category":"doing","id":"doing","name":"In progress"},{"category":"done","id":"done","name":"Done"}],"title":"Primeira","updated":"<now>"}
 {"error":"not-found","message":"no task \"nope\" here"}
-{"author":"João","created":"<now>","id":"<id 6>","machine":"work laptop","made_by":"claude-code","project":"loja-nova","task":"<id 2>"}
+{"author":"João","created":"<now>","id":"<id 6>","machine":"laptop","made_by":"claude-code","project":"loja-nova","task":"<id 2>"}
 {"error":"invalid","message":"text is required"}
-{"author":"João","created":"<now>","id":"<id 7>","machine":"work laptop","project":"loja-nova","task":"<id 2>"}
-{"category":"doing","checklist":{"done":1,"total":2},"comments":[{"author":"João","created":"<now>","edited":null,"id":"<id 6>","machine":"work laptop","made_by":"claude-code","text":"Olá"},{"author":"João","created":"<now>","edited":null,"id":"<id 7>","machine":"work laptop","text":"eu"}],"created":"<now>","description":"- [ ] a\n- [x] b","due":"2020-05-05","id":"<id 2>","intent":null,"labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","project_name":"Loja Nova","status":"In progress","status_id":"doing","statuses":[{"category":"todo","id":"todo","name":"To do"},{"category":"doing","id":"doing","name":"In progress"},{"category":"done","id":"done","name":"Done"}],"title":"Primeira","updated":"<now>"}
+{"author":"João","created":"<now>","id":"<id 7>","machine":"laptop","project":"loja-nova","task":"<id 2>"}
+{"category":"doing","checklist":{"done":1,"total":2},"comments":[{"author":"João","created":"<now>","edited":null,"id":"<id 6>","machine":"laptop","made_by":"claude-code","text":"Olá"},{"author":"João","created":"<now>","edited":null,"id":"<id 7>","machine":"laptop","text":"eu"}],"created":"<now>","description":"- [ ] a\n- [x] b","due":"2020-05-05","id":"<id 2>","intent":null,"labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","project_name":"Loja Nova","status":"In progress","status_id":"doing","statuses":[{"category":"todo","id":"todo","name":"To do"},{"category":"doing","id":"doing","name":"In progress"},{"category":"done","id":"done","name":"Done"}],"title":"Primeira","updated":"<now>"}
 {"error":"invalid","message":"nothing to change"}
 {"category":"doing","checklist":{"done":1,"total":2},"comments":0,"created":"<now>","description":"- [ ] a\n- [x] b","due":"2020-05-05","id":"<id 2>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","status":"In progress","status_id":"doing","title":"Novo título","updated":"<now>"}
 {"category":"doing","comments":0,"created":"<now>","description":"outra","due":"2020-05-05","id":"<id 2>","labels":["ui","Ação"],"made_by":"claude-code","priority":"high","project":"loja-nova","status":"In progress","status_id":"doing","title":"Novo título","updated":"<now>"}
@@ -172,15 +172,15 @@
 {"error":"invalid","message":"the summary's validity is 5 to 43200 minutes, or 0 to write it only when asked"}
 {"error":"invalid","message":"minutes is required"}
 {"error":"invalid","message":"minutes is required"}
-{"area":"personal","deadline":"2020-01-02","description":"É outra","folder":null,"headline":"Tudo bem","id":"dois","last_update":"<now>","name":"Dois","recent_activity":[{"at":"<now>","by":"claude-code","kind":"project.summary","machine":"work laptop","scope":"dois","to":"Tudo bem"},{"at":"<now>","fields":["description"],"kind":"project.settings","machine":"work laptop","scope":"dois"},{"at":"<now>","fields":["summaryTtl"],"kind":"project.settings","machine":"work laptop","scope":"dois"},{"at":"<now>","fields":["summaryTtl"],"kind":"project.settings","machine":"work laptop","scope":"dois"},{"at":"<now>","kind":"project.created","machine":"work laptop","scope":"dois","to":"Dois"}],"repos":[],"signals":[{"days":2553,"kind":"overdue"}],"status":"planned","summary":"Um\n\n- a","summary_expired":false,"summary_ttl_minutes":60,"summary_ttl_of_its_own":true,"summary_updated":"<now>","tasks_by_status":{},"waiting_on":null}
+{"area":"personal","deadline":"2020-01-02","description":"É outra","folder":null,"headline":"Tudo bem","id":"dois","last_update":"<now>","name":"Dois","recent_activity":[{"at":"<now>","by":"claude-code","kind":"project.summary","machine":"laptop","scope":"dois","to":"Tudo bem"},{"at":"<now>","fields":["description"],"kind":"project.settings","machine":"laptop","scope":"dois"},{"at":"<now>","fields":["summaryTtl"],"kind":"project.settings","machine":"laptop","scope":"dois"},{"at":"<now>","fields":["summaryTtl"],"kind":"project.settings","machine":"laptop","scope":"dois"},{"at":"<now>","kind":"project.created","machine":"laptop","scope":"dois","to":"Dois"}],"repos":[],"signals":[{"days":2553,"kind":"overdue"}],"status":"planned","summary":"Um\n\n- a","summary_expired":false,"summary_ttl_minutes":60,"summary_ttl_of_its_own":true,"summary_updated":"<now>","tasks_by_status":{},"waiting_on":null}
 [{"color":"blue","focus":{"coolingDays":7,"deadlineHorizonDays":14,"wipEnabled":true,"wipLimit":4},"icon":"user","id":"personal","loose_scope":"_general","name":"Personal","projects":9}]
-{"machine":"work laptop","projects":[{"headline":"Login rework in review, comments on MR !212 pending","id":"acme-portal","name":"Acme Portal","signals":[{"days":9,"kind":"cooling"},{"days":4,"kind":"due-soon"}],"status":"active"},{"headline":"x","id":"broken","name":"Broken one","signals":[{"kind":"invalid-pulse","reason":"unknown status \"someday\""}],"status":"active"},{"headline":"Tudo bem","id":"dois","name":"Dois","signals":[{"days":2553,"kind":"overdue"}],"status":"planned"},{"headline":"Unit 0012 halfway: slice 2 done, slice 3 in progress","id":"finannze","name":"Finannze","signals":[{"days":11,"kind":"cooling"}],"status":"active"},{"headline":"Reverse proxy not set up yet","id":"home-server","name":"Home server","signals":[],"status":"waiting"},{"headline":"Course units 1–6 done, speaking still the weak skill","id":"spanish-b2","name":"Spanish B2","signals":[{"days":20,"kind":"cooling"}],"status":"active"},{"headline":"Map library not chosen yet","id":"travel-map","name":"3D travel map","signals":[],"status":"paused"}],"tasks":{"due_soon":[],"in_progress":[],"late":[]},"today":"<now>","user":"João"}
-[{"at":"<now>","by":"claude-code","kind":"comment.added","machine":"work laptop","ref":{"task":"<id 2>","title":"Primeira"},"scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"file.added","machine":"work laptop","ref":{"path":"hostname"},"scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"note.created","machine":"work laptop","ref":{"path":"Ideias/mapa-da-cidade.md","title":"Mapa da cidade"},"scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"project.summary","machine":"work laptop","scope":"dois","to":"Tudo bem"},{"at":"<now>","by":"claude-code","kind":"task.created","machine":"work laptop","ref":{"task":"<id 1>","title":"Primeira"},"scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"task.created","machine":"work laptop","ref":{"task":"<id 2>","title":"Primeira"},"scope":"loja-nova"},{"at":"<now>","fields":["priority","due","labels","title"],"kind":"task.edited","machine":"work laptop","n":5,"ref":{"task":"<id 2>","title":"outra"},"scope":"loja-nova"},{"at":"<now>","fields":["summaryTtl"],"kind":"project.settings","machine":"work laptop","scope":"dois"},{"at":"<now>","fields":["summaryTtl"],"kind":"project.settings","machine":"work laptop","scope":"dois"},{"at":"<now>","fields":["title","body"],"kind":"task.edited","machine":"work laptop","n":2,"ref":{"task":"<id 2>","title":"Novo título"},"scope":"loja-nova"},{"at":"<now>","from":"","kind":"task.status","machine":"work laptop","ref":{"task":"<id 2>","title":"Novo título"},"scope":"loja-nova","to":"todo"},{"at":"<now>","from":"2030-01-01","kind":"project.deadline","machine":"work laptop","scope":"loja-nova","to":null},{"at":"<now>","from":"Loja Nova","kind":"project.name","machine":"work laptop","scope":"loja-nova","to":"Loja"},{"at":"<now>","from":"active","kind":"project.status","machine":"work laptop","scope":"loja-nova","to":"archived"},{"at":"<now>","from":"active","kind":"project.status","machine":"work laptop","scope":"loja-nova","to":"waiting"},{"at":"<now>","from":"doing","kind":"task.status","machine":"work laptop","ref":{"task":"<id 2>","title":"Novo título"},"scope":"loja-nova","to":"done"},{"at":"<now>","from":"done","kind":"task.status","machine":"work laptop","ref":{"task":"<id 2>","title":"Novo título"},"scope":"loja-nova","to":""},{"at":"<now>","from":"hostname","kind":"file.moved","machine":"work laptop","ref":{"path":"refs/h"},"scope":"loja-nova","to":"refs/h"},{"at":"<now>","from":"refs/h","kind":"file.moved","machine":"work laptop","ref":{"path":"h","project":"loja-nova","way":"from"},"scope":"_general","to":"h"},{"at":"<now>","from":"refs/h","kind":"file.moved","machine":"work laptop","ref":{"path":"refs/h","project":"_general","way":"to"},"scope":"loja-nova","to":"h"},{"at":"<now>","from":"waiting","kind":"project.status","machine":"work laptop","scope":"loja-nova","to":"active"},{"at":"<now>","from":null,"kind":"project.deadline","machine":"work laptop","scope":"loja-nova","to":"2030-01-01"},{"at":"<now>","kind":"comment.added","machine":"work laptop","ref":{"task":"<id 2>","title":"Primeira"},"scope":"loja-nova"},{"at":"<now>","kind":"file.added","machine":"work laptop","ref":{"path":"refs/nome é.txt"},"scope":"loja-nova"},{"at":"<now>","kind":"folder.created","machine":"work laptop","ref":{"path":"refs"},"scope":"loja-nova"},{"at":"<now>","kind":"note.created","machine":"work laptop","ref":{"path":"plano.md","title":"Plano"},"scope":"loja-nova"},{"at":"<now>","kind":"project.waiting","machine":"work laptop","scope":"loja-nova","to":"Ana"},{"at":"<now>","kind":"task.created","machine":"work laptop","ref":{"task":"<id 3>","title":"só texto aqui · mais"},"scope":"_general"},{"at":"<now>","kind":"task.created","machine":"work laptop","ref":{"task":"<id 4>","title":"Sem status"},"scope":"loja-nova"},{"at":"<now>","kind":"task.created","machine":"work laptop","ref":{"task":"<id 5>","title":"Feita"},"scope":"loja-nova"}]
-[{"at":"<now>","from":"2030-01-01","kind":"project.deadline","machine":"work laptop","scope":"loja-nova","to":null},{"at":"<now>","from":"Loja Nova","kind":"project.name","machine":"work laptop","scope":"loja-nova","to":"Loja"},{"at":"<now>","from":"active","kind":"project.status","machine":"work laptop","scope":"loja-nova","to":"archived"},{"at":"<now>","from":"waiting","kind":"project.status","machine":"work laptop","scope":"loja-nova","to":"active"},{"at":"<now>","from":null,"kind":"project.deadline","machine":"work laptop","scope":"loja-nova","to":"2030-01-01"}]
+{"machine":"laptop","projects":[{"headline":"Login rework in review, comments on MR !212 pending","id":"acme-portal","name":"Acme Portal","signals":[{"days":9,"kind":"cooling"},{"days":4,"kind":"due-soon"}],"status":"active"},{"headline":"x","id":"broken","name":"Broken one","signals":[{"kind":"invalid-pulse","reason":"unknown status \"someday\""}],"status":"active"},{"headline":"Tudo bem","id":"dois","name":"Dois","signals":[{"days":2553,"kind":"overdue"}],"status":"planned"},{"headline":"Unit 0012 halfway: slice 2 done, slice 3 in progress","id":"finannze","name":"Finannze","signals":[{"days":11,"kind":"cooling"}],"status":"active"},{"headline":"Reverse proxy not set up yet","id":"home-server","name":"Home server","signals":[],"status":"waiting"},{"headline":"Course units 1–6 done, speaking still the weak skill","id":"spanish-b2","name":"Spanish B2","signals":[{"days":20,"kind":"cooling"}],"status":"active"},{"headline":"Map library not chosen yet","id":"travel-map","name":"3D travel map","signals":[],"status":"paused"}],"tasks":{"due_soon":[],"in_progress":[],"late":[]},"today":"<now>","user":"João"}
+[{"at":"<now>","by":"claude-code","kind":"comment.added","machine":"laptop","ref":{"task":"<id 2>","title":"Primeira"},"scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"file.added","machine":"laptop","ref":{"path":"hostname"},"scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"note.created","machine":"laptop","ref":{"path":"Ideias/mapa-da-cidade.md","title":"Mapa da cidade"},"scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"project.summary","machine":"laptop","scope":"dois","to":"Tudo bem"},{"at":"<now>","by":"claude-code","kind":"task.created","machine":"laptop","ref":{"task":"<id 1>","title":"Primeira"},"scope":"loja-nova"},{"at":"<now>","by":"claude-code","kind":"task.created","machine":"laptop","ref":{"task":"<id 2>","title":"Primeira"},"scope":"loja-nova"},{"at":"<now>","fields":["priority","due","labels","title"],"kind":"task.edited","machine":"laptop","n":5,"ref":{"task":"<id 2>","title":"outra"},"scope":"loja-nova"},{"at":"<now>","fields":["summaryTtl"],"kind":"project.settings","machine":"laptop","scope":"dois"},{"at":"<now>","fields":["summaryTtl"],"kind":"project.settings","machine":"laptop","scope":"dois"},{"at":"<now>","fields":["title","body"],"kind":"task.edited","machine":"laptop","n":2,"ref":{"task":"<id 2>","title":"Novo título"},"scope":"loja-nova"},{"at":"<now>","from":"","kind":"task.status","machine":"laptop","ref":{"task":"<id 2>","title":"Novo título"},"scope":"loja-nova","to":"todo"},{"at":"<now>","from":"2030-01-01","kind":"project.deadline","machine":"laptop","scope":"loja-nova","to":null},{"at":"<now>","from":"Loja Nova","kind":"project.name","machine":"laptop","scope":"loja-nova","to":"Loja"},{"at":"<now>","from":"active","kind":"project.status","machine":"laptop","scope":"loja-nova","to":"archived"},{"at":"<now>","from":"active","kind":"project.status","machine":"laptop","scope":"loja-nova","to":"waiting"},{"at":"<now>","from":"doing","kind":"task.status","machine":"laptop","ref":{"task":"<id 2>","title":"Novo título"},"scope":"loja-nova","to":"done"},{"at":"<now>","from":"done","kind":"task.status","machine":"laptop","ref":{"task":"<id 2>","title":"Novo título"},"scope":"loja-nova","to":""},{"at":"<now>","from":"hostname","kind":"file.moved","machine":"laptop","ref":{"path":"refs/h"},"scope":"loja-nova","to":"refs/h"},{"at":"<now>","from":"refs/h","kind":"file.moved","machine":"laptop","ref":{"path":"h","project":"loja-nova","way":"from"},"scope":"_general","to":"h"},{"at":"<now>","from":"refs/h","kind":"file.moved","machine":"laptop","ref":{"path":"refs/h","project":"_general","way":"to"},"scope":"loja-nova","to":"h"},{"at":"<now>","from":"waiting","kind":"project.status","machine":"laptop","scope":"loja-nova","to":"active"},{"at":"<now>","from":null,"kind":"project.deadline","machine":"laptop","scope":"loja-nova","to":"2030-01-01"},{"at":"<now>","kind":"comment.added","machine":"laptop","ref":{"task":"<id 2>","title":"Primeira"},"scope":"loja-nova"},{"at":"<now>","kind":"file.added","machine":"laptop","ref":{"path":"refs/nome é.txt"},"scope":"loja-nova"},{"at":"<now>","kind":"folder.created","machine":"laptop","ref":{"path":"refs"},"scope":"loja-nova"},{"at":"<now>","kind":"note.created","machine":"laptop","ref":{"path":"plano.md","title":"Plano"},"scope":"loja-nova"},{"at":"<now>","kind":"project.waiting","machine":"laptop","scope":"loja-nova","to":"Ana"},{"at":"<now>","kind":"task.created","machine":"laptop","ref":{"task":"<id 3>","title":"só texto aqui · mais"},"scope":"_general"},{"at":"<now>","kind":"task.created","machine":"laptop","ref":{"task":"<id 4>","title":"Sem status"},"scope":"loja-nova"},{"at":"<now>","kind":"task.created","machine":"laptop","ref":{"task":"<id 5>","title":"Feita"},"scope":"loja-nova"}]
+[{"at":"<now>","from":"2030-01-01","kind":"project.deadline","machine":"laptop","scope":"loja-nova","to":null},{"at":"<now>","from":"Loja Nova","kind":"project.name","machine":"laptop","scope":"loja-nova","to":"Loja"},{"at":"<now>","from":"active","kind":"project.status","machine":"laptop","scope":"loja-nova","to":"archived"},{"at":"<now>","from":"waiting","kind":"project.status","machine":"laptop","scope":"loja-nova","to":"active"},{"at":"<now>","from":null,"kind":"project.deadline","machine":"laptop","scope":"loja-nova","to":"2030-01-01"}]
 []
---- activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"task.created","ref":{"task":"<id 3>","title":"só texto aqui · mais"}}
-{"at":"<now>","machine":"work laptop","kind":"file.moved","ref":{"path":"h","project":"loja-nova","way":"from"},"from":"refs/h","to":"h"}
+--- activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"task.created","ref":{"task":"<id 3>","title":"só texto aqui · mais"}}
+{"at":"<now>","machine":"laptop","kind":"file.moved","ref":{"path":"h","project":"loja-nova","way":"from"},"from":"refs/h","to":"h"}
 --- config.toml
 [user]
 name = "João"
@@ -191,12 +191,12 @@ ttl_minutes = 60
 claude-code
 --- files/h
 a-computer
---- projects/dois/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.created","to":"Dois"}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["description"]}
-{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"project.summary","to":"Tudo bem"}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["summaryTtl"]}
-{"at":"<now>","machine":"work laptop","kind":"project.settings","fields":["summaryTtl"]}
+--- projects/dois/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.created","to":"Dois"}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["description"]}
+{"at":"<now>","machine":"laptop","by":"claude-code","kind":"project.summary","to":"Tudo bem"}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["summaryTtl"]}
+{"at":"<now>","machine":"laptop","kind":"project.settings","fields":["summaryTtl"]}
 --- projects/dois/config.yaml
 summary:
   ttl_minutes: 60
@@ -210,43 +210,43 @@ status: "planned"
 headline: "Tudo bem"
 deadline: "2020-01-02"
 summary_updated: "<now>"
-summary_machine: "work laptop"
+summary_machine: "laptop"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 ---
 
 ## Summary
 Um
 
 - a
---- projects/loja-nova/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"project.created","to":"Loja Nova"}
-{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"project.settings","fields":["description"]}
-{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"task.created","ref":{"task":"<id 1>","title":"Primeira"}}
-{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"task.created","ref":{"task":"<id 2>","title":"Primeira"}}
-{"at":"<now>","machine":"work laptop","kind":"task.created","ref":{"task":"<id 4>","title":"Sem status"}}
-{"at":"<now>","machine":"work laptop","kind":"task.created","ref":{"task":"<id 5>","title":"Feita"}}
-{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"comment.added","ref":{"task":"<id 2>","title":"Primeira"}}
-{"at":"<now>","machine":"work laptop","kind":"comment.added","ref":{"task":"<id 2>","title":"Primeira"}}
-{"at":"<now>","machine":"work laptop","kind":"task.edited","ref":{"task":"<id 2>","title":"Novo título"},"fields":["title","body"],"n":2}
-{"at":"<now>","machine":"work laptop","kind":"task.status","ref":{"task":"<id 2>","title":"Novo título"},"from":"doing","to":"done"}
-{"at":"<now>","machine":"work laptop","kind":"task.status","ref":{"task":"<id 2>","title":"Novo título"},"from":"done","to":""}
-{"at":"<now>","machine":"work laptop","kind":"task.status","ref":{"task":"<id 2>","title":"Novo título"},"from":"","to":"todo"}
-{"at":"<now>","machine":"work laptop","kind":"task.edited","ref":{"task":"<id 2>","title":"outra"},"fields":["priority","due","labels","title"],"n":5}
-{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"note.created","ref":{"path":"Ideias/mapa-da-cidade.md","title":"Mapa da cidade"}}
-{"at":"<now>","machine":"work laptop","kind":"note.created","ref":{"path":"plano.md","title":"Plano"}}
-{"at":"<now>","machine":"work laptop","kind":"folder.created","ref":{"path":"refs"}}
-{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"file.added","ref":{"path":"hostname"}}
-{"at":"<now>","machine":"work laptop","kind":"file.added","ref":{"path":"refs/nome é.txt"}}
-{"at":"<now>","machine":"work laptop","kind":"file.moved","ref":{"path":"refs/h"},"from":"hostname","to":"refs/h"}
-{"at":"<now>","machine":"work laptop","kind":"file.moved","ref":{"path":"refs/h","project":"_general","way":"to"},"from":"refs/h","to":"h"}
-{"at":"<now>","machine":"work laptop","kind":"project.status","from":"active","to":"waiting"}
-{"at":"<now>","machine":"work laptop","kind":"project.waiting","to":"Ana"}
-{"at":"<now>","machine":"work laptop","kind":"project.status","from":"waiting","to":"active"}
-{"at":"<now>","machine":"work laptop","kind":"project.deadline","from":null,"to":"2030-01-01"}
-{"at":"<now>","machine":"work laptop","kind":"project.deadline","from":"2030-01-01","to":null}
-{"at":"<now>","machine":"work laptop","kind":"project.name","from":"Loja Nova","to":"Loja"}
-{"at":"<now>","machine":"work laptop","kind":"project.status","from":"active","to":"archived"}
+--- projects/loja-nova/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","by":"claude-code","kind":"project.created","to":"Loja Nova"}
+{"at":"<now>","machine":"laptop","by":"claude-code","kind":"project.settings","fields":["description"]}
+{"at":"<now>","machine":"laptop","by":"claude-code","kind":"task.created","ref":{"task":"<id 1>","title":"Primeira"}}
+{"at":"<now>","machine":"laptop","by":"claude-code","kind":"task.created","ref":{"task":"<id 2>","title":"Primeira"}}
+{"at":"<now>","machine":"laptop","kind":"task.created","ref":{"task":"<id 4>","title":"Sem status"}}
+{"at":"<now>","machine":"laptop","kind":"task.created","ref":{"task":"<id 5>","title":"Feita"}}
+{"at":"<now>","machine":"laptop","by":"claude-code","kind":"comment.added","ref":{"task":"<id 2>","title":"Primeira"}}
+{"at":"<now>","machine":"laptop","kind":"comment.added","ref":{"task":"<id 2>","title":"Primeira"}}
+{"at":"<now>","machine":"laptop","kind":"task.edited","ref":{"task":"<id 2>","title":"Novo título"},"fields":["title","body"],"n":2}
+{"at":"<now>","machine":"laptop","kind":"task.status","ref":{"task":"<id 2>","title":"Novo título"},"from":"doing","to":"done"}
+{"at":"<now>","machine":"laptop","kind":"task.status","ref":{"task":"<id 2>","title":"Novo título"},"from":"done","to":""}
+{"at":"<now>","machine":"laptop","kind":"task.status","ref":{"task":"<id 2>","title":"Novo título"},"from":"","to":"todo"}
+{"at":"<now>","machine":"laptop","kind":"task.edited","ref":{"task":"<id 2>","title":"outra"},"fields":["priority","due","labels","title"],"n":5}
+{"at":"<now>","machine":"laptop","by":"claude-code","kind":"note.created","ref":{"path":"Ideias/mapa-da-cidade.md","title":"Mapa da cidade"}}
+{"at":"<now>","machine":"laptop","kind":"note.created","ref":{"path":"plano.md","title":"Plano"}}
+{"at":"<now>","machine":"laptop","kind":"folder.created","ref":{"path":"refs"}}
+{"at":"<now>","machine":"laptop","by":"claude-code","kind":"file.added","ref":{"path":"hostname"}}
+{"at":"<now>","machine":"laptop","kind":"file.added","ref":{"path":"refs/nome é.txt"}}
+{"at":"<now>","machine":"laptop","kind":"file.moved","ref":{"path":"refs/h"},"from":"hostname","to":"refs/h"}
+{"at":"<now>","machine":"laptop","kind":"file.moved","ref":{"path":"refs/h","project":"_general","way":"to"},"from":"refs/h","to":"h"}
+{"at":"<now>","machine":"laptop","kind":"project.status","from":"active","to":"waiting"}
+{"at":"<now>","machine":"laptop","kind":"project.waiting","to":"Ana"}
+{"at":"<now>","machine":"laptop","kind":"project.status","from":"waiting","to":"active"}
+{"at":"<now>","machine":"laptop","kind":"project.deadline","from":null,"to":"2030-01-01"}
+{"at":"<now>","machine":"laptop","kind":"project.deadline","from":"2030-01-01","to":null}
+{"at":"<now>","machine":"laptop","kind":"project.name","from":"Loja Nova","to":"Loja"}
+{"at":"<now>","machine":"laptop","kind":"project.status","from":"active","to":"archived"}
 --- projects/loja-nova/files/.order.json
 {
   "refs": [
@@ -276,7 +276,7 @@ schema: 1
 name: "Loja"
 status: "archived"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 made_by: "claude-code"
 ---
 
@@ -286,7 +286,7 @@ made_by: "claude-code"
 id: "<id 7>"
 task: "<id 2>"
 author: "João"
-machine: "work laptop"
+machine: "laptop"
 created: "<now>"
 ---
 
@@ -296,7 +296,7 @@ eu
 id: "<id 6>"
 task: "<id 2>"
 author: "João"
-machine: "work laptop"
+machine: "laptop"
 created: "<now>"
 made_by: "claude-code"
 ---

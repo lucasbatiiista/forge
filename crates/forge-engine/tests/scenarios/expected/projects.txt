@@ -68,19 +68,19 @@ null
 {"error":"invalid","message":"a task needs a title or a description"}
 {"body":"mais","column":"done","created":"<now>","due":null,"id":"<id 1>","labels":["z"],"madeBy":null,"order":3,"priority":null,"title":"Mapa da cidade","updated":"<now>"}
 {"body":"mais","column":"done","created":"<now>","due":null,"id":"<id 1>","labels":["z"],"madeBy":null,"order":3,"priority":null,"title":"mapa da CIDADE","updated":"<now>"}
-{"author":"João","body":"um","created":"<now>","edited":null,"id":"<id 13>","machine":"work laptop","madeBy":null}
-{"author":"João","body":"dois","created":"<now>","edited":null,"id":"<id 14>","machine":"work laptop","madeBy":"claude-code"}
+{"author":"João","body":"um","created":"<now>","edited":null,"id":"<id 13>","machine":"laptop","madeBy":null}
+{"author":"João","body":"dois","created":"<now>","edited":null,"id":"<id 14>","machine":"laptop","madeBy":"claude-code"}
 {"error":"invalid","message":"a comment needs text"}
 {"error":"not-found","message":"no task \"tzzzzzz\""}
 {"error":"not-found","message":"no task \"x\""}
-[{"author":"João","body":"um","created":"<now>","edited":null,"id":"<id 13>","machine":"work laptop","madeBy":null},{"author":"João","body":"dois","created":"<now>","edited":null,"id":"<id 14>","machine":"work laptop","madeBy":"claude-code"}]
-{"author":"João","body":"UM","created":"<now>","edited":"<now>","id":"<id 13>","machine":"work laptop","madeBy":null}
+[{"author":"João","body":"um","created":"<now>","edited":null,"id":"<id 13>","machine":"laptop","madeBy":null},{"author":"João","body":"dois","created":"<now>","edited":null,"id":"<id 14>","machine":"laptop","madeBy":"claude-code"}]
+{"author":"João","body":"UM","created":"<now>","edited":"<now>","id":"<id 13>","machine":"laptop","madeBy":null}
 {"error":"invalid","message":"a comment needs text"}
 {"error":"not-found","message":"no comment \"czzzzz\""}
-{"author":"João","body":"UM","created":"<now>","edited":"<now>","id":"<id 13>","machine":"work laptop","madeBy":null}
-{"author":"João","body":"UM","created":"<now>","edited":null,"id":"<id 13>","machine":"work laptop","madeBy":null}
-[{"author":"João","body":"UM","created":"<now>","edited":null,"id":"<id 13>","machine":"work laptop","madeBy":null},{"author":"João","body":"dois","created":"<now>","edited":null,"id":"<id 14>","machine":"work laptop","madeBy":"claude-code"}]
-{"author":"João","body":"dois","created":"<now>","edited":null,"id":"<id 14>","machine":"work laptop","madeBy":"claude-code"}
+{"author":"João","body":"UM","created":"<now>","edited":"<now>","id":"<id 13>","machine":"laptop","madeBy":null}
+{"author":"João","body":"UM","created":"<now>","edited":null,"id":"<id 13>","machine":"laptop","madeBy":null}
+[{"author":"João","body":"UM","created":"<now>","edited":null,"id":"<id 13>","machine":"laptop","madeBy":null},{"author":"João","body":"dois","created":"<now>","edited":null,"id":"<id 14>","machine":"laptop","madeBy":"claude-code"}]
+{"author":"João","body":"dois","created":"<now>","edited":null,"id":"<id 14>","machine":"laptop","madeBy":"claude-code"}
 {"error":"not-found","message":"no comment \"<id 14>\""}
 {"body":"mais","column":"done","created":"<now>","due":null,"id":"<id 1>","labels":["z"],"madeBy":null,"order":3,"priority":null,"title":"Outro nome","updated":"<now>"}
 {"body":"mais","column":"done","created":"<now>","due":null,"id":"<id 1>","labels":["z"],"madeBy":null,"order":3,"priority":null,"title":"Outro nome","updated":"<now>"}
@@ -151,21 +151,21 @@ null
 {"error":"invalid","message":"id must use lowercase letters, numbers and hyphens"}
 ["finannze","novo-id"]
 "trabalho-acao"
-[{"at":"<now>","by":"claude-code","kind":"comment.added","machine":"work laptop","ref":{"task":"<id 1>","title":"mapa da CIDADE"},"scope":"finannze"},{"at":"<now>","by":"codex","kind":"task.created","machine":"work laptop","ref":{"task":"<id 12>","title":"agente"},"scope":"finannze"},{"at":"<now>","fields":["body","labels","title"],"kind":"task.edited","machine":"work laptop","n":4,"ref":{"task":"<id 1>","title":"mapa da CIDADE"},"scope":"finannze"},{"at":"<now>","fields":["title"],"kind":"task.edited","machine":"work laptop","ref":{"task":"<id 1>","title":"Mapa da cidade"},"scope":"finannze"},{"at":"<now>","fields":["title"],"kind":"task.edited","machine":"work laptop","ref":{"task":"<id 1>","title":"Outro nome"},"scope":"finannze"},{"at":"<now>","from":"doing","kind":"task.status","machine":"work laptop","ref":{"task":"<id 5>","title":"doing"},"scope":"finannze","to":"rev"},{"at":"<now>","from":"todo","kind":"task.status","machine":"work laptop","ref":{"task":"<id 1>","title":"Mapa da cidade"},"scope":"finannze","to":"done"},{"at":"<now>","from":"trabalho-acao","kind":"project.area","machine":"work laptop","scope":"finannze","to":"personal"},{"at":"<now>","kind":"board.statuses","machine":"work laptop","scope":"finannze"},{"at":"<now>","kind":"board.statuses","machine":"work laptop","scope":"finannze"},{"at":"<now>","kind":"comment.added","machine":"work laptop","ref":{"task":"<id 1>","title":"mapa da CIDADE"},"scope":"finannze"},{"at":"<now>","kind":"comment.deleted","machine":"work laptop","ref":{"task":"<id 1>","title":"mapa da CIDADE"},"scope":"finannze"},{"at":"<now>","kind":"comment.deleted","machine":"work laptop","ref":{"task":"<id 1>","title":"mapa da CIDADE"},"scope":"finannze"},{"at":"<now>","kind":"comment.edited","machine":"work laptop","ref":{"task":"<id 1>","title":"mapa da CIDADE"},"scope":"finannze"},{"at":"<now>","kind":"comment.restored","machine":"work laptop","ref":{"task":"<id 1>","title":"mapa da CIDADE"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"work laptop","ref":{"task":"<id 1>","title":"Mapa"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"work laptop","ref":{"task":"<id 2>","title":"mapa"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"work laptop","ref":{"task":"<id 3>","title":"a · b"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"work laptop","ref":{"task":"<id 4>","title":"Ação: \"x\" #1"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"work laptop","ref":{"task":"<id 5>","title":"doing"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"work laptop","ref":{"task":"<id 6>","title":"n"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"work laptop","ref":{"task":"<id 7>","title":"t"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"work laptop","ref":{"task":"<id 8>","title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"work laptop","ref":{"task":"<id 9>","title":"x"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","ref":{"task":"<id 16>","title":"outra máquina"},"scope":"finannze"},{"at":"<now>","kind":"task.deleted","machine":"work laptop","ref":{"task":"<id 1>","title":"Outro nome"},"scope":"finannze"},{"at":"<now>","kind":"task.deleted","machine":"work laptop","ref":{"task":"<id 1>","title":"Outro nome"},"scope":"finannze"},{"at":"<now>","kind":"task.restored","machine":"work laptop","ref":{"task":"<id 1>","title":"Outro nome"},"scope":"finannze"}]
+[{"at":"<now>","by":"claude-code","kind":"comment.added","machine":"laptop","ref":{"task":"<id 1>","title":"mapa da CIDADE"},"scope":"finannze"},{"at":"<now>","by":"codex","kind":"task.created","machine":"laptop","ref":{"task":"<id 12>","title":"agente"},"scope":"finannze"},{"at":"<now>","fields":["body","labels","title"],"kind":"task.edited","machine":"laptop","n":4,"ref":{"task":"<id 1>","title":"mapa da CIDADE"},"scope":"finannze"},{"at":"<now>","fields":["title"],"kind":"task.edited","machine":"laptop","ref":{"task":"<id 1>","title":"Mapa da cidade"},"scope":"finannze"},{"at":"<now>","fields":["title"],"kind":"task.edited","machine":"laptop","ref":{"task":"<id 1>","title":"Outro nome"},"scope":"finannze"},{"at":"<now>","from":"doing","kind":"task.status","machine":"laptop","ref":{"task":"<id 5>","title":"doing"},"scope":"finannze","to":"rev"},{"at":"<now>","from":"todo","kind":"task.status","machine":"laptop","ref":{"task":"<id 1>","title":"Mapa da cidade"},"scope":"finannze","to":"done"},{"at":"<now>","from":"trabalho-acao","kind":"project.area","machine":"laptop","scope":"finannze","to":"personal"},{"at":"<now>","kind":"board.statuses","machine":"laptop","scope":"finannze"},{"at":"<now>","kind":"board.statuses","machine":"laptop","scope":"finannze"},{"at":"<now>","kind":"comment.added","machine":"laptop","ref":{"task":"<id 1>","title":"mapa da CIDADE"},"scope":"finannze"},{"at":"<now>","kind":"comment.deleted","machine":"laptop","ref":{"task":"<id 1>","title":"mapa da CIDADE"},"scope":"finannze"},{"at":"<now>","kind":"comment.deleted","machine":"laptop","ref":{"task":"<id 1>","title":"mapa da CIDADE"},"scope":"finannze"},{"at":"<now>","kind":"comment.edited","machine":"laptop","ref":{"task":"<id 1>","title":"mapa da CIDADE"},"scope":"finannze"},{"at":"<now>","kind":"comment.restored","machine":"laptop","ref":{"task":"<id 1>","title":"mapa da CIDADE"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"laptop","ref":{"task":"<id 1>","title":"Mapa"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"laptop","ref":{"task":"<id 2>","title":"mapa"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"laptop","ref":{"task":"<id 3>","title":"a · b"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"laptop","ref":{"task":"<id 4>","title":"Ação: \"x\" #1"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"laptop","ref":{"task":"<id 5>","title":"doing"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"laptop","ref":{"task":"<id 6>","title":"n"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"laptop","ref":{"task":"<id 7>","title":"t"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"laptop","ref":{"task":"<id 8>","title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"laptop","ref":{"task":"<id 9>","title":"x"},"scope":"finannze"},{"at":"<now>","kind":"task.created","machine":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","ref":{"task":"<id 16>","title":"outra máquina"},"scope":"finannze"},{"at":"<now>","kind":"task.deleted","machine":"laptop","ref":{"task":"<id 1>","title":"Outro nome"},"scope":"finannze"},{"at":"<now>","kind":"task.deleted","machine":"laptop","ref":{"task":"<id 1>","title":"Outro nome"},"scope":"finannze"},{"at":"<now>","kind":"task.restored","machine":"laptop","ref":{"task":"<id 1>","title":"Outro nome"},"scope":"finannze"}]
 "<now>"
-[{"at":"<now>","from":"2026-12-30","kind":"project.deadline","machine":"work laptop","scope":"novo-id","to":null},{"at":"<now>","from":"Projeto Ação é Ótimo","kind":"project.name","machine":"work laptop","scope":"novo-id","to":"Novo nome"},{"at":"<now>","from":"active","kind":"project.status","machine":"work laptop","scope":"novo-id","to":"waiting"},{"at":"<now>","from":"personal","kind":"project.area","machine":"work laptop","scope":"novo-id","to":"trabalho-acao"},{"at":"<now>","from":"projeto-acao-e-otimo","kind":"project.renamed","machine":"<computer>","scope":"novo-id","to":"novo-id"},{"at":"<now>","from":"waiting","kind":"project.status","machine":"work laptop","scope":"novo-id","to":"active"},{"at":"<now>","from":null,"kind":"project.deadline","machine":"work laptop","scope":"novo-id","to":"2026-12-30"},{"at":"<now>","kind":"project.created","machine":"work laptop","scope":"novo-id","to":"Projeto Ação é Ótimo"},{"at":"<now>","kind":"project.summary","machine":"work laptop","scope":"novo-id","to":""},{"at":"<now>","kind":"project.summary","machine":"work laptop","scope":"novo-id","to":"Uma linha"},{"at":"<now>","kind":"project.summary","machine":"work laptop","scope":"novo-id","to":"Uma linha"},{"at":"<now>","kind":"project.summary","machine":"work laptop","scope":"novo-id","to":"h2"},{"at":"<now>","kind":"project.waiting","machine":"work laptop","scope":"novo-id","to":"João: \"ele\""},{"at":"<now>","kind":"project.waiting","machine":"work laptop","scope":"novo-id","to":"x"}]
+[{"at":"<now>","from":"2026-12-30","kind":"project.deadline","machine":"laptop","scope":"novo-id","to":null},{"at":"<now>","from":"Projeto Ação é Ótimo","kind":"project.name","machine":"laptop","scope":"novo-id","to":"Novo nome"},{"at":"<now>","from":"active","kind":"project.status","machine":"laptop","scope":"novo-id","to":"waiting"},{"at":"<now>","from":"personal","kind":"project.area","machine":"laptop","scope":"novo-id","to":"trabalho-acao"},{"at":"<now>","from":"projeto-acao-e-otimo","kind":"project.renamed","machine":"<computer>","scope":"novo-id","to":"novo-id"},{"at":"<now>","from":"waiting","kind":"project.status","machine":"laptop","scope":"novo-id","to":"active"},{"at":"<now>","from":null,"kind":"project.deadline","machine":"laptop","scope":"novo-id","to":"2026-12-30"},{"at":"<now>","kind":"project.created","machine":"laptop","scope":"novo-id","to":"Projeto Ação é Ótimo"},{"at":"<now>","kind":"project.summary","machine":"laptop","scope":"novo-id","to":""},{"at":"<now>","kind":"project.summary","machine":"laptop","scope":"novo-id","to":"Uma linha"},{"at":"<now>","kind":"project.summary","machine":"laptop","scope":"novo-id","to":"Uma linha"},{"at":"<now>","kind":"project.summary","machine":"laptop","scope":"novo-id","to":"h2"},{"at":"<now>","kind":"project.waiting","machine":"laptop","scope":"novo-id","to":"João: \"ele\""},{"at":"<now>","kind":"project.waiting","machine":"laptop","scope":"novo-id","to":"x"}]
 "<now>"
-[{"at":"<now>","kind":"task.created","machine":"work laptop","ref":{"task":"<id 10>","title":"solta"},"scope":"_general"}]
+[{"at":"<now>","kind":"task.created","machine":"laptop","ref":{"task":"<id 10>","title":"solta"},"scope":"_general"}]
 "<now>"
-[{"at":"<now>","from":"trabalho-acao","kind":"project.area","machine":"work laptop","scope":"my-id","to":"personal"},{"at":"<now>","kind":"project.created","machine":"work laptop","scope":"my-id","to":"x"}]
+[{"at":"<now>","from":"trabalho-acao","kind":"project.area","machine":"laptop","scope":"my-id","to":"personal"},{"at":"<now>","kind":"project.created","machine":"laptop","scope":"my-id","to":"x"}]
 "<now>"
-{"limits":{"coolingDays":9,"deadlineHorizonDays":30,"wipEnabled":false,"wipLimit":3},"machine":{"name":"<computer>"},"now":"2026-12-28T20:20:00-03:00","projects":[{"contributions":{},"deadline":"2026-12-01","headline":"Map library not chosen yet","id":"travel-map","lastSession":{"at":"2026-11-16T10:00:00-03:00","days":42,"source":"pulse"},"madeBy":null,"name":"3D travel map","signals":[],"status":"paused","summary":"","summaryAt":"2026-11-16T10:00:00-03:00","summaryMachine":null,"waitingOn":null},{"contributions":{},"deadline":"2027-01-02","headline":"Login rework in review, comments on MR !212 pending","id":"acme-portal","lastSession":{"at":"2026-12-20T09:00:00-03:00","days":8,"source":"pulse"},"madeBy":null,"name":"Acme Portal","signals":[{"days":5,"kind":"due-soon"}],"status":"active","summary":"Login rework: slice 1 merged, slice 2 in review.","summaryAt":"2026-12-20T09:00:00-03:00","summaryMachine":"work laptop","waitingOn":null},{"contributions":{},"deadline":"2027-01-05","headline":"","id":"projeto-acao-e-otimo-2","lastSession":{"at":"<now>","days":0,"source":"pulse"},"madeBy":"claude-code","name":"Projeto Ação é Ótimo","signals":[{"days":8,"kind":"due-soon"}],"status":"planned","summary":"","summaryAt":"<now>","summaryMachine":"work laptop","waitingOn":null},{"contributions":{},"deadline":null,"headline":"","id":"my-id","lastSession":{"at":"<now>","days":0,"source":"pulse"},"madeBy":null,"name":"x","signals":[],"status":"active","summary":"","summaryAt":"<now>","summaryMachine":"work laptop","waitingOn":null},{"contributions":{},"deadline":null,"headline":"","id":"project","lastSession":{"at":"<now>","days":0,"source":"pulse"},"madeBy":null,"name":"👍","signals":[],"status":"active","summary":"","summaryAt":"<now>","summaryMachine":"work laptop","waitingOn":null},{"contributions":{},"deadline":null,"headline":"Course units 1–6 done, speaking still the weak skill","id":"spanish-b2","lastSession":{"at":"2026-12-09T20:00:00-03:00","days":19,"source":"pulse"},"madeBy":null,"name":"Spanish B2","signals":[{"days":19,"kind":"cooling"}],"status":"active","summary":"Units 1–6 of the course done; speaking is the weak skill.","summaryAt":"2026-12-09T20:00:00-03:00","summaryMachine":"work laptop","waitingOn":null},{"contributions":{},"deadline":null,"headline":"Dropped, nothing left to do","id":"old-thing","lastSession":null,"madeBy":null,"name":"Old thing","signals":[],"status":"archived","summary":"","summaryAt":null,"summaryMachine":null,"waitingOn":null},{"contributions":{},"deadline":null,"headline":"Reverse proxy not set up yet","id":"home-server","lastSession":{"at":"2026-12-10T19:00:00-03:00","days":18,"source":"pulse"},"madeBy":null,"name":"Home server","signals":[],"status":"waiting","summary":"","summaryAt":"2026-12-10T19:00:00-03:00","summaryMachine":null,"waitingOn":"the ISP's static IP, asked on Dec 10"},{"contributions":{},"deadline":null,"headline":"Unit 0012 halfway: slice 2 done, slice 3 in progress","id":"finannze","lastSession":{"at":"2026-12-18T21:00:00-03:00","days":10,"source":"pulse"},"madeBy":null,"name":"Finannze","signals":[{"days":10,"kind":"cooling"}],"status":"active","summary":"Unit 0012: slice 1 merged, slice 2 done, slice 3 in progress.","summaryAt":"2026-12-18T21:00:00-03:00","summaryMachine":"work laptop","waitingOn":null},{"contributions":{},"deadline":null,"headline":"h2","id":"novo-id","lastSession":{"at":"<now>","days":0,"source":"pulse"},"madeBy":null,"name":"Novo nome","signals":[],"status":"active","summary":"s2","summaryAt":"<now>","summaryMachine":"work laptop","waitingOn":"x"},{"contributions":{},"deadline":null,"headline":"x","id":"broken","lastSession":null,"madeBy":null,"name":"Broken one","signals":[{"kind":"invalid-pulse","reason":"unknown status \"someday\""}],"status":"active","summary":"","summaryAt":null,"summaryMachine":null,"waitingOn":null}],"summary":{"active":7,"cooling":2,"dueSoon":2,"invalid":1,"overWip":false},"unavailable":["flow","library","memory","sync","unclosed-session"]}
+{"limits":{"coolingDays":9,"deadlineHorizonDays":30,"wipEnabled":false,"wipLimit":3},"machine":{"name":"<computer>"},"now":"2026-12-28T20:20:00-03:00","projects":[{"contributions":{},"deadline":"2026-12-01","headline":"Map library not chosen yet","id":"travel-map","lastSession":{"at":"2026-11-16T10:00:00-03:00","days":42,"source":"pulse"},"madeBy":null,"name":"3D travel map","signals":[],"status":"paused","summary":"","summaryAt":"2026-11-16T10:00:00-03:00","summaryMachine":null,"waitingOn":null},{"contributions":{},"deadline":"2027-01-02","headline":"Login rework in review, comments on MR !212 pending","id":"acme-portal","lastSession":{"at":"2026-12-20T09:00:00-03:00","days":8,"source":"pulse"},"madeBy":null,"name":"Acme Portal","signals":[{"days":5,"kind":"due-soon"}],"status":"active","summary":"Login rework: slice 1 merged, slice 2 in review.","summaryAt":"2026-12-20T09:00:00-03:00","summaryMachine":"laptop","waitingOn":null},{"contributions":{},"deadline":"2027-01-05","headline":"","id":"projeto-acao-e-otimo-2","lastSession":{"at":"<now>","days":0,"source":"pulse"},"madeBy":"claude-code","name":"Projeto Ação é Ótimo","signals":[{"days":8,"kind":"due-soon"}],"status":"planned","summary":"","summaryAt":"<now>","summaryMachine":"laptop","waitingOn":null},{"contributions":{},"deadline":null,"headline":"","id":"my-id","lastSession":{"at":"<now>","days":0,"source":"pulse"},"madeBy":null,"name":"x","signals":[],"status":"active","summary":"","summaryAt":"<now>","summaryMachine":"laptop","waitingOn":null},{"contributions":{},"deadline":null,"headline":"","id":"project","lastSession":{"at":"<now>","days":0,"source":"pulse"},"madeBy":null,"name":"👍","signals":[],"status":"active","summary":"","summaryAt":"<now>","summaryMachine":"laptop","waitingOn":null},{"contributions":{},"deadline":null,"headline":"Course units 1–6 done, speaking still the weak skill","id":"spanish-b2","lastSession":{"at":"2026-12-09T20:00:00-03:00","days":19,"source":"pulse"},"madeBy":null,"name":"Spanish B2","signals":[{"days":19,"kind":"cooling"}],"status":"active","summary":"Units 1–6 of the course done; speaking is the weak skill.","summaryAt":"2026-12-09T20:00:00-03:00","summaryMachine":"laptop","waitingOn":null},{"contributions":{},"deadline":null,"headline":"Dropped, nothing left to do","id":"old-thing","lastSession":null,"madeBy":null,"name":"Old thing","signals":[],"status":"archived","summary":"","summaryAt":null,"summaryMachine":null,"waitingOn":null},{"contributions":{},"deadline":null,"headline":"Reverse proxy not set up yet","id":"home-server","lastSession":{"at":"2026-12-10T19:00:00-03:00","days":18,"source":"pulse"},"madeBy":null,"name":"Home server","signals":[],"status":"waiting","summary":"","summaryAt":"2026-12-10T19:00:00-03:00","summaryMachine":null,"waitingOn":"the ISP's static IP, asked on Dec 10"},{"contributions":{},"deadline":null,"headline":"Unit 0012 halfway: slice 2 done, slice 3 in progress","id":"finannze","lastSession":{"at":"2026-12-18T21:00:00-03:00","days":10,"source":"pulse"},"madeBy":null,"name":"Finannze","signals":[{"days":10,"kind":"cooling"}],"status":"active","summary":"Unit 0012: slice 1 merged, slice 2 done, slice 3 in progress.","summaryAt":"2026-12-18T21:00:00-03:00","summaryMachine":"laptop","waitingOn":null},{"contributions":{},"deadline":null,"headline":"h2","id":"novo-id","lastSession":{"at":"<now>","days":0,"source":"pulse"},"madeBy":null,"name":"Novo nome","signals":[],"status":"active","summary":"s2","summaryAt":"<now>","summaryMachine":"laptop","waitingOn":"x"},{"contributions":{},"deadline":null,"headline":"x","id":"broken","lastSession":null,"madeBy":null,"name":"Broken one","signals":[{"kind":"invalid-pulse","reason":"unknown status \"someday\""}],"status":"active","summary":"","summaryAt":null,"summaryMachine":null,"waitingOn":null}],"summary":{"active":7,"cooling":2,"dueSoon":2,"invalid":1,"overWip":false},"unavailable":["flow","library","memory","sync","unclosed-session"]}
 [{"color":"blue","focus":{"coolingDays":7,"deadlineHorizonDays":14,"wipEnabled":false,"wipLimit":2},"icon":"user","id":"trabalho-acao","name":"Trab"},{"color":"blue","focus":{"coolingDays":7,"deadlineHorizonDays":14,"wipEnabled":true,"wipLimit":4},"icon":"user","id":"personal","name":"Eu"},{"color":"blue","focus":{"coolingDays":7,"deadlineHorizonDays":14,"wipEnabled":true,"wipLimit":4},"icon":"user","id":"all-2","name":"All"},{"color":"blue","focus":{"coolingDays":7,"deadlineHorizonDays":14,"wipEnabled":true,"wipLimit":4},"icon":"user","id":"area","name":"x"}]
 0
---- activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"task.created","ref":{"task":"<id 10>","title":"solta"}}
---- areas/trabalho-acao/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"task.created","ref":{"task":"<id 15>","title":"de lá"}}
+--- activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"task.created","ref":{"task":"<id 10>","title":"solta"}}
+--- areas/trabalho-acao/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"task.created","ref":{"task":"<id 15>","title":"de lá"}}
 --- areas/trabalho-acao/tasks/de-la.md
 ---
 id: "<id 15>"
@@ -175,8 +175,8 @@ order: 1
 created: "<now>"
 updated: "<now>"
 ---
---- areas/work/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"task.created","ref":{"task":"<id 11>","title":"solta"}}
+--- areas/work/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"task.created","ref":{"task":"<id 11>","title":"solta"}}
 --- areas/work/tasks/solta.md
 ---
 id: "<id 11>"
@@ -218,42 +218,42 @@ order = ["finannze", "novo-id"]
 
 [areas]
 current = "all"
---- projects/acme-portal/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
+--- projects/acme-portal/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
 --- projects/acme-portal/project.yaml
 area: personal
---- projects/broken/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
+--- projects/broken/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
 --- projects/broken/project.yaml
 area: personal
---- projects/finannze/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"task.created","ref":{"task":"<id 1>","title":"Mapa"}}
-{"at":"<now>","machine":"work laptop","kind":"task.created","ref":{"task":"<id 2>","title":"mapa"}}
-{"at":"<now>","machine":"work laptop","kind":"task.created","ref":{"task":"<id 3>","title":"a · b"}}
-{"at":"<now>","machine":"work laptop","kind":"task.created","ref":{"task":"<id 4>","title":"Ação: \"x\" #1"}}
-{"at":"<now>","machine":"work laptop","kind":"task.created","ref":{"task":"<id 5>","title":"doing"}}
-{"at":"<now>","machine":"work laptop","kind":"task.created","ref":{"task":"<id 6>","title":"n"}}
-{"at":"<now>","machine":"work laptop","kind":"task.created","ref":{"task":"<id 7>","title":"t"}}
-{"at":"<now>","machine":"work laptop","kind":"task.created","ref":{"task":"<id 8>","title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
-{"at":"<now>","machine":"work laptop","kind":"task.created","ref":{"task":"<id 9>","title":"x"}}
-{"at":"<now>","machine":"work laptop","by":"codex","kind":"task.created","ref":{"task":"<id 12>","title":"agente"}}
-{"at":"<now>","machine":"work laptop","kind":"task.edited","ref":{"task":"<id 1>","title":"Mapa da cidade"},"fields":["title"]}
-{"at":"<now>","machine":"work laptop","kind":"task.status","ref":{"task":"<id 1>","title":"Mapa da cidade"},"from":"todo","to":"done"}
-{"at":"<now>","machine":"work laptop","kind":"task.edited","ref":{"task":"<id 1>","title":"mapa da CIDADE"},"fields":["labels","body","title"],"n":4}
-{"at":"<now>","machine":"work laptop","kind":"comment.added","ref":{"task":"<id 1>","title":"mapa da CIDADE"}}
-{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"comment.added","ref":{"task":"<id 1>","title":"mapa da CIDADE"}}
-{"at":"<now>","machine":"work laptop","kind":"comment.edited","ref":{"task":"<id 1>","title":"mapa da CIDADE"}}
-{"at":"<now>","machine":"work laptop","kind":"comment.deleted","ref":{"task":"<id 1>","title":"mapa da CIDADE"}}
-{"at":"<now>","machine":"work laptop","kind":"comment.restored","ref":{"task":"<id 1>","title":"mapa da CIDADE"}}
-{"at":"<now>","machine":"work laptop","kind":"comment.deleted","ref":{"task":"<id 1>","title":"mapa da CIDADE"}}
-{"at":"<now>","machine":"work laptop","kind":"task.edited","ref":{"task":"<id 1>","title":"Outro nome"},"fields":["title"]}
-{"at":"<now>","machine":"work laptop","kind":"task.deleted","ref":{"task":"<id 1>","title":"Outro nome"}}
-{"at":"<now>","machine":"work laptop","kind":"task.restored","ref":{"task":"<id 1>","title":"Outro nome"}}
-{"at":"<now>","machine":"work laptop","kind":"task.deleted","ref":{"task":"<id 1>","title":"Outro nome"}}
-{"at":"<now>","machine":"work laptop","kind":"board.statuses"}
-{"at":"<now>","machine":"work laptop","kind":"task.status","ref":{"task":"<id 5>","title":"doing"},"from":"doing","to":"rev"}
-{"at":"<now>","machine":"work laptop","kind":"board.statuses"}
-{"at":"<now>","machine":"work laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
+--- projects/finannze/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"task.created","ref":{"task":"<id 1>","title":"Mapa"}}
+{"at":"<now>","machine":"laptop","kind":"task.created","ref":{"task":"<id 2>","title":"mapa"}}
+{"at":"<now>","machine":"laptop","kind":"task.created","ref":{"task":"<id 3>","title":"a · b"}}
+{"at":"<now>","machine":"laptop","kind":"task.created","ref":{"task":"<id 4>","title":"Ação: \"x\" #1"}}
+{"at":"<now>","machine":"laptop","kind":"task.created","ref":{"task":"<id 5>","title":"doing"}}
+{"at":"<now>","machine":"laptop","kind":"task.created","ref":{"task":"<id 6>","title":"n"}}
+{"at":"<now>","machine":"laptop","kind":"task.created","ref":{"task":"<id 7>","title":"t"}}
+{"at":"<now>","machine":"laptop","kind":"task.created","ref":{"task":"<id 8>","title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"at":"<now>","machine":"laptop","kind":"task.created","ref":{"task":"<id 9>","title":"x"}}
+{"at":"<now>","machine":"laptop","by":"codex","kind":"task.created","ref":{"task":"<id 12>","title":"agente"}}
+{"at":"<now>","machine":"laptop","kind":"task.edited","ref":{"task":"<id 1>","title":"Mapa da cidade"},"fields":["title"]}
+{"at":"<now>","machine":"laptop","kind":"task.status","ref":{"task":"<id 1>","title":"Mapa da cidade"},"from":"todo","to":"done"}
+{"at":"<now>","machine":"laptop","kind":"task.edited","ref":{"task":"<id 1>","title":"mapa da CIDADE"},"fields":["labels","body","title"],"n":4}
+{"at":"<now>","machine":"laptop","kind":"comment.added","ref":{"task":"<id 1>","title":"mapa da CIDADE"}}
+{"at":"<now>","machine":"laptop","by":"claude-code","kind":"comment.added","ref":{"task":"<id 1>","title":"mapa da CIDADE"}}
+{"at":"<now>","machine":"laptop","kind":"comment.edited","ref":{"task":"<id 1>","title":"mapa da CIDADE"}}
+{"at":"<now>","machine":"laptop","kind":"comment.deleted","ref":{"task":"<id 1>","title":"mapa da CIDADE"}}
+{"at":"<now>","machine":"laptop","kind":"comment.restored","ref":{"task":"<id 1>","title":"mapa da CIDADE"}}
+{"at":"<now>","machine":"laptop","kind":"comment.deleted","ref":{"task":"<id 1>","title":"mapa da CIDADE"}}
+{"at":"<now>","machine":"laptop","kind":"task.edited","ref":{"task":"<id 1>","title":"Outro nome"},"fields":["title"]}
+{"at":"<now>","machine":"laptop","kind":"task.deleted","ref":{"task":"<id 1>","title":"Outro nome"}}
+{"at":"<now>","machine":"laptop","kind":"task.restored","ref":{"task":"<id 1>","title":"Outro nome"}}
+{"at":"<now>","machine":"laptop","kind":"task.deleted","ref":{"task":"<id 1>","title":"Outro nome"}}
+{"at":"<now>","machine":"laptop","kind":"board.statuses"}
+{"at":"<now>","machine":"laptop","kind":"task.status","ref":{"task":"<id 5>","title":"doing"},"from":"doing","to":"rev"}
+{"at":"<now>","machine":"laptop","kind":"board.statuses"}
+{"at":"<now>","machine":"laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
 --- projects/finannze/activity/<today>-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.jsonl
 {"at":"<now>","machine":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","kind":"task.created","ref":{"task":"<id 16>","title":"outra máquina"}}
 --- projects/finannze/project.yaml
@@ -303,7 +303,7 @@ no_status_at: 3
 id: "<id 13>"
 task: "<id 1>"
 author: "João"
-machine: "work laptop"
+machine: "laptop"
 created: "<now>"
 ---
 
@@ -379,13 +379,13 @@ order: 5
 created: "<now>"
 updated: "<now>"
 ---
---- projects/home-server/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
+--- projects/home-server/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
 --- projects/home-server/project.yaml
 area: personal
---- projects/my-id/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.created","to":"x"}
-{"at":"<now>","machine":"work laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
+--- projects/my-id/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.created","to":"x"}
+{"at":"<now>","machine":"laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
 --- projects/my-id/project.yaml
 area: personal
 --- projects/my-id/pulse.md
@@ -394,26 +394,26 @@ schema: 1
 name: "x"
 status: "active"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 ---
 
 ## Summary
 --- projects/novo-id/activity/<today>-<computer>.jsonl
 {"at":"<now>","machine":"<computer>","kind":"project.renamed","from":"projeto-acao-e-otimo","to":"novo-id"}
---- projects/novo-id/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.created","to":"Projeto Ação é Ótimo"}
-{"at":"<now>","machine":"work laptop","kind":"project.name","from":"Projeto Ação é Ótimo","to":"Novo nome"}
-{"at":"<now>","machine":"work laptop","kind":"project.status","from":"active","to":"waiting"}
-{"at":"<now>","machine":"work laptop","kind":"project.waiting","to":"João: \"ele\""}
-{"at":"<now>","machine":"work laptop","kind":"project.deadline","from":null,"to":"2026-12-30"}
-{"at":"<now>","machine":"work laptop","kind":"project.deadline","from":"2026-12-30","to":null}
-{"at":"<now>","machine":"work laptop","kind":"project.summary","to":"Uma linha"}
-{"at":"<now>","machine":"work laptop","kind":"project.summary","to":"Uma linha"}
-{"at":"<now>","machine":"work laptop","kind":"project.summary","to":""}
-{"at":"<now>","machine":"work laptop","kind":"project.waiting","to":"x"}
-{"at":"<now>","machine":"work laptop","kind":"project.status","from":"waiting","to":"active"}
-{"at":"<now>","machine":"work laptop","kind":"project.summary","to":"h2"}
-{"at":"<now>","machine":"work laptop","kind":"project.area","from":"personal","to":"trabalho-acao"}
+--- projects/novo-id/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.created","to":"Projeto Ação é Ótimo"}
+{"at":"<now>","machine":"laptop","kind":"project.name","from":"Projeto Ação é Ótimo","to":"Novo nome"}
+{"at":"<now>","machine":"laptop","kind":"project.status","from":"active","to":"waiting"}
+{"at":"<now>","machine":"laptop","kind":"project.waiting","to":"João: \"ele\""}
+{"at":"<now>","machine":"laptop","kind":"project.deadline","from":null,"to":"2026-12-30"}
+{"at":"<now>","machine":"laptop","kind":"project.deadline","from":"2026-12-30","to":null}
+{"at":"<now>","machine":"laptop","kind":"project.summary","to":"Uma linha"}
+{"at":"<now>","machine":"laptop","kind":"project.summary","to":"Uma linha"}
+{"at":"<now>","machine":"laptop","kind":"project.summary","to":""}
+{"at":"<now>","machine":"laptop","kind":"project.waiting","to":"x"}
+{"at":"<now>","machine":"laptop","kind":"project.status","from":"waiting","to":"active"}
+{"at":"<now>","machine":"laptop","kind":"project.summary","to":"h2"}
+{"at":"<now>","machine":"laptop","kind":"project.area","from":"personal","to":"trabalho-acao"}
 --- projects/novo-id/project.yaml
 area: trabalho-acao
 --- projects/novo-id/pulse.md
@@ -424,9 +424,9 @@ status: "active"
 headline: "h2"
 waiting_on: "x"
 summary_updated: "<now>"
-summary_machine: "work laptop"
+summary_machine: "laptop"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 ---
 
 ## Summary
@@ -434,13 +434,13 @@ s2
 
 ## Outra
 x
---- projects/old-thing/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
+--- projects/old-thing/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
 --- projects/old-thing/project.yaml
 area: personal
---- projects/project/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.created","to":"👍"}
-{"at":"<now>","machine":"work laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
+--- projects/project/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.created","to":"👍"}
+{"at":"<now>","machine":"laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
 --- projects/project/project.yaml
 area: personal
 --- projects/project/pulse.md
@@ -449,13 +449,13 @@ schema: 1
 name: "👍"
 status: "active"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 ---
 
 ## Summary
---- projects/projeto-acao-e-otimo-2/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","by":"claude-code","kind":"project.created","to":"Projeto Ação é Ótimo"}
-{"at":"<now>","machine":"work laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
+--- projects/projeto-acao-e-otimo-2/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","by":"claude-code","kind":"project.created","to":"Projeto Ação é Ótimo"}
+{"at":"<now>","machine":"laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
 --- projects/projeto-acao-e-otimo-2/project.yaml
 area: personal
 --- projects/projeto-acao-e-otimo-2/pulse.md
@@ -465,17 +465,17 @@ name: "Projeto Ação é Ótimo"
 status: "planned"
 deadline: "2027-01-05"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 made_by: "claude-code"
 ---
 
 ## Summary
---- projects/spanish-b2/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
+--- projects/spanish-b2/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
 --- projects/spanish-b2/project.yaml
 area: personal
---- projects/travel-map/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
+--- projects/travel-map/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.area","from":"trabalho-acao","to":"personal"}
 --- projects/travel-map/project.yaml
 area: personal
 --- tasks/solta.md

@@ -116,16 +116,16 @@
 {"hits":[]}
 {"hits":[{"inTitle":true,"line":0,"path":"egide-e-isso.md","snippet":"","title":"ÉGIDE — é isso?"}]}
 {"counts":{"_general":1,"one":7,"two":1},"notes":[{"mtime":"<now>","path":"again/renamed-here.md","project":"two","snippet":"","title":"Renamed Here"},{"mtime":"<now>","path":"con.md","project":"one","snippet":"texto é bom","title":"CON"},{"mtime":"<now>","path":"egide-e-isso.md","project":"one","snippet":"texto é bom","title":"ÉGIDE — é isso?"},{"mtime":"<now>","path":"note.md","project":"one","snippet":"texto é bom","title":"日本"},{"mtime":"<now>","path":"outro-titulo.md","project":"one","snippet":"new","title":"Outro Título"},{"mtime":"<now>","path":"say-hi-1-x.md","project":"one","snippet":"title: not ours: [","title":"say \"hi\": #1 \\ x"},{"mtime":"<now>","path":"shows.md","project":"one","snippet":"d","title":"shows"},{"mtime":"<now>","path":"spaced-out.md","project":"one","snippet":"texto é bom","title":"spaced out"},{"mtime":"<now>","path":"with-image.md","project":"_general","snippet":"","title":"With Image"}]}
-[{"at":"<now>","by":"Claude Code","kind":"note.created","machine":"work laptop","ref":{"path":"minha-nota.md","title":"Minha Nota"},"scope":"one"},{"at":"<now>","by":"Codex","kind":"file.added","machine":"work laptop","ref":{"path":"refs/map (1).png"},"scope":"one"},{"at":"<now>","from":"Ideias do Mapa","kind":"note.renamed","machine":"work laptop","ref":{"path":"outro-titulo.md","title":"Outro Título"},"scope":"one","to":"outro-titulo.md"},{"at":"<now>","from":"Minha Nota","kind":"note.renamed","machine":"work laptop","ref":{"path":"sub/minha-nota.md","title":"MINHA nota"},"scope":"one","to":"MINHA nota"},{"at":"<now>","from":"Pictures","kind":"folder.moved","machine":"work laptop","ref":{"path":"Pictures","project":"two","way":"to"},"scope":"one","to":"Got"},{"at":"<now>","from":"Sub","kind":"folder.renamed","machine":"work laptop","ref":{"path":"area"},"scope":"one","to":"area"},{"at":"<now>","from":"area/deep","kind":"folder.moved","machine":"work laptop","ref":{"path":"deep"},"scope":"one","to":"deep"},{"at":"<now>","from":"deep","kind":"folder.moved","machine":"work laptop","ref":{"path":"deep","project":"two","way":"to"},"scope":"one","to":"moved"},{"at":"<now>","from":"doc.pdf","kind":"file.moved","machine":"work laptop","ref":{"path":"Pictures/doc.pdf"},"scope":"one","to":"Pictures/doc.pdf"},{"at":"<now>","from":"in-folder.md","kind":"note.moved","machine":"work laptop","ref":{"path":"sub/deep/renamed-here.md","title":"Renamed Here"},"scope":"one","to":"sub/deep/renamed-here.md"},{"at":"<now>","from":"minha-nota.md","kind":"note.moved","machine":"work laptop","ref":{"path":"sub/minha-nota.md","title":"Minha Nota"},"scope":"one","to":"sub/minha-nota.md"},{"at":"<now>","from":"pictures","kind":"folder.renamed","machine":"work laptop","ref":{"path":"Pictures"},"scope":"one","to":"Pictures"},{"at":"<now>","from":"refs","kind":"folder.renamed","machine":"work laptop","ref":{"path":"pictures"},"scope":"one","to":"pictures"},{"at":"<now>","from":"sub","kind":"folder.renamed","machine":"work laptop","ref":{"path":"Sub"},"scope":"one","to":"Sub"},{"at":"<now>","from":"sub/deep/in-folder.md","kind":"note.moved","machine":"work laptop","ref":{"path":"in-folder.md","title":"In Folder"},"scope":"one","to":"in-folder.md"},{"at":"<now>","kind":"file.added","machine":"work laptop","n":3,"ref":{"path":"résumé 100%.svg"},"scope":"one"},{"at":"<now>","kind":"file.added","machine":"work laptop","ref":{"path":"refs/map (1) (2).png"},"scope":"one"},{"at":"<now>","kind":"folder.created","machine":"work laptop","ref":{"path":"area"},"scope":"one"},{"at":"<now>","kind":"folder.created","machine":"work laptop","ref":{"path":"refs"},"scope":"one"},{"at":"<now>","kind":"folder.deleted","machine":"work laptop","ref":{"path":"area"},"scope":"one"},{"at":"<now>","kind":"note.created","machine":"work laptop","ref":{"path":"con.md","title":"CON"},"scope":"one"},{"at":"<now>","kind":"note.created","machine":"work laptop","ref":{"path":"deep/with-image.md","title":"With Image"},"scope":"one"},{"at":"<now>","kind":"note.created","machine":"work laptop","ref":{"path":"egide-e-isso.md","title":"ÉGIDE — é isso?"},"scope":"one"},{"at":"<now>","kind":"note.created","machine":"work laptop","ref":{"path":"ideias-do-mapa.md","title":"Ideias do Mapa"},"scope":"one"},{"at":"<now>","kind":"note.created","machine":"work laptop","ref":{"path":"note.md","title":"日本"},"scope":"one"},{"at":"<now>","kind":"note.created","machine":"work laptop","ref":{"path":"say-hi-1-x.md","title":"say \"hi\": #1 \\ x"},"scope":"one"},{"at":"<now>","kind":"note.created","machine":"work laptop","ref":{"path":"shows.md","title":"shows"},"scope":"one"},{"at":"<now>","kind":"note.created","machine":"work laptop","ref":{"path":"spaced-out.md","title":"spaced out"},"scope":"one"},{"at":"<now>","kind":"note.created","machine":"work laptop","ref":{"path":"sub/deep/in-folder.md","title":"In Folder"},"scope":"one"},{"at":"<now>","kind":"note.deleted","machine":"work laptop","ref":{"path":"shows.md","title":"shows"},"scope":"one"},{"at":"<now>","kind":"note.edited","machine":"work laptop","ref":{"path":"outro-titulo.md","title":"Outro Título"},"scope":"one"},{"at":"<now>","kind":"note.restored","machine":"work laptop","ref":{"path":"shows.md","title":"shows"},"scope":"one"},{"at":"<now>","kind":"project.created","machine":"work laptop","scope":"one","to":"One"}]
-[{"at":"<now>","from":"Got/doc.pdf","kind":"file.moved","machine":"work laptop","ref":{"path":"Got/doc.pdf","project":"_general","way":"to"},"scope":"two","to":"doc.pdf"},{"at":"<now>","from":"Pictures","kind":"folder.moved","machine":"work laptop","ref":{"path":"Got","project":"one","way":"from"},"scope":"two","to":"Got"},{"at":"<now>","from":"deep","kind":"folder.moved","machine":"work laptop","ref":{"path":"moved","project":"one","way":"from"},"scope":"two","to":"moved"},{"at":"<now>","from":"moved","kind":"folder.renamed","machine":"work laptop","ref":{"path":"again"},"scope":"two","to":"again"},{"at":"<now>","from":"moved/with-image.md","kind":"note.moved","machine":"work laptop","ref":{"path":"moved/with-image.md","project":"_general","way":"to"},"scope":"two","to":"with-image.md"},{"at":"<now>","kind":"file.added","machine":"work laptop","n":2,"ref":{"path":"doc.pdf"},"scope":"two"},{"at":"<now>","kind":"file.deleted","machine":"work laptop","ref":{"path":"Got/map (1).png"},"scope":"two"},{"at":"<now>","kind":"file.restored","machine":"work laptop","ref":{"path":"Got/map (1).png"},"scope":"two"},{"at":"<now>","kind":"folder.deleted","machine":"work laptop","ref":{"path":"Got"},"scope":"two"},{"at":"<now>","kind":"folder.restored","machine":"work laptop","ref":{"path":"Got"},"scope":"two"},{"at":"<now>","kind":"project.created","machine":"work laptop","scope":"two","to":"Two"}]
-[{"at":"<now>","from":"Got/doc.pdf","kind":"file.moved","machine":"work laptop","ref":{"path":"doc.pdf","project":"two","way":"from"},"scope":"_general","to":"doc.pdf"},{"at":"<now>","from":"moved/with-image.md","kind":"note.moved","machine":"work laptop","ref":{"path":"with-image.md","project":"two","way":"from"},"scope":"_general","to":"with-image.md"},{"at":"<now>","kind":"file.added","machine":"work laptop","ref":{"path":"map (1).png"},"scope":"_general"}]
+[{"at":"<now>","by":"Claude Code","kind":"note.created","machine":"laptop","ref":{"path":"minha-nota.md","title":"Minha Nota"},"scope":"one"},{"at":"<now>","by":"Codex","kind":"file.added","machine":"laptop","ref":{"path":"refs/map (1).png"},"scope":"one"},{"at":"<now>","from":"Ideias do Mapa","kind":"note.renamed","machine":"laptop","ref":{"path":"outro-titulo.md","title":"Outro Título"},"scope":"one","to":"outro-titulo.md"},{"at":"<now>","from":"Minha Nota","kind":"note.renamed","machine":"laptop","ref":{"path":"sub/minha-nota.md","title":"MINHA nota"},"scope":"one","to":"MINHA nota"},{"at":"<now>","from":"Pictures","kind":"folder.moved","machine":"laptop","ref":{"path":"Pictures","project":"two","way":"to"},"scope":"one","to":"Got"},{"at":"<now>","from":"Sub","kind":"folder.renamed","machine":"laptop","ref":{"path":"area"},"scope":"one","to":"area"},{"at":"<now>","from":"area/deep","kind":"folder.moved","machine":"laptop","ref":{"path":"deep"},"scope":"one","to":"deep"},{"at":"<now>","from":"deep","kind":"folder.moved","machine":"laptop","ref":{"path":"deep","project":"two","way":"to"},"scope":"one","to":"moved"},{"at":"<now>","from":"doc.pdf","kind":"file.moved","machine":"laptop","ref":{"path":"Pictures/doc.pdf"},"scope":"one","to":"Pictures/doc.pdf"},{"at":"<now>","from":"in-folder.md","kind":"note.moved","machine":"laptop","ref":{"path":"sub/deep/renamed-here.md","title":"Renamed Here"},"scope":"one","to":"sub/deep/renamed-here.md"},{"at":"<now>","from":"minha-nota.md","kind":"note.moved","machine":"laptop","ref":{"path":"sub/minha-nota.md","title":"Minha Nota"},"scope":"one","to":"sub/minha-nota.md"},{"at":"<now>","from":"pictures","kind":"folder.renamed","machine":"laptop","ref":{"path":"Pictures"},"scope":"one","to":"Pictures"},{"at":"<now>","from":"refs","kind":"folder.renamed","machine":"laptop","ref":{"path":"pictures"},"scope":"one","to":"pictures"},{"at":"<now>","from":"sub","kind":"folder.renamed","machine":"laptop","ref":{"path":"Sub"},"scope":"one","to":"Sub"},{"at":"<now>","from":"sub/deep/in-folder.md","kind":"note.moved","machine":"laptop","ref":{"path":"in-folder.md","title":"In Folder"},"scope":"one","to":"in-folder.md"},{"at":"<now>","kind":"file.added","machine":"laptop","n":3,"ref":{"path":"résumé 100%.svg"},"scope":"one"},{"at":"<now>","kind":"file.added","machine":"laptop","ref":{"path":"refs/map (1) (2).png"},"scope":"one"},{"at":"<now>","kind":"folder.created","machine":"laptop","ref":{"path":"area"},"scope":"one"},{"at":"<now>","kind":"folder.created","machine":"laptop","ref":{"path":"refs"},"scope":"one"},{"at":"<now>","kind":"folder.deleted","machine":"laptop","ref":{"path":"area"},"scope":"one"},{"at":"<now>","kind":"note.created","machine":"laptop","ref":{"path":"con.md","title":"CON"},"scope":"one"},{"at":"<now>","kind":"note.created","machine":"laptop","ref":{"path":"deep/with-image.md","title":"With Image"},"scope":"one"},{"at":"<now>","kind":"note.created","machine":"laptop","ref":{"path":"egide-e-isso.md","title":"ÉGIDE — é isso?"},"scope":"one"},{"at":"<now>","kind":"note.created","machine":"laptop","ref":{"path":"ideias-do-mapa.md","title":"Ideias do Mapa"},"scope":"one"},{"at":"<now>","kind":"note.created","machine":"laptop","ref":{"path":"note.md","title":"日本"},"scope":"one"},{"at":"<now>","kind":"note.created","machine":"laptop","ref":{"path":"say-hi-1-x.md","title":"say \"hi\": #1 \\ x"},"scope":"one"},{"at":"<now>","kind":"note.created","machine":"laptop","ref":{"path":"shows.md","title":"shows"},"scope":"one"},{"at":"<now>","kind":"note.created","machine":"laptop","ref":{"path":"spaced-out.md","title":"spaced out"},"scope":"one"},{"at":"<now>","kind":"note.created","machine":"laptop","ref":{"path":"sub/deep/in-folder.md","title":"In Folder"},"scope":"one"},{"at":"<now>","kind":"note.deleted","machine":"laptop","ref":{"path":"shows.md","title":"shows"},"scope":"one"},{"at":"<now>","kind":"note.edited","machine":"laptop","ref":{"path":"outro-titulo.md","title":"Outro Título"},"scope":"one"},{"at":"<now>","kind":"note.restored","machine":"laptop","ref":{"path":"shows.md","title":"shows"},"scope":"one"},{"at":"<now>","kind":"project.created","machine":"laptop","scope":"one","to":"One"}]
+[{"at":"<now>","from":"Got/doc.pdf","kind":"file.moved","machine":"laptop","ref":{"path":"Got/doc.pdf","project":"_general","way":"to"},"scope":"two","to":"doc.pdf"},{"at":"<now>","from":"Pictures","kind":"folder.moved","machine":"laptop","ref":{"path":"Got","project":"one","way":"from"},"scope":"two","to":"Got"},{"at":"<now>","from":"deep","kind":"folder.moved","machine":"laptop","ref":{"path":"moved","project":"one","way":"from"},"scope":"two","to":"moved"},{"at":"<now>","from":"moved","kind":"folder.renamed","machine":"laptop","ref":{"path":"again"},"scope":"two","to":"again"},{"at":"<now>","from":"moved/with-image.md","kind":"note.moved","machine":"laptop","ref":{"path":"moved/with-image.md","project":"_general","way":"to"},"scope":"two","to":"with-image.md"},{"at":"<now>","kind":"file.added","machine":"laptop","n":2,"ref":{"path":"doc.pdf"},"scope":"two"},{"at":"<now>","kind":"file.deleted","machine":"laptop","ref":{"path":"Got/map (1).png"},"scope":"two"},{"at":"<now>","kind":"file.restored","machine":"laptop","ref":{"path":"Got/map (1).png"},"scope":"two"},{"at":"<now>","kind":"folder.deleted","machine":"laptop","ref":{"path":"Got"},"scope":"two"},{"at":"<now>","kind":"folder.restored","machine":"laptop","ref":{"path":"Got"},"scope":"two"},{"at":"<now>","kind":"project.created","machine":"laptop","scope":"two","to":"Two"}]
+[{"at":"<now>","from":"Got/doc.pdf","kind":"file.moved","machine":"laptop","ref":{"path":"doc.pdf","project":"two","way":"from"},"scope":"_general","to":"doc.pdf"},{"at":"<now>","from":"moved/with-image.md","kind":"note.moved","machine":"laptop","ref":{"path":"with-image.md","project":"two","way":"from"},"scope":"_general","to":"with-image.md"},{"at":"<now>","kind":"file.added","machine":"laptop","ref":{"path":"map (1).png"},"scope":"_general"}]
 null
 "uno"
 {"entries":[{"kind":"folder","mtime":"<now>","path":"area"},{"kind":"note","mtime":"<now>","path":"con.md","title":"CON"},{"kind":"note","mtime":"<now>","path":"egide-e-isso.md","title":"ÉGIDE — é isso?"},{"kind":"note","mtime":"<now>","path":"note.md","title":"日本"},{"kind":"note","mtime":"<now>","path":"outro-titulo.md","title":"Outro Título"},{"kind":"note","mtime":"<now>","path":"say-hi-1-x.md","title":"say \"hi\": #1 \\ x"},{"kind":"note","mtime":"<now>","path":"shows.md","title":"shows"},{"kind":"note","mtime":"<now>","path":"spaced-out.md","title":"spaced out"}],"order":{"":["outro-titulo.md"],"area":["minha-nota.md"]}}
---- activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"file.added","ref":{"path":"map (1).png"}}
-{"at":"<now>","machine":"work laptop","kind":"note.moved","ref":{"path":"with-image.md","project":"two","way":"from"},"from":"moved/with-image.md","to":"with-image.md"}
-{"at":"<now>","machine":"work laptop","kind":"file.moved","ref":{"path":"doc.pdf","project":"two","way":"from"},"from":"Got/doc.pdf","to":"doc.pdf"}
+--- activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"file.added","ref":{"path":"map (1).png"}}
+{"at":"<now>","machine":"laptop","kind":"note.moved","ref":{"path":"with-image.md","project":"two","way":"from"},"from":"moved/with-image.md","to":"with-image.md"}
+{"at":"<now>","machine":"laptop","kind":"file.moved","ref":{"path":"doc.pdf","project":"two","way":"from"},"from":"Got/doc.pdf","to":"doc.pdf"}
 --- files/.order.json
 {
   "": [
@@ -148,18 +148,18 @@ other program
 title: "With Image"
 ---
 ![](.attachments/pic-a.png) ![](../files/map%20%281%29.png) ![](../files/none.png)
---- projects/two/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.created","to":"Two"}
-{"at":"<now>","machine":"work laptop","kind":"file.added","ref":{"path":"doc.pdf"},"n":2}
-{"at":"<now>","machine":"work laptop","kind":"folder.moved","ref":{"path":"moved","project":"one","way":"from"},"from":"deep","to":"moved"}
-{"at":"<now>","machine":"work laptop","kind":"note.moved","ref":{"path":"moved/with-image.md","project":"_general","way":"to"},"from":"moved/with-image.md","to":"with-image.md"}
-{"at":"<now>","machine":"work laptop","kind":"folder.renamed","ref":{"path":"again"},"from":"moved","to":"again"}
-{"at":"<now>","machine":"work laptop","kind":"folder.moved","ref":{"path":"Got","project":"one","way":"from"},"from":"Pictures","to":"Got"}
-{"at":"<now>","machine":"work laptop","kind":"file.moved","ref":{"path":"Got/doc.pdf","project":"_general","way":"to"},"from":"Got/doc.pdf","to":"doc.pdf"}
-{"at":"<now>","machine":"work laptop","kind":"folder.deleted","ref":{"path":"Got"}}
-{"at":"<now>","machine":"work laptop","kind":"folder.restored","ref":{"path":"Got"}}
-{"at":"<now>","machine":"work laptop","kind":"file.deleted","ref":{"path":"Got/map (1).png"}}
-{"at":"<now>","machine":"work laptop","kind":"file.restored","ref":{"path":"Got/map (1).png"}}
+--- projects/two/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.created","to":"Two"}
+{"at":"<now>","machine":"laptop","kind":"file.added","ref":{"path":"doc.pdf"},"n":2}
+{"at":"<now>","machine":"laptop","kind":"folder.moved","ref":{"path":"moved","project":"one","way":"from"},"from":"deep","to":"moved"}
+{"at":"<now>","machine":"laptop","kind":"note.moved","ref":{"path":"moved/with-image.md","project":"_general","way":"to"},"from":"moved/with-image.md","to":"with-image.md"}
+{"at":"<now>","machine":"laptop","kind":"folder.renamed","ref":{"path":"again"},"from":"moved","to":"again"}
+{"at":"<now>","machine":"laptop","kind":"folder.moved","ref":{"path":"Got","project":"one","way":"from"},"from":"Pictures","to":"Got"}
+{"at":"<now>","machine":"laptop","kind":"file.moved","ref":{"path":"Got/doc.pdf","project":"_general","way":"to"},"from":"Got/doc.pdf","to":"doc.pdf"}
+{"at":"<now>","machine":"laptop","kind":"folder.deleted","ref":{"path":"Got"}}
+{"at":"<now>","machine":"laptop","kind":"folder.restored","ref":{"path":"Got"}}
+{"at":"<now>","machine":"laptop","kind":"file.deleted","ref":{"path":"Got/map (1).png"}}
+{"at":"<now>","machine":"laptop","kind":"file.restored","ref":{"path":"Got/map (1).png"}}
 --- projects/two/files/.order.json
 {
   "Got": [
@@ -193,45 +193,45 @@ schema: 1
 name: "Two"
 status: "active"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 ---
 
 ## Summary
---- projects/uno/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.created","to":"One"}
-{"at":"<now>","machine":"work laptop","kind":"note.created","ref":{"path":"ideias-do-mapa.md","title":"Ideias do Mapa"}}
-{"at":"<now>","machine":"work laptop","kind":"note.created","ref":{"path":"egide-e-isso.md","title":"ÉGIDE — é isso?"}}
-{"at":"<now>","machine":"work laptop","kind":"note.created","ref":{"path":"spaced-out.md","title":"spaced out"}}
-{"at":"<now>","machine":"work laptop","kind":"note.created","ref":{"path":"note.md","title":"日本"}}
-{"at":"<now>","machine":"work laptop","kind":"note.created","ref":{"path":"con.md","title":"CON"}}
-{"at":"<now>","machine":"work laptop","by":"Claude Code","kind":"note.created","ref":{"path":"minha-nota.md","title":"Minha Nota"}}
-{"at":"<now>","machine":"work laptop","kind":"note.created","ref":{"path":"sub/deep/in-folder.md","title":"In Folder"}}
-{"at":"<now>","machine":"work laptop","kind":"note.created","ref":{"path":"say-hi-1-x.md","title":"say \"hi\": #1 \\ x"}}
-{"at":"<now>","machine":"work laptop","kind":"folder.created","ref":{"path":"refs"}}
-{"at":"<now>","machine":"work laptop","by":"Codex","kind":"file.added","ref":{"path":"refs/map (1).png"}}
-{"at":"<now>","machine":"work laptop","kind":"file.added","ref":{"path":"refs/map (1) (2).png"}}
-{"at":"<now>","machine":"work laptop","kind":"file.added","ref":{"path":"résumé 100%.svg"},"n":3}
-{"at":"<now>","machine":"work laptop","kind":"folder.renamed","ref":{"path":"pictures"},"from":"refs","to":"pictures"}
-{"at":"<now>","machine":"work laptop","kind":"folder.renamed","ref":{"path":"Pictures"},"from":"pictures","to":"Pictures"}
-{"at":"<now>","machine":"work laptop","kind":"file.moved","ref":{"path":"Pictures/doc.pdf"},"from":"doc.pdf","to":"Pictures/doc.pdf"}
-{"at":"<now>","machine":"work laptop","kind":"note.renamed","ref":{"path":"outro-titulo.md","title":"Outro Título"},"from":"Ideias do Mapa","to":"outro-titulo.md"}
-{"at":"<now>","machine":"work laptop","kind":"note.moved","ref":{"path":"sub/minha-nota.md","title":"Minha Nota"},"from":"minha-nota.md","to":"sub/minha-nota.md"}
-{"at":"<now>","machine":"work laptop","kind":"note.renamed","ref":{"path":"sub/minha-nota.md","title":"MINHA nota"},"from":"Minha Nota","to":"MINHA nota"}
-{"at":"<now>","machine":"work laptop","kind":"note.moved","ref":{"path":"in-folder.md","title":"In Folder"},"from":"sub/deep/in-folder.md","to":"in-folder.md"}
-{"at":"<now>","machine":"work laptop","kind":"note.moved","ref":{"path":"sub/deep/renamed-here.md","title":"Renamed Here"},"from":"in-folder.md","to":"sub/deep/renamed-here.md"}
-{"at":"<now>","machine":"work laptop","kind":"folder.renamed","ref":{"path":"Sub"},"from":"sub","to":"Sub"}
-{"at":"<now>","machine":"work laptop","kind":"folder.renamed","ref":{"path":"area"},"from":"Sub","to":"area"}
-{"at":"<now>","machine":"work laptop","kind":"folder.moved","ref":{"path":"deep"},"from":"area/deep","to":"deep"}
-{"at":"<now>","machine":"work laptop","kind":"note.created","ref":{"path":"deep/with-image.md","title":"With Image"}}
-{"at":"<now>","machine":"work laptop","kind":"folder.moved","ref":{"path":"deep","project":"two","way":"to"},"from":"deep","to":"moved"}
-{"at":"<now>","machine":"work laptop","kind":"note.created","ref":{"path":"shows.md","title":"shows"}}
-{"at":"<now>","machine":"work laptop","kind":"folder.moved","ref":{"path":"Pictures","project":"two","way":"to"},"from":"Pictures","to":"Got"}
-{"at":"<now>","machine":"work laptop","kind":"note.deleted","ref":{"path":"shows.md","title":"shows"}}
-{"at":"<now>","machine":"work laptop","kind":"note.restored","ref":{"path":"shows.md","title":"shows"}}
-{"at":"<now>","machine":"work laptop","kind":"folder.deleted","ref":{"path":"area"}}
-{"at":"<now>","machine":"work laptop","kind":"folder.created","ref":{"path":"area"}}
-{"at":"<now>","machine":"work laptop","kind":"note.edited","ref":{"path":"outro-titulo.md","title":"Outro Título"}}
-{"at":"<now>","machine":"work laptop","kind":"project.renamed","from":"one","to":"uno"}
+--- projects/uno/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.created","to":"One"}
+{"at":"<now>","machine":"laptop","kind":"note.created","ref":{"path":"ideias-do-mapa.md","title":"Ideias do Mapa"}}
+{"at":"<now>","machine":"laptop","kind":"note.created","ref":{"path":"egide-e-isso.md","title":"ÉGIDE — é isso?"}}
+{"at":"<now>","machine":"laptop","kind":"note.created","ref":{"path":"spaced-out.md","title":"spaced out"}}
+{"at":"<now>","machine":"laptop","kind":"note.created","ref":{"path":"note.md","title":"日本"}}
+{"at":"<now>","machine":"laptop","kind":"note.created","ref":{"path":"con.md","title":"CON"}}
+{"at":"<now>","machine":"laptop","by":"Claude Code","kind":"note.created","ref":{"path":"minha-nota.md","title":"Minha Nota"}}
+{"at":"<now>","machine":"laptop","kind":"note.created","ref":{"path":"sub/deep/in-folder.md","title":"In Folder"}}
+{"at":"<now>","machine":"laptop","kind":"note.created","ref":{"path":"say-hi-1-x.md","title":"say \"hi\": #1 \\ x"}}
+{"at":"<now>","machine":"laptop","kind":"folder.created","ref":{"path":"refs"}}
+{"at":"<now>","machine":"laptop","by":"Codex","kind":"file.added","ref":{"path":"refs/map (1).png"}}
+{"at":"<now>","machine":"laptop","kind":"file.added","ref":{"path":"refs/map (1) (2).png"}}
+{"at":"<now>","machine":"laptop","kind":"file.added","ref":{"path":"résumé 100%.svg"},"n":3}
+{"at":"<now>","machine":"laptop","kind":"folder.renamed","ref":{"path":"pictures"},"from":"refs","to":"pictures"}
+{"at":"<now>","machine":"laptop","kind":"folder.renamed","ref":{"path":"Pictures"},"from":"pictures","to":"Pictures"}
+{"at":"<now>","machine":"laptop","kind":"file.moved","ref":{"path":"Pictures/doc.pdf"},"from":"doc.pdf","to":"Pictures/doc.pdf"}
+{"at":"<now>","machine":"laptop","kind":"note.renamed","ref":{"path":"outro-titulo.md","title":"Outro Título"},"from":"Ideias do Mapa","to":"outro-titulo.md"}
+{"at":"<now>","machine":"laptop","kind":"note.moved","ref":{"path":"sub/minha-nota.md","title":"Minha Nota"},"from":"minha-nota.md","to":"sub/minha-nota.md"}
+{"at":"<now>","machine":"laptop","kind":"note.renamed","ref":{"path":"sub/minha-nota.md","title":"MINHA nota"},"from":"Minha Nota","to":"MINHA nota"}
+{"at":"<now>","machine":"laptop","kind":"note.moved","ref":{"path":"in-folder.md","title":"In Folder"},"from":"sub/deep/in-folder.md","to":"in-folder.md"}
+{"at":"<now>","machine":"laptop","kind":"note.moved","ref":{"path":"sub/deep/renamed-here.md","title":"Renamed Here"},"from":"in-folder.md","to":"sub/deep/renamed-here.md"}
+{"at":"<now>","machine":"laptop","kind":"folder.renamed","ref":{"path":"Sub"},"from":"sub","to":"Sub"}
+{"at":"<now>","machine":"laptop","kind":"folder.renamed","ref":{"path":"area"},"from":"Sub","to":"area"}
+{"at":"<now>","machine":"laptop","kind":"folder.moved","ref":{"path":"deep"},"from":"area/deep","to":"deep"}
+{"at":"<now>","machine":"laptop","kind":"note.created","ref":{"path":"deep/with-image.md","title":"With Image"}}
+{"at":"<now>","machine":"laptop","kind":"folder.moved","ref":{"path":"deep","project":"two","way":"to"},"from":"deep","to":"moved"}
+{"at":"<now>","machine":"laptop","kind":"note.created","ref":{"path":"shows.md","title":"shows"}}
+{"at":"<now>","machine":"laptop","kind":"folder.moved","ref":{"path":"Pictures","project":"two","way":"to"},"from":"Pictures","to":"Got"}
+{"at":"<now>","machine":"laptop","kind":"note.deleted","ref":{"path":"shows.md","title":"shows"}}
+{"at":"<now>","machine":"laptop","kind":"note.restored","ref":{"path":"shows.md","title":"shows"}}
+{"at":"<now>","machine":"laptop","kind":"folder.deleted","ref":{"path":"area"}}
+{"at":"<now>","machine":"laptop","kind":"folder.created","ref":{"path":"area"}}
+{"at":"<now>","machine":"laptop","kind":"note.edited","ref":{"path":"outro-titulo.md","title":"Outro Título"}}
+{"at":"<now>","machine":"laptop","kind":"project.renamed","from":"one","to":"uno"}
 --- projects/uno/files/résumé 100%.svg
 <svg/>
 --- projects/uno/files/we-ird-.txt
@@ -305,7 +305,7 @@ schema: 1
 name: "One"
 status: "active"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 ---
 
 ## Summary

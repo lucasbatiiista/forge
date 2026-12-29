@@ -71,16 +71,16 @@ null
 --- config.toml
 [ui.tasks_widget
 broken
---- projects/one/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.created","to":"One"}
-{"at":"<now>","machine":"work laptop","kind":"board.statuses"}
+--- projects/one/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.created","to":"One"}
+{"at":"<now>","machine":"laptop","kind":"board.statuses"}
 --- projects/one/pulse.md
 ---
 schema: 1
 name: "One"
 status: "active"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 ---
 
 ## Summary

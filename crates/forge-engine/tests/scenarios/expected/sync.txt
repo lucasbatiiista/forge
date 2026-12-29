@@ -90,8 +90,8 @@ projects/z1/*
 
 --- local/sync.json
 x
---- projects/p3/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.created","to":"P"}
+--- projects/p3/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.created","to":"P"}
 --- projects/p3/config.yaml
 a: 1
 sync: 'none'
@@ -101,12 +101,12 @@ schema: 1
 name: "P"
 status: "active"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 ---
 
 ## Summary
---- projects/p4/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.created","to":"P"}
+--- projects/p4/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.created","to":"P"}
 --- projects/p4/config.yaml
 sync: nope
 --- projects/p4/pulse.md
@@ -115,12 +115,12 @@ schema: 1
 name: "P"
 status: "active"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 ---
 
 ## Summary
---- projects/p5/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.created","to":"P"}
+--- projects/p5/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.created","to":"P"}
 --- projects/p5/config.yaml
  sync: none
 --- projects/p5/pulse.md
@@ -129,12 +129,12 @@ schema: 1
 name: "P"
 status: "active"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 ---
 
 ## Summary
---- projects/p6/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.created","to":"P"}
+--- projects/p6/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.created","to":"P"}
 --- projects/p6/config.yaml
 sync: "index"
 x: 1
@@ -144,12 +144,12 @@ schema: 1
 name: "P"
 status: "active"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 ---
 
 ## Summary
---- projects/p7/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.created","to":"P"}
+--- projects/p7/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.created","to":"P"}
 --- projects/p7/config.yaml
 x: [
 sync: none
@@ -159,13 +159,13 @@ schema: 1
 name: "P"
 status: "active"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 ---
 
 ## Summary
---- projects/z0/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.created","to":"P"}
-{"at":"<now>","machine":"work laptop","kind":"project.renamed","from":"p0","to":"z0"}
+--- projects/z0/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.created","to":"P"}
+{"at":"<now>","machine":"laptop","kind":"project.renamed","from":"p0","to":"z0"}
 --- projects/z0/config.yaml
 sync: none
 --- projects/z0/pulse.md
@@ -174,13 +174,13 @@ schema: 1
 name: "P"
 status: "active"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 ---
 
 ## Summary
---- projects/z1/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.created","to":"P"}
-{"at":"<now>","machine":"work laptop","kind":"project.renamed","from":"p1","to":"z1"}
+--- projects/z1/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.created","to":"P"}
+{"at":"<now>","machine":"laptop","kind":"project.renamed","from":"p1","to":"z1"}
 --- projects/z1/config.yaml
 sync: index
 --- projects/z1/pulse.md
@@ -189,13 +189,13 @@ schema: 1
 name: "P"
 status: "active"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 ---
 
 ## Summary
---- projects/z2/activity/<today>-work-laptop.jsonl
-{"at":"<now>","machine":"work laptop","kind":"project.created","to":"P"}
-{"at":"<now>","machine":"work laptop","kind":"project.renamed","from":"p2","to":"z2"}
+--- projects/z2/activity/<today>-laptop.jsonl
+{"at":"<now>","machine":"laptop","kind":"project.created","to":"P"}
+{"at":"<now>","machine":"laptop","kind":"project.renamed","from":"p2","to":"z2"}
 --- projects/z2/config.yaml
 sync: full
 --- projects/z2/pulse.md
@@ -204,7 +204,7 @@ schema: 1
 name: "P"
 status: "active"
 updated: "<now>"
-machine: "work laptop"
+machine: "laptop"
 ---
 
 ## Summary

@@ -1,61 +1,61 @@
 ---
 paths:
   - "scripts/**"
-  - "packages/core/scripts/**"
   - ".github/**"
   - "install.sh"
   - "install.ps1"
   - "package.json"
-  - "packages/core/package.json"
+  - "packages/app/package.json"
+  - "Cargo.toml"
   - "biome.json"
   - "lefthook.yml"
-  - "packages/core/ui/next.config.mjs"
+  - "packages/app/ui/next.config.mjs"
 ---
 
 # Development, checks, build and release
 
-## Dev servers
+## `forge-dev`
 
-- **`forge-dev ui`** (`scripts/forge-dev`, linked into `~/.local/bin/forge-dev`): from any folder, starts the Bun API (`bun --watch`, restarts on change) and Next dev (hot reload), reuses whatever already listens on those ports, opens the browser, and Ctrl+C stops what it started. Real home: API 5180, UI 5170; `--demo`: fixtures (`packages/core/test/fixtures/home`), API 5181, UI 5171. Any other argument runs the CLI from source.
-- An installed `forge ui` on 5170 is reused by `forge-dev ui`, which then shows the installed version: stop it first.
-- By hand, from the repo root: `bun --watch packages/core/src/cli.ts ui --port 5180` (add `FORGE_HOME=$PWD/packages/core/test/fixtures/home` and port 5181 for the demo); from `packages/core/ui`: `FORGE_API=http://127.0.0.1:5180 NEXT_DIST_DIR=.next-real bunx next dev -H 127.0.0.1 -p 5170`. Each Next instance needs its own `NEXT_DIST_DIR`.
-- Next dev proxies `/api` to `FORGE_API` with a 5-minute `proxyTimeout` (a local model can take minutes) and rewrites deep paths to their view's page.
-- Ports are checked with `ss`, never by connecting: under WSL, connecting to a closed localhost port can hang for about two minutes.
-- **MCP while developing:** `forge-dev mcp install` registers the server with the local agents as `bun <repo>/packages/core/src/cli.ts mcp`, so every new agent session runs the current source, with no build or release; `/mcp` in Claude Code shows it. Installing a release later (`install.sh`, `forge update`) replaces that registration with the binary.
-- **MCP tests:** `test/mcp.test.ts` spawns `forge mcp` on a copy of the fixtures. To try a real agent without touching its config: `claude -p "…" --mcp-config <file> --strict-mcp-config --allowedTools "mcp__forge__*"` with a config whose `env` sets `FORGE_HOME` to a copy of the fixtures. To try `forge mcp install`, set `HOME` (and unset `XDG_CONFIG_HOME`) to a temporary folder: the agents' CLIs then write there.
-- The demo home's `config.toml` holds only `[user] name`; restore it after a test writes there. Test on a copy of the fixtures when a test writes data.
+`scripts/forge-dev` (linked into `~/.local/bin/forge-dev`; what it does is in `scripts/dev.ts`), from any folder:
+
+| Command | What |
+|---|---|
+| `forge-dev app` | The engine, the interface (Next on port 5175, hot reload) and the window **Forge Dev** |
+| `forge-dev tui` | The engine and the terminal's screen, opened again when it changes |
+| `forge-dev core` | Only the engine, with what it says |
+| `forge-dev mcp install` | The agents use the engine being edited; `forge-core setup` or the app puts Forge's back |
+| `forge-dev <command>` | Any command of `forge` |
+
+- **The data:** `~/.forge-dev` by default. `--demo`: sample data (`crates/forge-engine/fixtures/home`), made again each time. `--live`: the real data, and only when the installed engine is not running. A development build refuses `~/.forge` in any other way.
+- **When Rust changes** it is built, and the engine gives its place to the new one between two steps of an agent; `r` does it at once. With a compile error the one that runs goes on. When the catalogue changes, `packages/app/ui/model/actions.ts` is written again and Next shows it. When the window's own code changes, it is built and opened again.
+- **From WSL** the window is the Windows one, built with Windows' own tools on a copy of the sources (`%LOCALAPPDATA%\forge-build`: overwritten on each run, keep nothing in it), and it reaches the engine in WSL through `forge-core relay`. The engine still runs only inside WSL.
+- To drive the real window: `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` (with its name in `WSLENV`) before `forge-dev app --demo`, and connect to that port.
+- **To try a real agent** without touching its settings: `claude -p "…" --mcp-config <file> --strict-mcp-config --allowedTools "mcp__forge__*"`, with a config that runs `target/debug/forge-core mcp` and sets `FORGE_HOME` to a copy of the demo data. To try the registration, set `HOME` (and unset `XDG_CONFIG_HOME`) to a temporary folder.
+- **`scripts/cargo-fresh`** is cargo for this repository: under WSL a clock that steps back makes cargo miss changes, and it takes care of that. Use it for `build`, `test` and `clippy`.
 
 ## Checks
 
-- Root scripts: `lint`, `format`, `typecheck` (root `tsconfig.json` and `packages/core/ui`), `check` (Biome with fixes, type checks, tests), `ci` (Biome without fixes, type checks, tests).
-- **Biome 2** (`biome.json`) lints and formats JS/TS/JSX, JSON, CSS and HTML and organizes imports: 2 spaces, double quotes, semicolons, trailing commas, line width 120. Markdown is excluded (its formatter breaks YAML frontmatter). Rules: `recommended` plus the React, Next and project domains, all errors except: `noNonNullAssertion` off (with `noUncheckedIndexedAccess`, `!` is the deliberate escape), `noAutofocus` off, `noImgElement` off (static export, images from the local API); warnings for `useExhaustiveDependencies` and the interaction a11y rules (see the backlog). A deliberate exception is a `biome-ignore` comment with its reason. Run the type checks after Biome's unsafe or unused-variable fixes.
-- **TypeScript 7** is the project's own (`typescript` at the root and in `packages/core`); scripts run it, not a global `tsc`.
-- **Lefthook** (`lefthook.yml`, installed by `prepare`): pre-commit runs Biome with fixes on staged files; pre-push runs the type checks and the tests.
-- **CI** (`.github/workflows/ci.yml`): on pushes to `main` and pull requests: Bun from `.bun-version`, `bun install --frozen-lockfile`, `biome ci`, type checks, tests.
-- `.vscode/`: Biome as formatter, fix and organize imports on save.
+- `bun run check`: Biome with fixes, rustfmt, clippy, the type checks and every test (Rust and the interface's). `bun run ci`: the same without fixing. `bun run lint`, `format`, `typecheck`, `test` for one of them.
+- **Clippy has no warnings** (`-D warnings` in CI); an exception is an `#[expect(…, reason = "…")]`.
+- Tests that need another program use stand-ins on `PATH` (agents, `gh`, `glab`); none runs a real agent, the network, or the user's own `~/.forge`.
+- **Recorded scenarios** (`crates/forge-engine/tests/scenarios.rs`): `steps/<name>.jsonl` are calls to the core, run on a copy of the demo data; `expected/<name>.txt` is every answer and every file that changed. A change in a format, a message or a prompt shows there. When it is meant, `FORGE_WRITE=1 cargo test -p forge-engine --test scenarios` records them again: read the diff before keeping it.
+- **Biome 2** (`biome.json`) lints and formats JS/TS/JSX, JSON, CSS and HTML and organizes imports: 2 spaces, double quotes, semicolons, trailing commas, line width 120. Markdown is excluded (its formatter breaks YAML frontmatter). Rules: `recommended` plus the React, Next and project domains, all errors except: `noNonNullAssertion` off (with `noUncheckedIndexedAccess`, `!` is the deliberate escape), `noAutofocus` off, `noImgElement` off (images come from the engine); warnings for `useExhaustiveDependencies` and the interaction a11y rules (see the backlog). A deliberate exception is a `biome-ignore` comment with its reason. Run the type checks after Biome's unsafe or unused-variable fixes.
+- **Lefthook** (`lefthook.yml`, installed by `prepare`): pre-commit runs Biome with fixes and rustfmt on staged files; pre-push runs the type checks, clippy and the tests.
+- **CI** (`.github/workflows/ci.yml`), on pushes to `main` and pull requests: the interface on Linux; the engine, the terminal and the app on Linux, macOS and Windows.
 
 ## Build
 
-- `bun run build` (`packages/core/scripts/build.ts`):
-  1. `next build` writes the UI's static export to `ui/out/` (`NEXT_DIST_DIR=out`). Next rewrites `ui/tsconfig.json` on every build, so the script restores the file.
-  2. A generated `dist/entry.gen.ts` imports every exported file `with { type: "file" }`, sets `globalThis.__FORGE_UI__` (URL path → embedded file) and imports `src/cli.ts`.
-  3. Bun compiles that entry with `FORGE_COMPILED=1` into `dist/forge` (about 107 MB).
-- `bun run install-local` also copies it to `~/.local/bin/forge` (copy then rename, safe over a running `forge ui`).
-- `bun run build --all` compiles every release platform into `dist/release/` (`forge-linux-x64`, `forge-linux-arm64`, `forge-darwin-x64`, `forge-darwin-arm64`, `forge-windows-x64.exe`; Bun cross-compiles from one machine) and writes `SHA256SUMS`.
-- The UI server serves the embedded map, else `ui/out/` from disk, else a short page pointing to `forge-dev ui` (503).
+- `bun run build` (`scripts/build.ts`): the interface (`next build`, static) and the release programs in `dist/<system>/`. In WSL without the app, which is Windows'; `--windows` builds all three for Windows from there. `--only core` leaves the app out. `--installer` also makes `dist/Forge-setup.exe` (needs NSIS; `MAKENSIS` says where it is).
+- `bun run install-local`: builds and runs `forge-core setup --from dist/<system>`; what comes after goes to the setup (`--yes`, `--app`, `--no-terminal`, `--agents=claude-code`).
+- The window's build has a workspace of its own (`packages/app/src-tauri`), so that the engine compiles without what Tauri needs on Linux.
 
 ## Release
 
 1. Merge what goes in the release into `main`.
-2. On `main`, set the version in `packages/core/package.json`, commit and push.
-3. Tag that commit `core-v<version>` and push the tag (`git tag core-v0.1.0 && git push origin core-v0.1.0`), or create the release on GitHub's page with that new tag.
-4. `.github/workflows/release.yml` runs the checks, refuses a tag that does not match the version, builds every platform and publishes the GitHub Release with the binaries and `SHA256SUMS` (a release already created on GitHub's page gets the binaries attached).
-
-Tags are per package (`core-v…`; modules will get `memory-v…`, etc.). `forge update` and the install scripts take the newest `core-v*` release.
+2. On `main`, set the version in `Cargo.toml` (`[workspace.package]`), `packages/app/src-tauri/Cargo.toml` and `tauri.conf.json`, `packages/app/package.json`; commit and push.
+3. Tag that commit `v<version>` and push the tag, or create the release on GitHub's page with that new tag.
+4. `.github/workflows/release.yml` refuses a tag that does not match, tests and builds on each system, and publishes the programs, `Forge-setup.exe` and `SHA256SUMS`.
 
 ## Install scripts
 
-- `install.sh` (Linux, macOS, WSL; POSIX sh): detects the platform, downloads the binary and `SHA256SUMS` from the latest release (or `FORGE_VERSION`), checks the hash, installs into `FORGE_INSTALL_DIR` (default `~/.local/bin`) by copy then rename, and says when the folder is not on `PATH`.
-- `install.ps1` (Windows): the same into `%LOCALAPPDATA%\Programs\forge`, adding it to the user `PATH`; a running `forge.exe` is renamed before the new one is moved in.
-- Both then run `forge mcp install` (skipped with `FORGE_NO_MCP=1`; a failure only prints how to run it later).
-- Both fall back to `gh release download` when the plain download fails (private repository). `FORGE_REPO` and `FORGE_DOWNLOAD_BASE` override the source (tests: serve `dist/release/` locally).
+`install.sh` (POSIX sh) and `install.ps1` download `forge-core` and `SHA256SUMS` from the latest release (or `FORGE_VERSION`), check the hash and run its `setup`, which does everything else. Arguments (`$env:FORGE_SETUP` on Windows) go to it. Both fall back to `gh release download` for a private repository. `FORGE_REPO` and `FORGE_DOWNLOAD_BASE` change the source, for tests. `scripts/installer.nsi` is the Windows installer: it asks with windows and runs the same `setup`.

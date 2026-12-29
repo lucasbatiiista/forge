@@ -1,144 +1,86 @@
 # Forge
 
-Forge is an agentic software factory with a Home for resuming projects (software or not): projects, tasks, notes and an AI summary, synced between your machines through a git repository of yours.
+Forge is an agentic software factory with a Home for resuming projects, software or not.
+
+- **Your work in one place:** areas, projects, tasks, notes and files, what happened in each, and a summary that an AI keeps up to date.
+- **From an idea to merged code:** an intent goes through requirements, spec, work plan, construction and closing, built by your own agents, with your subscription, and approved by you.
+- **The same in the app, in the terminal and in a conversation** with your agent.
+- **Your data is yours:** open files in `~/.forge` (markdown, YAML, TOML, JSON Lines), synced between your machines, if you want, through a git repository of yours.
 
 This repository holds the code. Product docs, decisions (D-numbers), flows and contracts live in a separate, private repository (`forge-docs`).
 
-> **Status: Phase 0, in development.**
+> **Status: in development.** What is known to be missing is in [`.claude/rules/backlog.md`](.claude/rules/backlog.md).
 
 ## Install
 
-Linux, macOS and WSL:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/lucasbatiiista/forge/main/install.sh | sh
-```
-
-Windows (PowerShell):
+**Windows:** download `Forge-setup.exe` from the [Releases](https://github.com/lucasbatiiista/forge/releases) and open it, or in PowerShell:
 
 ```powershell
 irm https://raw.githubusercontent.com/lucasbatiiista/forge/main/install.ps1 | iex
 ```
 
-The scripts download the newest release for your platform from GitHub Releases, check it against `SHA256SUMS` and install `forge` (`~/.local/bin`, or `%LOCALAPPDATA%\Programs\forge` on Windows). `FORGE_VERSION=0.1.0` installs a given release; `FORGE_INSTALL_DIR` changes the folder. You can also download a binary from the Releases page, or build from source (below).
-
-The binaries are not signed: macOS may block a binary downloaded with a browser (the script avoids that) and Windows SmartScreen may warn.
-
-## Update
+**macOS, Linux and WSL:**
 
 ```sh
-forge update            # installs the newest release (or the Update button in the UI)
-forge update --check    # only tells whether there is one
+curl -fsSL https://raw.githubusercontent.com/lucasbatiiista/forge/main/install.sh | sh
 ```
 
-`forge ui` also checks GitHub on an interval (once a day by default) and shows when a new version is available. Settings → General → Updates shows the version, has **Check now**, and sets the automatic check and its interval (30 minutes to a week).
+It asks what you want. Only the engine is always there; everything else is your choice, now or later (`forge-core setup`, or Settings → General in the app):
 
-A forge built from source updates with git instead: `git pull && bun install && bun run install-local`.
+| Part | What it is |
+|---|---|
+| Engine (`forge-core`) | Does the work, in the background, and only while something needs it. No server, no network port |
+| App (`forge-app`) | The window with everything |
+| Terminal (`forge`) | A screen in the terminal, and a command for everything the app does |
+| Agents | Forge's tools in Claude Code, Codex, Gemini CLI, OpenCode and Antigravity, so that you can use Forge from a conversation |
 
-## Agents (MCP)
+In WSL there is no app: install it on Windows. The programs go to `~/.local/bin`, or `%LOCALAPPDATA%\Programs\Forge` on Windows. `FORGE_VERSION=0.2.0` installs a given release; `FORGE_INSTALL_DIR` changes the folder. Each download is checked against `SHA256SUMS`.
 
-Forge runs an MCP server, `forge mcp`, so a conversation with your coding agent can read and change Forge: which projects exist and their status, tasks and comments, the activity log, notes; and create tasks, comment, write notes, update a project. Everything Forge does is reachable through MCP.
+The programs are not signed yet: Windows SmartScreen and macOS may warn.
 
-The install script (and `forge update`) registers it with the agents it finds (Claude Code, Codex, Gemini CLI, OpenCode, Antigravity CLI). To do it yourself:
-
-```sh
-forge mcp install      # register with every agent found (idempotent)
-forge mcp status       # where it is registered
-forge mcp uninstall    # remove it
-```
-
-`FORGE_NO_MCP=1` makes the install script skip it.
+`forge-core setup --remove` takes Forge out of the machine. Your data (`~/.forge`) stays.
 
 ## Use
 
-```sh
-forge                  # the Home in the terminal
-forge ui               # the Home in the browser (http://127.0.0.1:5170); reuses a UI already open
-forge ui --no-open     # without opening the browser
-forge --help
-```
+- **App:** open Forge from the menu, or `forge app`. Closing the window leaves it in the system tray; **Quit** is there.
+- **Terminal:** `forge` opens the screen; `forge overview` sums everything up; `forge task create`, `forge intent list`, `forge construction start`… do what the app does (`forge --help`, and `--json` for scripts). Every action is in [`ACTIONS.md`](ACTIONS.md).
+- **Agents:** ask in a conversation ("what is late in my projects?"). `forge mcp install`, `status` and `uninstall` choose the agents.
 
-Servers bind to `127.0.0.1` only.
+`forge update` installs the newest version; the app also offers it when there is one (Settings → General → Updates).
 
 ## Develop
 
-### Requirements
-
-- [Bun](https://bun.sh) — the version in `.bun-version` (Bun runs the code, the tests and the build; the compiled `forge` binary does not need it).
-- git.
-- Linux, macOS or WSL. Under WSL the browser opens on the Windows side.
-- Optional, for the AI summary: a local model server (Ollama, LM Studio, llama.cpp) or an API key for a hosted provider, set in Settings → General → AI model.
-
-### Set up
+You need [Bun](https://bun.sh) (the version in `.bun-version`), [Rust](https://rustup.rs) and git; for the window, what [Tauri asks for](https://tauri.app/start/prerequisites/) on your system. On macOS and Linux it has not been tried by hand yet. In WSL the window is built with Windows' own tools: Rust and the C++ build tools installed there.
 
 ```sh
-git clone git@github.com:lucasbatiiista/forge.git
-cd forge
-bun install          # also installs the git hooks (Lefthook)
-```
-
-Forge keeps its state in `~/.forge` (or `$FORGE_HOME`). `local/` inside it never leaves the machine.
-
-### Run from source
-
-The quickest way is `scripts/forge-dev`. Link it once:
-
-```sh
+git clone git@github.com:lucasbatiiista/forge.git && cd forge
+bun install                                              # also the git hooks (Lefthook)
 ln -s "$PWD/scripts/forge-dev" ~/.local/bin/forge-dev
+
+forge-dev app --demo      # engine, interface and window from source, with sample data
+forge-dev tui             # the terminal's screen
+forge-dev core            # only the engine
+forge-dev <command>       # any command of forge
 ```
 
-Then, from any folder:
+Everything reloads as you edit: the interface at once, the engine when it compiles, between two steps of an agent. Development has data of its own in `~/.forge-dev`; `--live` is the only way to your real data.
 
 ```sh
-forge-dev ui           # your real ~/.forge: API on 5180, UI on http://127.0.0.1:5170
-forge-dev ui --demo    # the demo data in packages/core/test/fixtures/home: 5181 and 5171
-forge-dev <command>    # any other command runs the CLI from source
+bun run check             # formats, lints, checks the types and runs every test
+bun run build             # the programs for this system, in dist/
+bun run install-local     # builds and installs them
 ```
 
-It starts the Bun API (restarts on change) and the Next dev server (hot reload), opens the browser, reuses whatever is already running on those ports, and Ctrl+C stops what it started.
-
-> If an installed `forge ui` is already on port 5170, `forge-dev ui` reuses it and you see the installed version, not your changes. Stop it first.
-
-To try the MCP server from source with your agents, run `forge-dev mcp install`: they start `bun packages/core/src/cli.ts mcp`, so each new agent session uses your current code, no build needed.
-
-### Build and install locally
-
-```sh
-bun run build          # builds the UI (Next static export) and compiles one binary: packages/core/dist/forge
-bun run install-local  # the same, then installs it as ~/.local/bin/forge
-bun run build --all    # release binaries for every platform in packages/core/dist/release, with SHA256SUMS
-```
-
-The binary carries the UI inside it, so it runs anywhere without Bun or the repository. Make sure `~/.local/bin` is on your `PATH`. Installing over a running `forge ui` is safe (the new binary replaces the file; restart `forge ui` to use it).
-
-### Release
-
-1. Merge the work into `main`.
-2. On `main`, set the version in `packages/core/package.json`, commit and push.
-3. Tag and push: `git tag core-v0.1.0 && git push origin core-v0.1.0` (or create the release on GitHub's page with the new tag `core-v0.1.0`).
-4. The Release workflow runs the checks, builds every platform and publishes the GitHub Release with the binaries and `SHA256SUMS`.
-
-### Checks
-
-```sh
-bun run check          # Biome with fixes, type checks (root and UI), tests
-bun run ci             # what GitHub runs: Biome without fixes, type checks, tests
-```
-
-The git hooks run Biome on staged files before a commit, and the type checks and tests before a push.
-
-### Layout
+To release: set the version, merge into `main`, then push a tag `v<version>`; the Release workflow builds every system and publishes it (`.claude/rules/development.md`).
 
 | Path | What |
 |---|---|
-| `packages/core/src/` | The CLI (`cli.ts`), the core (`projects/`, `llm/`, `sync/`, `profile/`), the Bun API server (`ui-server/`), the AI prompts (`prompts/`) |
-| `packages/core/ui/` | The UI: Next.js 16 static export, React 19, Tailwind v4 |
-| `packages/core/scripts/build.ts` | The build (Next export → embedded files → `bun build --compile`) and local install |
-| `packages/core/test/` | Tests and the demo data (`fixtures/home`) |
-| `shared/` | Shared code: the JSON envelope, i18n |
-| `scripts/forge-dev` | The development shortcut (not shipped) |
-| `install.sh`, `install.ps1` | Install scripts |
-| `.github/workflows/` | CI and release |
-| `.claude/rules/` | Working rules and decisions for coding agents |
+| `crates/forge-engine/` | Everything Forge does, in Rust |
+| `crates/forge-core/`, `crates/forge/` | The engine's program and the terminal's |
+| `crates/forge-protocol/` | The channel between them |
+| `packages/app/` | The app: the interface (Next.js, React, Tailwind) and its window (Tauri) |
+| `ACTIONS.md` | Every action, and how the app, the terminal and the agents reach it |
+| `scripts/` | `forge-dev`, the build and the Windows installer |
+| `.claude/rules/` | How everything works, for who changes it |
 
 Everything in the repository is in English: code, names, comments, tests, messages, docs and commits (Conventional Commits). Portuguese appears only in the interface translations.

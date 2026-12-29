@@ -1,38 +1,33 @@
 ---
 paths:
-  - "packages/desktop/**"
-  - "packages/core/src/ui-server/app.ts"
+  - "packages/app/src-tauri/**"
+  - "packages/app/ui/lib/**"
+  - "scripts/dev.ts"
 ---
 
-# Desktop app (D235)
+# The app (D235, D237)
 
-A Tauri 2 window around `forge ui --app`. It holds no feature of Forge: anything for the user goes in the page or the core. The engine comes in the installer and runs on the system the app is installed on, never inside WSL; only Forge Dev shows a server that may be there.
+A Tauri 2 window with the interface inside it. It holds no feature of Forge: anything for the user goes in the interface or in the engine. It runs on the system it is installed on, never inside WSL.
 
 ## Pieces
 
-- `src-tauri/src/main.rs`: the window, links, closing, background (tray). `engine.rs`: starts, finds and ends the engine. `settings.rs`: `engine.json`. `texts.rs`: the app's own texts (en, pt, by the system's language). `page/index.html`: what shows before the engine answers or when it stops.
-- **The engine** is the `forge` binary beside the app's (`externalBin`, compiled by `core/scripts/build.ts --only`). On Windows it is started directly, with no console window. On macOS and Linux `launch.sh` starts it through the user's shell (zsh, bash), whose files put the agents, git and gh on the PATH: an app opened from the menu does not have them. Those files read `/dev/null`; the pipe is only the engine's.
-- **The engine's life is its stdin** (`packages/core/src/ui-server/app.ts`): the app holds the pipe; when it closes, by closing, a crash or a kill, the engine winds down (agents, then a running sync) and ends. An update keeps `--app`. `GET /api/forge` gives `held` (by an app) and `busy` (an agent, a terminal or a construction going on).
-- The app ends only the engine it started. One already on the port that no app holds is shown and left running.
-- The page is loaded from the engine's own address, never bundled: `/api` is relative and the server checks the Origin. No capabilities: the page cannot call Tauri.
+- `src-tauri/src/main.rs`: the window, files (`forge://`), links, updates. `tray.rs`: closing. `bridge.rs`: the calls between the interface and the engine, passed on as they come. `settings.rs`: `engine.json`.
+- **The interface** is a static export embedded in the program; there is no address and no port. In development only it comes from Next (5175).
+- **The bridge:** `call` (one answer), `open` (events and bytes until it ends) and `send` (bytes to a call), in `ui/lib/engine.ts`. Everything the interface asks is an action of the catalogue; never add a Tauri command for a feature.
+- **Files** are read through `forge://`: the address is the action and its input, and the engine streams them, with ranges for video. Nothing from a user's file runs as part of the interface.
+- **The engine** is reached through `forge-protocol`, which starts it when needed. Closing stops nothing; if the engine stops or is updated, the window says so and connects again by itself.
+- **Closing** (`tray.rs`, D242): the last window hides and the app stays in the tray, or ends, as `closeToTray` of `machine.get` says at that moment (`[app] close` in `local/machine.toml`; the tray without an answer in a second). Any other window just closes. In the tray it stays connected, so the engine stays too. A Linux without the tray's library has no icon and closing ends the app. The menu's words come from the interface (`trayWords`), in its language.
+- **The bar** (`frame.rs`, D243): the interface draws it and asks the window by two commands, `window` (drag, minimize, maximize, close, look) and `maximize_at`; the app's name, whether it is Forge Dev and the system come in `window.__FORGE_WINDOW__` before the page runs. On Windows an invisible child window over the maximize button answers `HTMAXBUTTON`, the only way to get Windows 11's menu of layouts; the page says where the button is. On macOS the system's three buttons stay, over the sidebar.
+- A second start brings the open window to the front, or back from the tray.
 - Tauri's drag and drop handler is off: on Windows it would take the files dropped on the page.
-- Port 5172, always the same (the page's `localStorage` belongs to the address). 5170 is the browser's and `forge-dev`'s.
-- **Forge Dev** (`tauri.dev.conf.json`, another identifier, so both can be installed) never starts an engine: it waits for `forge-dev ui`.
+- **Forge Dev** (`tauri.dev.conf.json`) has another identifier, so both can be installed. It is told apart by its orange icon (`icons/icon-dev.svg`, made into `icons/dev/` with `tauri icon`) and by **Forge (Development)** in the window's title, which says the page and then the app's name (`Home - Forge`).
 
 ## Settings
 
-`%APPDATA%\io.github.lucasbatiiista.forge\engine.json` (`….forge.dev` for Forge Dev), all optional: `command` (another engine), `port`, `home`, `attach`. `FORGE_DESKTOP_CONFIG` names another file, for tests.
-
-## Develop
-
-- Needs Rust and what Tauri asks for on each system. From WSL it builds the Windows app, with the tools of Windows (Rust msvc, the C++ build tools, Node): the code is copied to `%LOCALAPPDATA%\forge-desktop-build` and compiled there; that folder is overwritten on each run, so keep nothing in it.
-- `bun packages/desktop/scripts/desktop.ts build [--dev]`: the installer and the `.exe`; `dev`: Forge Dev, rebuilt when the shell changes; `check`: rustfmt and clippy; `icons`: from the two `.svg`.
-- Page and engine work needs no build of the app: `forge-dev ui`, and Forge Dev open.
-- To drive the real window, start it with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` and connect to that port. Use a copy of the fixtures as `home`.
+`engine.json` in the app's config folder, all optional: `relay` (a program that passes the channel on, for an engine on another system), `home`, `page` (where the interface is served, only for Forge Dev). `forge-dev app` writes the one of Forge Dev. `FORGE_APP_CONFIG` names another file, for tests.
 
 ## Not yet
 
-- Only Windows has run. Linux and macOS are configured, not tried.
-- On Windows: no terminal inside the page (Bun has no PTY there; it opens outside), and what a command leaves running in the background outlives it.
-- The app's own updates, its build in the release workflow, a signed installer.
+- Only Windows has run. Linux and macOS are written and built by CI, not tried by hand.
+- A signed installer, so SmartScreen and Gatekeeper may warn.
 - System notifications when an agent needs the user.

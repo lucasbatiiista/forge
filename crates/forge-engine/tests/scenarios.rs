@@ -136,10 +136,13 @@ fn short(answer: String) -> String {
 /// What a scenario returned and left, with what each run makes up (ids, dates, commits) told by its order.
 fn told(name: &str) -> String {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/home");
-    let place = tempfile::tempdir().unwrap();
-    let home = place.path().join("home");
+    let temporary = tempfile::tempdir().unwrap();
+    // it may be behind a link, or have a short name on Windows, and some answers give the real one
+    let place = temporary.path().canonicalize().unwrap();
+    let place = PathBuf::from(place.to_string_lossy().trim_start_matches(r"\\?\"));
+    let home = place.join("home");
     copy(&fixture, &home);
-    code(place.path());
+    code(&place);
     let done = Command::new(env::current_exe().unwrap())
         .args(["--exact", "child"])
         .env(HOME, &home)

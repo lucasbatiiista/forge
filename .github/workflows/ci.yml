@@ -58,7 +58,7 @@ jobs:
       - if: matrix.os == 'ubuntu-latest'
         run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo test
+      - run: cargo test --no-fail-fast
 
   app:
     strategy:
@@ -82,5 +82,5 @@ jobs:
       - run: mkdir -p packages/app/ui/out
       - run: cargo clippy --all-targets -- -D warnings
         working-directory: packages/app/src-tauri
-      - run: cargo test
+      - run: cargo test --no-fail-fast
         working-directory: packages/app/src-tauri

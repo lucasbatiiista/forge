@@ -577,9 +577,10 @@ fn the_construction_goes_to_the_main_branch() {
         d.until("› Approve").await;
         d.click("› Approve").await;
         d.press("Enter").await;
-        d.until("Answer criterion by criterion").await;
+        d.until("› Answer criterion by criterion").await;
         d.pages("closing").await;
-        d.press("Enter").await;
+        // the choice may still be on what was there before
+        d.click("› Answer criterion by criterion").await;
         d.has("C1 It shows.");
         d.pages("evaluate").await;
         d.press("Enter").await;

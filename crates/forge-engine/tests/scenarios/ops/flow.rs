@@ -36,6 +36,10 @@ fn git(home: &Path, name: &str, args: &[&str]) -> String {
     c.envs([
         ("GIT_CONFIG_GLOBAL", "/dev/null"),
         ("GIT_CONFIG_SYSTEM", "/dev/null"),
+        // or git takes the name of the account, where it has one
+        ("GIT_CONFIG_COUNT", "1"),
+        ("GIT_CONFIG_KEY_0", "user.useConfigOnly"),
+        ("GIT_CONFIG_VALUE_0", "true"),
         ("GIT_AUTHOR_DATE", "2026-01-01T00:00:00Z"),
         ("GIT_COMMITTER_DATE", "2026-01-01T00:00:00Z"),
     ]);

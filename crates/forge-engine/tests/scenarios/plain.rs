@@ -54,7 +54,7 @@ pub struct Plain {
     place: String,
     since: i64,
     today: String,
-    computer: String,
+    computer: Regex,
     here: Regex,
     seen: HashMap<String, String>,
     commit: Regex,
@@ -85,7 +85,13 @@ impl Plain {
             today: fs::read_to_string(home.with_extension("today")).unwrap(),
             computer: {
                 let said = std::process::Command::new("hostname").output().unwrap();
-                String::from_utf8_lossy(&said.stdout).trim().to_string()
+                let name = String::from_utf8_lossy(&said.stdout).trim().to_string();
+                // the name of a file has it in kebab-case
+                let slug = Regex::new("[^A-Za-z0-9]+")
+                    .unwrap()
+                    .replace_all(&name, "-")
+                    .into_owned();
+                re(&format!("(?i){}|{}", regex::escape(&name), regex::escape(&slug)))
             },
             here: re(r"(the reviewing agent is [^:]*: )[a-z, -]*"),
             seen: HashMap::new(),
@@ -178,8 +184,8 @@ impl Plain {
             }
         });
         // what an AI is told, and the files of a day
-        text.replace(&self.today, "<today>")
-            .replace(&self.computer, "<computer>")
+        let text = text.replace(&self.today, "<today>");
+        self.computer.replace_all(&text, "<computer>").into_owned()
     }
 
     pub fn answer(&mut self, step: &str, answer: &str) -> String {

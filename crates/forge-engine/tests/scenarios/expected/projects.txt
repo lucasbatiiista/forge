@@ -398,7 +398,7 @@ machine: "work laptop"
 ---
 
 ## Summary
---- projects/novo-id/activity/<today>-pc-lucas.jsonl
+--- projects/novo-id/activity/<today>-<computer>.jsonl
 {"at":"<now>","machine":"<computer>","kind":"project.renamed","from":"projeto-acao-e-otimo","to":"novo-id"}
 --- projects/novo-id/activity/<today>-work-laptop.jsonl
 {"at":"<now>","machine":"work laptop","kind":"project.created","to":"Projeto Ação é Ótimo"}

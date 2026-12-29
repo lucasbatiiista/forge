@@ -5,7 +5,6 @@ dist/
 
 packages/app/src-tauri/target/
 packages/app/src-tauri/gen/
-packages/app/src-tauri/binaries/
 target/
 packages/app/ui/out/
 packages/app/ui/.next*/

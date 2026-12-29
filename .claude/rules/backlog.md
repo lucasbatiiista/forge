@@ -66,6 +66,6 @@ Known work not done yet. Add items here instead of doing them on the side; remov
 
 - On Windows and macOS the engine's tests run only in CI; some need what Windows does not have by default (links without Developer Mode, `/bin/sh`) and are left out there.
 - Sync with two homes and a bare remote: every level, the interval, a failure leaves no `.git`.
-- The rich editor's markdown round trip (`happy-dom`): each fixture text unchanged by `getMarkdown()`, tables and checklists included.
+- The rich editor's markdown round trip: each fixture text unchanged by `getMarkdown()`, tables and checklists included.
 - `describe()` in `packages/app/ui/activity.tsx`; the filters of `task-filter.tsx`; the Home widget derivations in `home-widgets.tsx`.
 - The window itself has no automatic test: it is driven by hand through its debug port.

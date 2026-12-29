@@ -12,6 +12,16 @@ const WORDS: Record<string, string> = {
   "a folder cannot go inside itself": "nt.err.inside",
   "a waiting project needs waiting_on": "prj.needWaiting",
   "the project needs a name": "prj.needName",
+  "the data is already in this folder": "df.err.same",
+  "the new folder and the current one cannot be inside each other": "df.err.inside",
+  "Windows and WSL cannot share one folder of data: turn sync on in both to have the same data": "df.err.system",
+  "an agent is working or a terminal is open: try again when that ends": "df.err.agent",
+  "the sync is still running: try again when it ends": "df.err.sync",
+  "something is still being saved: try again when it ends": "df.err.saving",
+  "the data of Forge is being moved or cleared: try again in a moment": "df.err.moving",
+  "the folder .git of the sync is in use: nothing was deleted": "cd.err.sync",
+  "the keychain did not let go of the AI key: nothing was deleted": "cd.err.key",
+  "a construction still has its folder in local/worktrees: finish or stop it first": "df.err.build",
 };
 const SENTENCES: [RegExp, (m: RegExpExecArray) => string][] = [
   /* writing the requirements in a repo */
@@ -32,6 +42,13 @@ const SENTENCES: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^the folder (is a path inside|needs \{id\})/, () => t("ps.err.docsPath", { id: "{id}", slug: "{slug}" })],
   [/^the requirements of this project go to (.*); choose another/, ([, v]) => t("ps.err.docsInUse", { v: v! })],
   [/^use a full path/, () => t("ps.err.full")],
+  [/^(.*) already has other files$/, ([, v]) => t("df.err.taken", { v: v! })],
+  [
+    /^the folder with your data, (.*), is not there: connect its disk, or correct (.*)$/,
+    ([, folder, file]) => t("df.err.gone", { folder: folder!, file: file! }),
+  ],
+  [/^there are changes in no commit in: (.*)$/, ([, list]) => t("cd.err.unsaved", { list: list! })],
+  [/meanwhile: try again$/, () => t("df.err.changed")],
 ];
 
 export function said(action: string, code: string, message: string): string {

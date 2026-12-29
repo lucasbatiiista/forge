@@ -26,7 +26,7 @@ paths:
 | `forge-dev mcp install` | The agents use the engine being edited; `forge-core setup` or the app puts Forge's back |
 | `forge-dev <command>` | Any command of `forge` |
 
-- **The data:** `~/.forge-dev` by default. `--demo`: sample data (`crates/forge-engine/fixtures/home`), made again each time. `--live`: the real data, and only when the installed engine is not running. A development build refuses `~/.forge` in any other way.
+- **The data:** `~/.forge-dev` by default; Forge Dev can move it too, always as `.forge-dev` inside the folder chosen, and where it is stays in `~/.forge-dev-folder` (`FORGE_DATA_FILE`), never in the user's own file. With `--demo` and `--live` the folder is fixed. `--demo`: sample data (`crates/forge-engine/fixtures/home`), made again each time. `--live`: the real data, and only when the installed engine is not running. A development build refuses `~/.forge` in any other way.
 - **When Rust changes** it is built, and the engine gives its place to the new one between two steps of an agent; `r` does it at once. With a compile error the one that runs goes on. When the catalogue changes, `packages/app/ui/model/actions.ts` is written again and Next shows it. When the window's own code changes, it is built and opened again.
 - **From WSL** the window is the Windows one, built with Windows' own tools on a copy of the sources (`%LOCALAPPDATA%\forge-build`: overwritten on each run, keep nothing in it), and it reaches the engine in WSL through `forge-core relay`. The engine still runs only inside WSL.
 - To drive the real window: `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` (with its name in `WSLENV`) before `forge-dev app --demo`, and connect to that port.
@@ -45,7 +45,7 @@ paths:
 
 ## Build
 
-- `bun run build` (`scripts/build.ts`): the interface (`next build`, static) and the release programs in `dist/<system>/`. In WSL without the app, which is Windows'; `--windows` builds all three for Windows from there. `--only core` leaves the app out. `--installer` also makes `dist/Forge-setup.exe` (needs NSIS; `MAKENSIS` says where it is).
+- `bun run build` (`scripts/build.ts`): the interface (`next build`, static) and the release programs in `dist/<system>/`. In WSL without the app, unless `--app` asks for it (the usual one is Windows'); `--windows` builds all three for Windows from there. `--only core` leaves the app out. `--installer` also makes `dist/Forge-setup.exe` (needs NSIS; `MAKENSIS` says where it is).
 - `bun run install-local`: builds and runs `forge-core setup --from dist/<system>`; what comes after goes to the setup (`--yes`, `--app`, `--no-terminal`, `--agents=claude-code`).
 - The window's build has a workspace of its own (`packages/app/src-tauri`), so that the engine compiles without what Tauri needs on Linux.
 

@@ -14,7 +14,7 @@ use std::{
 
 use forge_engine::{
     actions::{self, Context, Link, Out},
-    clock,
+    clear, clock, data,
     sync::{self, Auto},
     system, work,
 };
@@ -64,6 +64,9 @@ pub fn run(home: PathBuf) -> Result<(), String> {
 }
 
 async fn serve(home: PathBuf) -> io::Result<()> {
+    for left in clear::finish(&home) {
+        say(&format!("clearing the data left {left}"));
+    }
     let auto = Auto::new(&home); // before anyone writes
     // agents that an engine that is gone left running, which nobody follows
     forge_engine::flow::live::end_leftovers(&home);
@@ -89,6 +92,12 @@ async fn serve(home: PathBuf) -> io::Result<()> {
         },
     )?;
     sync_by_itself(engine.clone(), auto);
+    let here = home.clone();
+    std::thread::spawn(move || {
+        if !data::finish(&here, Duration::from_secs(60)) {
+            say("the folder the data came from is still in use: it goes the next time");
+        }
+    });
     say(&format!("version {VERSION}, process {}", std::process::id()));
     let idle = env::var("FORGE_IDLE_MS")
         .ok()
@@ -153,7 +162,7 @@ fn sync_by_itself(engine: Arc<Engine>, mut auto: Auto) {
             }
             let env = engine.env.lock().expect("environment").clone();
             system::with_env(env, || {
-                if !auto.is_due() {
+                if data::is_moving(&engine.home) || !auto.is_due() {
                     return;
                 }
                 engine.calls.fetch_add(1, Ordering::SeqCst); // it does not leave in the middle
@@ -378,6 +387,10 @@ fn start(
         let _ = out.blocking_send(Frame::Message(end));
         if works {
             engine.calls.fetch_sub(1, Ordering::SeqCst);
+        }
+        if data::has_moved(&engine.home) {
+            std::thread::sleep(Duration::from_millis(100)); // the answer goes out first
+            engine.leave.notify_one();
         }
         engine.changed.notify_one();
     });

@@ -702,7 +702,7 @@ pub fn stop_build(home: &Path, project: &str, name: &str) -> Result<IntentView> 
 pub fn close_build(home: &Path, project: &str, name: &str) -> Result<()> {
     close_trees(&trees_of(home, project, name))
 }
-fn close_trees(root: &Path) -> Result<()> {
+pub(crate) fn close_trees(root: &Path) -> Result<()> {
     for path in worktrees_in(root) {
         if let Some(dir) = main_of(&path)? {
             close_worktree(&dir, &path)?;

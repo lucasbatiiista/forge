@@ -2,13 +2,12 @@
 //! engine. Only Forge Dev uses it, from Windows to WSL.
 
 use forge_protocol::{
-    client::Client,
+    client::{Client, failure},
     home, place,
     wire::{self, Frame, Message},
 };
 
 pub fn run() -> Result<(), String> {
-    let home = home::home()?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -20,6 +19,16 @@ pub fn run() -> Result<(), String> {
         if let Frame::Message(Message::Hello { env, .. }) = &mut hello {
             *env = std::env::vars().collect();
         }
+        let home = match home::home() {
+            Ok(home) => home,
+            Err(why) => {
+                let refused = Frame::Message(Message::Failed {
+                    id: 0,
+                    error: failure("home", why),
+                });
+                return wire::write(&mut to, &refused).await.map_err(|e| e.to_string());
+            }
+        };
         if let Err(error) = Client::connect(&home, "relay").await {
             let refused = Frame::Message(Message::Failed { id: 0, error });
             return wire::write(&mut to, &refused).await.map_err(|e| e.to_string());

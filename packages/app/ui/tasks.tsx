@@ -54,7 +54,7 @@ import { cn } from "@/lib/utils";
 import { t } from "@/model/i18n";
 import { taskLabel } from "@/model/title";
 import { MadeBy } from "./made-by";
-import { Modal } from "./projects";
+import { Modal } from "./modal";
 import { Swap } from "./swap";
 import { CreateTask } from "./task-create";
 import { ActiveFilters, applyFilter, FilterButton, NO_FILTER, NO_STATUS, type TaskFilter } from "./task-filter";

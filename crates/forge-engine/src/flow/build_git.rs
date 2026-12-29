@@ -256,7 +256,7 @@ pub fn close_worktree(dir: &Path, path: &Path) -> Result<()> {
     git(dir, &["worktree", "prune"]).map(drop)
 }
 /// A file, a link or a folder with all it has; it may be gone already.
-pub(super) fn clear(path: &Path) -> Result<()> {
+pub(crate) fn clear(path: &Path) -> Result<()> {
     let gone = match fs::symlink_metadata(path) {
         Ok(m) if m.is_dir() => fs::remove_dir_all(path),
         Ok(_) => fs::remove_file(path),
@@ -269,6 +269,11 @@ pub(super) fn clear(path: &Path) -> Result<()> {
             Err(e.into())
         }
     })
+}
+
+/// Whether something there is in no commit, a new file included. One that cannot be read counts: it may be.
+pub(crate) fn has_unsaved(path: &Path) -> bool {
+    git(path, &["status", "--porcelain"]).map_or(true, |s| !s.ok || !trim(&s.out).is_empty())
 }
 
 /// What is there and git neither has nor ignores; a folder with nothing of git in it is one entry.

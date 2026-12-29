@@ -1,6 +1,6 @@
 //! What of Forge is on this machine: the engine always, and the app and the terminal's command as the user chooses. The
-//! programs are of one version, side by side in one folder, so an update replaces all of them. The app is not offered in
-//! WSL: Windows has its own.
+//! programs are of one version, side by side in one folder, so an update replaces all of them. In WSL
+//! the app is only for who asks: Windows has its own, with data of its own.
 
 use std::{
     fs,
@@ -32,9 +32,6 @@ impl Part {
             Self::Terminal => "forge",
         }
     }
-    pub fn can_be_here(self) -> bool {
-        self == Self::Terminal || !places::is_wsl()
-    }
 }
 
 /// Where the programs go: `FORGE_INSTALL_DIR`, or the user's own folder for programs.
@@ -61,7 +58,8 @@ pub struct Setup {
     /// Whether the choice can change: not in a Forge that runs from source.
     pub installed: bool,
     pub app: bool,
-    pub app_possible: bool,
+    /// Inside WSL, where the usual app is the one of Windows.
+    pub wsl: bool,
     pub terminal: bool,
     /// Whether a terminal finds the programs by name.
     pub in_path: bool,
@@ -75,7 +73,7 @@ pub fn read() -> Setup {
         version: update::current_version(),
         installed: update::is_installed(),
         app: has(Part::App),
-        app_possible: Part::App.can_be_here(),
+        wsl: places::is_wsl(),
         terminal: has(Part::Terminal),
         in_path: in_path(&folder),
         agents: mcp::status(),
@@ -113,12 +111,6 @@ pub fn put_engine(from: &From) -> Result<Option<PathBuf>> {
 pub fn add(parts: &[Part], from: &From) -> Result<()> {
     if parts.is_empty() {
         return Ok(());
-    }
-    if parts.iter().any(|p| !p.can_be_here()) {
-        return Err(Error::new(
-            Code::Unsupported,
-            "the app is installed on Windows, not inside WSL",
-        ));
     }
     let folder = folder();
     match from {

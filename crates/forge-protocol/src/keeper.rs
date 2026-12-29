@@ -18,12 +18,15 @@ use tokio::{
 
 use crate::{
     client::{Client, failure},
+    home,
     wire::Failure,
 };
 
 /// How the engine is reached.
 #[derive(Debug, Clone)]
 pub enum Way {
+    /// The one of the user's data, wherever it is each time: it may have been moved.
+    Usual,
     /// The one of this folder, on this system.
     Home(PathBuf),
     /// Through a program that passes the channel on (`forge-core relay`, inside WSL while Forge is developed).
@@ -56,6 +59,10 @@ impl Keeper {
         }
         let env = self.env.clone().unwrap_or_else(|| std::env::vars().collect());
         let new = match &self.way {
+            Way::Usual => {
+                let home = home::home().map_err(|why| failure("home", why))?;
+                Client::connect_with(&home, &self.entry, env).await?
+            }
             Way::Home(home) => Client::connect_with(home, &self.entry, env).await?,
             Way::Program(command) => Client::over(relayed(command)?, &self.entry, env).await?,
         };

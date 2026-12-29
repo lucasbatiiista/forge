@@ -11,6 +11,17 @@ use std::{path::PathBuf, process::ExitCode};
 
 use forge_protocol::{client, home};
 
+/// An entry that was open since before the data was moved may still ask for the old folder: an engine there would begin
+/// an empty Forge.
+fn is_left_behind(folder: &std::path::Path) -> Result<(), String> {
+    let own = std::env::var_os("FORGE_HOME").is_some_and(|h| !h.is_empty());
+    let now = home::chosen()?;
+    if own || home::same(&now, folder) || !home::same(&home::default_home(), folder) {
+        return Ok(());
+    }
+    Err(format!("the data was moved to {}: open this again", now.display()))
+}
+
 /// Ends the engine of the home, unless it is working: who changes the programs asks this.
 fn leave() -> Result<(), String> {
     let home = home::home()?;
@@ -30,12 +41,15 @@ fn main() -> ExitCode {
     let done = match args[..] {
         ["serve", "--home", folder] => {
             let folder = PathBuf::from(folder);
-            home::check(&folder).and_then(|()| serve::run(folder))
+            home::check(&folder)
+                .and_then(|()| is_left_behind(&folder))
+                .and_then(|()| serve::run(folder))
         }
         #[cfg(windows)]
         ["serve", "--home", folder, "--log"] => {
             let folder = PathBuf::from(folder);
             home::check(&folder)
+                .and_then(|()| is_left_behind(&folder))
                 .and_then(|()| forge_protocol::place::log_here(&folder).map_err(|e| e.to_string()))
                 .and_then(|()| serve::run(folder))
         }

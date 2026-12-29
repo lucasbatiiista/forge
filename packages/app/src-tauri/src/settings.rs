@@ -42,13 +42,13 @@ impl Settings {
                 Some(BTreeMap::new()),
             ));
         }
-        let home = if self.home.is_empty() {
-            home::home()?
+        let way = if self.home.is_empty() {
+            Way::Usual
         } else {
             let home = PathBuf::from(&self.home);
             home::check(&home)?;
-            home
+            Way::Home(home)
         };
-        Ok(Keeper::new(Way::Home(home), "app", shell_environment().await))
+        Ok(Keeper::new(way, "app", shell_environment().await))
     }
 }

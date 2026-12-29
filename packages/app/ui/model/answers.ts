@@ -74,6 +74,26 @@ export type HomeNotes = {
 export type HomeEvent = { kind: "home"; home: HomeData } | { kind: "config" } | { kind: "sync" };
 export type Layout = { lg?: { i: string; x: number; y: number; w: number; h: number }[] };
 export type Machine = { name: string; hostname: string; max: number; closeToTray: boolean };
+/** `fixed`: set from outside, it does not change here. */
+export type DataFolder = {
+  path: string;
+  usual: string;
+  fixed: boolean;
+  manager: "explorer" | "finder" | "files" | null;
+};
+/** `existing`: data of Forge is already there. */
+export type DataTarget = { path: string; existing: boolean };
+/** `needs`: what must go along. `count`: null for what is not counted, like the settings. */
+export type ClearPart = { id: string; needs: string[]; count: number | null };
+/** `unsaved`: intents whose folder here has changes in no commit. */
+export type ClearPreview = {
+  parts: ClearPart[];
+  sync: boolean;
+  remote: string | null;
+  busy: boolean;
+  unsaved: string[];
+};
+export type ClearDone = { parts: string[]; left: string[] };
 export type Validity = { ttlMinutes: number };
 export type ProjectList = { projects: Project[]; limits: Limits; now: string; order: string[] };
 export type Repo = { name: string; remote: string; key: string; path: string | null; found: boolean };
@@ -159,7 +179,7 @@ export type Setup = {
   /** false: it runs from source, and the choice cannot change here */
   installed: boolean;
   app: boolean;
-  appPossible: boolean;
+  wsl: boolean;
   terminal: boolean;
   inPath: boolean;
   agents: Registration[];

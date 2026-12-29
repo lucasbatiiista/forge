@@ -1302,6 +1302,62 @@ Change this machine's name, shown in what is done on it, or what closing the win
 - Takes `name`: Up to 40 characters; empty: the system's own
 - Takes `closeToTray`: Whether closing the window leaves the app in the system's tray (the default) instead of ending it
 
+## data
+
+### The folder of the data
+
+Where Forge keeps the user's data on this machine, and whether it can change.
+
+- App: `call("data.folder", …)`
+- Terminal: `forge data folder`
+- Agents: `get_data_folder`
+
+### Open the folder of the data
+
+Open the folder with the user's data in the system's file manager.
+
+- App: `call("data.open", …)`
+- Terminal: `forge data open`
+- Agents: `open_data_folder`
+
+### What a new folder for the data would be
+
+The whole path the data would go to, and whether data of Forge is already there; nothing changes.
+
+- App: `call("data.check", …)`
+- Terminal: `forge data check`
+- Agents: `check_data_folder`
+- Takes `path`, needed: Full path of the folder that will hold .forge, or of one that is Forge's already
+
+### Move the data to another folder
+
+Take all of the user's data to another folder of this machine and use it from there, only when the user asked for it. The old folder goes away once everything arrived.
+
+- App: `call("data.move", …)`
+- Terminal: `forge data move`
+- Agents: `move_data_folder`
+- Takes `path`, needed: Full path of the folder that will hold .forge, or of one that is Forge's already
+- Takes `useExisting`: When data of Forge is already there: use it as it is, and leave the current data where it is
+
+### What can be cleared
+
+Each part of the user's data that can be cleared, how much there is of it and what must go along, and whether the data is also in a repository of the sync; nothing changes.
+
+- App: `call("data.clear-preview", …)`
+- Terminal: `forge data clear-preview`
+- Agents: `preview_clear_data`
+
+### Clear the user's data or settings
+
+Delete for good the parts of the user's data that they chose: there is no trash and no way back. Only when the user asked to clear their data: show them what preview_clear_data says first, and let them say which parts go and type the confirmation themselves. With sync on and kept, what is deleted also goes from their other machines.
+
+- App: `call("data.clear", …)`
+- Terminal: `forge data clear`
+- Agents: `clear_data`
+- Takes `parts`, needed: What goes, by the ids of the preview; "all" for everything
+- Takes `confirm`, needed: What the user typed: clear data
+- Takes `loseUnsaved`: Also delete the folders of intents with changes in no commit; without it they are refused
+
 ## home
 
 ### The Home's layout

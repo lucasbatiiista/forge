@@ -1,8 +1,10 @@
 //! Forge's engine: rules and files. The entries (app, terminal, agents) never write data themselves.
 
 pub mod actions;
+pub mod clear;
 pub mod clock;
 pub mod config;
+pub mod data;
 pub mod disk;
 pub mod error;
 pub mod flow;

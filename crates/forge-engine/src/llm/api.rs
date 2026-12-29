@@ -16,7 +16,7 @@ use crate::{
     text::{cut, len, quoted, trim},
 };
 
-mod keychain;
+pub(crate) mod keychain;
 mod sign_in;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

@@ -7,7 +7,7 @@ paths:
 
 # The app (D235, D237)
 
-A Tauri 2 window with the interface inside it. It holds no feature of Forge: anything for the user goes in the interface or in the engine. It runs on the system it is installed on, never inside WSL.
+A Tauri 2 window with the interface inside it. It holds no feature of Forge: anything for the user goes in the interface or in the engine. It runs on the system it is installed on, and inside WSL only for who asks (`forge setup --app`, D254), as the Linux one, on the data of that side.
 
 ## Pieces
 

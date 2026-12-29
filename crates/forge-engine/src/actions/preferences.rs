@@ -10,8 +10,9 @@ use super::{
     schema::{Field, Kind::*, may, need},
 };
 use crate::{
+    clear,
     config::{self, LIMITS, MACHINE_NAME_MAX, NAME_MAX},
-    disk,
+    data, disk,
     error::{Result, invalid},
     picture, places,
     projects::{settings, task_widget, validity},
@@ -53,6 +54,16 @@ fn machine(c: &Context) -> Value {
     let system = gethostname::gethostname().to_string_lossy().into_owned();
     json!({ "name": config::machine_name(&c.home), "hostname": system, "max": MACHINE_NAME_MAX, "closeToTray": config::close_to_tray(&c.home) })
 }
+
+/// Whether whoever asks was started with a folder of its own: it would not follow the data.
+fn has_own_folder(c: &Context) -> bool {
+    c.env.get("FORGE_HOME").is_some_and(|h| !h.is_empty())
+}
+const FOLDER: Field = need(
+    "path",
+    Text,
+    "Full path of the folder that will hold .forge, or of one that is Forge's already",
+);
 
 /// A small image: one the app sends, already cut, or the middle of one of this machine.
 pub(super) fn picture_of(c: &Context) -> Result<Vec<u8>> {
@@ -169,6 +180,92 @@ pub const ACTIONS: &[Action] = &[
     )
     .gives("Machine")
     .tool("save_machine"),
+    Action::read(
+        "data.folder",
+        "The folder of the data",
+        "Where Forge keeps the user's data on this machine, and whether it can change",
+        &[],
+        |c| Ok(json!(data::read(&c.home, has_own_folder(c)))),
+    )
+    .gives("DataFolder")
+    .tool("get_data_folder"),
+    Action::work(
+        "data.open",
+        "Open the folder of the data",
+        "Open the folder with the user's data in the system's file manager",
+        &[],
+        |c| {
+            places::reveal(&c.home, true)?;
+            Ok(json!({ "path": c.home }))
+        },
+    )
+    .gives("{ path: string }")
+    .tool("open_data_folder"),
+    Action::read(
+        "data.check",
+        "What a new folder for the data would be",
+        "The whole path the data would go to, and whether data of Forge is already there; nothing changes",
+        &[FOLDER],
+        |c| Ok(json!(data::target(&c.home, c.text("path"))?)),
+    )
+    .gives("DataTarget")
+    .tool("check_data_folder"),
+    Action::work(
+        "data.move",
+        "Move the data to another folder",
+        "Take all of the user's data to another folder of this machine and use it from there, only when the user asked \
+         for it. The old folder goes away once everything arrived",
+        &[
+            FOLDER,
+            may(
+                "useExisting",
+                Flag,
+                "When data of Forge is already there: use it as it is, and leave the current data where it is",
+            ),
+        ],
+        |c| {
+            let to = data::change(&c.home, has_own_folder(c), c.text("path"), c.flag("useExisting"))?;
+            Ok(json!(to))
+        },
+    )
+    .gives("DataTarget")
+    .tool("move_data_folder"),
+    Action::read(
+        "data.clear-preview",
+        "What can be cleared",
+        "Each part of the user's data that can be cleared, how much there is of it and what must go along, and \
+         whether the data is also in a repository of the sync; nothing changes",
+        &[],
+        |c| Ok(json!(clear::preview(&c.home)?)),
+    )
+    .gives("ClearPreview")
+    .tool("preview_clear_data"),
+    Action::work(
+        "data.clear",
+        "Clear the user's data or settings",
+        "Delete for good the parts of the user's data that they chose: there is no trash and no way back. Only when the \
+         user asked to clear their data: show them what preview_clear_data says first, and let them say which parts go and type the \
+         confirmation themselves. With sync on and kept, what is deleted also goes from their other machines",
+        &[
+            need(
+                "parts",
+                List(&Text),
+                "What goes, by the ids of the preview; \"all\" for everything",
+            ),
+            need("confirm", Text, "What the user typed: clear data"),
+            may(
+                "loseUnsaved",
+                Flag,
+                "Also delete the folders of intents with changes in no commit; without it they are refused",
+            ),
+        ],
+        |c| {
+            let done = clear::run(&c.home, &c.input["parts"], c.text("confirm"), c.flag("loseUnsaved"))?;
+            Ok(json!(done))
+        },
+    )
+    .gives("ClearDone")
+    .tool("clear_data"),
     Action::read("home.layout", "The Home's layout", "Where each widget is", &[], |c| {
         Ok(json!({ "layout": config::home_layout(&c.home) }))
     })

@@ -5,7 +5,7 @@ Forge is an agentic software factory with a Home for resuming projects, software
 - **Your work in one place:** areas, projects, tasks, notes and files, what happened in each, and a summary that an AI keeps up to date.
 - **From an idea to merged code:** an intent goes through requirements, spec, work plan, construction and closing, built by your own agents, with your subscription, and approved by you.
 - **The same in the app, in the terminal and in a conversation** with your agent.
-- **Your data is yours:** open files in `~/.forge` (markdown, YAML, TOML, JSON Lines), synced between your machines, if you want, through a git repository of yours.
+- **Your data is yours:** open files in `~/.forge`, or in the folder you choose in the settings (markdown, YAML, TOML, JSON Lines), synced between your machines, if you want, through a git repository of yours.
 
 This repository holds the code. Product docs, decisions (D-numbers), flows and contracts live in a separate, private repository (`forge-docs`).
 
@@ -34,7 +34,7 @@ It asks what you want. Only the engine is always there; everything else is your 
 | Terminal (`forge`) | A screen in the terminal, and a command for everything the app does |
 | Agents | Forge's tools in Claude Code, Codex, Gemini CLI, OpenCode and Antigravity, so that you can use Forge from a conversation |
 
-In WSL there is no app: install it on Windows. The programs go to `~/.local/bin`, or `%LOCALAPPDATA%\Programs\Forge` on Windows. `FORGE_VERSION=0.2.0` installs a given release; `FORGE_INSTALL_DIR` changes the folder. Each download is checked against `SHA256SUMS`.
+In WSL the app is off unless you ask for it (`forge setup --app`): the usual one is that of Windows, and each side has its own data. The programs go to `~/.local/bin`, or `%LOCALAPPDATA%\Programs\Forge` on Windows. `FORGE_VERSION=0.2.0` installs a given release; `FORGE_INSTALL_DIR` changes the folder. Each download is checked against `SHA256SUMS`.
 
 The programs are not signed yet: Windows SmartScreen and macOS may warn.
 
@@ -50,7 +50,7 @@ The programs are not signed yet: Windows SmartScreen and macOS may warn.
 
 ## Develop
 
-You need [Bun](https://bun.sh) (the version in `.bun-version`), [Rust](https://rustup.rs) and git; for the window, what [Tauri asks for](https://tauri.app/start/prerequisites/) on your system. On macOS and Linux it has not been tried by hand yet. In WSL the window is built with Windows' own tools: Rust and the C++ build tools installed there.
+You need [Bun](https://bun.sh) (the version in `.bun-version`), [Rust](https://rustup.rs) and git; for the window, what [Tauri asks for](https://tauri.app/start/prerequisites/) on your system. On macOS and Linux it has not been tried by hand yet. In WSL the window is built with Windows' own tools: Rust and the C++ build tools installed there; `bun run build --app` builds the Linux one instead, with the packages Tauri asks for on Linux.
 
 ```sh
 git clone git@github.com:lucasbatiiista/forge.git && cd forge

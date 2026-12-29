@@ -177,6 +177,7 @@ mod tests {
             "ag.paused.",
             "rv.why.",
             "rq.problem.",
+            "clear.part.",
         ];
         // each document, and each round of questions, in its own words
         let own = [

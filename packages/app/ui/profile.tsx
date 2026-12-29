@@ -13,7 +13,9 @@ import type { Limits } from "@/model/projects";
 /* The dev's profile: name, focus limits and photo. Name and limits live in ~/.forge/config.toml ([user], [limits]),
    the photo in ~/.forge/avatar.webp; all of it syncs with the home. */
 import { AreasSettings } from "./areas";
+import { ClearDataSettings } from "./clear-data";
 import { CropDialog, cropToWebp } from "./crop";
+import { DataFolderSettings } from "./data-folder";
 import { fileOf, ImagePicker } from "./image-choice";
 import { InstalledSettings } from "./installed";
 import { LlmSettings } from "./llm-settings";
@@ -38,9 +40,11 @@ export function useProfile() {
   useEffect(() => {
     const load = () =>
       call("profile.get")
-        .then(setProfile)
-        .catch(() => {})
-        .finally(() => setLoaded(true));
+        .then((p) => {
+          setProfile(p);
+          setLoaded(true);
+        })
+        .catch(() => {}); // unknown is not "not set": asked again when the engine is back
     load();
     window.addEventListener("forge:config", load);
     return () => window.removeEventListener("forge:config", load);
@@ -551,6 +555,7 @@ export function SettingsPage({
         ) : (
           <>
             <MachineSettings />
+            <DataFolderSettings />
             <WindowSettings />
             <InstalledSettings />
             <ToolsSettings />
@@ -559,6 +564,7 @@ export function SettingsPage({
             <ReviewSettings />
             <SyncSettings />
             <UpdateSettings />
+            <ClearDataSettings />
           </>
         )}
       </Swap>

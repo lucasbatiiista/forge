@@ -60,16 +60,8 @@ fn agrees(question: &str) -> bool {
     said.is_empty() || ["y", "yes", "s", "sim"].contains(&said.as_str())
 }
 
-/// There the window is a program of Windows.
-fn is_wsl() -> bool {
-    cfg!(target_os = "linux") && env::var_os("WSL_DISTRO_NAME").is_some_and(|d| !d.is_empty())
-}
-
 /// The window, installed now if the user wants it.
 fn get_window() -> Result<PathBuf> {
-    if is_wsl() {
-        return Err(Fail::environment("not-installed", t("app.wsl")));
-    }
     let missing = || Fail::environment("not-installed", t("app.missing")).hint(t("app.setup"));
     if !has_question() || !agrees(&format!("{} {}", t("app.missing"), t("app.ask"))) {
         return Err(missing());

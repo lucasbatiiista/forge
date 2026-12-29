@@ -1,5 +1,5 @@
 /* `forge-dev`: Forge from the source, from any folder. It never opens the real data by itself: the default is a folder
-   of its own (~/.forge-dev).
+   of its own (~/.forge-dev, or where its settings moved it).
      forge-dev app              the engine, the interface (Next, hot reload) and the window Forge Dev
      forge-dev tui              the engine and the terminal's screen, opened again when it changes
      forge-dev core             only the engine, with what it says
@@ -50,9 +50,30 @@ if (!what || what === "--help") {
   process.exit(what ? 0 : 2);
 }
 
-const real = join(homedir(), ".forge");
-const home = live ? real : demo ? join(root, "target/demo-home") : join(homedir(), ".forge-dev");
-const env: Record<string, string> = { FORGE_HOME: home, ...(live && { FORGE_LIVE: "1" }) };
+/* where the user keeps the data, when they moved it (crates/forge-protocol/src/home.rs) */
+const chosen = join(homedir(), process.platform === "win32" ? "AppData/Roaming/Forge" : ".config/forge", "data-folder");
+const real = existsSync(chosen) ? readFileSync(chosen, "utf8").trim() : join(homedir(), ".forge");
+/* Forge Dev's own, so that its data can be moved too */
+const pointer = join(homedir(), ".forge-dev-folder");
+const home = () =>
+  live
+    ? real
+    : demo
+      ? join(root, "target/demo-home")
+      : existsSync(pointer)
+        ? readFileSync(pointer, "utf8").trim()
+        : usual;
+const usual = join(homedir(), ".forge-dev");
+if (!live && !demo && !existsSync(pointer)) writeFileSync(pointer, `${usual}\n`);
+const env: Record<string, string> =
+  live || demo
+    ? {
+        FORGE_HOME: home(),
+        FORGE_DATA_FILE: "",
+        FORGE_LIVE: live ? "1" : "",
+        ...(demo && { FORGE_KEYCHAIN_SERVICE: "forge-dev" }), // the user's own keys are only for their own data
+      }
+    : { FORGE_DATA_FILE: pointer, FORGE_HOME: "", FORGE_LIVE: "" };
 const bin = join(root, "target/debug");
 const core = join(bin, "forge-core");
 
@@ -65,7 +86,7 @@ const read = (file: string) => (existsSync(file) ? readFileSync(file, "utf8") : 
 /** The engine of this home, if it runs. */
 const engine = (): { pid: number; version: string } | null => {
   try {
-    const place = JSON.parse(read(join(home, "local/core.json")));
+    const place = JSON.parse(read(join(home(), "local/core.json")));
     process.kill(place.pid, 0);
     return place;
   } catch {
@@ -76,7 +97,7 @@ const programOf = (pid: number) =>
   Bun.spawnSync(["readlink", `/proc/${pid}/exe`])
     .stdout.toString()
     .trim();
-const sample = () => cpSync(join(root, "crates/forge-engine/fixtures/home"), home, { recursive: true });
+const sample = () => cpSync(join(root, "crates/forge-engine/fixtures/home"), home(), { recursive: true });
 const build = (quiet = false) => cargo(["build", "-p", "forge-core", "-p", "forge"], { quiet });
 
 if (live) {
@@ -87,8 +108,8 @@ if (live) {
 if (!["app", "core", "tui"].includes(what)) {
   const { ok, text } = await build(true);
   if (!ok) fail(`it does not build:\n${text}`);
-  if (demo && !existsSync(join(home, "projects"))) sample(); // what one command changes, the next one finds
-  mkdirSync(home, { recursive: true });
+  if (demo && !existsSync(join(home(), "projects"))) sample(); // what one command changes, the next one finds
+  mkdirSync(home(), { recursive: true });
   const program = what === "mcp" && args[1] !== undefined ? core : join(bin, "forge");
   const cwd = process.env.FORGE_DEV_CWD ?? process.cwd();
   const p = Bun.spawn([program, ...args], {
@@ -128,9 +149,11 @@ function swap() {
 }
 /** On its own, as an entry starts it: the loser of a race leaves at once. */
 function start() {
-  const said = openSync(join(home, "local/core.log"), "a");
-  Bun.spawn([core, "serve", "--home", home], {
-    cwd: home,
+  if (!existsSync(home())) return; // the disk with the data is not connected: the window says it
+  mkdirSync(join(home(), "local"), { recursive: true });
+  const said = openSync(join(home(), "local/core.log"), "a");
+  Bun.spawn([core, "serve", "--home", home()], {
+    cwd: home(),
     env: { ...process.env, ...env },
     stdio: ["ignore", "ignore", said],
     detached: true,
@@ -139,9 +162,14 @@ function start() {
 }
 /** What the engine says goes to its file, whoever started it. */
 function follow() {
-  const file = join(home, "local/core.log");
-  let at = existsSync(file) ? statSync(file).size : 0;
+  let file = "";
+  let at = 0;
   setInterval(() => {
+    const now = join(home(), "local/core.log");
+    if (now !== file) {
+      at = file || !existsSync(now) ? 0 : statSync(now).size; // the data was moved, or this just began
+      file = now;
+    }
     const size = existsSync(file) ? statSync(file).size : 0;
     if (size < at) at = 0;
     if (size > at) {
@@ -206,16 +234,16 @@ if (demo) {
     }
     await Bun.sleep(100);
   }
-  rmSync(home, { recursive: true, force: true });
+  rmSync(home(), { recursive: true, force: true });
   sample();
 }
-mkdirSync(join(home, "local"), { recursive: true });
+mkdirSync(join(home(), "local"), { recursive: true });
 say("building the engine…");
 if (!(await build()).ok) fail("it does not build");
 if (engine()) swap();
 else start();
 await swapping;
-say(`data: ${home}${live ? "  (your real data)" : ""}`);
+say(`data: ${home()}${live ? "  (your real data)" : ""}`);
 
 if (what === "tui") {
   const program = join(bin, "forge");
@@ -304,7 +332,7 @@ async function app() {
         ],
         page,
       }
-    : { home, page };
+    : { page };
   const file = join(wsl ? join(own, "forge-build") : join(root, "target"), "engine-dev.json");
   mkdirSync(join(file, ".."), { recursive: true });
   writeFileSync(file, JSON.stringify(settings, null, 2));

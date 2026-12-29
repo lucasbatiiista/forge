@@ -118,6 +118,7 @@ pub fn list() -> Vec<Value> {
         let does = match a.effect {
             Effect::Read => Does::Read,
             Effect::Delete => Does::Replaces,
+            Effect::Work if a.id == "data.clear" => Does::Replaces,
             Effect::Write | Effect::Work => Does::Write,
         };
         shown(name, a.title, a.about, a.input, does, a.id.starts_with("sync."))
@@ -171,7 +172,7 @@ pub fn call(name: &str, mut context: Context) -> Result<Value> {
         };
         return invalid(format!("{name} has no field \"{field}\"; it takes: {there}"));
     }
-    in_turn(effect, context, input, run)
+    in_turn(effect, false, context, input, run)
 }
 
 /// The names of all of them, for the test of what each entry reaches.

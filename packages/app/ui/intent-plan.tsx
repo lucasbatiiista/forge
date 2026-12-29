@@ -47,10 +47,10 @@ import {
   splitUnit,
   uncovered,
 } from "@/model/plan-list";
+import { BrowseButton } from "./browse-button";
 import { type Changed, field, IntentLink, useWrite } from "./intent-split";
 import { ago, Card, InChat, PANEL } from "./intents";
 import { viaName } from "./made-by";
-import { BrowseButton } from "./project-settings";
 
 /* ---------- before the Spec ---------- */
 

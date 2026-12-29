@@ -45,5 +45,5 @@ pub const EN: Texts = Texts {
     open_app: "Open it from your applications.",
     open_terminal: "In a new terminal: forge",
     change: "To change any of this later: {command} setup",
-    wsl: "The app is installed on Windows, not inside WSL.",
+    wsl: "In WSL the app is the one for Linux, with the data of this side; Windows has its own.",
 };

@@ -9,8 +9,12 @@ import type {
   Board,
   BuildView,
   ChosenModel,
+  ClearDone,
+  ClearPreview,
   CodeFolder,
   Comment,
+  DataFolder,
+  DataTarget,
   Deleted,
   DetectedRepo,
   DocRead,
@@ -262,6 +266,18 @@ export interface Actions {
   "machine.get": { input: Record<string, never>; gives: Machine };
   /** Change this machine */
   "machine.save": { input: { name?: string; closeToTray?: boolean }; gives: Machine };
+  /** The folder of the data */
+  "data.folder": { input: Record<string, never>; gives: DataFolder };
+  /** Open the folder of the data */
+  "data.open": { input: Record<string, never>; gives: { path: string } };
+  /** What a new folder for the data would be */
+  "data.check": { input: { path: string }; gives: DataTarget };
+  /** Move the data to another folder */
+  "data.move": { input: { path: string; useExisting?: boolean }; gives: DataTarget };
+  /** What can be cleared */
+  "data.clear-preview": { input: Record<string, never>; gives: ClearPreview };
+  /** Clear the user's data or settings */
+  "data.clear": { input: { parts: string[]; confirm: string; loseUnsaved?: boolean }; gives: ClearDone };
   /** The Home's layout */
   "home.layout": { input: Record<string, never>; gives: { layout: Layout | null } };
   /** Save the Home's layout */

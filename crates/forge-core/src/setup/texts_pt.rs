@@ -21,5 +21,5 @@ pub const PT: Texts = Texts {
     open_app: "Abra pelos seus aplicativos.",
     open_terminal: "Em um terminal novo: forge",
     change: "Para mudar isso depois: {command} setup",
-    wsl: "O app é instalado no Windows, não dentro do WSL.",
+    wsl: "No WSL o app é o do Linux, com os dados deste lado; o Windows tem o dele.",
 };

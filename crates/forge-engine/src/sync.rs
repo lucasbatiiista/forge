@@ -180,7 +180,7 @@ fn conflict<T>(files: &[String]) -> Result<T> {
 // ---------- what goes ----------
 
 /// Read straight from the project's `config.yaml`: a project that is not valid (no pulse) still keeps its level.
-fn level(home: &Path, id: &str) -> String {
+pub(crate) fn level(home: &Path, id: &str) -> String {
     let text = disk::text(&home.join("projects").join(id).join("config.yaml"));
     let found = re!(r#"(?m)^sync:\s*["']?(full|index|none)["']?\s*$"#).captures(&text);
     found.map_or("full".into(), |m| m[1].into())
@@ -422,6 +422,7 @@ pub fn run(home: &Path, keep: Option<Keep>) -> Result<Synced> {
         return not_on();
     }
     let running = Running::start(home);
+    crate::data::can_act(home, false)?; // a move that began now waits only for the ones before it
     if !is_on(home) {
         return not_on(); // turning it on, which this one waited for, failed
     }

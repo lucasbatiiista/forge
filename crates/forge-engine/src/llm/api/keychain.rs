@@ -3,9 +3,10 @@
 
 use crate::system;
 
-/// Tests use another one: the user's own keys are not theirs to touch.
+/// Tests and Forge Dev use another one: the user's own keys are not theirs to touch.
 fn service() -> String {
-    system::var("FORGE_KEYCHAIN_SERVICE").unwrap_or_else(|| "forge".into())
+    let dev = forge_protocol::home::folder_name() != ".forge";
+    system::var("FORGE_KEYCHAIN_SERVICE").unwrap_or_else(|| if dev { "forge-dev" } else { "forge" }.into())
 }
 
 /// Why it cannot be used; whoever asks says it in their own words.

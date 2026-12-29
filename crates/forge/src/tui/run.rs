@@ -57,10 +57,10 @@ pub struct Driver {
 
 impl Driver {
     /// `env`: what the programs of the engine get; none: this one's.
-    pub fn new(home: PathBuf, env: Option<BTreeMap<String, String>>) -> (Self, UnboundedReceiver<News>) {
+    pub fn new(way: Way, env: Option<BTreeMap<String, String>>) -> (Self, UnboundedReceiver<News>) {
         let (to, from) = unbounded_channel();
         let driver = Self {
-            keeper: Rc::new(Keeper::new(Way::Home(home), "terminal", env)),
+            keeper: Rc::new(Keeper::new(way, "terminal", env)),
             to,
             waiting: HashMap::new(),
             next: 0,
@@ -199,14 +199,14 @@ impl Driver {
     }
 }
 
-pub async fn run(home: PathBuf) -> Result<()> {
+pub async fn run() -> Result<()> {
     theme::choose(theme::of_terminal());
     // what is wrong before the screen opens is said as by any command
     let client = engine::connect().await?;
     let catalogue = engine::catalogue(&client).await?;
     drop(client);
     let app = App::new(catalogue);
-    let done = LocalSet::new().run_until(go(app, home)).await;
+    let done = LocalSet::new().run_until(go(app)).await;
     terminal::give_back();
     match done {
         Ok(None) => Ok(()),
@@ -223,8 +223,8 @@ async fn next_event(keys: &mut Option<EventStream>) -> Option<io::Result<Event>>
     }
 }
 
-async fn go(mut app: App, home: PathBuf) -> io::Result<Option<i32>> {
-    let (mut driver, mut news) = Driver::new(home, None);
+async fn go(mut app: App) -> io::Result<Option<i32>> {
+    let (mut driver, mut news) = Driver::new(Way::Usual, None);
     let mut signals = Signals::new()?;
     let mut screen = terminal::open()?;
     let mut keys = Some(EventStream::new());

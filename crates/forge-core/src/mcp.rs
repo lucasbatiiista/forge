@@ -4,7 +4,6 @@
 
 use std::{
     io::{self, Write},
-    path::Path,
     sync::{
         Arc, Mutex, PoisonError,
         atomic::{AtomicUsize, Ordering},
@@ -74,17 +73,17 @@ pub fn run(args: &[&str]) -> Result<(), String> {
         ["--summary", project] => Kind::Summary((*project).to_string()),
         _ => return Err("usage: forge-core mcp [install|uninstall|status] [<agent>…]".into()),
     };
-    let home = home::home()?;
+    home::home()?; // said now, not at the first tool
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(|e| e.to_string())?;
-    runtime.block_on(serve(&home, kind)).map_err(|e| e.to_string())
+    runtime.block_on(serve(kind)).map_err(|e| e.to_string())
 }
 
-async fn serve(home: &Path, kind: Kind) -> io::Result<()> {
+async fn serve(kind: Kind) -> io::Result<()> {
     let session = Arc::new(Session {
-        engine: Keeper::new(Way::Home(home.to_path_buf()), "agent", None),
+        engine: Keeper::new(Way::Usual, "agent", None),
         agent: Mutex::new("agent".into()),
         kind,
         left: AtomicUsize::new(MAX_CALLS),

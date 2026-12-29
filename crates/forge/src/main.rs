@@ -39,7 +39,10 @@ async fn main() -> ExitCode {
 
 async fn run(args: &[String]) -> Result<()> {
     match args.first().map(String::as_str) {
-        None if io::stdin().is_terminal() && io::stdout().is_terminal() => tui::run(engine::home()?).await,
+        None if io::stdin().is_terminal() && io::stdout().is_terminal() => {
+            engine::home()?;
+            tui::run().await
+        }
         None => show_overview(args).await,
         Some("--json") => show_overview(args).await,
         Some("help") if args.len() > 1 => {

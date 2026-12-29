@@ -77,6 +77,7 @@ import { Brand, TitleBar } from "./title-bar";
 import "./messages";
 import { Toaster } from "sonner";
 import { AreaSwitcher } from "./areas";
+import { useClearNotice } from "./clear-data";
 import { ContinueWidget } from "./continue-widget";
 import { navTo } from "./crumbs";
 import { GlobalFilesPage } from "./global-files";
@@ -108,18 +109,25 @@ function useHome() {
     call("home.get").then(apply, (e) => setError((e as Error).message));
     /* what changes, from any entry, for as long as the page is open; the engine is started again when it stops */
     let seen = false;
+    let lost = false;
     return follow(
       "home.watch",
       {},
       {
         event: (e: HomeEvent) => {
           setLive(true);
+          /* what could not be read meanwhile, or is of another folder now */
+          if (lost) window.dispatchEvent(new Event("forge:config"));
+          lost = false;
           if (e.kind !== "home") return void window.dispatchEvent(new Event(`forge:${e.kind}`));
           apply(e.home);
           if (seen) window.dispatchEvent(new Event("forge:home"));
           seen = true;
         },
-        lost: () => setLive(false),
+        lost: () => {
+          lost = true;
+          setLive(false);
+        },
       },
     );
   }, []);
@@ -200,7 +208,7 @@ function useLang() {
   return { lang, change, locale: lang === "pt" ? "pt-BR" : "en" };
 }
 
-/* The dev's name, from ~/.forge/config.toml. undefined = still loading. */
+/* The dev's name, from config.toml. undefined = not known yet. */
 /* Two screens in one client: the Home and Settings. Real URLs (/ and /settings) so reload and back work. */
 type View = "home" | "projects" | "project" | "tasks" | "notes" | "files" | "intents" | "settings";
 /* /projects/<id> is a project's own page; the id is the folder name */
@@ -1583,6 +1591,7 @@ export function App() {
     go,
   } = useView();
   useUpdateNotice();
+  useClearNotice();
   const home = useHomeData(data, lang);
   /* projects with an alert, plus the intents stopped until the user answers */
   const attention = countAttention(data, home.waitingIntents);

@@ -236,11 +236,7 @@ fn other_programs_take_their_arguments_as_they_are() {
     }
     // the window: missing, one that cannot open, and one that does
     let mut none = home.command(&["app"]);
-    let none = none
-        .env_remove("WSL_DISTRO_NAME")
-        .env("FORGE_APP", "/not/there")
-        .output()
-        .unwrap();
+    let none = none.env("FORGE_APP", "/not/there").output().unwrap();
     assert_eq!(none.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&none.stderr).contains("forge setup --app"));
     let bad = home.command(&["app"]).env("FORGE_APP", &fake).output().unwrap();

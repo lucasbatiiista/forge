@@ -10,7 +10,7 @@ use std::{
 };
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use forge_protocol::{client::Client, place};
+use forge_protocol::{client::Client, keeper::Way, place};
 use ratatui::{Terminal, backend::TestBackend, buffer::Buffer};
 use serde_json::{Value, json};
 use tokio::{sync::mpsc::UnboundedReceiver, task::LocalSet, time::timeout};
@@ -133,7 +133,7 @@ impl Demo {
         }
         let client = found.expect("the engine");
         let catalogue = Catalogue::read(&client.call("commands", json!({})).await.unwrap()).unwrap();
-        let (driver, news) = Driver::new(home.path().into(), Some(env));
+        let (driver, news) = Driver::new(Way::Home(home.path().into()), Some(env));
         let mut demo = Self {
             home,
             code: tempfile::tempdir().unwrap(),
@@ -898,5 +898,24 @@ fn settings_are_changed() {
         d.has("Fresher");
         d.press("Enter").await;
         d.has("A project, in short");
+    });
+}
+
+#[test]
+fn clearing_takes_only_what_was_chosen() {
+    with(|| async {
+        let mut d = Demo::new(100, 50).await;
+        d.press("6 End Enter").await;
+        d.has("This cannot be undone");
+        // the tasks stay, and so must the projects
+        d.press("Right").await;
+        for _ in 0..13 {
+            d.press("Tab").await;
+        }
+        d.has("Type clear data to confirm");
+        d.write("clear data").await;
+        d.press("Ctrl+s").await;
+        d.has("Projects cannot be deleted while these are kept: Tasks");
+        assert!(d.home.path().join("projects/finannze/pulse.md").exists());
     });
 }

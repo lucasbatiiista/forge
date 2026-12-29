@@ -265,7 +265,7 @@ pub struct Counts {
     pub files: usize,
 }
 
-fn count_files(dir: &Path, ext: &str) -> usize {
+pub(crate) fn count_files(dir: &Path, ext: &str) -> usize {
     disk::names(dir)
         .iter()
         .filter(|n| !n.starts_with('.') && !(ext == ".md" && *n == "comments"))

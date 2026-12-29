@@ -182,10 +182,11 @@ fn server(engine: Option<&Path>) -> Server {
     let set = |name: &str| system::var(name).filter(|h| !h.is_empty());
     let home = set("FORGE_HOME").and_then(|h| std::path::absolute(h).ok());
     let home = home.map(|h| format!("FORGE_HOME={}", h.display()));
+    let file = set("FORGE_DATA_FILE").map(|v| format!("FORGE_DATA_FILE={v}")); // from `forge-dev`
     let live = set("FORGE_LIVE").map(|v| format!("FORGE_LIVE={v}")); // from `forge-dev --live`
     Server {
         command,
-        env: home.into_iter().chain(live).collect(),
+        env: home.into_iter().chain(file).chain(live).collect(),
     }
 }
 

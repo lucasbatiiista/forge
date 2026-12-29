@@ -330,8 +330,8 @@ type Vars = Vec<(&'static str, String)>;
 fn vars() -> Vars {
     let set = |name: &str| system::var(name).filter(|v| !v.is_empty());
     let home = set("FORGE_HOME").map(|h| system::normal(Path::new(&h)).to_string_lossy().into_owned());
-    let live = set("FORGE_LIVE"); // from `forge-dev --live`
-    let all = [("FORGE_HOME", home), ("FORGE_LIVE", live)];
+    let (file, live) = (set("FORGE_DATA_FILE"), set("FORGE_LIVE")); // from `forge-dev`
+    let all = [("FORGE_HOME", home), ("FORGE_DATA_FILE", file), ("FORGE_LIVE", live)];
     all.into_iter().filter_map(|(k, v)| Some((k, v?))).collect()
 }
 

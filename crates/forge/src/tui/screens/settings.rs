@@ -23,6 +23,7 @@ pub struct Settings {
     list: Rows,
     profile: Value,
     machine: Value,
+    folder: Value,
     update: Value,
     asked: bool,
 }
@@ -158,6 +159,134 @@ fn sync(cx: &mut Cx, keep: Option<&str>) {
     });
 }
 
+/// Opens the folder of the data, or takes it to another place.
+fn folder_menu(cx: &mut Cx, folder: &Value) {
+    let mut choices = Vec::new();
+    let mut does = Vec::new();
+    if folder["manager"].is_string() {
+        choices.push(Choice::new(t("folder.open")));
+        does.push("open");
+    }
+    if folder["fixed"] == false {
+        choices.push(Choice::new(t("folder.move")).note(t("folder.move.note")));
+        does.push("move");
+    }
+    if does.is_empty() {
+        return cx.say(t("folder.fixed"));
+    }
+    cx.open(Menu::new(t("settings.folder"), choices, move |app, i| match does[i] {
+        "open" => app.cx.act("data.open", json!({}), t("folder.opened")),
+        _ => move_folder(&mut app.cx),
+    }));
+}
+
+fn move_folder(cx: &mut Cx) {
+    let fields = vec![Field::line("path", t("folder.new"), "").about(t("folder.new.about"))];
+    let send = |f: &Form, _: bool| {
+        Ok(vec![(
+            "data.check".to_string(),
+            json!({ "path": f.value("path").trim() }),
+        )])
+    };
+    let form = Form::new(cx, t("folder.move"), fields, send, |app, _, answer| {
+        let path = answer["path"].as_str().unwrap_or_default().to_string();
+        let existing = answer["existing"] == true;
+        let (ask, yes) = if existing {
+            ("folder.ask.existing", "folder.use")
+        } else {
+            ("folder.ask", "folder.move.yes")
+        };
+        let choices = vec![Choice::new(t(yes)), Choice::new(t("key.cancel"))];
+        let title = tv(ask, &[("path", &line(&path))]);
+        app.cx.open(Menu::new(title, choices, move |app, i| {
+            if i == 0 {
+                app.cx.say(t("folder.moving"));
+                let input = json!({ "path": path, "useExisting": existing });
+                let done = on(|s: &mut Settings, cx: &mut Cx, answer: Answer| match answer {
+                    Ok(v) => {
+                        s.folder["path"] = v["path"].clone(); // the engine is leaving: not asked now
+                        cx.say(t("folder.moved"));
+                    }
+                    Err(e) => cx.fail(&e),
+                });
+                app.cx.ask("data.move", input, done);
+            }
+        }));
+    });
+    cx.open(form);
+}
+
+/// The parts in the order they are asked, each on until the user says no.
+fn clear_data(cx: &mut Cx) {
+    let asked = on(|_: &mut Settings, cx: &mut Cx, answer: Answer| match answer {
+        Ok(v) if v["busy"] == true => cx.say(t("clear.busy")),
+        Ok(v) => clear_form(cx, &v),
+        Err(e) => cx.fail(&e),
+    });
+    cx.ask("data.clear-preview", json!({}), asked);
+}
+fn clear_form(cx: &mut Cx, preview: &Value) {
+    let parts = preview["parts"].as_array().cloned().unwrap_or_default();
+    let id = |p: &Value| p["id"].as_str().unwrap_or_default().to_string();
+    let name = |id: &str| any(&format!("clear.part.{id}")).unwrap_or_default().to_string();
+    let mut about = t("clear.about").to_string();
+    if preview["sync"] == true {
+        about = format!("{about} {}", t("clear.sync"));
+    }
+    let unsaved: Vec<&str> = preview["unsaved"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    if !unsaved.is_empty() {
+        about = format!("{about} {}", tv("clear.unsaved", &[("list", &unsaved.join(", "))]));
+    }
+    let mut fields: Vec<Field> = parts
+        .iter()
+        .map(|p| {
+            let label = match p["count"].as_u64() {
+                Some(n) => format!("{} ({n})", name(&id(p))),
+                None => name(&id(p)),
+            };
+            let all = vec![
+                ("yes".to_string(), t("clear.goes").to_string()),
+                ("no".into(), t("clear.stays").into()),
+            ];
+            Field::choice(&id(p), &label, all, "yes").about(about.as_str())
+        })
+        .collect();
+    let phrase = t("clear.phrase");
+    let confirm = tv("clear.confirm", &[("phrase", &phrase)]);
+    fields.push(Field::line("confirm", t("clear.confirmation"), "").about(format!("{confirm}. {about}")));
+    let loses = !unsaved.is_empty();
+    let send = move |f: &Form, _: bool| {
+        let goes = |id: &str| f.value(id) == "yes";
+        let chosen: Vec<String> = parts.iter().map(id).filter(|i| goes(i)).collect();
+        if chosen.is_empty() {
+            return Err(t("clear.none").to_string());
+        }
+        for p in parts.iter().filter(|p| goes(&id(p))) {
+            let needs = p["needs"].as_array().into_iter().flatten().filter_map(Value::as_str);
+            let missing: Vec<String> = needs.filter(|n| !goes(n)).map(name).collect();
+            if !missing.is_empty() {
+                let all = missing.join(", ");
+                return Err(tv("clear.needs", &[("part", &name(&id(p))), ("all", &all)]));
+            }
+        }
+        if f.value("confirm").trim().to_lowercase() != phrase {
+            return Err(confirm.clone());
+        }
+        let input = json!({ "parts": chosen, "confirm": phrase, "loseUnsaved": loses });
+        Ok(vec![("data.clear".to_string(), input)])
+    };
+    let form = Form::new(cx, t("clear.title"), fields, send, |app, _, _| {
+        app.cx.say(t("clear.done"));
+        app.cx.reload();
+    });
+    cx.open(form);
+}
+
 fn choose_side(cx: &mut Cx) {
     let choices = vec![
         Choice::new(t("sync.keep.mine")).note(t("sync.keep.mine.note")),
@@ -189,6 +318,7 @@ impl Settings {
             t("yes")
         };
         out.push(row("tray", t("settings.tray"), text(stays.into())));
+        out.push(row("folder", t("settings.folder"), text(word(&self.folder["path"]))));
 
         out.push(Row::blank());
         out.push(Row::head(t("settings.areas"), None));
@@ -256,6 +386,12 @@ impl Settings {
                 span(line(why), theme::warn()),
             ]));
         }
+        out.push(Row::head(t("clear.head"), None));
+        out.push(row(
+            "clear",
+            t("clear.title"),
+            vec![span(t("clear.note"), theme::dim())],
+        ));
         out
     }
 }
@@ -345,6 +481,8 @@ impl Settings {
                 self.machine["closeToTray"] = json!(stays);
                 cx.act("machine.save", json!({ "closeToTray": stays }), t("toast.done"));
             }
+            "folder" => folder_menu(cx, &self.folder),
+            "clear" => clear_data(cx),
             "area+" => write_area(cx, None),
             "sync+" => write_one(
                 cx,
@@ -484,6 +622,7 @@ impl Screen for Settings {
         };
         read("profile.get", |s, v| s.profile = v);
         read("machine.get", |s, v| s.machine = v);
+        read("data.folder", |s, v| s.folder = v);
         read("update.status", |s, v| s.update = v);
     }
     fn changed(&mut self, _cx: &mut Cx) {

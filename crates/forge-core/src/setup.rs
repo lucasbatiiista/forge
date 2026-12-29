@@ -115,7 +115,7 @@ fn given(asked: Asked, now: &Setup, everything: bool) -> Choice {
         None => None,
     };
     Choice {
-        app: asked.app.or(all.filter(|_| now.app_possible)),
+        app: asked.app.or(all.filter(|_| !now.wsl)),
         terminal: asked.terminal.or(all),
         agents,
         from: asked.from,
@@ -127,12 +127,10 @@ fn ask(asked: Asked, now: &Setup, t: &Texts) -> io::Result<Choice> {
     let first = !setup::program(&now.folder, "forge-core").is_file() || !(now.app || now.terminal);
     let folder = now.folder.display().to_string();
     println!("{}\n", fill(t.title, &[("version", now.version), ("folder", &folder)]));
-    let app = if now.app_possible {
-        Some(yes(t.app, first || now.app, t)?)
-    } else {
+    if now.wsl {
         println!("  {}", t.wsl);
-        None
-    };
+    }
+    let app = Some(yes(t.app, now.app || first && !now.wsl, t)?);
     let terminal = Some(yes(t.terminal, first || now.terminal, t)?);
     let mut agents = Vec::new();
     if found(now).next().is_some() {

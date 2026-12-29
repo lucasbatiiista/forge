@@ -30,6 +30,7 @@ use serde_json::{Value, json};
 
 use self::schema::{Field, Kind};
 use crate::{
+    data,
     error::{Result, invalid, not_found},
     maker,
     projects::{areas as area, project},
@@ -136,8 +137,9 @@ impl Action {
 }
 
 /// Runs in its turn, as whoever asked and with their environment.
-fn in_turn(effect: Effect, mut context: Context, input: &'static [Field], run: Run) -> Result<Value> {
+fn in_turn(effect: Effect, watches: bool, mut context: Context, input: &'static [Field], run: Run) -> Result<Value> {
     let (env, agent) = (context.env.clone(), context.agent.clone());
+    let _call = (effect != Effect::Read && !watches).then(|| data::Call::begin(&context.home));
     system::with_env(env, || {
         maker::as_agent(agent.as_deref(), || {
             let _turns = match effect {
@@ -145,6 +147,7 @@ fn in_turn(effect: Effect, mut context: Context, input: &'static [Field], run: R
                 Effect::Write | Effect::Delete => (None, Some(writing())),
                 Effect::Work => (None, None),
             };
+            data::can_act(&context.home, effect == Effect::Read)?; // after its turn came
             prepare(&mut context, input)?;
             run(&context)
         })
@@ -275,7 +278,7 @@ pub fn call(id: &str, context: Context) -> Result<Value> {
         return tools::call(name, context);
     }
     match find(id) {
-        Some(a) => in_turn(a.effect, context, a.input, a.run),
+        Some(a) => in_turn(a.effect, only_watches(a.id), context, a.input, a.run),
         None => not_found(format!("no action \"{id}\"")),
     }
 }

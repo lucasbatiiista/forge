@@ -1,5 +1,5 @@
 /* Forge's programs, ready to be installed, in dist/<system>/: forge-core, forge and forge-app, of one version.
-     bun scripts/build.ts                 for this system (in WSL without the app, which is Windows')
+     bun scripts/build.ts                 for this system (in WSL without the app, unless --app asks for it)
      bun scripts/build.ts --windows       from WSL: for Windows
      bun scripts/build.ts --only core     only the engine and the terminal, without the interface
      bun scripts/build.ts --install …     and installs them: what comes next goes to `forge-core setup`
@@ -14,7 +14,7 @@ const own = at < 0 ? args : args.slice(0, at);
 const has = (flag: string) => own.includes(flag);
 const windows = has("--windows") || process.platform === "win32";
 const crossing = windows && wsl;
-const app = own[own.indexOf("--only") + 1] !== "core" && (windows || !wsl);
+const app = own[own.indexOf("--only") + 1] !== "core" && (windows || !wsl || has("--app"));
 const RELEASE = { FORGE_COMPILED: "1" };
 const os = windows ? "windows" : process.platform;
 const exe = windows ? ".exe" : "";

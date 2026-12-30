@@ -9,7 +9,7 @@ const SOME = "Some notes could not be read.";
 const AGAIN = "Try again";
 const ASIDE = 'Some projects have notes that could not be read. Use "Try again" in the list.';
 const EMPTY = "No notes yet";
-const PROJECTS = ["No project", "Acme Portal", "Finannze", "Home server", "Spanish B2", "3D travel map"];
+const PROJECTS = ["No project", "Acme Portal", "Broken one", "Finannze", "Home server", "Spanish B2", "3D travel map"];
 
 const ACME = "projects/acme-portal/notes";
 const FINANNZE = "projects/finannze/notes";
@@ -79,7 +79,7 @@ const warns = async (project: string, text: string) => {
 const times = async (text: string) => (await list()).split(text).length - 1;
 const noWarning = () =>
   until("no warning", async () => (await times(NOTHING)) + (await times(SOME)) + (await times(AGAIN)) === 0);
-const again = () => forge.page.$(`//main//aside//button[normalize-space()='${AGAIN}']`);
+const again = () => forge.page.$(`(//main//aside//button[normalize-space()='${AGAIN}'])[1]`);
 
 test("C17: projects whose folder of notes does not open are in the list, each with the warning and Try again", async () => {
   close(ACME);

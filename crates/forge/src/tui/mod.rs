@@ -965,6 +965,7 @@ fn key_of(name: &str) -> Option<KeyEvent> {
         "Esc" => plain(KeyCode::Esc),
         "Tab" => plain(KeyCode::Tab),
         "Space" => plain(KeyCode::Char(' ')),
+        "F5" => plain(KeyCode::F(5)),
         _ => {
             if let Some(c) = name.strip_prefix("Ctrl+") {
                 let c = c.chars().next()?.to_ascii_lowercase();

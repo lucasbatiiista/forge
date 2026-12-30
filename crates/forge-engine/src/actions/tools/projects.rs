@@ -335,16 +335,17 @@ pub(super) const TOOLS: &[Tool] = &[
     tool(
         "list_notes",
         "List notes",
-        "The notes and folders of a project (or a loose scope), with their paths, titles and when each changed.",
+        "The notes and folders of a project (or a loose scope), with their paths, titles and when each changed. One with `unread: true` is there but could not be read; with an empty path, it is the whole folder of notes.",
         Read,
         &[PROJECT, MADE_BY],
         |c| {
             let mine = by_maker(c)?;
             let every = !c.has("madeBy");
-            Ok(notes::list(&c.home, c.project())?
-                .entries
+            let notes::List { entries, unread, .. } = notes::list(&c.home, c.project())?;
+            Ok(entries
                 .iter()
                 .filter(|e| every || e.kind == "note" && mine(e.made_by.as_deref()))
+                .filter(|e| !unread.contains(&e.path)) // a folder that does not open is said once
                 .map(|e| {
                     let mut one = Map::new();
                     one.insert("path".into(), json!(e.path));
@@ -356,6 +357,7 @@ pub(super) const TOOLS: &[Tool] = &[
                     one.insert("modified".into(), json!(moment(e.mtime)));
                     Value::Object(one)
                 })
+                .chain(unread.iter().map(|path| json!({ "path": path, "unread": true })))
                 .collect())
         },
     ),

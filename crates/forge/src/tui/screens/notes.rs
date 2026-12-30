@@ -42,6 +42,8 @@ struct Tree {
     entries: Vec<Entry>,
     /// The names of each folder as the user put them.
     order: BTreeMap<String, Vec<String>>,
+    /// The text that says it, when all or some of it could not be read.
+    unread: Option<&'static str>,
 }
 
 pub struct Notes {
@@ -120,6 +122,43 @@ impl Entry {
 }
 
 impl Tree {
+    /// What was read now, and what was already there of what could not be.
+    fn after(self, answer: Answer) -> Self {
+        let Ok(v) = answer else {
+            return Self {
+                unread: Some("note.unread"),
+                ..self
+            };
+        };
+        let mut entries = Vec::<Entry>::deserialize(&v["entries"]).unwrap_or_default();
+        let unread = Vec::<String>::deserialize(&v["unread"]).unwrap_or_default();
+        let nothing = entries.iter().all(|e| unread.contains(&e.path));
+        let failed = |path: &str| {
+            let within = |u: &String| path == u || path.starts_with(&format!("{u}/"));
+            unread.iter().any(|u| u.is_empty() || within(u))
+        };
+        for e in self.entries {
+            if failed(&e.path) && !entries.iter().any(|now| now.path == e.path) {
+                entries.push(e);
+            }
+        }
+        let order = if unread.iter().any(String::is_empty) {
+            self.order // it is in the folder that did not open
+        } else {
+            serde_json::from_value(v["order"].clone()).unwrap_or_default()
+        };
+        let unread = match (unread.is_empty(), nothing) {
+            (true, _) => None,
+            (_, true) => Some("note.unread"),
+            _ => Some("note.unread-some"),
+        };
+        Self {
+            entries,
+            order,
+            unread,
+        }
+    }
+
     /// What is right inside a folder, in its order.
     fn inside(&self, dir: &str) -> Vec<&Entry> {
         let mut all: Vec<&Entry> = self.entries.iter().filter(|e| parent(&e.path) == dir).collect();
@@ -155,8 +194,12 @@ impl Notes {
             ];
             let count = count.filter(|n| *n > 0).map(|n| span(n.to_string(), theme::dim()));
             out.push(Row::item(scope.clone(), name).right(count.into_iter().collect()));
+            let unread = self.trees.get(&scope).and_then(|t| t.unread);
+            if let Some(why) = unread {
+                out.push(Row::text(vec![span(format!("    {}", t(why)), theme::warn())]));
+            }
             if open && let Some(tree) = self.trees.get(&scope) {
-                if tree.entries.is_empty() {
+                if tree.entries.is_empty() && unread.is_none() {
                     out.push(Row::note(format!("    {}", t("note.none"))));
                 }
                 self.branch(&scope, tree, "", 1, &mut out);
@@ -510,6 +553,11 @@ impl Screen for Notes {
             KeyCode::Char('N') => self.new_folder(cx),
             KeyCode::Char('R') | KeyCode::F(2) => self.rename(cx),
             KeyCode::Char('m') => self.move_it(cx),
+            KeyCode::F(5) => {
+                let failed = self.trees.iter().filter(|(_, tree)| tree.unread.is_some());
+                self.stale.extend(failed.map(|(scope, _)| scope.clone()));
+                self.read_again = true; // the open note may be one of them
+            }
             KeyCode::Char('r') => {
                 let scopes = cx.data.scopes();
                 trash::open(cx, scopes, &["notes"]);
@@ -599,7 +647,7 @@ impl Screen for Notes {
         }
     }
 
-    fn hints(&self, _cx: &Cx) -> Vec<Hint> {
+    fn hints(&self, cx: &Cx) -> Vec<Hint> {
         if self.typing {
             return vec![("Enter", "key.keep"), ("Esc", "key.clear")];
         }
@@ -609,6 +657,10 @@ impl Screen for Notes {
         } else {
             ("Enter", "key.open")
         });
+        let failed = |scope: &String| self.trees.get(scope).is_some_and(|t| t.unread.is_some());
+        if cx.data.scopes().iter().any(failed) {
+            out.push(("F5", "key.read-again"));
+        }
         out.extend([
             ("n", "key.new"),
             ("e", "key.write"),
@@ -669,16 +721,11 @@ impl Screen for Notes {
                 input,
                 on(move |s: &mut Self, _: &mut Cx, answer: Answer| {
                     s.asking.remove(&scope);
-                    let Ok(v) = answer else {
-                        s.trees.entry(scope).or_default(); // what was there still shows
-                        return;
-                    };
-                    let entries = Vec::<Entry>::deserialize(&v["entries"]).unwrap_or_default();
-                    if first && !entries.is_empty() {
+                    let tree = s.trees.remove(&scope).unwrap_or_default().after(answer);
+                    if first && !tree.entries.is_empty() {
                         s.open.insert(scope.clone());
                     }
-                    let order = serde_json::from_value(v["order"].clone()).unwrap_or_default();
-                    s.trees.insert(scope, Tree { entries, order });
+                    s.trees.insert(scope, tree);
                 }),
             );
         }
@@ -727,5 +774,57 @@ impl Screen for Notes {
             }
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use forge_protocol::wire::Failure;
+
+    use super::*;
+
+    fn answer(paths: &[&str], unread: &[&str]) -> Answer {
+        let entries: Vec<Value> = paths.iter().map(|p| json!({ "path": p })).collect();
+        Ok(json!({ "entries": entries, "order": {}, "unread": unread }))
+    }
+    fn paths(tree: &Tree) -> Vec<&str> {
+        let mut out: Vec<&str> = tree.entries.iter().map(|e| e.path.as_str()).collect();
+        out.sort_unstable();
+        out
+    }
+    fn before() -> Tree {
+        let mut tree = Tree::default().after(answer(&["a.md", "plans", "plans/b.md", "plans-2.md"], &[]));
+        tree.order.insert(String::new(), vec!["plans".into()]);
+        tree
+    }
+
+    #[test]
+    fn what_could_not_be_read_stays_as_it_was() {
+        // only what is in the folder that failed: the others are gone
+        let some = before().after(answer(&["a.md", "plans"], &["plans"]));
+        assert_eq!(paths(&some), ["a.md", "plans", "plans/b.md"]);
+        assert_eq!(some.unread, Some("note.unread-some"));
+
+        let whole = before().after(answer(&[], &[""]));
+        assert_eq!(paths(&whole), paths(&before()));
+        assert_eq!((whole.unread, whole.order.len()), (Some("note.unread"), 1));
+
+        let refused = Failure {
+            code: "home".into(),
+            message: String::new(),
+            hint: None,
+        };
+        let failed = before().after(Err(refused));
+        assert_eq!(paths(&failed), paths(&before()));
+        assert_eq!(failed.unread, Some("note.unread"));
+
+        let again = failed.after(answer(&["a.md"], &[]));
+        assert_eq!((paths(&again), again.unread), (vec!["a.md"], None));
+    }
+
+    #[test]
+    fn a_project_with_nothing_read_says_so_though_its_folder_opened() {
+        let tree = Tree::default().after(answer(&[], &["a.md"]));
+        assert_eq!(tree.unread, Some("note.unread"));
     }
 }

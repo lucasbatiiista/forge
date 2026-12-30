@@ -68,4 +68,4 @@ Known work not done yet. Add items here instead of doing them on the side; remov
 - Sync with two homes and a bare remote: every level, the interval, a failure leaves no `.git`.
 - The rich editor's markdown round trip: each fixture text unchanged by `getMarkdown()`, tables and checklists included.
 - `describe()` in `packages/app/ui/activity.tsx`; the filters of `task-filter.tsx`; the Home widget derivations in `home-widgets.tsx`.
-- The window itself has no automatic test: it is driven by hand through its debug port.
+- The window has automatic tests only on Linux, and only of the Notes page; on Windows it is driven by hand through its debug port.

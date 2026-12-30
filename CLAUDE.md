@@ -15,7 +15,7 @@ Three programs, one installation: `forge-core` (the engine, in the background, a
 | `crates/forge-core/` | The engine as a program: `serve`, `mcp`, `setup`, `continue`, `relay`, `hold` |
 | `crates/forge-protocol/` | The channel between the entries and the engine |
 | `crates/forge/` | The terminal: a screen (`tui/`) and a command per action |
-| `packages/app/ui/` | The interface: Next.js 16 static export, React 19, Tailwind v4; its tests in `packages/app/test/` |
+| `packages/app/ui/` | The interface: Next.js 16 static export, React 19, Tailwind v4; its tests in `packages/app/test/`, and those of the window in `packages/app/e2e/` |
 | `packages/app/src-tauri/` | The window, in Tauri 2 |
 | `scripts/` | `forge-dev`, the build, the Windows installer |
 | `install.sh`, `install.ps1`, `.github/workflows/` | Install scripts, CI and release |
@@ -27,6 +27,7 @@ bun install                 # dependencies and git hooks
 forge-dev app [--demo]      # engine, interface and window from source, with hot reload
 forge-dev tui|core [--demo] # the terminal's screen, or only the engine
 bun run check               # Biome and rustfmt with fixes, clippy, type checks, every test
+bun run test:e2e            # the window, driven as a person uses it (Linux and WSL)
 bun run build               # the programs for this system, in dist/
 bun run install-local       # the same, and installs them
 ```

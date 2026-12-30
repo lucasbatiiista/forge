@@ -41,6 +41,7 @@
     "@types/react-dom": "^19",
     "postcss": "^8.5.35",
     "tailwindcss": "^4.1.11",
-    "typescript": "^7.1.2"
+    "typescript": "^7.1.2",
+    "webdriverio": "^10.2.0"
   }
 }

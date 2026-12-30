@@ -7,6 +7,7 @@
   ],
   "scripts": {
     "test": "bun test packages scripts && scripts/cargo-fresh test",
+    "test:e2e": "bun scripts/e2e.ts",
     "build": "bun scripts/build.ts",
     "build:ui": "cd packages/app/ui && bunx next build",
     "install-local": "bun scripts/build.ts --install",

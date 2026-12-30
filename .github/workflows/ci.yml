@@ -60,6 +60,27 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test --no-fail-fast
 
+  window:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev webkit2gtk-driver xvfb dbus
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+            packages/app/src-tauri/target
+          key: window-${{ hashFiles('Cargo.lock', 'packages/app/src-tauri/Cargo.lock') }}
+          restore-keys: window-
+      - run: bun install --frozen-lockfile
+      - name: Test the window
+        run: bun run test:e2e
+
   app:
     strategy:
       fail-fast: false

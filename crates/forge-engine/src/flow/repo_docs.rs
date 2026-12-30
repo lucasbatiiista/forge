@@ -63,7 +63,8 @@ pub fn is_location(v: &Value) -> bool {
 /// would send these commands to another repo.
 pub fn git_env(extra: &[(&str, &str)]) -> Env {
     let mut env = (*system::env()).clone();
-    env.retain(|k, _| !k.starts_with("GIT_"));
+    // where this Forge has its data is not for the hooks of a push, which may run the tests of Forge itself
+    env.retain(|k, _| !k.starts_with("GIT_") && !k.starts_with("FORGE_"));
     let own = [
         ("GIT_TERMINAL_PROMPT", "0"),
         ("GIT_OPTIONAL_LOCKS", "0"),

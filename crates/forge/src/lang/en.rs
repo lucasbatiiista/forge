@@ -438,6 +438,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("note.new", "New note"),
     ("note.new-folder", "New folder"),
     ("note.none", "no notes"),
+    ("note.none-yet", "No notes yet. n creates the first one."),
     ("note.unread", "notes could not be read"),
     ("note.unread-some", "some notes could not be read"),
     ("note.empty", "Empty. e writes in it."),

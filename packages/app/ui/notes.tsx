@@ -1120,7 +1120,7 @@ export function NoteEditor({
   const saving = useRef(false);
   const unread = useRef(false); // the first read failed: there is no text to show yet
 
-  const read =useCallback(async () => {
+  const read = useCallback(async () => {
     if (fresh?.current) {
       setName(fresh.current);
       return setBody("");

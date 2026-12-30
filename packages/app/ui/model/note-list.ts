@@ -35,10 +35,31 @@ type Lists = Record<string, Listed<unknown> | undefined>;
 /** Read in full, with no note and no folder. */
 const isEmpty = (l: Listed<unknown> | undefined) => !!l && !l.entries.length && !l.failed;
 
-/** Who is in the list: the project in the filter, or else those already read that are not empty. */
-export function listedProjects<P extends { id: string }>(scopes: P[], lists: Lists, filter: string): P[] {
+/** Who is in the list: the project in the filter, or else those already read that are not empty, and after them the
+    empty ones that `withEmpty` asks for (a drag shows them), so that the others do not move. */
+export function listedProjects<P extends { id: string }>(
+  scopes: P[],
+  lists: Lists,
+  filter: string,
+  withEmpty: (id: string) => boolean = () => false,
+): P[] {
   if (scopes.some((p) => p.id === filter)) return placesToCreate(scopes, filter);
-  return scopes.filter((p) => lists[p.id] && !isEmpty(lists[p.id]));
+  return [
+    ...scopes.filter((p) => lists[p.id] && !isEmpty(lists[p.id])),
+    ...scopes.filter((p) => isEmpty(lists[p.id]) && withEmpty(p.id)),
+  ];
+}
+
+const EDGE = 48;
+
+/** How fast the list scrolls during a drag, in pixels per second (up is negative): only with the pointer inside it and
+    near its top or bottom, faster the nearer it is. */
+export function edgeSpeed(y: number, top: number, bottom: number): number {
+  if (y < top || y > bottom) return 0;
+  const speed = (distance: number) => 300 + 600 * (1 - distance / EDGE);
+  if (y - top < EDGE) return -speed(y - top);
+  if (bottom - y < EDGE) return speed(bottom - y);
+  return 0;
 }
 
 /** What the page says is empty, once it was read: the project in the filter, or everything in the area seen. */

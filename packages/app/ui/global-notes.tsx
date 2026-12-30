@@ -485,19 +485,13 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
             {creating === "folder" ? <Loader2 className="animate-spin" /> : <FolderPlus />}
             {t("nt.newFolder")}
           </Button>
+          {/* one for both buttons: the one that closes would still show beside the one that opens */}
           <PlacePicker
-            open={picking === "note"}
+            open={!!picking}
             onClose={() => setPicking(null)}
-            anchor={noteAnchor}
+            anchor={picking === "folder" ? folderAnchor : noteAnchor}
             places={places}
-            onPick={(pid) => createIn("note", pid)}
-          />
-          <PlacePicker
-            open={picking === "folder"}
-            onClose={() => setPicking(null)}
-            anchor={folderAnchor}
-            places={places}
-            onPick={(pid) => createIn("folder", pid)}
+            onPick={(pid) => picking && createIn(picking, pid)}
           />
         </div>
       </div>

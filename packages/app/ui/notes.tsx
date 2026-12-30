@@ -1100,8 +1100,9 @@ export function NoteEditor({
   const draft = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saving = useRef(false);
+  const unread = useRef(false); // the first read failed: there is no text to show yet
 
-  const read = useCallback(async () => {
+  const read =useCallback(async () => {
     if (fresh?.current) {
       setName(fresh.current);
       return setBody("");
@@ -1116,7 +1117,10 @@ export function NoteEditor({
     setState("saved");
   }, [projectId, path, setState]);
   useEffect(() => {
-    read().catch((e) => toast.error((e as Error).message));
+    read().catch((e) => {
+      unread.current = true;
+      toast.error((e as Error).message);
+    });
   }, [read]);
   const focusBody = () => {
     (document.querySelector("[data-note-body] .ProseMirror") as HTMLElement | null)?.focus();
@@ -1204,8 +1208,16 @@ export function NoteEditor({
     window.addEventListener("beforeunload", before);
     return () => window.removeEventListener("beforeunload", before);
   }, [save]);
-  /* changed elsewhere (another machine through the sync, another editor) and nothing pending here: read it again */
+  /* changed elsewhere (another machine through the sync, another editor) and nothing pending here: read it again;
+     also when it could not be read before */
   useEffect(() => {
+    if (unread.current) {
+      unread.current = false; // one at a time: a second answer would take the editor from who already writes in it
+      read().catch(() => {
+        unread.current = true;
+      });
+      return;
+    }
     const e = entries.find((x) => x.path === path);
     if (e && mtime.current && Math.abs(e.mtime - mtime.current) > 1 && draft.current === null && !saving.current)
       read().catch(() => {});

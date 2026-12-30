@@ -1,8 +1,8 @@
 //! Small helpers over folders and files, with the same order on every system.
 
-use std::{fs, path::Path};
+use std::{fs, io::Write, path::Path};
 
-use crate::clock;
+use crate::{clock, error::Result, ids};
 
 /// Names in a folder, sorted; none when it is not there.
 pub fn names(dir: &Path) -> Vec<String> {
@@ -39,4 +39,30 @@ pub fn text(file: &Path) -> String {
 
 pub fn mtime(file: &Path) -> f64 {
     fs::metadata(file).map_or(0.0, |m| clock::mtime(&m))
+}
+
+/// The file whole or as it was, never half of it: some read it without waiting for who writes.
+pub fn put(file: &Path, text: &str) -> Result<()> {
+    put_with(file, text, false)
+}
+/// The same, for the user's eyes only: what an agent said, the commands that run here.
+pub fn put_private(file: &Path, text: &str) -> Result<()> {
+    put_with(file, text, true)
+}
+fn put_with(file: &Path, text: &str, private: bool) -> Result<()> {
+    if let Some(dir) = file.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let mut tmp = file.as_os_str().to_owned();
+    tmp.push(format!(".{}.tmp", ids::stamp()));
+    let mut options = fs::OpenOptions::new();
+    options.create(true).truncate(true).write(true);
+    #[cfg(unix)]
+    if private {
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    }
+    #[cfg(not(unix))]
+    let _ = private;
+    options.open(&tmp)?.write_all(text.as_bytes())?;
+    Ok(fs::rename(&tmp, file)?)
 }

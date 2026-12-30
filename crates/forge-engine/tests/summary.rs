@@ -259,6 +259,29 @@ fn by_itself_once_however_many_ask_and_it_does_not_count_as_work() {
 }
 
 #[test]
+fn a_project_is_never_read_half_written() {
+    let p = place();
+    let over = AtomicBool::new(false);
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            for n in 0..300 {
+                p.change(&json!({ "headline": format!("Number {n}") }));
+            }
+            over.store(true, Ordering::SeqCst);
+        });
+        // who writes a summary reads it without waiting for a turn
+        while !over.load(Ordering::SeqCst) {
+            p.inside(|h| run::seen(h, P)).unwrap();
+        }
+    });
+    let left = fs::read_dir(p.home().join("projects").join(P)).unwrap().flatten();
+    assert!(
+        left.into_iter()
+            .all(|f| !f.file_name().to_string_lossy().ends_with(".tmp"))
+    );
+}
+
+#[test]
 fn a_failure_keeps_the_old_one_and_is_not_tried_again_and_again() {
     let p = place();
     p.model.broken.store(true, Ordering::SeqCst);

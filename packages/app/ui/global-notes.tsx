@@ -26,7 +26,7 @@ import { call } from "@/lib/engine";
 import { ownStorage } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import { t } from "@/model/i18n";
-import { placesToCreate } from "@/model/note-list";
+import { afterReading, type Listed, placesToCreate } from "@/model/note-list";
 import { navTo } from "./crumbs";
 import { MadeBy, type Maker, MakerSelect, madeByIs, makerName } from "./made-by";
 import {
@@ -43,7 +43,6 @@ import {
   NoteEditor,
   type NoteEntry,
   type NoteHit,
-  type NoteOrder,
   type NoteTransfer,
   noteUrl,
   openNote,
@@ -58,8 +57,11 @@ type Selected = { projectId: string; path: string };
 
 export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: string }) {
   const { data: projData } = useProjects(tick);
-  const [trees, setTrees] = useState<Record<string, NoteEntry[]>>({});
-  const [orders, setOrders] = useState<Record<string, NoteOrder>>({});
+  const [lists, setLists] = useState<Record<string, Listed<NoteEntry>>>({});
+  const trees = useMemo<Record<string, NoteEntry[]>>(
+    () => Object.fromEntries(Object.entries(lists).map(([id, l]) => [id, l.entries])),
+    [lists],
+  );
   const [loaded, setLoaded] = useState(false);
 
   const projects = useMemo(() => {
@@ -76,32 +78,29 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
   const scopes = useMemo(() => [...loose, ...projects], [loose, projects]);
   const scopeIdsKey = scopes.map((p) => p.id).join(",");
 
-  const loadProject = useCallback(async (pid: string) => {
-    try {
-      const d = await call("note.list", { project: pid });
-      setTrees((prev) => ({ ...prev, [pid]: d.entries }));
-      setOrders((prev) => ({ ...prev, [pid]: d.order }));
-    } catch {
-      setTrees((prev) => ({ ...prev, [pid]: [] }));
-      setOrders((prev) => ({ ...prev, [pid]: {} }));
-    }
+  const readings = useRef(0);
+  const shown = useRef<Record<string, number>>({}); // the reading that each project shows
+  const load = useCallback(async (ids: string[]) => {
+    const reading = ++readings.current;
+    const answers = await Promise.all(
+      ids.map(async (id) => [id, await call("note.list", { project: id }).catch(() => null)] as const),
+    );
+    /* an older answer that comes late would bring back a warning that is gone */
+    const fresh = answers.filter(([id]) => (shown.current[id] ?? 0) < reading);
+    for (const [id] of fresh) shown.current[id] = reading;
+    setLists((prev) => ({
+      ...prev,
+      ...Object.fromEntries(fresh.map(([id, answer]) => [id, afterReading(prev[id], answer)])),
+    }));
   }, []);
+  const loadProject = useCallback((pid: string) => load([pid]), [load]);
 
   const loadAll = useCallback(async () => {
-    const pairs = await Promise.all(
-      scopes.map(async (p) => {
-        try {
-          const d = await call("note.list", { project: p.id });
-          return [p.id, d.entries, d.order] as const;
-        } catch {
-          return [p.id, [] as NoteEntry[], {} as NoteOrder] as const;
-        }
-      }),
-    );
-    setTrees(Object.fromEntries(pairs.map(([id, e]) => [id, e])));
-    setOrders(Object.fromEntries(pairs.map(([id, , o]) => [id, o])));
+    await load(scopes.map((p) => p.id));
     setLoaded(true);
   }, [scopeIdsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const readFailed = () => load(scopes.filter((p) => lists[p.id]?.failed).map((p) => p.id));
 
   useEffect(() => {
     loadAll();
@@ -312,7 +311,10 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
           dir: parentOf(to),
           order: nextOrder,
         });
-        setOrders((prev) => ({ ...prev, [pid]: res.order }));
+        setLists((prev) => {
+          const now = prev[pid];
+          return now ? { ...prev, [pid]: { ...now, order: res.order } } : prev;
+        });
         return true;
       }
       const now = await call("note.move", {
@@ -628,7 +630,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
               <div className="space-y-2.5">
                 {visibleProjects.map((p) => {
                   const entries = trees[p.id] ?? [];
-                  const tree = buildTree(entries, locale, orders[p.id]);
+                  const tree = buildTree(entries, locale, lists[p.id]?.order);
                   const count = entries.filter((e) => e.kind === "note").length;
                   const open = !closedProjects.has(p.id);
                   return (
@@ -638,6 +640,8 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
                       entries={entries}
                       tree={tree}
                       count={count}
+                      failed={lists[p.id]?.failed ?? null}
+                      onReadAgain={readFailed}
                       open={open}
                       onToggle={() => toggleProject(p.id)}
                       openFolders={openFolders[p.id] ?? new Set()}
@@ -707,8 +711,14 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-center">
               <NotebookPen className="text-muted-foreground size-8 opacity-50" />
-              <div className="text-sm font-medium">{t("nt.emptyTitle")}</div>
-              <p className="text-muted-foreground max-w-sm text-sm">{t("gn.empty")}</p>
+              {visibleProjects.some((p) => lists[p.id]?.failed) ? (
+                <p className="text-muted-foreground max-w-sm text-sm">{t("gn.unreadAside")}</p>
+              ) : (
+                <>
+                  <div className="text-sm font-medium">{t("nt.emptyTitle")}</div>
+                  <p className="text-muted-foreground max-w-sm text-sm">{t("gn.empty")}</p>
+                </>
+              )}
               <Button size="sm" disabled={!!creating} onClick={() => create("note")}>
                 <FilePlus />
                 {t("nt.new")}
@@ -769,6 +779,8 @@ function ProjectTreeSection({
   entries,
   tree,
   count,
+  failed,
+  onReadAgain,
   open,
   onToggle,
   openFolders,
@@ -788,6 +800,8 @@ function ProjectTreeSection({
   entries: NoteEntry[];
   tree: ReturnType<typeof buildTree>;
   count: number;
+  failed: Listed<NoteEntry>["failed"];
+  onReadAgain: () => void;
   open: boolean;
   onToggle: () => void;
   openFolders: Set<string>;
@@ -898,6 +912,18 @@ function ProjectTreeSection({
         onNewNote={() => onNewNote("")}
         onNewFolder={() => onNewFolder("")}
       />
+      {failed && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 py-0.5 pr-2 pl-6.5 text-xs">
+          <p className="text-warning">{t(failed === "all" ? "gn.unread" : "gn.unreadSome")}</p>
+          <button
+            type="button"
+            onClick={onReadAgain}
+            className="cursor-pointer font-medium underline-offset-2 hover:underline"
+          >
+            {t("gn.again")}
+          </button>
+        </div>
+      )}
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
@@ -908,7 +934,7 @@ function ProjectTreeSection({
             className="overflow-hidden"
           >
             <div className="mt-0.5 pl-2">
-              {tree.length === 0 ? (
+              {tree.length === 0 && failed ? null : tree.length === 0 ? (
                 <p
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}

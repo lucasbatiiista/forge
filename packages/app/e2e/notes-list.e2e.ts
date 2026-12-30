@@ -37,8 +37,17 @@ const listed = async (...projects: string[]) => {
   for (const name of projects) if (await inList(name).isExisting()) there.push(name);
   return there;
 };
+/* by script: a search fails when the list changes in the middle of it */
 const gone = (project: string) =>
-  inList(project).waitForExist({ reverse: true, timeoutMsg: `${project} is still in the list` });
+  forge.page.waitUntil(
+    () =>
+      forge.page.execute(
+        (name: string) =>
+          ![...document.querySelectorAll("main aside button span")].some((e) => e.textContent?.trim() === name),
+        project,
+      ),
+    { timeoutMsg: `${project} is still in the list` },
+  );
 /** The button of a notice: the first one after its text, not the one at the top of the page. */
 const buttonAfter = (text: string) =>
   forge.page.$(`(//main//*[normalize-space()='${text}']/following::button[normalize-space()='New note'])[1]`);

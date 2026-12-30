@@ -34,7 +34,7 @@ const ROWS = "//main//aside//*[@draggable='true']";
 const row = (name: string) => forge.page.$(`${ROWS}[contains(., '${name}')]`);
 const firstRow = () => forge.page.$(`(${ROWS})[1]`);
 const inList = (project: string) => forge.page.$(`//main//aside//button[.//span[normalize-space()='${project}']]`);
-const outside = () => forge.page.$("//main//h1");
+const outside = () => forge.page.$("(//main//h1)[1]"); // the page's title: an open note has one too
 
 /** The projects and notes of the list with where each is on the screen, from top to bottom. */
 const places = () =>

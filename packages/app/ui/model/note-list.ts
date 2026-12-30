@@ -29,3 +29,21 @@ export function placesToCreate<P extends { id: string }>(scopes: P[], filter: st
   const chosen = scopes.filter((p) => p.id === filter);
   return chosen.length ? chosen : scopes;
 }
+
+type Lists = Record<string, Listed<unknown> | undefined>;
+
+/** Read in full, with no note and no folder. */
+const isEmpty = (l: Listed<unknown> | undefined) => !!l && !l.entries.length && !l.failed;
+
+/** Who is in the list: the project in the filter, or else those already read that are not empty. */
+export function listedProjects<P extends { id: string }>(scopes: P[], lists: Lists, filter: string): P[] {
+  if (scopes.some((p) => p.id === filter)) return placesToCreate(scopes, filter);
+  return scopes.filter((p) => lists[p.id] && !isEmpty(lists[p.id]));
+}
+
+/** What the page says is empty, once it was read: the project in the filter, or everything in the area seen. */
+export function emptyNotice(scopes: { id: string }[], lists: Lists, filter: string): "project" | "all" | null {
+  const seen = placesToCreate(scopes, filter);
+  if (!seen.length || !seen.every((p) => isEmpty(lists[p.id]))) return null;
+  return seen.some((p) => p.id === filter) ? "project" : "all";
+}

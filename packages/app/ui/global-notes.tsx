@@ -26,7 +26,7 @@ import { call } from "@/lib/engine";
 import { ownStorage } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import { t } from "@/model/i18n";
-import { afterReading, type Listed, placesToCreate } from "@/model/note-list";
+import { afterReading, emptyNotice, type Listed, listedProjects, placesToCreate } from "@/model/note-list";
 import { navTo } from "./crumbs";
 import { MadeBy, type Maker, MakerSelect, madeByIs, makerName } from "./made-by";
 import {
@@ -197,10 +197,10 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
     });
   }, [selected?.projectId, selected?.path]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const visibleProjects = useMemo(
-    () => (projectId === "all" ? scopes : scopes.filter((p) => p.id === projectId)),
-    [scopes, projectId],
-  );
+  const visibleProjects = useMemo(() => placesToCreate(scopes, projectId), [scopes, projectId]);
+  /* until the projects come, only what is loose was read */
+  const allRead = !!projData && visibleProjects.every((p) => lists[p.id]);
+  const notice = projData ? emptyNotice(scopes, lists, projectId) : null;
 
   /* full-text accent-insensitive search across visible scopes (standalone + projects) */
   useEffect(() => {
@@ -564,9 +564,14 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
         style={{ height: frame.height }}
         className="bg-card flex min-h-[28rem] flex-col overflow-hidden rounded-2xl border shadow-xs md:flex-row"
       >
-        <aside className="bg-muted/30 flex shrink-0 flex-col max-md:max-h-60 max-md:border-b md:w-72 md:border-r">
+        <aside
+          className={cn(
+            "bg-muted/30 flex shrink-0 flex-col max-md:max-h-60 max-md:border-b md:w-72 md:border-r",
+            notice === "all" && "hidden", // the notice takes the whole frame
+          )}
+        >
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
-            {!loaded ? null : found ? (
+            {!loaded ? null : found && notice !== "project" ? (
               totalSearchHits === 0 ? (
                 <p className="text-muted-foreground px-2.5 py-3 text-sm">{t("nt.noResults")}</p>
               ) : (
@@ -628,7 +633,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
               )
             ) : (
               <div className="space-y-2.5">
-                {visibleProjects.map((p) => {
+                {listedProjects(scopes, lists, projectId).map((p) => {
                   const entries = trees[p.id] ?? [];
                   const tree = buildTree(entries, locale, lists[p.id]?.order);
                   const count = entries.filter((e) => e.kind === "note").length;
@@ -708,7 +713,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
                 </>
               }
             />
-          ) : (
+          ) : !allRead ? null : (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-center">
               <NotebookPen className="text-muted-foreground size-8 opacity-50" />
               {visibleProjects.some((p) => lists[p.id]?.failed) ? (
@@ -716,7 +721,9 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
               ) : (
                 <>
                   <div className="text-sm font-medium">{t("nt.emptyTitle")}</div>
-                  <p className="text-muted-foreground max-w-sm text-sm">{t("gn.empty")}</p>
+                  <p className="text-muted-foreground max-w-sm text-sm">
+                    {notice === "project" ? t("gn.emptyProject", { project: visibleProjects[0]!.name }) : t("gn.empty")}
+                  </p>
                 </>
               )}
               <Button size="sm" disabled={!!creating} onClick={() => create("note")}>

@@ -1,19 +1,26 @@
 //! Small helpers over folders and files, with the same order on every system.
 
-use std::{fs, path::Path};
+use std::{fs, io, path::Path};
 
 use crate::clock;
 
-/// Names in a folder, sorted; none when it is not there.
+/// Names in a folder, sorted; none when it is not there, or does not open.
 pub fn names(dir: &Path) -> Vec<String> {
-    let mut out: Vec<String> = fs::read_dir(dir)
-        .into_iter()
-        .flatten()
+    listed(dir).unwrap_or_default()
+}
+
+/// The same, for who has to know that it did not open. One that is not there has no names.
+pub fn listed(dir: &Path) -> io::Result<Vec<String>> {
+    let all = match fs::read_dir(dir) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        all => all?,
+    };
+    let mut out: Vec<String> = all
         .flatten()
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
     out.sort();
-    out
+    Ok(out)
 }
 
 pub fn folders(dir: &Path) -> Vec<String> {

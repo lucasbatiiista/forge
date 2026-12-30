@@ -27,6 +27,9 @@ use crate::{
 // its agent is a script of a shell
 #[cfg(unix)]
 mod intents;
+// it takes the permission to read away
+#[cfg(unix)]
+mod unread;
 
 struct Engine(Child);
 impl Drop for Engine {
@@ -338,6 +341,7 @@ fn key_of(name: &str) -> KeyEvent {
         "Right" => plain(KeyCode::Right),
         "Left" => plain(KeyCode::Left),
         "End" => plain(KeyCode::End),
+        "F5" => plain(KeyCode::F(5)),
         "Backspace" => plain(KeyCode::Backspace),
         "ShiftDown" => KeyEvent::new(KeyCode::Down, KeyModifiers::SHIFT),
         c => plain(KeyCode::Char(c.chars().next().unwrap())),

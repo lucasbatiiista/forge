@@ -365,7 +365,7 @@ What was deleted from a project on this machine, newest first: tasks, comments, 
 
 ### List notes
 
-The notes and folders of a project, and their order.
+The notes and folders of a project, their order, and the paths that could not be read.
 
 - App: `call("note.list", …)`
 - Terminal: `forge note list`

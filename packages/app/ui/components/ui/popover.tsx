@@ -66,7 +66,7 @@ export function Popover({
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, [open, width, align]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, width, align, anchor]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!open) return;

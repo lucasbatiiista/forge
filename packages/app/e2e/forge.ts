@@ -1,5 +1,15 @@
 /* What the tests of the window share: a Forge opened on a copy of the sample data, with nothing of the user's in it. */
-import { cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { remote } from "webdriverio";
@@ -40,10 +50,27 @@ const runs = (pid: number) => {
   }
 };
 
+/** Ends what a test that ran out of time left behind: with its window open, no other one opens on this screen. Only
+    what these tests started is found, by the folder it was given. */
+const endLeft = async (temp: string) => {
+  const isLeft = (pid: string) => {
+    try {
+      return readFileSync(`/proc/${pid}/environ`, "utf8").includes(`FORGE_APP_CONFIG=${join(temp, "run-")}`);
+    } catch {
+      return false; // it ended meanwhile, or it is of another user
+    }
+  };
+  const left = readdirSync("/proc").filter((pid) => /^\d+$/.test(pid) && isLeft(pid));
+  for (const pid of left) if (runs(+pid)) process.kill(+pid, "SIGKILL");
+  for (let n = 0; n < 60 && left.some((pid) => runs(+pid)); n++) await Bun.sleep(50);
+};
+
 /** `files`: what is added to the sample data before it opens, by path (`projects/acme-portal/notes/alpha.md`). */
 export async function openForge(files: Record<string, string> = {}) {
   const [app, core] = [needs("FORGE_E2E_APP"), needs("FORGE_E2E_CORE")];
-  const own = mkdtempSync(join(needs("FORGE_E2E_TEMP"), "run-"));
+  const temp = needs("FORGE_E2E_TEMP");
+  await endLeft(temp);
+  const own = mkdtempSync(join(temp, "run-"));
   const home = join(own, "home");
   cpSync(join(root, "crates/forge-engine/fixtures/home"), home, { recursive: true });
   for (const [path, text] of Object.entries(files)) {

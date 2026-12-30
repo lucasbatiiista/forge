@@ -42,6 +42,8 @@ struct Tree {
     entries: Vec<Entry>,
     /// The names of each folder as the user put them.
     order: BTreeMap<String, Vec<String>>,
+    /// The text that says it, when all or some of it could not be read.
+    unread: Option<&'static str>,
 }
 
 pub struct Notes {
@@ -50,9 +52,13 @@ pub struct Notes {
     open: BTreeSet<String>,
     /// The first time it shows, what has notes is opened.
     begun: bool,
+    /// The project opened from the projects: in the list though it is empty, until the screen is left.
+    opened: Option<String>,
     asking: BTreeSet<String>,
     stale: BTreeSet<String>,
     list: Rows,
+    /// The list fills as its projects are read: until the user moves, the cursor waits on the first row.
+    filling: bool,
     one: Rows,
     two: Two,
     /// The note that is read: its key, and what came.
@@ -75,9 +81,11 @@ impl Default for Notes {
             trees: BTreeMap::new(),
             open: BTreeSet::new(),
             begun: false,
+            opened: None,
             asking: BTreeSet::new(),
             stale: BTreeSet::new(),
             list: Rows::default(),
+            filling: false,
             one: Rows::default(),
             two: Two::default(),
             note: None,
@@ -120,6 +128,39 @@ impl Entry {
 }
 
 impl Tree {
+    /// What was read now, and what was already there of what could not be.
+    fn after(self, answer: Answer) -> Self {
+        let Ok(v) = answer else {
+            return Self {
+                unread: Some("note.unread"),
+                ..self
+            };
+        };
+        let mut entries = Vec::<Entry>::deserialize(&v["entries"]).unwrap_or_default();
+        let unread = Vec::<String>::deserialize(&v["unread"]).unwrap_or_default();
+        let nothing = entries.iter().all(|e| unread.contains(&e.path));
+        let failed = |path: &str| {
+            let within = |u: &String| path == u || path.starts_with(&format!("{u}/"));
+            unread.iter().any(|u| u.is_empty() || within(u))
+        };
+        for e in self.entries {
+            if failed(&e.path) && !entries.iter().any(|now| now.path == e.path) {
+                entries.push(e);
+            }
+        }
+        let order = if unread.iter().any(String::is_empty) {
+            self.order // it is in the folder that did not open
+        } else {
+            serde_json::from_value(v["order"].clone()).unwrap_or_default()
+        };
+        let unread = match (unread.is_empty(), nothing) {
+            (true, _) => None,
+            (_, true) => Some("note.unread"),
+            _ => Some("note.unread-some"),
+        };
+        Self { entries, order, unread }
+    }
+
     /// What is right inside a folder, in its order.
     fn inside(&self, dir: &str) -> Vec<&Entry> {
         let mut all: Vec<&Entry> = self.entries.iter().filter(|e| parent(&e.path) == dir).collect();
@@ -138,12 +179,44 @@ impl Notes {
         !self.text.text().trim().is_empty()
     }
 
+    /// The projects of the current area, with the opened one though it is archived.
+    fn scopes(&self, cx: &Cx) -> Vec<String> {
+        let mut all = cx.data.scopes();
+        let opened = self.opened.iter().filter(|id| cx.data.here().any(|p| p.id == **id));
+        for id in opened {
+            if !all.contains(id) {
+                all.push(id.clone());
+            }
+        }
+        all
+    }
+    /// The ones that show: with something in them or that could not be read, and the opened one.
+    fn listed(&self, cx: &Cx) -> Vec<String> {
+        let mut all = self.scopes(cx);
+        all.retain(|scope| {
+            let tree = self.trees.get(scope);
+            let has = tree.is_some_and(|t| !t.entries.is_empty() || t.unread.is_some());
+            has || self.opened.as_ref() == Some(scope)
+        });
+        all
+    }
+    fn all_read(&self, cx: &Cx) -> bool {
+        self.scopes(cx).iter().all(|scope| self.trees.contains_key(scope))
+    }
+    /// There is no note nor folder to show: only the notice.
+    fn is_empty(&self, cx: &Cx) -> bool {
+        !self.searches() && self.all_read(cx) && self.listed(cx).is_empty()
+    }
+
     fn rows(&self, cx: &Cx) -> Vec<Row> {
         if self.searches() {
             return self.found(cx);
         }
+        if self.is_empty(cx) {
+            return vec![Row::note(t("note.none-yet"))];
+        }
         let mut out = Vec::new();
-        for scope in cx.data.scopes() {
+        for scope in self.listed(cx) {
             let open = self.open.contains(&scope);
             let count = self
                 .trees
@@ -155,8 +228,12 @@ impl Notes {
             ];
             let count = count.filter(|n| *n > 0).map(|n| span(n.to_string(), theme::dim()));
             out.push(Row::item(scope.clone(), name).right(count.into_iter().collect()));
+            let unread = self.trees.get(&scope).and_then(|t| t.unread);
+            if let Some(why) = unread {
+                out.push(Row::text(vec![span(format!("    {}", t(why)), theme::warn())]));
+            }
             if open && let Some(tree) = self.trees.get(&scope) {
-                if tree.entries.is_empty() {
+                if tree.entries.is_empty() && unread.is_none() {
                     out.push(Row::note(format!("    {}", t("note.none"))));
                 }
                 self.branch(&scope, tree, "", 1, &mut out);
@@ -256,6 +333,13 @@ impl Notes {
         }
         out.extend(markdown::lines(text("body"), room));
         out.into_iter().map(Row::from).collect()
+    }
+
+    /// Every project that failed is asked for again.
+    fn read_failed(&mut self) {
+        let failed = self.trees.iter().filter(|(_, tree)| tree.unread.is_some());
+        self.stale.extend(failed.map(|(scope, _)| scope.clone()));
+        self.read_again = true; // the open note may be one of them
     }
 
     /// Opens and closes a project or a folder.
@@ -407,8 +491,10 @@ impl Notes {
         } else {
             format!("{dir}/")
         };
-        let fields = vec![Field::line("path", t("field.folder"), &start).about(t("note.folder.about"))];
-        let project = scope.clone();
+        let fields = vec![
+            Field::choice("project", t("field.project"), scopes(cx, &scope), &scope),
+            Field::line("path", t("field.folder"), &start).about(t("note.folder.about")),
+        ];
         let send = move |f: &Form, _: bool| {
             let path = f.value("path");
             let path = path.trim().trim_matches('/');
@@ -417,15 +503,15 @@ impl Notes {
             }
             Ok(vec![(
                 "note.folder".to_string(),
-                json!({ "project": project, "path": path }),
+                json!({ "project": f.value("project"), "path": path }),
             )])
         };
-        let form = Form::new(cx, t("note.new-folder"), fields, send, move |app, f, v| {
+        let form = Form::new(cx, t("note.new-folder"), fields, send, |app, f, v| {
             let typed = f.value("path");
             let path = v["path"].as_str().unwrap_or(typed.trim().trim_matches('/')).to_string();
-            app.cx.go(Target::Note(scope, path));
+            app.cx.go(Target::Note(f.value("project"), path));
         });
-        cx.open(form);
+        cx.open(form.from("path"));
     }
 }
 
@@ -439,7 +525,12 @@ impl Screen for Notes {
             return;
         }
         let searching = self.typing || self.searches();
-        let (left, right) = self.two.split(area, 36);
+        let (mut left, mut right) = self.two.split(area, 36);
+        if self.is_empty(cx) {
+            // the notice takes the place of both
+            self.two.inside = false;
+            (left, right) = (Some(area), None);
+        }
         self.two.rule(f, right);
         if let Some(mut left) = left {
             if searching {
@@ -450,6 +541,11 @@ impl Screen for Notes {
             }
             let before = self.list.on.clone();
             let rows = self.rows(cx);
+            if self.filling {
+                self.list.restart();
+                self.filling = !self.all_read(cx);
+            }
+            self.filling |= rows.is_empty() && !self.searches();
             self.list.draw(f, left, &rows, !self.two.inside && !self.typing);
             if before != self.list.on {
                 self.one.restart();
@@ -473,6 +569,7 @@ impl Screen for Notes {
     }
 
     fn key(&mut self, cx: &mut Cx, key: &KeyEvent) -> bool {
+        self.filling = false;
         if self.typing {
             match key.code {
                 KeyCode::Esc => self.stop_search(),
@@ -510,6 +607,7 @@ impl Screen for Notes {
             KeyCode::Char('N') => self.new_folder(cx),
             KeyCode::Char('R') | KeyCode::F(2) => self.rename(cx),
             KeyCode::Char('m') => self.move_it(cx),
+            KeyCode::F(5) => self.read_failed(),
             KeyCode::Char('r') => {
                 let scopes = cx.data.scopes();
                 trash::open(cx, scopes, &["notes"]);
@@ -568,6 +666,7 @@ impl Screen for Notes {
     }
 
     fn mouse(&mut self, _cx: &mut Cx, mouse: &MouseEvent) {
+        self.filling = false;
         let (x, y) = (mouse.column, mouse.row);
         let inside = if self.two.wide {
             self.one.holds(x, y)
@@ -599,7 +698,7 @@ impl Screen for Notes {
         }
     }
 
-    fn hints(&self, _cx: &Cx) -> Vec<Hint> {
+    fn hints(&self, cx: &Cx) -> Vec<Hint> {
         if self.typing {
             return vec![("Enter", "key.keep"), ("Esc", "key.clear")];
         }
@@ -609,6 +708,10 @@ impl Screen for Notes {
         } else {
             ("Enter", "key.open")
         });
+        let failed = |scope: &String| self.trees.get(scope).is_some_and(|t| t.unread.is_some());
+        if self.scopes(cx).iter().any(failed) {
+            out.push(("F5", "key.read-again"));
+        }
         out.extend([
             ("n", "key.new"),
             ("e", "key.write"),
@@ -628,6 +731,10 @@ impl Screen for Notes {
             Target::Note(scope, path) => (scope, path.as_str()),
             _ => return false,
         };
+        if path.is_empty() {
+            self.opened = Some(scope.clone());
+        }
+        self.filling = false;
         self.text.put("");
         self.typing = false;
         self.begun = true;
@@ -651,12 +758,19 @@ impl Screen for Notes {
         true
     }
 
+    fn entered(&mut self) {
+        self.read_failed();
+    }
+    fn left(&mut self) {
+        self.opened = None;
+    }
+
     fn care(&mut self, cx: &mut Cx) {
         if !cx.data.ready {
             return;
         }
         let first = !self.begun;
-        for scope in cx.data.scopes() {
+        for scope in self.scopes(cx) {
             let known = self.trees.contains_key(&scope) && !self.stale.contains(&scope);
             if known || self.asking.contains(&scope) {
                 continue;
@@ -669,16 +783,11 @@ impl Screen for Notes {
                 input,
                 on(move |s: &mut Self, _: &mut Cx, answer: Answer| {
                     s.asking.remove(&scope);
-                    let Ok(v) = answer else {
-                        s.trees.entry(scope).or_default(); // what was there still shows
-                        return;
-                    };
-                    let entries = Vec::<Entry>::deserialize(&v["entries"]).unwrap_or_default();
-                    if first && !entries.is_empty() {
+                    let tree = s.trees.remove(&scope).unwrap_or_default().after(answer);
+                    if first && !tree.entries.is_empty() {
                         s.open.insert(scope.clone());
                     }
-                    let order = serde_json::from_value(v["order"].clone()).unwrap_or_default();
-                    s.trees.insert(scope, Tree { entries, order });
+                    s.trees.insert(scope, tree);
                 }),
             );
         }
@@ -727,5 +836,180 @@ impl Screen for Notes {
             }
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use forge_protocol::wire::Failure;
+    use ratatui::{Terminal, backend::TestBackend};
+
+    use super::*;
+    use crate::{
+        catalogue::Catalogue,
+        tui::{App, Wish, data::Project},
+    };
+
+    fn home(projects: &[(&str, &str)]) -> Cx {
+        let mut cx = Cx::new(Catalogue::default());
+        let one = |(id, status): &(&str, &str)| Project {
+            id: (*id).into(),
+            name: (*id).into(),
+            status: (*status).into(),
+            ..Project::default()
+        };
+        cx.data.projects = projects.iter().map(one).collect();
+        cx.data.ready = true;
+        cx
+    }
+    fn draw(s: &mut Notes, cx: &Cx, width: u16) -> String {
+        let mut terminal = Terminal::new(TestBackend::new(width, 10)).unwrap();
+        let drawn = terminal.draw(|f| s.draw(f, f.area(), cx)).unwrap();
+        drawn.buffer.content().iter().map(|cell| cell.symbol()).collect()
+    }
+    fn read(s: &mut Notes, project: &str, paths: &[&str]) {
+        let tree = Tree::default().after(answer(paths, &[]));
+        s.trees.insert(project.into(), tree);
+    }
+
+    #[test]
+    fn the_cursor_waits_on_the_first_project_until_all_were_read() {
+        let mut cx = home(&[("one", "active"), ("two", "active"), ("three", "active")]);
+        let mut s = Notes::default();
+        draw(&mut s, &cx, 120);
+        read(&mut s, "three", &["a.md"]);
+        draw(&mut s, &cx, 120);
+        assert_eq!(s.list.on.as_deref(), Some("three"));
+        read(&mut s, "two", &["a.md"]);
+        draw(&mut s, &cx, 120);
+        assert_eq!(s.list.on.as_deref(), Some("two"));
+
+        // the user is on it now
+        s.key(&mut cx, &KeyEvent::from(KeyCode::Up));
+        read(&mut s, "one", &["a.md"]);
+        draw(&mut s, &cx, 120);
+        assert_eq!(s.list.on.as_deref(), Some("two"));
+    }
+
+    #[test]
+    fn an_archived_project_shows_only_while_it_is_the_opened_one() {
+        let mut cx = home(&[("one", "active"), ("old", "archived")]);
+        let mut s = Notes::default();
+        read(&mut s, "one", &["a.md"]);
+        assert!(s.open(&mut cx, &Target::Notes("old".into())));
+        s.care(&mut cx);
+        assert!(s.asking.contains("old"));
+        draw(&mut s, &cx, 120);
+        assert_eq!(s.list.on.as_deref(), Some("old"));
+        s.left();
+        assert_eq!(s.listed(&cx), ["one"]);
+    }
+
+    #[test]
+    fn the_notice_is_whole_in_a_narrow_terminal_and_below_a_search_not_typed_yet() {
+        let mut cx = home(&[("one", "active")]);
+        let mut s = Notes::default();
+        read(&mut s, "one", &[]);
+        assert!(draw(&mut s, &cx, 40).contains(t("note.none-yet")));
+        s.key(&mut cx, &KeyEvent::from(KeyCode::Char('/')));
+        let shown = draw(&mut s, &cx, 100);
+        assert!(shown.contains(t("note.none-yet")) && !shown.contains(t("note.choose")));
+    }
+
+    /// Answers what the screens ask, with one project; how many times its notes were read.
+    fn reads(app: &mut App, unread: &[&str]) -> usize {
+        let mut times = 0;
+        loop {
+            let wishes = app.wishes();
+            if wishes.is_empty() {
+                return times;
+            }
+            for w in wishes {
+                let Wish::Ask { action, then, .. } = w else { continue };
+                let given = match action.as_str() {
+                    "area.list" => Ok(json!({ "areas": [], "current": "all" })),
+                    "project.list" => Ok(json!({ "projects": [{ "id": "loja", "status": "active" }] })),
+                    "home.tasks" => Ok(json!({ "boards": {} })),
+                    "note.list" => {
+                        times += 1;
+                        answer(&["a.md"], unread)
+                    }
+                    _ => continue,
+                };
+                app.answered(then, given);
+            }
+        }
+    }
+
+    #[test]
+    fn a_project_that_failed_is_read_again_when_the_screen_is_opened_again() {
+        let mut app = App::new(Catalogue::default());
+        let press = |app: &mut App, c: char| app.key(&KeyEvent::from(KeyCode::Char(c)));
+        assert_eq!(reads(&mut app, &[]), 0);
+        press(&mut app, '5');
+        assert_eq!(reads(&mut app, &["b.md"]), 1);
+        press(&mut app, '5');
+        assert_eq!(reads(&mut app, &["b.md"]), 0, "it was already there");
+
+        press(&mut app, '1');
+        assert_eq!(reads(&mut app, &["b.md"]), 0);
+        press(&mut app, '5');
+        assert_eq!(reads(&mut app, &["b.md"]), 1);
+
+        // from another screen, by what it opens
+        press(&mut app, '1');
+        app.cx.go(Target::Notes("loja".into()));
+        app.look();
+        assert_eq!(reads(&mut app, &[]), 1);
+
+        // it was read: nothing to ask for
+        press(&mut app, '1');
+        press(&mut app, '5');
+        assert_eq!(reads(&mut app, &[]), 0);
+    }
+
+    fn answer(paths: &[&str], unread: &[&str]) -> Answer {
+        let entries: Vec<Value> = paths.iter().map(|p| json!({ "path": p })).collect();
+        Ok(json!({ "entries": entries, "order": {}, "unread": unread }))
+    }
+    fn paths(tree: &Tree) -> Vec<&str> {
+        let mut out: Vec<&str> = tree.entries.iter().map(|e| e.path.as_str()).collect();
+        out.sort_unstable();
+        out
+    }
+    fn before() -> Tree {
+        let mut tree = Tree::default().after(answer(&["a.md", "plans", "plans/b.md", "plans-2.md"], &[]));
+        tree.order.insert(String::new(), vec!["plans".into()]);
+        tree
+    }
+
+    #[test]
+    fn what_could_not_be_read_stays_as_it_was() {
+        // only what is in the folder that failed: the others are gone
+        let some = before().after(answer(&["a.md", "plans"], &["plans"]));
+        assert_eq!(paths(&some), ["a.md", "plans", "plans/b.md"]);
+        assert_eq!(some.unread, Some("note.unread-some"));
+
+        let whole = before().after(answer(&[], &[""]));
+        assert_eq!(paths(&whole), paths(&before()));
+        assert_eq!((whole.unread, whole.order.len()), (Some("note.unread"), 1));
+
+        let refused = Failure {
+            code: "home".into(),
+            message: String::new(),
+            hint: None,
+        };
+        let failed = before().after(Err(refused));
+        assert_eq!(paths(&failed), paths(&before()));
+        assert_eq!(failed.unread, Some("note.unread"));
+
+        let again = failed.after(answer(&["a.md"], &[]));
+        assert_eq!((paths(&again), again.unread), (vec!["a.md"], None));
+    }
+
+    #[test]
+    fn a_project_with_nothing_read_says_so_though_its_folder_opened() {
+        let tree = Tree::default().after(answer(&[], &["a.md"]));
+        assert_eq!(tree.unread, Some("note.unread"));
     }
 }

@@ -116,7 +116,8 @@ export type ProjectSettings = {
 };
 
 export type Order = NoteOrder;
-export type NoteList = { entries: NoteEntry[]; order: Order };
+/** `unread`: the paths that could not be read; an empty one is the whole folder of notes. */
+export type NoteList = { entries: NoteEntry[]; order: Order; unread: string[] };
 export type Note = { path: string; title: string; body: string; mtime: number };
 export type ProjectFiles = Listing;
 export type CodeFolder = { entries: Listing["entries"] };

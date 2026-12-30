@@ -26,6 +26,7 @@ import { call } from "@/lib/engine";
 import { ownStorage } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import { t } from "@/model/i18n";
+import { afterReading, edgeSpeed, emptyNotice, type Listed, listedProjects, placesToCreate } from "@/model/note-list";
 import { navTo } from "./crumbs";
 import { MadeBy, type Maker, MakerSelect, madeByIs, makerName } from "./made-by";
 import {
@@ -42,7 +43,6 @@ import {
   NoteEditor,
   type NoteEntry,
   type NoteHit,
-  type NoteOrder,
   type NoteTransfer,
   noteUrl,
   openNote,
@@ -57,8 +57,11 @@ type Selected = { projectId: string; path: string };
 
 export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: string }) {
   const { data: projData } = useProjects(tick);
-  const [trees, setTrees] = useState<Record<string, NoteEntry[]>>({});
-  const [orders, setOrders] = useState<Record<string, NoteOrder>>({});
+  const [lists, setLists] = useState<Record<string, Listed<NoteEntry>>>({});
+  const trees = useMemo<Record<string, NoteEntry[]>>(
+    () => Object.fromEntries(Object.entries(lists).map(([id, l]) => [id, l.entries])),
+    [lists],
+  );
   const [loaded, setLoaded] = useState(false);
 
   const projects = useMemo(() => {
@@ -72,36 +75,32 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
   }, [projData]);
 
   const loose = useLooseProjects();
-  const gen = loose[0]!;
   const scopes = useMemo(() => [...loose, ...projects], [loose, projects]);
   const scopeIdsKey = scopes.map((p) => p.id).join(",");
 
-  const loadProject = useCallback(async (pid: string) => {
-    try {
-      const d = await call("note.list", { project: pid });
-      setTrees((prev) => ({ ...prev, [pid]: d.entries }));
-      setOrders((prev) => ({ ...prev, [pid]: d.order }));
-    } catch {
-      setTrees((prev) => ({ ...prev, [pid]: [] }));
-      setOrders((prev) => ({ ...prev, [pid]: {} }));
-    }
+  const readings = useRef(0);
+  const shown = useRef<Record<string, number>>({}); // the reading that each project shows
+  const load = useCallback(async (ids: string[]) => {
+    const reading = ++readings.current;
+    const answers = await Promise.all(
+      ids.map(async (id) => [id, await call("note.list", { project: id }).catch(() => null)] as const),
+    );
+    /* an older answer that comes late would bring back a warning that is gone */
+    const fresh = answers.filter(([id]) => (shown.current[id] ?? 0) < reading);
+    for (const [id] of fresh) shown.current[id] = reading;
+    setLists((prev) => ({
+      ...prev,
+      ...Object.fromEntries(fresh.map(([id, answer]) => [id, afterReading(prev[id], answer)])),
+    }));
   }, []);
+  const loadProject = useCallback((pid: string) => load([pid]), [load]);
 
   const loadAll = useCallback(async () => {
-    const pairs = await Promise.all(
-      scopes.map(async (p) => {
-        try {
-          const d = await call("note.list", { project: p.id });
-          return [p.id, d.entries, d.order] as const;
-        } catch {
-          return [p.id, [] as NoteEntry[], {} as NoteOrder] as const;
-        }
-      }),
-    );
-    setTrees(Object.fromEntries(pairs.map(([id, e]) => [id, e])));
-    setOrders(Object.fromEntries(pairs.map(([id, , o]) => [id, o])));
+    await load(scopes.map((p) => p.id));
     setLoaded(true);
   }, [scopeIdsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const readFailed = () => load(scopes.filter((p) => lists[p.id]?.failed).map((p) => p.id));
 
   useEffect(() => {
     loadAll();
@@ -114,10 +113,14 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
   const [selected, setSelected] = useState<Selected | null>(null);
   const [titleFocus, setTitleFocus] = useState<Selected | null>(null);
   const [renaming, setRenaming] = useState<{ projectId: string; path: string } | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [pickOpen, setPickOpen] = useState(false);
-  const pickAnchor = useRef<HTMLButtonElement>(null);
+  const [creating, setCreating] = useState<NoteEntry["kind"] | null>(null);
+  const [picking, setPicking] = useState<NoteEntry["kind"] | null>(null); // what waits for its project
+  const noteAnchor = useRef<HTMLButtonElement>(null);
+  const folderAnchor = useRef<HTMLButtonElement>(null);
   const bodyFocus = useRef(false);
+  const [dragging, setDragging] = useState(false);
+  const [receiving, setReceiving] = useState<string[]>([]); // projects that something is being moved to
+  const list = useEdgeScroll(dragging);
 
   /* collapsed projects and expanded folders per project, persisted in localStorage */
   const [closedProjects, setClosedProjects] = useState<Set<string>>(() => {
@@ -197,10 +200,11 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
     });
   }, [selected?.projectId, selected?.path]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const visibleProjects = useMemo(
-    () => (projectId === "all" ? scopes : scopes.filter((p) => p.id === projectId)),
-    [scopes, projectId],
-  );
+  const visibleProjects = useMemo(() => placesToCreate(scopes, projectId), [scopes, projectId]);
+  /* until the projects come, only what is loose was read */
+  const allRead = !!projData && visibleProjects.every((p) => lists[p.id]);
+  const notice = projData ? emptyNotice(scopes, lists, projectId) : null;
+  const failedKey = visibleProjects.map((p) => lists[p.id]?.failed ?? "").join(); // what is read again may be found
 
   /* full-text accent-insensitive search across visible scopes (standalone + projects) */
   useEffect(() => {
@@ -209,6 +213,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
       setHitsByProject(null);
       return;
     }
+    let current = true; // an answer that comes after the search was cleared would bring its list back
     const h = setTimeout(async () => {
       const pairs = await Promise.all(
         visibleProjects.map(async (p) => {
@@ -220,10 +225,13 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
           }
         }),
       );
-      setHitsByProject(Object.fromEntries(pairs));
+      if (current) setHitsByProject(Object.fromEntries(pairs));
     }, 180);
-    return () => clearTimeout(h);
-  }, [query, scopeIdsKey, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => {
+      current = false;
+      clearTimeout(h);
+    };
+  }, [query, scopeIdsKey, projectId, failedKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* auto-select the most recently edited note among visible scopes when nothing valid is selected */
   const noteCountFor = (pid: string) => (trees[pid] ?? []).filter((e) => e.kind === "note").length;
@@ -253,8 +261,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
   /* CRUD actions scoped to a project */
   const newNote = async (pid: string, dir = "") => {
     if (creating) return;
-    setCreating(true);
-    setPickOpen(false);
+    setCreating("note");
     const entries = trees[pid] ?? [];
     try {
       const { path } = await call("note.create", {
@@ -269,11 +276,13 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
-      setCreating(false);
+      setCreating(null);
     }
   };
 
   const newFolder = async (pid: string, dir = "") => {
+    if (creating) return;
+    setCreating("folder");
     const entries = trees[pid] ?? [];
     const path = freeName(entries, dir, t("nt.newFolder"), "");
     try {
@@ -286,9 +295,14 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
         n.delete(pid);
         return n;
       });
+      /* what is found is a list of notes only: the folder would not be in it */
+      setQuery("");
+      setMaker(null);
       setRenaming({ projectId: pid, path });
     } catch (e) {
       toast.error((e as Error).message);
+    } finally {
+      setCreating(null);
     }
   };
 
@@ -301,7 +315,10 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
           dir: parentOf(to),
           order: nextOrder,
         });
-        setOrders((prev) => ({ ...prev, [pid]: res.order }));
+        setLists((prev) => {
+          const now = prev[pid];
+          return now ? { ...prev, [pid]: { ...now, order: res.order } } : prev;
+        });
         return true;
       }
       const now = await call("note.move", {
@@ -324,6 +341,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
 
   const transfer: NoteTransfer = async (fromProject, from, toProject, to, nextOrder) => {
     if (fromProject === toProject) return move(fromProject, from, to, nextOrder);
+    setReceiving((now) => [...now, toProject]);
     try {
       await call("note.transfer", {
         fromProject,
@@ -332,7 +350,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
         to,
         ...(nextOrder ? { order: nextOrder } : {}),
       });
-      await Promise.all([loadProject(fromProject), loadProject(toProject)]);
+      await load([fromProject, toProject]); // together: between one and the other, all could seem empty
       setClosedProjects((s) => {
         if (!s.has(toProject)) return s;
         const n = new Set(s);
@@ -351,6 +369,8 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
     } catch (e) {
       toast.error((e as Error).message);
       return false;
+    } finally {
+      setReceiving((now) => now.filter((id) => id !== toProject));
     }
   };
 
@@ -377,16 +397,17 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
     }
   };
 
-  const handleNewNote = () => {
-    if (projectId !== "all") {
-      newNote(projectId, "");
-      return;
-    }
-    if (projects.length === 0) {
-      newNote(gen.id, "");
-      return;
-    }
-    setPickOpen((o) => !o);
+  const places = placesToCreate(scopes, projectId);
+  const createIn = (kind: NoteEntry["kind"], pid: string) => {
+    setPicking(null);
+    /* the project in the filter may be out of the area seen: what is made elsewhere would not show */
+    if (pid !== projectId) setProjectId("all");
+    if (kind === "note") newNote(pid);
+    else newFolder(pid);
+  };
+  const create = (kind: NoteEntry["kind"]) => {
+    if (places.length === 1) createIn(kind, places[0]!.id);
+    else setPicking((now) => (now === kind ? null : kind));
   };
 
   const clearAll = () => {
@@ -462,43 +483,23 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
                   : t("gn.lead", { total: totalNotes, projects: projectsWithNotes })}
           </p>
         </div>
-        <div>
-          <Button ref={pickAnchor} size="sm" disabled={creating} onClick={handleNewNote}>
-            {creating ? <Loader2 className="animate-spin" /> : <FilePlus />}
+        <div className="flex items-center gap-2">
+          <Button ref={noteAnchor} size="sm" disabled={!!creating} onClick={() => create("note")}>
+            {creating === "note" ? <Loader2 className="animate-spin" /> : <FilePlus />}
             {t("nt.new")}
           </Button>
-          <Popover open={pickOpen} onClose={() => setPickOpen(false)} anchor={pickAnchor} width={250} align="end">
-            <div className="p-2">
-              <div className="text-muted-foreground px-2 py-1.5 text-[0.68rem] font-semibold tracking-wide uppercase">
-                {t("gt.pickProject")}
-              </div>
-              <ul className="space-y-0.5">
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => newNote(gen.id, "")}
-                    className="hover:bg-muted flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors"
-                  >
-                    <ProjectImage p={gen} className="size-5 shrink-0 rounded text-[0.5rem]" />
-                    <span className="truncate">{gen.name}</span>
-                  </button>
-                </li>
-                {projects.length > 0 && <li className="my-1 border-t" aria-hidden="true" />}
-                {projects.map((p) => (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      onClick={() => newNote(p.id, "")}
-                      className="hover:bg-muted flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors"
-                    >
-                      <ProjectImage p={p} className="size-5 shrink-0 rounded text-[0.5rem]" />
-                      <span className="truncate">{p.name}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </Popover>
+          <Button ref={folderAnchor} size="sm" variant="outline" disabled={!!creating} onClick={() => create("folder")}>
+            {creating === "folder" ? <Loader2 className="animate-spin" /> : <FolderPlus />}
+            {t("nt.newFolder")}
+          </Button>
+          {/* one for both buttons: the one that closes would still show beside the one that opens */}
+          <PlacePicker
+            open={!!picking}
+            onClose={() => setPicking(null)}
+            anchor={picking === "folder" ? folderAnchor : noteAnchor}
+            places={places}
+            onPick={(pid) => picking && createIn(picking, pid)}
+          />
         </div>
       </div>
 
@@ -564,9 +565,17 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
         style={{ height: frame.height }}
         className="bg-card flex min-h-[28rem] flex-col overflow-hidden rounded-2xl border shadow-xs md:flex-row"
       >
-        <aside className="bg-muted/30 flex shrink-0 flex-col max-md:max-h-60 max-md:border-b md:w-72 md:border-r">
-          <div className="min-h-0 flex-1 overflow-y-auto p-2">
-            {!loaded ? null : found ? (
+        <aside
+          className={cn(
+            "bg-muted/30 flex shrink-0 flex-col max-md:max-h-60 max-md:border-b md:w-72 md:border-r",
+            notice === "all" && "hidden", // the notice takes the whole frame
+          )}
+        >
+          <div ref={list} className="min-h-0 flex-1 overflow-y-auto p-2">
+            {loaded && found && visibleProjects.some((p) => lists[p.id]?.failed) && (
+              <UnreadNotice text={t("gn.unreadFound")} onReadAgain={readFailed} className="px-2.5 pt-1 pb-2" />
+            )}
+            {!loaded ? null : found && notice !== "project" ? (
               totalSearchHits === 0 ? (
                 <p className="text-muted-foreground px-2.5 py-3 text-sm">{t("nt.noResults")}</p>
               ) : (
@@ -628,9 +637,9 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
               )
             ) : (
               <div className="space-y-2.5">
-                {visibleProjects.map((p) => {
+                {listedProjects(scopes, lists, projectId, (id) => dragging || receiving.includes(id)).map((p) => {
                   const entries = trees[p.id] ?? [];
-                  const tree = buildTree(entries, locale, orders[p.id]);
+                  const tree = buildTree(entries, locale, lists[p.id]?.order);
                   const count = entries.filter((e) => e.kind === "note").length;
                   const open = !closedProjects.has(p.id);
                   return (
@@ -640,6 +649,10 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
                       entries={entries}
                       tree={tree}
                       count={count}
+                      failed={lists[p.id]?.failed ?? null}
+                      onReadAgain={readFailed}
+                      saysEmpty={p.id === projectId}
+                      onDragging={setDragging}
                       open={open}
                       onToggle={() => toggleProject(p.id)}
                       openFolders={openFolders[p.id] ?? new Set()}
@@ -706,12 +719,20 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
                 </>
               }
             />
-          ) : (
+          ) : !allRead ? null : (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-center">
               <NotebookPen className="text-muted-foreground size-8 opacity-50" />
-              <div className="text-sm font-medium">{t("nt.emptyTitle")}</div>
-              <p className="text-muted-foreground max-w-sm text-sm">{t("gn.empty")}</p>
-              <Button size="sm" disabled={creating} onClick={handleNewNote}>
+              {visibleProjects.some((p) => lists[p.id]?.failed) ? (
+                <p className="text-muted-foreground max-w-sm text-sm">{t("gn.unreadAside")}</p>
+              ) : (
+                <>
+                  <div className="text-sm font-medium">{t("nt.emptyTitle")}</div>
+                  <p className="text-muted-foreground max-w-sm text-sm">
+                    {notice === "project" ? t("gn.emptyProject", { project: visibleProjects[0]!.name }) : t("gn.empty")}
+                  </p>
+                </>
+              )}
+              <Button size="sm" disabled={!!creating} onClick={() => create("note")}>
                 <FilePlus />
                 {t("nt.new")}
               </Button>
@@ -723,11 +744,107 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
   );
 }
 
+/* during a drag, the list scrolls by itself with the pointer near its top or bottom, also when it is held still */
+function useEdgeScroll(dragging: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!dragging) return;
+    let at: { x: number; y: number } | null = null;
+    let last = performance.now();
+    const follow = (e: DragEvent) => {
+      at = { x: e.clientX, y: e.clientY };
+    };
+    const step = (now: number) => {
+      const seconds = Math.min(now - last, 50) / 1000;
+      last = now;
+      const el = ref.current;
+      if (el && at) {
+        const r = el.getBoundingClientRect();
+        const speed = edgeSpeed(at.y, Math.max(r.top, 0), Math.min(r.bottom, window.innerHeight));
+        if (speed && at.x >= r.left && at.x <= r.right) el.scrollTop += speed * seconds;
+      }
+      frame = requestAnimationFrame(step);
+    };
+    let frame = requestAnimationFrame(step);
+    window.addEventListener("dragenter", follow, true);
+    window.addEventListener("dragover", follow, true);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("dragenter", follow, true);
+      window.removeEventListener("dragover", follow, true);
+    };
+  }, [dragging]);
+  return ref;
+}
+
+/* where a new note or folder goes: the "No project" of each area first, then the projects */
+function PlacePicker({
+  open,
+  onClose,
+  anchor,
+  places,
+  onPick,
+}: {
+  open: boolean;
+  onClose: () => void;
+  anchor: React.RefObject<HTMLButtonElement | null>;
+  places: Project[];
+  onPick: (projectId: string) => void;
+}) {
+  const row = (p: Project) => (
+    <li key={p.id}>
+      <button
+        type="button"
+        onClick={() => onPick(p.id)}
+        className="hover:bg-muted flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors"
+      >
+        <ProjectImage p={p} className="size-5 shrink-0 rounded text-[0.5rem]" />
+        <span className="truncate">{p.name}</span>
+      </button>
+    </li>
+  );
+  const projects = places.filter((p) => !isGeneral(p.id));
+  return (
+    <Popover open={open} onClose={onClose} anchor={anchor} width={250} align="end">
+      <div className="overflow-y-auto p-2">
+        <div className="text-muted-foreground px-2 py-1.5 text-[0.68rem] font-semibold tracking-wide uppercase">
+          {t("gt.pickProject")}
+        </div>
+        <ul className="space-y-0.5">
+          {places.filter((p) => isGeneral(p.id)).map(row)}
+          {projects.length > 0 && <li className="my-1 border-t" aria-hidden="true" />}
+          {projects.map(row)}
+        </ul>
+      </div>
+    </Popover>
+  );
+}
+
+/** Notes that could not be read, and the way to read them again. */
+function UnreadNotice({ text, onReadAgain, className }: { text: string; onReadAgain: () => void; className: string }) {
+  return (
+    <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs", className)}>
+      <p className="text-warning">{text}</p>
+      <button
+        type="button"
+        onClick={onReadAgain}
+        className="cursor-pointer font-medium underline-offset-2 hover:underline"
+      >
+        {t("gn.again")}
+      </button>
+    </div>
+  );
+}
+
 function ProjectTreeSection({
   project,
   entries,
   tree,
   count,
+  failed,
+  onReadAgain,
+  saysEmpty,
+  onDragging,
   open,
   onToggle,
   openFolders,
@@ -747,6 +864,10 @@ function ProjectTreeSection({
   entries: NoteEntry[];
   tree: ReturnType<typeof buildTree>;
   count: number;
+  failed: Listed<NoteEntry>["failed"];
+  onReadAgain: () => void;
+  saysEmpty: boolean; // an empty one that is there only for a drag is just its name
+  onDragging: (on: boolean) => void;
   open: boolean;
   onToggle: () => void;
   openFolders: Set<string>;
@@ -857,6 +978,13 @@ function ProjectTreeSection({
         onNewNote={() => onNewNote("")}
         onNewFolder={() => onNewFolder("")}
       />
+      {failed && (
+        <UnreadNotice
+          text={t(failed === "all" ? "gn.unread" : "gn.unreadSome")}
+          onReadAgain={onReadAgain}
+          className="py-0.5 pr-2 pl-6.5"
+        />
+      )}
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
@@ -867,7 +995,7 @@ function ProjectTreeSection({
             className="overflow-hidden"
           >
             <div className="mt-0.5 pl-2">
-              {tree.length === 0 ? (
+              {tree.length === 0 && (failed || !saysEmpty) ? null : tree.length === 0 ? (
                 <p
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}
@@ -897,6 +1025,7 @@ function ProjectTreeSection({
                   onTransfer={onTransfer}
                   onRemove={onRemove}
                   onSelect={onSelect}
+                  onDragging={onDragging}
                 />
               )}
             </div>

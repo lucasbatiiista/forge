@@ -674,6 +674,7 @@ export function Tree(props: {
   onTransfer?: NoteTransfer;
   onRemove: (path: string, kind: "note" | "folder") => void;
   onSelect?: (path: string) => void;
+  onDragging?: (on: boolean) => void; // a drag of something of the tree started or ended; the same function always
 }) {
   const { nodes, depth, open } = props;
   const siblings = nodes.map((x) => x.path.split("/").at(-1)!);
@@ -726,11 +727,20 @@ function Row({
   onTransfer,
   onRemove,
   onSelect,
+  onDragging,
 }: Parameters<typeof Tree>[0] & { n: Node; siblings: string[] }) {
   const [menu, setMenu] = useState(false);
   const [dropPos, setDropPos] = useState<"before" | "inside" | "after" | null>(null);
   const anchor = useRef<HTMLButtonElement>(null);
   const opener = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dragged = useRef(false);
+  /* a row that leaves the page before its drag ends does not hear the end */
+  useEffect(
+    () => () => {
+      if (dragged.current) onDragging?.(false);
+    },
+    [onDragging],
+  );
   const allowCross = !!onTransfer;
   const active = n.path === current;
   const isOpen = open.has(n.path);
@@ -855,9 +865,17 @@ function Row({
         dragState = { projectId, path: n.path, kind: n.kind };
         e.dataTransfer.effectAllowed = "move";
         e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(dragState));
+        /* just after the start: a list that changes during it cancels the drag in some browsers */
+        setTimeout(() => {
+          if (!dragState) return;
+          dragged.current = true;
+          onDragging?.(true);
+        });
       }}
       onDragEnd={() => {
         dragState = null;
+        dragged.current = false;
+        onDragging?.(false);
         setDropPos(null);
         clearOpener();
       }}
@@ -1100,6 +1118,7 @@ export function NoteEditor({
   const draft = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saving = useRef(false);
+  const unread = useRef(false); // the first read failed: there is no text to show yet
 
   const read = useCallback(async () => {
     if (fresh?.current) {
@@ -1116,7 +1135,10 @@ export function NoteEditor({
     setState("saved");
   }, [projectId, path, setState]);
   useEffect(() => {
-    read().catch((e) => toast.error((e as Error).message));
+    read().catch((e) => {
+      unread.current = true;
+      toast.error((e as Error).message);
+    });
   }, [read]);
   const focusBody = () => {
     (document.querySelector("[data-note-body] .ProseMirror") as HTMLElement | null)?.focus();
@@ -1204,8 +1226,16 @@ export function NoteEditor({
     window.addEventListener("beforeunload", before);
     return () => window.removeEventListener("beforeunload", before);
   }, [save]);
-  /* changed elsewhere (another machine through the sync, another editor) and nothing pending here: read it again */
+  /* changed elsewhere (another machine through the sync, another editor) and nothing pending here: read it again;
+     also when it could not be read before */
   useEffect(() => {
+    if (unread.current) {
+      unread.current = false; // one at a time: a second answer would take the editor from who already writes in it
+      read().catch(() => {
+        unread.current = true;
+      });
+      return;
+    }
     const e = entries.find((x) => x.path === path);
     if (e && mtime.current && Math.abs(e.mtime - mtime.current) > 1 && draft.current === null && !saving.current)
       read().catch(() => {});

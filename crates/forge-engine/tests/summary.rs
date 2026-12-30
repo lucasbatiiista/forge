@@ -252,9 +252,11 @@ fn by_itself_once_however_many_ask_and_it_does_not_count_as_work() {
     assert_eq!(p.events().len(), events + 1, "only the deadline");
 
     p.pulse(&format!("updated: \"{}\"", ago(30.0)));
+    // by how many, and not by which is the newest: under WSL the clock may step back between two events
+    let written = || p.events().iter().filter(|e| e["kind"] == "project.summary").count();
+    let before = written();
     assert_eq!(p.write().unwrap().model, "m");
-    // wherever it is in the list: under WSL the clock may step back between two events
-    assert!(p.events().iter().any(|e| e["kind"] == "project.summary"));
+    assert_eq!(written(), before + 1);
     let now = p.inside(|h| run::seen(h, P)).unwrap();
     assert_eq!(now.updated, now.summary_at);
 }

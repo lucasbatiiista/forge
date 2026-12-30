@@ -109,6 +109,10 @@ pub trait Screen: Any {
     fn open(&mut self, _cx: &mut Cx, _to: &Target) -> bool {
         false
     }
+    /// It shows now, and another one did before.
+    fn entered(&mut self) {}
+    /// Another one shows now.
+    fn left(&mut self) {}
     /// After every key and answer while it shows: asks for what it needs and does not have.
     fn care(&mut self, _cx: &mut Cx) {}
     /// Something changed in the home.
@@ -394,6 +398,8 @@ pub struct App {
     pub cx: Cx,
     screens: Vec<Box<dyn Screen>>,
     at: usize,
+    /// The one that was told it shows.
+    entered: usize,
     /// Where each came from, for Esc.
     before: Vec<usize>,
     layers: Vec<Box<dyn Layer>>,
@@ -529,6 +535,7 @@ impl App {
             cx: Cx::new(catalogue),
             screens: screens::all(),
             at: 0,
+            entered: 0,
             before: Vec::new(),
             layers: Vec::new(),
             following: None,
@@ -580,6 +587,12 @@ impl App {
             if self.cx.layers.is_empty() {
                 break;
             }
+        }
+        // however it was reached
+        if self.entered != self.at {
+            self.screens[self.entered].left();
+            self.entered = self.at;
+            self.screens[self.at].entered();
         }
         self.screens[self.at].care(&mut self.cx);
         self.follow();
@@ -965,6 +978,7 @@ fn key_of(name: &str) -> Option<KeyEvent> {
         "Esc" => plain(KeyCode::Esc),
         "Tab" => plain(KeyCode::Tab),
         "Space" => plain(KeyCode::Char(' ')),
+        "F5" => plain(KeyCode::F(5)),
         _ => {
             if let Some(c) = name.strip_prefix("Ctrl+") {
                 let c = c.chars().next()?.to_ascii_lowercase();

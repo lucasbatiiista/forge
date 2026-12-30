@@ -6,6 +6,7 @@
 use std::{
     collections::{HashMap, hash_map},
     fs::{self, File, FileTimes},
+    io::ErrorKind,
     path::{Path, PathBuf},
     sync::{LazyLock, Mutex, PoisonError},
     time::SystemTime,
@@ -302,17 +303,32 @@ fn name_old_in(root: &Path) -> Result<()> {
 pub struct List {
     pub entries: Vec<Entry>,
     pub order: Order,
+    /// The paths that are there and could not be read; an empty one is the whole folder of notes.
+    pub unread: Vec<String>,
 }
 
 pub fn list(home: &Path, id: &str) -> Result<List> {
-    fn walk(root: &Path, rel: &str, depth: usize, out: &mut Vec<Entry>) {
+    fn walk(root: &Path, rel: &str, depth: usize, out: &mut Vec<Entry>, unread: &mut Vec<String>) {
         if depth > DEPTH_MAX {
             return;
         }
-        for name in disk::names(&root.join(rel)).into_iter().filter(|n| !n.starts_with('.')) {
+        let Ok(names) = disk::listed(&root.join(rel)) else {
+            unread.push(rel.into());
+            return;
+        };
+        for name in names.into_iter().filter(|n| !n.starts_with('.')) {
             let path = join(rel, &name);
             let file = root.join(&path);
-            let Ok(meta) = fs::metadata(&file) else { continue };
+            let meta = match fs::metadata(&file) {
+                Ok(meta) => meta,
+                Err(e) => {
+                    // removed meanwhile is not a failure
+                    if e.kind() != ErrorKind::NotFound {
+                        unread.push(path);
+                    }
+                    continue;
+                }
+            };
             let mtime = clock::mtime(&meta);
             if meta.is_dir() {
                 out.push(Entry {
@@ -322,26 +338,29 @@ pub fn list(home: &Path, id: &str) -> Result<List> {
                     title: None,
                     made_by: None,
                 });
-                walk(root, &path, depth + 1, out);
-            } else if is_note(&name)
-                && let Ok(Known { title, made_by, .. }) = known(&file)
-            {
-                out.push(Entry {
-                    path,
-                    kind: "note",
-                    mtime,
-                    title: Some(title),
-                    made_by,
-                });
+                walk(root, &path, depth + 1, out, unread);
+            } else if is_note(&name) {
+                match known(&file) {
+                    Ok(Known { title, made_by, .. }) => out.push(Entry {
+                        path,
+                        kind: "note",
+                        mtime,
+                        title: Some(title),
+                        made_by,
+                    }),
+                    Err(_) if !file.exists() => {}
+                    Err(_) => unread.push(path),
+                }
             }
         }
     }
     let root = notes_dir(home, id)?;
-    let mut entries = Vec::new();
-    walk(&root, "", 1, &mut entries);
+    let (mut entries, mut unread) = (Vec::new(), Vec::new());
+    walk(&root, "", 1, &mut entries, &mut unread);
     Ok(List {
         entries,
         order: Order::read(&root),
+        unread,
     })
 }
 

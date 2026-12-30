@@ -46,7 +46,7 @@ pub const ACTIONS: &[Action] = &[
     Action::read(
         "note.list",
         "List notes",
-        "The notes and folders of a project, and their order",
+        "The notes and folders of a project, their order, and the paths that could not be read",
         &[PROJECT],
         |c| Ok(json!(notes::list(&c.home, c.project())?)),
     )

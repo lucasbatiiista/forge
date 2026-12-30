@@ -116,7 +116,10 @@ Forge's workspace (projects, tasks, notes) is part of Forge itself, with no sepa
 ## Global Tasks (`/tasks`) and Notes (`/notes`)
 
 - **Tasks:** every task of the loose scope and all non-archived projects, grouped by Project (default, each group ending with "+ Add task"), by Status category (drag to reorder and across categories), or Flat. Toolbar: search, project filter, the filter popover, sort (Manual, Status, Priority, Due date, Updated; kept), active filter chips, "+ New task" (offers "No project" first). In Manual sort rows reorder by drag in every view. Rows have a done checkbox and open the quick view.
-- **Notes:** the same framed two-pane workspace as a project's Notes: sections for "No project" and each project (respecting the project filter and search), each with its real tree (drag across folders and projects, context menus, rename, delete with Undo); the right pane edits the selected note in place, with actions to open the quick view or the project.
+- **Notes:** the same framed two-pane workspace as a project's Notes: sections for "No project" and each project **with notes or folders** (respecting the project filter and search), each with its real tree (drag across folders and projects, context menus, rename, delete with Undo); the right pane edits the selected note in place, with actions to open the quick view or the project.
+  - **What is empty stays out of the list**, "No project" too, and comes in or goes at once with its first or last note or folder. Three exceptions: an empty project chosen in the filter shows, with a notice and the button to create in it; while something is dragged with no project in the filter, the empty ones come at the end of the list, only by name, and take what is dropped (the list scrolls by itself near its edges); one that could not be read is never taken for empty. With nothing in the area seen, one notice takes the place of the list and of the note.
+  - **"New note" and "New folder"**, at the top, ask where: the "No project" of each area seen and every project, empty or not; with a project in the filter they create in it at once. A new folder is at the top level with its name being edited, and clears the search and the filter by who created, whose results never show folders.
+  - **Notes that cannot be read:** the project stays, with a warning below its name, also when closed, and what was read or already showed stays. One "Try again" reads every project that failed. With a search or the filter by who created, one warning above the results says that some may be missing.
 
 ## Settings (`/settings`)
 
@@ -144,6 +147,7 @@ Forge's workspace (projects, tasks, notes) is part of Forge itself, with no sepa
 ## Terminal (`forge`)
 
 - `forge` opens a screen: Overview, Projects, Tasks, Notes, Intents and Settings, by number; two panes when there is room. It shows what changes as it happens, like the app. The keys of each screen are at the bottom, all of them in `?`; `:` (or Ctrl+K) finds any action and asks for its fields; `u` undoes; `a` changes the area. The mouse works too. In English or Portuguese, by the system or `FORGE_LANG`.
+- **Notes** lists only the projects with notes or folders, or that could not be read; with none in the area, one notice says how to create the first. A project opened from Projects is chosen and stays in the list, though empty, until the screen is left. New note, New folder and Move offer every project. One that could not be read has a warning below its name; `F5`, or opening the screen again, reads again every project that failed. The agents get the paths too, in `list_notes`, marked `unread`.
 - `forge <area> <verb>` does one thing and answers in text, or in JSON with `--json`; `forge overview` is the state of everything in one page.
 
 ## Updates

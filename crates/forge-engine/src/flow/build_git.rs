@@ -628,3 +628,45 @@ pub fn fetch_main(dir: &Path, branch: &str) -> Result<bool> {
     let what = format!("+{LOCAL}{branch}:{REMOTE}{branch}");
     Ok(git(dir, &["fetch", "-q", "origin", &what])?.ok)
 }
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
+    use super::*;
+
+    /// The hook may run the tests of Forge itself, which would write in the user's data.
+    #[test]
+    fn the_hook_of_a_push_does_not_know_where_the_data_is() {
+        let root = tempfile::tempdir().unwrap();
+        let (dir, there) = (root.path().join("repo"), root.path().join("there"));
+        for (path, how) in [
+            (&dir, &["init", "-q", "-b", "main"][..]),
+            (&there, &["init", "-q", "--bare"]),
+        ] {
+            fs::create_dir(path).unwrap();
+            must(path, how).unwrap();
+        }
+        must(&dir, &["remote", "add", "origin", &there.to_string_lossy()]).unwrap();
+        let who = ["-c", "user.name=A", "-c", "user.email=a@example.com"];
+        must(
+            &dir,
+            &[&who[..], &["commit", "-q", "--allow-empty", "-m", "one"]].concat(),
+        )
+        .unwrap();
+        let (hook, said) = (dir.join(".git/hooks/pre-push"), root.path().join("said"));
+        fs::create_dir_all(hook.parent().unwrap()).unwrap();
+        fs::write(&hook, format!("#!/bin/sh\nenv > '{}'\n", said.display())).unwrap();
+        fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+
+        let mut env = (*system::env()).clone();
+        for name in ["FORGE_HOME", "FORGE_DATA_FILE"] {
+            env.insert(name.into(), "of-the-user".into());
+        }
+        env.insert("OF_THE_PROJECT".into(), "kept".into());
+        assert_eq!(system::with_env(env.into(), || push_to(&dir, "main")).unwrap(), None);
+        let said = fs::read_to_string(said).unwrap();
+        assert!(said.contains("OF_THE_PROJECT=kept"), "{said}");
+        assert!(!said.contains("of-the-user"), "{said}");
+    }
+}

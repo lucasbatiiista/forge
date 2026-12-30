@@ -118,7 +118,7 @@ while read -r line; do
     *'"turn/start"'*)
       ok '{"turn":{"id":"turn-1"}}'; tell turn/started '"turn":{"id":"turn-1"}'
       case "$line" in
-        *WAIT*) continue;;
+        *WAIT*) tell item/agentMessage/delta '"delta":"hel"'; continue;;
         *BROKEN*) over '"status":"failed","error":{"message":"no quota","codexErrorInfo":"usageLimitExceeded"}'; continue;;
         *EXPIRED*) over '"status":"failed","error":{"message":"401","codexErrorInfo":"unauthorized"}'; continue;;
         *GONE*) echo 'it broke' >&2; exit 4;;
@@ -215,9 +215,11 @@ impl Place {
         let events = seen.lock().unwrap().clone();
         (end, events)
     }
+    /// What it was told so far. The last line may be only half written: a shell writes a long one in pieces.
     fn calls(&self) -> Vec<Value> {
         let text = fs::read_to_string(self.root.join("calls.jsonl")).unwrap_or_default();
-        text.lines().map(|l| serde_json::from_str(l).expect(l)).collect()
+        let whole = text.split_inclusive('\n').filter(|l| l.ends_with('\n'));
+        whole.map(|l| serde_json::from_str(l).expect(l)).collect()
     }
     fn call(&self, method: &str) -> Value {
         let found = self.calls().into_iter().find(|c| c["method"] == method);
@@ -387,7 +389,7 @@ mod claude {
     fn a_deaf_one_ends_with_what_it_started() {
         let p = place("claude-deaf");
         let (turn, _) = p.begin(turn_claude::start, &p.input("DEAF"));
-        p.until(|p| p.root.join("pid").exists());
+        p.until(|p| fs::read_to_string(p.root.join("pid")).is_ok_and(|pid| pid.ends_with('\n')));
         turn.driver.kill();
         assert_ne!(failure(&finish(&turn)), "none");
         assert!(!alive(&p.root.join("pid")) && !alive(&p.root.join("left")));
@@ -651,9 +653,9 @@ mod codex {
     #[test]
     fn it_stops_and_fails_as_it_says() {
         let p = place("codex-stops");
-        let (turn, _) = p.begin(turn_codex::start, &p.input("WAIT"));
-        p.until(|p| !p.call("turn/start").is_null());
-        std::thread::sleep(Duration::from_millis(200));
+        let (turn, seen) = p.begin(turn_codex::start, &p.input("WAIT"));
+        // its first words come after the number of the turn, which stopping it needs
+        p.until(|_| seen.lock().unwrap().contains(&TurnEvent::Partial("hel".into())));
         turn.driver.stop();
         assert_eq!(finish(&turn), TurnEnd::default());
         let expected = serde_json::json!({ "threadId": "thread-1", "turnId": "turn-1" });

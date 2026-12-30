@@ -47,7 +47,12 @@ impl Place {
     fn program(&self, name: &str, text: &str) {
         let file = self.path().join(name);
         fs::create_dir_all(file.parent().unwrap()).unwrap();
-        fs::write(&file, text).unwrap();
+        // by another program: one of ours that starts meanwhile would have it open for writing, and it could not run
+        let written = std::process::Command::new("sh")
+            .args(["-c", "printf '%s' \"$1\" > \"$2\"", "sh", text])
+            .arg(&file)
+            .status();
+        assert!(written.unwrap().success());
         fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
     }
     fn inside<T>(&self, f: impl FnOnce() -> T) -> T {

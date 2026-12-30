@@ -1,11 +1,28 @@
 //! Dates in the user's time zone, written the way the files already have them.
 
-use std::{fs::Metadata, time::UNIX_EPOCH};
+use std::{
+    fs::Metadata,
+    sync::atomic::{AtomicI64, Ordering},
+    time::UNIX_EPOCH,
+};
 
-use jiff::{Timestamp, ZonedDateTime, civil::Date};
+use jiff::{Timestamp, ToSpan, ZonedDateTime, civil::Date};
+
+/// Days between the real date and the one `now` tells: always 0 outside the tests.
+static AWAY: AtomicI64 = AtomicI64::new(0);
 
 pub fn now() -> ZonedDateTime {
-    ZonedDateTime::now()
+    let real = ZonedDateTime::now();
+    match AWAY.load(Ordering::Relaxed) {
+        0 => real,
+        days => real.checked_add(days.days()).unwrap_or(real),
+    }
+}
+
+/// For tests with recorded answers, which count days: from here on this program is on that day, at the real time of it.
+#[doc(hidden)]
+pub fn stay_on(day: Date) {
+    AWAY.store(days_between(ZonedDateTime::now().date(), day), Ordering::Relaxed);
 }
 
 /// `2026-12-28T20:45:10-03:00`

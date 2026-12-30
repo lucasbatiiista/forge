@@ -19,6 +19,8 @@ use std::{
 };
 
 const HOME: &str = "SCENARIO_HOME";
+/// Every scenario runs on this day: how many days ago something was is part of the answers.
+const DAY: jiff::civil::Date = jiff::civil::date(2026, 12, 29);
 
 fn here() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/scenarios")
@@ -114,6 +116,7 @@ fn child() {
     let Some(home) = env::var_os(HOME).map(PathBuf::from) else {
         return;
     };
+    clock::stay_on(DAY);
     let steps = fs::read_to_string(env::var_os("SCENARIO_STEPS").unwrap()).unwrap();
     let place = home.parent().unwrap().to_string_lossy().replace('\\', "/");
     let steps = steps.replace("{place}", &place);
@@ -196,6 +199,7 @@ fn every_scenario_ends_as_recorded() {
     if env::var_os(HOME).is_some() {
         return;
     }
+    clock::stay_on(DAY);
     let mut names: Vec<String> = fs::read_dir(here().join("steps"))
         .unwrap()
         .flatten()

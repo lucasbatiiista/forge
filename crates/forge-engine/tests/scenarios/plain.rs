@@ -52,7 +52,8 @@ pub struct Plain {
     known: String,
     home: String,
     place: String,
-    since: i64,
+    /// The start of now, for the time of files and for the day the scenarios are on.
+    since: [i64; 2],
     today: String,
     computer: Regex,
     here: Regex,
@@ -82,7 +83,8 @@ impl Plain {
             known: texts.collect::<Vec<_>>().join("\n"),
             place: home.parent().unwrap().to_string_lossy().into_owned(),
             home: home.to_string_lossy().into_owned(),
-            since: millis() - 600_000, // the clock of a virtual machine can go back some minutes
+            // the clock of a virtual machine can go back some minutes
+            since: [millis(), clock::now().timestamp().as_millisecond()].map(|now| now - 600_000),
             today: fs::read_to_string(home.with_extension("today")).unwrap(),
             computer: {
                 let said = std::process::Command::new("hostname").output().unwrap();
@@ -132,7 +134,7 @@ impl Plain {
     }
 
     fn is_now(&self, at: i64) -> bool {
-        (self.since..self.since + 1_200_000).contains(&at)
+        self.since.iter().any(|since| (*since..since + 1_200_000).contains(&at))
     }
 
     /// Folders as each system writes them, inside JSON or not, and from the user's own folder.

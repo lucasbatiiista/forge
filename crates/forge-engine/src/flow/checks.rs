@@ -243,8 +243,12 @@ pub fn run(command: &str, cwd: &Path, limit: Duration) -> Result<Running> {
         c.raw_arg(format!("/d /s /c \"{command}\""));
         c
     };
-    // a Forge started by a git hook must not send the command to another repo
-    for name in system::env().keys().filter(|k| k.starts_with("GIT_")) {
+    // a Forge started by a git hook must not send the command to another repo; and where this Forge has its data is not
+    // for the command, which may be the tests of Forge itself
+    for name in system::env()
+        .keys()
+        .filter(|k| k.starts_with("GIT_") || k.starts_with("FORGE_"))
+    {
         c.env_remove(name);
     }
     let from = Instant::now();
@@ -342,6 +346,26 @@ fn tail(s: &str, max: usize) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_command_does_not_know_where_the_data_is() {
+        let mut env = (*system::env()).clone();
+        for name in ["FORGE_HOME", "FORGE_DATA_FILE", "GIT_DIR"] {
+            env.insert(name.into(), "of-the-user".into());
+        }
+        env.insert("OF_THE_PROJECT".into(), "kept".into());
+        let dir = std::env::temp_dir();
+        let said = system::with_env(env.into(), || {
+            let all = if cfg!(windows) { "set" } else { "env" };
+            run(all, &dir, Duration::from_secs(30)).unwrap().end.recv().unwrap()
+        });
+        assert!(
+            said.ok && said.output.contains("OF_THE_PROJECT=kept"),
+            "{}",
+            said.output
+        );
+        assert!(!said.output.contains("of-the-user"), "{}", said.output);
+    }
 
     #[test]
     fn characters_that_come_in_pieces() {

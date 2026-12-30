@@ -6,7 +6,8 @@
      forge-dev mcp install      the agents use the engine being edited (`forge-core setup` or the app puts Forge's back)
      forge-dev <command> …      any command of forge
    Before the command: --demo, with sample data, made again each time one of the first three opens; --live, with the real data, once the installed
-   engine is not running.
+   engine is not running; --as <name>, one more Forge Dev beside the usual one, for another worktree: a window, a port and
+   data of its own, which start as the sample and stay (with --demo, they are made again).
    When Rust changes, it is built and the engine gives its place to the new one between two steps of an agent; `r` does
    it at once. With an error, the one that runs goes on. */
 import {
@@ -24,24 +25,34 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
+import { freePort, instance, isName, placeOf } from "./instance.ts";
 import { cargo, must, root, run, toWindows, windowsCargo, windowsCopy, windowsFolder, wsl } from "./machine.ts";
 
-const PORT = 5175;
 const args = process.argv.slice(2);
 let demo = false;
 let live = false;
-while (args[0] === "--demo" || args[0] === "--live") {
-  if (args.shift() === "--demo") demo = true;
-  else live = true;
+let as = "";
+/** Takes the option at `at`, if it is one of these. */
+function option(at: number) {
+  const a = args[at];
+  if (a === "--demo") demo = true;
+  else if (a === "--live") live = true;
+  else if (a === "--as") {
+    as = args[at + 1] ?? "";
+    if (!isName(as)) fail("--as needs a name in lower case, digits and hyphens, as in --as page-list", 2);
+    args.splice(at, 1);
+  } else return false;
+  args.splice(at, 1);
+  return true;
 }
+while (option(0));
 const what = args[0] ?? "";
 if (["app", "core", "tui"].includes(what))
-  for (const a of args.splice(1)) {
-    if (a === "--demo") demo = true;
-    else if (a === "--live") live = true;
-    else fail(`unknown option ${a} (there are --demo and --live)`, 2);
-  }
+  while (args.length > 1) if (!option(1)) fail(`unknown option ${args[1]} (there are --demo, --live and --as)`, 2);
 if (demo && live) fail("--demo or --live, not both", 2);
+if (as && live) fail("--as has data of its own: it does not go with --live", 2);
+const me = instance(as);
+const place = placeOf(root, as);
 if (!what || what === "--help") {
   console.log(
     readFileSync(import.meta.path, "utf8")
@@ -59,20 +70,23 @@ const pointer = join(homedir(), ".forge-dev-folder");
 const home = () =>
   live
     ? real
-    : demo
-      ? join(root, "target/demo-home")
-      : existsSync(pointer)
-        ? readFileSync(pointer, "utf8").trim()
-        : usual;
+    : as
+      ? join(place, "home")
+      : demo
+        ? join(root, "target/demo-home")
+        : existsSync(pointer)
+          ? readFileSync(pointer, "utf8").trim()
+          : usual;
 const usual = join(homedir(), ".forge-dev");
-if (!live && !demo && !existsSync(pointer)) writeFileSync(pointer, `${usual}\n`);
+if (!live && !demo && !as && !existsSync(pointer)) writeFileSync(pointer, `${usual}\n`);
 const env: Record<string, string> =
-  live || demo
+  live || demo || as
     ? {
         FORGE_HOME: home(),
         FORGE_DATA_FILE: "",
         FORGE_LIVE: live ? "1" : "",
-        ...(demo && { FORGE_KEYCHAIN_SERVICE: "forge-dev" }), // the user's own keys are only for their own data
+        // the user's own keys are only for their own data
+        ...((demo || as) && { FORGE_KEYCHAIN_SERVICE: as ? `forge-dev-${as}` : "forge-dev" }),
       }
     : { FORGE_DATA_FILE: pointer, FORGE_HOME: "", FORGE_LIVE: "" };
 const bin = join(root, "target/debug");
@@ -109,7 +123,7 @@ if (live) {
 if (!["app", "core", "tui"].includes(what)) {
   const { ok, text } = await build(true);
   if (!ok) fail(`it does not build:\n${text}`);
-  if (demo && !existsSync(join(home(), "projects"))) sample(); // what one command changes, the next one finds
+  if ((demo || as) && !existsSync(join(home(), "projects"))) sample(); // what one command changes, the next one finds
   mkdirSync(home(), { recursive: true });
   const program = what === "mcp" && args[1] !== undefined ? core : join(bin, "forge");
   const cwd = process.env.FORGE_DEV_CWD ?? process.cwd();
@@ -237,7 +251,7 @@ if (demo) {
   }
   rmSync(home(), { recursive: true, force: true });
   sample();
-}
+} else if (as && !existsSync(join(home(), "projects"))) sample();
 mkdirSync(join(home(), "local"), { recursive: true });
 say("building the engine…");
 if (!(await build()).ok) fail("it does not build");
@@ -306,7 +320,8 @@ if (what === "tui") {
 // ---------- the window ----------
 
 async function app() {
-  const next = Bun.spawn(["bunx", "next", "dev", "-H", "127.0.0.1", "-p", String(PORT)], {
+  const port = as ? freePort(me.port) : me.port;
+  const next = Bun.spawn(["bunx", "next", "dev", "-H", "127.0.0.1", "-p", String(port)], {
     cwd: join(root, "packages/app/ui"),
     stdio: ["ignore", "inherit", "inherit"],
     detached: true,
@@ -314,14 +329,14 @@ async function app() {
   ending.push(() => process.kill(-next.pid, "SIGTERM"));
   void next.exited.then(() => over || end(1));
 
-  const page = `http://localhost:${PORT}`;
+  const page = `http://localhost:${port}`;
   const own = wsl ? windowsFolder("LOCALAPPDATA") : "";
   const program = wsl
-    ? join(own, "Programs/Forge Dev/forge-app-dev.exe")
-    : join(root, "packages/app/src-tauri/target/debug/forge-app");
-  /* With the data of Forge Dev the user chooses between Windows and WSL, as in the installed one; sample or real data is
-     only of this side. */
-  const choice = wsl && !live && !demo;
+    ? join(own, "Programs", me.folder, me.program)
+    : join(as ? join(place, "window") : join(root, "packages/app/src-tauri/target"), "debug/forge-app");
+  /* With the data of Forge Dev the user chooses between Windows and WSL, as in the installed one; sample or real data, and
+     that of a named one, is only of this side. */
+  const choice = wsl && !live && !demo && !as;
   // "\\wsl.localhost\<name>\": the variable with the name is not in every shell
   const distro = wsl ? (toWindows("/").split("\\")[3] ?? "") : "";
   if (choice) {
@@ -346,7 +361,7 @@ async function app() {
           page,
         }
       : { page };
-  const file = join(wsl ? join(own, "forge-build") : join(root, "target"), "engine-dev.json");
+  const file = join(wsl ? join(own, me.build) : as ? place : join(root, "target"), "engine-dev.json");
   mkdirSync(join(file, ".."), { recursive: true });
   writeFileSync(file, JSON.stringify(settings, null, 2));
 
@@ -378,10 +393,11 @@ async function app() {
     ask("/F");
   };
   const make = async () => {
-    const config = { TAURI_CONFIG: await Bun.file(join(root, "packages/app/src-tauri/tauri.dev.conf.json")).text() };
+    const usual = await Bun.file(join(root, "packages/app/src-tauri/tauri.dev.conf.json")).json();
+    const config = { TAURI_CONFIG: JSON.stringify({ ...usual, ...me.config }) };
     const line = ["build", "--manifest-path", "packages/app/src-tauri/Cargo.toml"];
-    if (!wsl) return (await cargo(line, { env: config })).ok;
-    const from = await windowsCopy();
+    if (!wsl) return (await cargo(as ? [...line, "--target-dir", join(place, "window")] : line, { env: config })).ok;
+    const from = await windowsCopy(me.build);
     if (!(await windowsCargo(line, { cwd: from, env: config })).ok) return false;
     close();
     mkdirSync(join(program, ".."), { recursive: true });
@@ -419,7 +435,7 @@ async function app() {
     writeFileSync(coreMark, now);
   };
   /* the window only passes things on: it is built once, and when its own code changes */
-  const mark = join(root, "target/.window");
+  const mark = as ? join(program, "../.window") : join(root, "target/.window");
   const sources = () => {
     // one by one: Bun finds nothing with braces inside braces
     const files = [
@@ -446,7 +462,7 @@ async function app() {
   }
   for (let n = 0; n < 240; n++) {
     if (
-      await fetch(`http://127.0.0.1:${PORT}/`).then(
+      await fetch(`http://127.0.0.1:${port}/`).then(
         () => true,
         () => false,
       )

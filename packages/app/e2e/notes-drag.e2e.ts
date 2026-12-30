@@ -67,14 +67,17 @@ const until = async (what: string, so: () => Promise<boolean>) => {
     throw new Error(`not so: ${what}. The list shows: ${JSON.stringify(await places())}`);
   }
 };
-/** `places` once the page stops moving: it slides in when it opens. */
+/** `places` once the page has been still for a while: just after it opens it stops, and then moves a little once more. */
 const settled = async () => {
   let last = "";
+  let since = 0;
   await until("the list is still", async () => {
     const now = JSON.stringify(await places());
-    const same = now === last && now !== "[]";
-    last = now;
-    return same;
+    if (now !== last || now === "[]") {
+      last = now;
+      since = performance.now();
+    }
+    return performance.now() - since > 500;
   });
   return places();
 };

@@ -253,7 +253,8 @@ fn by_itself_once_however_many_ask_and_it_does_not_count_as_work() {
 
     p.pulse(&format!("updated: \"{}\"", ago(30.0)));
     assert_eq!(p.write().unwrap().model, "m");
-    assert_eq!(p.events()[0]["kind"], "project.summary");
+    // wherever it is in the list: under WSL the clock may step back between two events
+    assert!(p.events().iter().any(|e| e["kind"] == "project.summary"));
     let now = p.inside(|h| run::seen(h, P)).unwrap();
     assert_eq!(now.updated, now.summary_at);
 }

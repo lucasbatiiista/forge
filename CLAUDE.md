@@ -25,6 +25,7 @@ Three programs, one installation: `forge-core` (the engine, in the background, a
 ```sh
 bun install                 # dependencies and git hooks
 forge-dev app [--demo]      # engine, interface and window from source, with hot reload
+forge-dev app --as <name>   # one more window beside it, for another worktree
 forge-dev tui|core [--demo] # the terminal's screen, or only the engine
 bun run check               # Biome and rustfmt with fixes, clippy, type checks, every test
 bun run test:e2e            # the window, driven as a person uses it (Linux and WSL)

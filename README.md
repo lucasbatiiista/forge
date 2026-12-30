@@ -59,6 +59,7 @@ bun install                                              # also the git hooks (L
 ln -s "$PWD/scripts/forge-dev" ~/.local/bin/forge-dev
 
 forge-dev app --demo      # engine, interface and window from source, with sample data
+forge-dev app --as <name> # one more window beside it, for another worktree
 forge-dev tui             # the terminal's screen
 forge-dev core            # only the engine
 forge-dev <command>       # any command of forge

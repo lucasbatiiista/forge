@@ -24,7 +24,8 @@ const missing = ["WebKitWebDriver", "xvfb-run", "dbus-run-session"].filter((p) =
 if (missing.length || !(await run(["pkg-config", "--exists", "webkit2gtk-4.1"], { quiet: true }).catch(() => null))?.ok)
   fail(
     `what drives and builds the window is not installed${missing.length ? ` (${missing.join(", ")})` : ""}. On Debian and Ubuntu:
-  sudo apt-get install -y pkg-config libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev webkit2gtk-driver xvfb dbus`,
+  sudo apt-get install -y pkg-config libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev webkit2gtk-driver xvfb dbus
+  (from Ubuntu 26.04 on, webkitgtk-webdriver in place of webkit2gtk-driver)`,
   );
 
 const folder = "packages/app/e2e";

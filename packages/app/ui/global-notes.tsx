@@ -26,6 +26,7 @@ import { call } from "@/lib/engine";
 import { ownStorage } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import { t } from "@/model/i18n";
+import { placesToCreate } from "@/model/note-list";
 import { navTo } from "./crumbs";
 import { MadeBy, type Maker, MakerSelect, madeByIs, makerName } from "./made-by";
 import {
@@ -72,7 +73,6 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
   }, [projData]);
 
   const loose = useLooseProjects();
-  const gen = loose[0]!;
   const scopes = useMemo(() => [...loose, ...projects], [loose, projects]);
   const scopeIdsKey = scopes.map((p) => p.id).join(",");
 
@@ -114,9 +114,10 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
   const [selected, setSelected] = useState<Selected | null>(null);
   const [titleFocus, setTitleFocus] = useState<Selected | null>(null);
   const [renaming, setRenaming] = useState<{ projectId: string; path: string } | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [pickOpen, setPickOpen] = useState(false);
-  const pickAnchor = useRef<HTMLButtonElement>(null);
+  const [creating, setCreating] = useState<NoteEntry["kind"] | null>(null);
+  const [picking, setPicking] = useState<NoteEntry["kind"] | null>(null); // what waits for its project
+  const noteAnchor = useRef<HTMLButtonElement>(null);
+  const folderAnchor = useRef<HTMLButtonElement>(null);
   const bodyFocus = useRef(false);
 
   /* collapsed projects and expanded folders per project, persisted in localStorage */
@@ -209,6 +210,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
       setHitsByProject(null);
       return;
     }
+    let current = true; // an answer that comes after the search was cleared would bring its list back
     const h = setTimeout(async () => {
       const pairs = await Promise.all(
         visibleProjects.map(async (p) => {
@@ -220,9 +222,12 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
           }
         }),
       );
-      setHitsByProject(Object.fromEntries(pairs));
+      if (current) setHitsByProject(Object.fromEntries(pairs));
     }, 180);
-    return () => clearTimeout(h);
+    return () => {
+      current = false;
+      clearTimeout(h);
+    };
   }, [query, scopeIdsKey, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* auto-select the most recently edited note among visible scopes when nothing valid is selected */
@@ -253,8 +258,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
   /* CRUD actions scoped to a project */
   const newNote = async (pid: string, dir = "") => {
     if (creating) return;
-    setCreating(true);
-    setPickOpen(false);
+    setCreating("note");
     const entries = trees[pid] ?? [];
     try {
       const { path } = await call("note.create", {
@@ -269,11 +273,13 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
-      setCreating(false);
+      setCreating(null);
     }
   };
 
   const newFolder = async (pid: string, dir = "") => {
+    if (creating) return;
+    setCreating("folder");
     const entries = trees[pid] ?? [];
     const path = freeName(entries, dir, t("nt.newFolder"), "");
     try {
@@ -286,9 +292,14 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
         n.delete(pid);
         return n;
       });
+      /* what is found is a list of notes only: the folder would not be in it */
+      setQuery("");
+      setMaker(null);
       setRenaming({ projectId: pid, path });
     } catch (e) {
       toast.error((e as Error).message);
+    } finally {
+      setCreating(null);
     }
   };
 
@@ -377,16 +388,17 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
     }
   };
 
-  const handleNewNote = () => {
-    if (projectId !== "all") {
-      newNote(projectId, "");
-      return;
-    }
-    if (projects.length === 0) {
-      newNote(gen.id, "");
-      return;
-    }
-    setPickOpen((o) => !o);
+  const places = placesToCreate(scopes, projectId);
+  const createIn = (kind: NoteEntry["kind"], pid: string) => {
+    setPicking(null);
+    /* the project in the filter may be out of the area seen: what is made elsewhere would not show */
+    if (pid !== projectId) setProjectId("all");
+    if (kind === "note") newNote(pid);
+    else newFolder(pid);
+  };
+  const create = (kind: NoteEntry["kind"]) => {
+    if (places.length === 1) createIn(kind, places[0]!.id);
+    else setPicking((now) => (now === kind ? null : kind));
   };
 
   const clearAll = () => {
@@ -462,43 +474,29 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
                   : t("gn.lead", { total: totalNotes, projects: projectsWithNotes })}
           </p>
         </div>
-        <div>
-          <Button ref={pickAnchor} size="sm" disabled={creating} onClick={handleNewNote}>
-            {creating ? <Loader2 className="animate-spin" /> : <FilePlus />}
+        <div className="flex items-center gap-2">
+          <Button ref={noteAnchor} size="sm" disabled={!!creating} onClick={() => create("note")}>
+            {creating === "note" ? <Loader2 className="animate-spin" /> : <FilePlus />}
             {t("nt.new")}
           </Button>
-          <Popover open={pickOpen} onClose={() => setPickOpen(false)} anchor={pickAnchor} width={250} align="end">
-            <div className="p-2">
-              <div className="text-muted-foreground px-2 py-1.5 text-[0.68rem] font-semibold tracking-wide uppercase">
-                {t("gt.pickProject")}
-              </div>
-              <ul className="space-y-0.5">
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => newNote(gen.id, "")}
-                    className="hover:bg-muted flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors"
-                  >
-                    <ProjectImage p={gen} className="size-5 shrink-0 rounded text-[0.5rem]" />
-                    <span className="truncate">{gen.name}</span>
-                  </button>
-                </li>
-                {projects.length > 0 && <li className="my-1 border-t" aria-hidden="true" />}
-                {projects.map((p) => (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      onClick={() => newNote(p.id, "")}
-                      className="hover:bg-muted flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors"
-                    >
-                      <ProjectImage p={p} className="size-5 shrink-0 rounded text-[0.5rem]" />
-                      <span className="truncate">{p.name}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </Popover>
+          <Button ref={folderAnchor} size="sm" variant="outline" disabled={!!creating} onClick={() => create("folder")}>
+            {creating === "folder" ? <Loader2 className="animate-spin" /> : <FolderPlus />}
+            {t("nt.newFolder")}
+          </Button>
+          <PlacePicker
+            open={picking === "note"}
+            onClose={() => setPicking(null)}
+            anchor={noteAnchor}
+            places={places}
+            onPick={(pid) => createIn("note", pid)}
+          />
+          <PlacePicker
+            open={picking === "folder"}
+            onClose={() => setPicking(null)}
+            anchor={folderAnchor}
+            places={places}
+            onPick={(pid) => createIn("folder", pid)}
+          />
         </div>
       </div>
 
@@ -711,7 +709,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
               <NotebookPen className="text-muted-foreground size-8 opacity-50" />
               <div className="text-sm font-medium">{t("nt.emptyTitle")}</div>
               <p className="text-muted-foreground max-w-sm text-sm">{t("gn.empty")}</p>
-              <Button size="sm" disabled={creating} onClick={handleNewNote}>
+              <Button size="sm" disabled={!!creating} onClick={() => create("note")}>
                 <FilePlus />
                 {t("nt.new")}
               </Button>
@@ -720,6 +718,49 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
         </div>
       </div>
     </div>
+  );
+}
+
+/* where a new note or folder goes: the "No project" of each area first, then the projects */
+function PlacePicker({
+  open,
+  onClose,
+  anchor,
+  places,
+  onPick,
+}: {
+  open: boolean;
+  onClose: () => void;
+  anchor: React.RefObject<HTMLButtonElement | null>;
+  places: Project[];
+  onPick: (projectId: string) => void;
+}) {
+  const row = (p: Project) => (
+    <li key={p.id}>
+      <button
+        type="button"
+        onClick={() => onPick(p.id)}
+        className="hover:bg-muted flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors"
+      >
+        <ProjectImage p={p} className="size-5 shrink-0 rounded text-[0.5rem]" />
+        <span className="truncate">{p.name}</span>
+      </button>
+    </li>
+  );
+  const projects = places.filter((p) => !isGeneral(p.id));
+  return (
+    <Popover open={open} onClose={onClose} anchor={anchor} width={250} align="end">
+      <div className="overflow-y-auto p-2">
+        <div className="text-muted-foreground px-2 py-1.5 text-[0.68rem] font-semibold tracking-wide uppercase">
+          {t("gt.pickProject")}
+        </div>
+        <ul className="space-y-0.5">
+          {places.filter((p) => isGeneral(p.id)).map(row)}
+          {projects.length > 0 && <li className="my-1 border-t" aria-hidden="true" />}
+          {projects.map(row)}
+        </ul>
+      </div>
+    </Popover>
   );
 }
 

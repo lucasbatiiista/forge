@@ -391,6 +391,8 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
   const places = placesToCreate(scopes, projectId);
   const createIn = (kind: NoteEntry["kind"], pid: string) => {
     setPicking(null);
+    /* the project in the filter may be out of the area seen: what is made elsewhere would not show */
+    if (pid !== projectId) setProjectId("all");
     if (kind === "note") newNote(pid);
     else newFolder(pid);
   };

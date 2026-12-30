@@ -215,6 +215,6 @@ describe("C11: an area with nothing", () => {
     await forge.page.$("//button[@aria-haspopup='menu'][normalize-space()='All areas']").click();
     await forge.page.$("//*[@data-popover]//button[.//span[normalize-space()='Work']]").click();
     await oneNotice();
-    expect(await buttonAfter(TEXT).isDisplayed()).toBe(true);
+    await buttonAfter(TEXT).waitForDisplayed(); // the page comes back from the change of area with a fade
   });
 });

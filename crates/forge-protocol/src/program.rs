@@ -15,6 +15,7 @@ use std::{
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf},
     process::{Child, ChildStderr, ChildStdin, ChildStdout, Command},
+    task::JoinHandle,
     time::timeout,
 };
 
@@ -58,7 +59,7 @@ impl Program {
 
     pub async fn connect(&self, entry: &str, env: BTreeMap<String, String>) -> Result<Client, Failure> {
         let (mut child, mut stream) = start(&self.command)?;
-        let said = tail(child.stderr.take());
+        let (said, heard) = tail(child.stderr.take());
         let manner = Manner {
             cwd: self.cwd.clone(),
             away: self.away,
@@ -82,6 +83,8 @@ impl Program {
         };
         let ended = timeout(Duration::from_secs(2), child.wait()).await;
         let status = ended.ok().and_then(Result::ok).and_then(|s| s.code());
+        // it can end before what it said is read; something it left running may hold its output open
+        let _ = timeout(Duration::from_secs(1), heard).await;
         let said = said.lock().unwrap_or_else(PoisonError::into_inner).clone();
         Err(why(status, &said).unwrap_or(failed))
     }
@@ -130,12 +133,14 @@ impl Program {
     fn keep_open(&self) {}
 }
 
-/// The last of what it says. Read to the end, or a program that says much would stop.
-fn tail(from: Option<ChildStderr>) -> Arc<Mutex<String>> {
+/// The last of what it says, and what ends when all of it was read. Read to the end, or a program that says much would
+/// stop.
+fn tail(from: Option<ChildStderr>) -> (Arc<Mutex<String>>, JoinHandle<()>) {
     let said: Arc<Mutex<String>> = Arc::default();
-    if let Some(mut from) = from {
+    let heard = {
         let said = said.clone();
         tokio::spawn(async move {
+            let Some(mut from) = from else { return };
             let mut piece = vec![0; 1024];
             while let Ok(n @ 1..) = from.read(&mut piece).await {
                 // `wsl.exe` writes its own errors in UTF-16
@@ -147,9 +152,9 @@ fn tail(from: Option<ChildStderr>) -> Arc<Mutex<String>> {
                     said.drain(..cut);
                 }
             }
-        });
-    }
-    said
+        })
+    };
+    (said, heard)
 }
 
 async fn after_mark(from: &mut ChildStdout) -> Result<(), Failure> {
@@ -323,5 +328,24 @@ mod tests {
         let changed = "@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @\nHost key verification failed.";
         assert_eq!(of(255, changed), "host-changed");
         assert!(why(None, "").is_none());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn what_it_says_is_heard_after_it_ended() {
+        let of = |script: &str| super::Program {
+            afar: true,
+            ..super::Program::plain(["sh", "-c", script].map(String::from).to_vec())
+        };
+        // 126: the code alone does not say what is missing
+        let late = of("(sleep 0.3; echo 'forge-core: No such file or directory' >&2) >/dev/null & exit 126");
+        let failed = late.connect("test", Default::default()).await.err().map(|f| f.code);
+        assert_eq!(failed.as_deref(), Some("not-installed"));
+        // what it left running keeps its output open: that is not waited for
+        let from = std::time::Instant::now();
+        let held = of("sleep 20 >/dev/null & echo 'no such file' >&2; exit 126");
+        let failed = held.connect("test", Default::default()).await.err().map(|f| f.code);
+        assert_eq!(failed.as_deref(), Some("not-installed"));
+        assert!(from.elapsed() < std::time::Duration::from_secs(10));
     }
 }

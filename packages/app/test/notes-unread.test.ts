@@ -16,3 +16,8 @@ test.each([
   const keys = Object.keys(en).filter((k) => en[k] === english);
   expect(keys.map((k) => pt[k])).toContain(portuguese);
 });
+
+test("C17: the button has the name that the text beside it says, in both languages", () => {
+  expect(en["gn.unreadAside"]).toContain(`"${en["gn.again"]}"`);
+  expect(pt["gn.unreadAside"]).toContain(`"${pt["gn.again"]}"`);
+});

@@ -204,6 +204,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
   /* until the projects come, only what is loose was read */
   const allRead = !!projData && visibleProjects.every((p) => lists[p.id]);
   const notice = projData ? emptyNotice(scopes, lists, projectId) : null;
+  const failedKey = visibleProjects.map((p) => lists[p.id]?.failed ?? "").join(); // what is read again may be found
 
   /* full-text accent-insensitive search across visible scopes (standalone + projects) */
   useEffect(() => {
@@ -230,7 +231,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
       current = false;
       clearTimeout(h);
     };
-  }, [query, scopeIdsKey, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [query, scopeIdsKey, projectId, failedKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* auto-select the most recently edited note among visible scopes when nothing valid is selected */
   const noteCountFor = (pid: string) => (trees[pid] ?? []).filter((e) => e.kind === "note").length;
@@ -571,6 +572,9 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
           )}
         >
           <div ref={list} className="min-h-0 flex-1 overflow-y-auto p-2">
+            {loaded && found && visibleProjects.some((p) => lists[p.id]?.failed) && (
+              <UnreadNotice text={t("gn.unreadFound")} onReadAgain={readFailed} className="px-2.5 pt-1 pb-2" />
+            )}
             {!loaded ? null : found && notice !== "project" ? (
               totalSearchHits === 0 ? (
                 <p className="text-muted-foreground px-2.5 py-3 text-sm">{t("nt.noResults")}</p>
@@ -816,6 +820,22 @@ function PlacePicker({
   );
 }
 
+/** Notes that could not be read, and the way to read them again. */
+function UnreadNotice({ text, onReadAgain, className }: { text: string; onReadAgain: () => void; className: string }) {
+  return (
+    <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs", className)}>
+      <p className="text-warning">{text}</p>
+      <button
+        type="button"
+        onClick={onReadAgain}
+        className="cursor-pointer font-medium underline-offset-2 hover:underline"
+      >
+        {t("gn.again")}
+      </button>
+    </div>
+  );
+}
+
 function ProjectTreeSection({
   project,
   entries,
@@ -959,16 +979,11 @@ function ProjectTreeSection({
         onNewFolder={() => onNewFolder("")}
       />
       {failed && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 py-0.5 pr-2 pl-6.5 text-xs">
-          <p className="text-warning">{t(failed === "all" ? "gn.unread" : "gn.unreadSome")}</p>
-          <button
-            type="button"
-            onClick={onReadAgain}
-            className="cursor-pointer font-medium underline-offset-2 hover:underline"
-          >
-            {t("gn.again")}
-          </button>
-        </div>
+        <UnreadNotice
+          text={t(failed === "all" ? "gn.unread" : "gn.unreadSome")}
+          onReadAgain={onReadAgain}
+          className="py-0.5 pr-2 pl-6.5"
+        />
       )}
       <AnimatePresence initial={false}>
         {open && (

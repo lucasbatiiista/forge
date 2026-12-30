@@ -373,7 +373,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
     }
   };
 
-  const remove =async (pid: string, path: string, kind: "note" | "folder") => {
+  const remove = async (pid: string, path: string, kind: "note" | "folder") => {
     const name = titleOf(trees[pid] ?? [], path);
     try {
       const r = await call("note.delete", { project: pid, path });

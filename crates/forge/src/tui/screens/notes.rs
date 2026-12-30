@@ -158,11 +158,7 @@ impl Tree {
             (_, true) => Some("note.unread"),
             _ => Some("note.unread-some"),
         };
-        Self {
-            entries,
-            order,
-            unread,
-        }
+        Self { entries, order, unread }
     }
 
     /// What is right inside a folder, in its order.

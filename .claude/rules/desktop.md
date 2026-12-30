@@ -21,7 +21,7 @@ A Tauri 2 window with the interface inside it. It holds no feature of Forge: any
 - **The bar** (`frame.rs`, D243): the interface draws it and asks the window by two commands, `window` (drag, minimize, maximize, close, look) and `maximize_at`; the app's name, whether it is Forge Dev and the system come in `window.__FORGE_WINDOW__` before the page runs. On Windows an invisible child window over the maximize button answers `HTMAXBUTTON`, the only way to get Windows 11's menu of layouts; the page says where the button is. On macOS the system's three buttons stay, over the sidebar.
 - A second start brings the open window to the front, or back from the tray.
 - Tauri's drag and drop handler is off: on Windows it would take the files dropped on the page.
-- **Forge Dev** (`tauri.dev.conf.json`) has another identifier, so both can be installed. It is told apart by its orange icon (`icons/icon-dev.svg`, made into `icons/dev/` with `tauri icon`) and by **Forge (Development)** in the window's title, which says the page and then the app's name (`Home - Forge`).
+- **Forge Dev** (`tauri.dev.conf.json`) has another identifier, so both can be installed. It is told apart by its orange icon (`icons/icon-dev.svg`, made into `icons/dev/` with `tauri icon`) and by **Forge Dev** (`Forge Dev (<name>)` with `--as`) in the window's title, which says the page and then the app's name (`Home - Forge`).
 
 ## Settings
 

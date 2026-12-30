@@ -2093,6 +2093,10 @@ register("en", {
   "gn.leadOne": "1 note",
   "gn.searchPh": "Search notes…",
   "gn.empty": "No notes yet. Create one standalone or inside a project.",
+  "gn.unread": "The notes could not be read.",
+  "gn.unreadSome": "Some notes could not be read.",
+  "gn.unreadAside": 'Some projects have notes that could not be read. Use "Try again" in the list.',
+  "gn.again": "Try again",
   "gn.openProject": "Open in project",
   "gn.openModal": "Open in modal",
 });
@@ -4196,6 +4200,10 @@ register("pt", {
   "gn.leadOne": "1 anotação",
   "gn.searchPh": "Buscar anotações…",
   "gn.empty": "Nenhuma anotação ainda. Crie uma solta ou dentro de um projeto.",
+  "gn.unread": "As anotações não puderam ser lidas.",
+  "gn.unreadSome": "Algumas anotações não puderam ser lidas.",
+  "gn.unreadAside": 'Há projetos cujas anotações não puderam ser lidas. Use "Tentar de novo" na lista.',
+  "gn.again": "Tentar de novo",
   "gn.openProject": "Abrir no projeto",
   "gn.openModal": "Abrir em modal",
 });

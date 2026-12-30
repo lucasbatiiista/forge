@@ -1,5 +1,5 @@
 {
-  "productName": "Forge (Development)",
+  "productName": "Forge Dev",
   "mainBinaryName": "forge-app-dev",
   "identifier": "io.github.lucasbatiiista.forge.dev",
   "bundle": {

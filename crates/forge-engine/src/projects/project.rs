@@ -134,7 +134,7 @@ fn write(home: &Path, file: &Path, previous: Option<&str>, patch: &Patch, auto: 
     if let Some(reason) = pulse::parse(&text).invalid {
         return invalid(reason);
     }
-    fs::write(file, text)?;
+    disk::put(file, &text)?;
     Ok(disk::mtime(file))
 }
 

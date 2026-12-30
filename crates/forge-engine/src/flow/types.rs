@@ -2,7 +2,7 @@
 //! views). Files can be changed by hand or come from another version: they are read with `loose`, and written with `save`,
 //! which leaves what Forge does not know as it was.
 
-use std::{collections::BTreeMap, fmt, fs, io::Write, path::Path, time::Duration};
+use std::{collections::BTreeMap, fmt, path::Path, time::Duration};
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value, json};
@@ -11,7 +11,8 @@ use super::{
     prd_text::{DiffLine, DocProblem},
     turn::{NewItem, Usage},
 };
-use crate::{clock, config, disk, error::*, formats::yaml, ids};
+pub(super) use crate::disk::{put, put_private};
+use crate::{clock, config, disk, error::*, formats::yaml};
 
 // ---------- words ----------
 
@@ -1457,32 +1458,6 @@ pub(super) fn save<T: Serialize>(file: &Path, now: &T, whole: &[&str], read: imp
 pub(super) fn read_file(file: &Path) -> Value {
     let text = disk::read(file).ok();
     text.and_then(|t| yaml::parse(&t).ok()).unwrap_or_default()
-}
-
-/// The file whole or as it was, never half of it.
-pub(super) fn put(file: &Path, text: &str) -> Result<()> {
-    put_with(file, text, false)
-}
-/// The same, for the user's eyes only: what an agent said, the commands that run here.
-pub(super) fn put_private(file: &Path, text: &str) -> Result<()> {
-    put_with(file, text, true)
-}
-fn put_with(file: &Path, text: &str, private: bool) -> Result<()> {
-    if let Some(dir) = file.parent() {
-        fs::create_dir_all(dir)?;
-    }
-    let mut tmp = file.as_os_str().to_owned();
-    tmp.push(format!(".{}.tmp", ids::stamp()));
-    let mut options = fs::OpenOptions::new();
-    options.create(true).truncate(true).write(true);
-    #[cfg(unix)]
-    if private {
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    }
-    #[cfg(not(unix))]
-    let _ = private;
-    options.open(&tmp)?.write_all(text.as_bytes())?;
-    Ok(fs::rename(&tmp, file)?)
 }
 
 // ---------- what comes in ----------

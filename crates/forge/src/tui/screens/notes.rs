@@ -52,9 +52,13 @@ pub struct Notes {
     open: BTreeSet<String>,
     /// The first time it shows, what has notes is opened.
     begun: bool,
+    /// The project opened from the projects: in the list though it is empty, until the screen is left.
+    opened: Option<String>,
     asking: BTreeSet<String>,
     stale: BTreeSet<String>,
     list: Rows,
+    /// The list fills as its projects are read: until the user moves, the cursor waits on the first row.
+    filling: bool,
     one: Rows,
     two: Two,
     /// The note that is read: its key, and what came.
@@ -77,9 +81,11 @@ impl Default for Notes {
             trees: BTreeMap::new(),
             open: BTreeSet::new(),
             begun: false,
+            opened: None,
             asking: BTreeSet::new(),
             stale: BTreeSet::new(),
             list: Rows::default(),
+            filling: false,
             one: Rows::default(),
             two: Two::default(),
             note: None,
@@ -177,12 +183,44 @@ impl Notes {
         !self.text.text().trim().is_empty()
     }
 
+    /// The projects of the current area, with the opened one though it is archived.
+    fn scopes(&self, cx: &Cx) -> Vec<String> {
+        let mut all = cx.data.scopes();
+        let opened = self.opened.iter().filter(|id| cx.data.here().any(|p| p.id == **id));
+        for id in opened {
+            if !all.contains(id) {
+                all.push(id.clone());
+            }
+        }
+        all
+    }
+    /// The ones that show: with something in them or that could not be read, and the opened one.
+    fn listed(&self, cx: &Cx) -> Vec<String> {
+        let mut all = self.scopes(cx);
+        all.retain(|scope| {
+            let tree = self.trees.get(scope);
+            let has = tree.is_some_and(|t| !t.entries.is_empty() || t.unread.is_some());
+            has || self.opened.as_ref() == Some(scope)
+        });
+        all
+    }
+    fn all_read(&self, cx: &Cx) -> bool {
+        self.scopes(cx).iter().all(|scope| self.trees.contains_key(scope))
+    }
+    /// There is no note nor folder to show: only the notice.
+    fn is_empty(&self, cx: &Cx) -> bool {
+        !self.searches() && self.all_read(cx) && self.listed(cx).is_empty()
+    }
+
     fn rows(&self, cx: &Cx) -> Vec<Row> {
         if self.searches() {
             return self.found(cx);
         }
+        if self.is_empty(cx) {
+            return vec![Row::note(t("note.none-yet"))];
+        }
         let mut out = Vec::new();
-        for scope in cx.data.scopes() {
+        for scope in self.listed(cx) {
             let open = self.open.contains(&scope);
             let count = self
                 .trees
@@ -457,8 +495,10 @@ impl Notes {
         } else {
             format!("{dir}/")
         };
-        let fields = vec![Field::line("path", t("field.folder"), &start).about(t("note.folder.about"))];
-        let project = scope.clone();
+        let fields = vec![
+            Field::choice("project", t("field.project"), scopes(cx, &scope), &scope),
+            Field::line("path", t("field.folder"), &start).about(t("note.folder.about")),
+        ];
         let send = move |f: &Form, _: bool| {
             let path = f.value("path");
             let path = path.trim().trim_matches('/');
@@ -467,15 +507,15 @@ impl Notes {
             }
             Ok(vec![(
                 "note.folder".to_string(),
-                json!({ "project": project, "path": path }),
+                json!({ "project": f.value("project"), "path": path }),
             )])
         };
-        let form = Form::new(cx, t("note.new-folder"), fields, send, move |app, f, v| {
+        let form = Form::new(cx, t("note.new-folder"), fields, send, |app, f, v| {
             let typed = f.value("path");
             let path = v["path"].as_str().unwrap_or(typed.trim().trim_matches('/')).to_string();
-            app.cx.go(Target::Note(scope, path));
+            app.cx.go(Target::Note(f.value("project"), path));
         });
-        cx.open(form);
+        cx.open(form.from("path"));
     }
 }
 
@@ -489,7 +529,12 @@ impl Screen for Notes {
             return;
         }
         let searching = self.typing || self.searches();
-        let (left, right) = self.two.split(area, 36);
+        let (mut left, mut right) = self.two.split(area, 36);
+        if self.is_empty(cx) {
+            // the notice takes the place of both
+            self.two.inside = false;
+            (left, right) = (Some(area), None);
+        }
         self.two.rule(f, right);
         if let Some(mut left) = left {
             if searching {
@@ -500,6 +545,11 @@ impl Screen for Notes {
             }
             let before = self.list.on.clone();
             let rows = self.rows(cx);
+            if self.filling {
+                self.list.restart();
+                self.filling = !self.all_read(cx);
+            }
+            self.filling |= rows.is_empty() && !self.searches();
             self.list.draw(f, left, &rows, !self.two.inside && !self.typing);
             if before != self.list.on {
                 self.one.restart();
@@ -523,6 +573,7 @@ impl Screen for Notes {
     }
 
     fn key(&mut self, cx: &mut Cx, key: &KeyEvent) -> bool {
+        self.filling = false;
         if self.typing {
             match key.code {
                 KeyCode::Esc => self.stop_search(),
@@ -619,6 +670,7 @@ impl Screen for Notes {
     }
 
     fn mouse(&mut self, _cx: &mut Cx, mouse: &MouseEvent) {
+        self.filling = false;
         let (x, y) = (mouse.column, mouse.row);
         let inside = if self.two.wide {
             self.one.holds(x, y)
@@ -661,7 +713,7 @@ impl Screen for Notes {
             ("Enter", "key.open")
         });
         let failed = |scope: &String| self.trees.get(scope).is_some_and(|t| t.unread.is_some());
-        if cx.data.scopes().iter().any(failed) {
+        if self.scopes(cx).iter().any(failed) {
             out.push(("F5", "key.read-again"));
         }
         out.extend([
@@ -683,6 +735,10 @@ impl Screen for Notes {
             Target::Note(scope, path) => (scope, path.as_str()),
             _ => return false,
         };
+        if path.is_empty() {
+            self.opened = Some(scope.clone());
+        }
+        self.filling = false;
         self.text.put("");
         self.typing = false;
         self.begun = true;
@@ -709,13 +765,16 @@ impl Screen for Notes {
     fn entered(&mut self) {
         self.read_failed();
     }
+    fn left(&mut self) {
+        self.opened = None;
+    }
 
     fn care(&mut self, cx: &mut Cx) {
         if !cx.data.ready {
             return;
         }
         let first = !self.begun;
-        for scope in cx.data.scopes() {
+        for scope in self.scopes(cx) {
             let known = self.trees.contains_key(&scope) && !self.stale.contains(&scope);
             if known || self.asking.contains(&scope) {
                 continue;
@@ -787,12 +846,79 @@ impl Screen for Notes {
 #[cfg(test)]
 mod tests {
     use forge_protocol::wire::Failure;
+    use ratatui::{Terminal, backend::TestBackend};
 
     use super::*;
     use crate::{
         catalogue::Catalogue,
-        tui::{App, Wish},
+        tui::{App, Wish, data::Project},
     };
+
+    fn home(projects: &[(&str, &str)]) -> Cx {
+        let mut cx = Cx::new(Catalogue::default());
+        let one = |(id, status): &(&str, &str)| Project {
+            id: (*id).into(),
+            name: (*id).into(),
+            status: (*status).into(),
+            ..Project::default()
+        };
+        cx.data.projects = projects.iter().map(one).collect();
+        cx.data.ready = true;
+        cx
+    }
+    fn draw(s: &mut Notes, cx: &Cx, width: u16) -> String {
+        let mut terminal = Terminal::new(TestBackend::new(width, 10)).unwrap();
+        let drawn = terminal.draw(|f| s.draw(f, f.area(), cx)).unwrap();
+        drawn.buffer.content().iter().map(|cell| cell.symbol()).collect()
+    }
+    fn read(s: &mut Notes, project: &str, paths: &[&str]) {
+        let tree = Tree::default().after(answer(paths, &[]));
+        s.trees.insert(project.into(), tree);
+    }
+
+    #[test]
+    fn the_cursor_waits_on_the_first_project_until_all_were_read() {
+        let mut cx = home(&[("one", "active"), ("two", "active"), ("three", "active")]);
+        let mut s = Notes::default();
+        draw(&mut s, &cx, 120);
+        read(&mut s, "three", &["a.md"]);
+        draw(&mut s, &cx, 120);
+        assert_eq!(s.list.on.as_deref(), Some("three"));
+        read(&mut s, "two", &["a.md"]);
+        draw(&mut s, &cx, 120);
+        assert_eq!(s.list.on.as_deref(), Some("two"));
+
+        // the user is on it now
+        s.key(&mut cx, &KeyEvent::from(KeyCode::Up));
+        read(&mut s, "one", &["a.md"]);
+        draw(&mut s, &cx, 120);
+        assert_eq!(s.list.on.as_deref(), Some("two"));
+    }
+
+    #[test]
+    fn an_archived_project_shows_only_while_it_is_the_opened_one() {
+        let mut cx = home(&[("one", "active"), ("old", "archived")]);
+        let mut s = Notes::default();
+        read(&mut s, "one", &["a.md"]);
+        assert!(s.open(&mut cx, &Target::Notes("old".into())));
+        s.care(&mut cx);
+        assert!(s.asking.contains("old"));
+        draw(&mut s, &cx, 120);
+        assert_eq!(s.list.on.as_deref(), Some("old"));
+        s.left();
+        assert_eq!(s.listed(&cx), ["one"]);
+    }
+
+    #[test]
+    fn the_notice_is_whole_in_a_narrow_terminal_and_below_a_search_not_typed_yet() {
+        let mut cx = home(&[("one", "active")]);
+        let mut s = Notes::default();
+        read(&mut s, "one", &[]);
+        assert!(draw(&mut s, &cx, 40).contains(t("note.none-yet")));
+        s.key(&mut cx, &KeyEvent::from(KeyCode::Char('/')));
+        let shown = draw(&mut s, &cx, 100);
+        assert!(shown.contains(t("note.none-yet")) && !shown.contains(t("note.choose")));
+    }
 
     /// Answers what the screens ask, with one project; how many times its notes were read.
     fn reads(app: &mut App, unread: &[&str]) -> usize {

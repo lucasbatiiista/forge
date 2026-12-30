@@ -435,6 +435,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("note.new", "Nova nota"),
     ("note.new-folder", "Nova pasta"),
     ("note.none", "nenhuma nota"),
+    ("note.none-yet", "Nenhuma nota ainda. n cria a primeira."),
     ("note.unread", "as notas não foram lidas"),
     ("note.unread-some", "algumas notas não foram lidas"),
     ("note.empty", "Vazia. e escreve nela."),

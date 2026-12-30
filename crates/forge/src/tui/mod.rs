@@ -111,6 +111,8 @@ pub trait Screen: Any {
     }
     /// It shows now, and another one did before.
     fn entered(&mut self) {}
+    /// Another one shows now.
+    fn left(&mut self) {}
     /// After every key and answer while it shows: asks for what it needs and does not have.
     fn care(&mut self, _cx: &mut Cx) {}
     /// Something changed in the home.
@@ -588,6 +590,7 @@ impl App {
         }
         // however it was reached
         if self.entered != self.at {
+            self.screens[self.entered].left();
             self.entered = self.at;
             self.screens[self.at].entered();
         }

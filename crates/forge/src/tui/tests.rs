@@ -27,6 +27,7 @@ use crate::{
 // its agent is a script of a shell
 #[cfg(unix)]
 mod intents;
+mod notes;
 // it takes the permission to read away
 #[cfg(unix)]
 mod unread;

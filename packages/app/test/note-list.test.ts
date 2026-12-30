@@ -1,6 +1,6 @@
 /* The rules of the Notes page's list. */
 import { describe, expect, test } from "bun:test";
-import { afterReading, placesToCreate } from "../ui/model/note-list.ts";
+import { afterReading, emptyNotice, type Listed, listedProjects, placesToCreate } from "../ui/model/note-list.ts";
 
 describe("what stays in the list after a reading", () => {
   const entries = (...paths: string[]) => paths.map((path) => ({ path }));
@@ -53,5 +53,54 @@ describe("where a new note or folder can go", () => {
   });
   test("every one when the project in the filter is not in the area seen", () => {
     expect(placesToCreate(scopes, "gone")).toEqual(scopes);
+  });
+});
+
+describe("which projects are in the list, and what is said to be empty", () => {
+  type Entry = { path: string; kind: "note" | "folder" };
+  const has = (...entries: Entry[]): Listed<Entry> => ({ entries, order: {}, failed: null });
+  const note: Entry = { path: "a.md", kind: "note" };
+  const folder: Entry = { path: "plans", kind: "folder" };
+  const empty = has();
+  const failed: Listed<Entry> = { ...empty, failed: "all" };
+  const scopes = ["_general", "acme-portal", "home-server"].map((id) => ({ id }));
+  const listed = (lists: Record<string, Listed<Entry>>, filter = "all") =>
+    listedProjects(scopes, lists, filter).map((p) => p.id);
+
+  test("C1: only the project with notes", () => {
+    expect(listed({ _general: empty, "acme-portal": has(note), "home-server": empty })).toEqual(["acme-portal"]);
+  });
+  test("C2: No project only with a note or a folder", () => {
+    const others = { "acme-portal": has(note), "home-server": empty };
+    expect(listed({ ...others, _general: empty })).toEqual(["acme-portal"]);
+    expect(listed({ ...others, _general: has(note) })).toEqual(["_general", "acme-portal"]);
+    expect(listed({ ...others, _general: has(folder) })).toEqual(["_general", "acme-portal"]);
+  });
+  test("C3: a project with only folders", () => {
+    expect(listed({ _general: empty, "acme-portal": empty, "home-server": has(folder) })).toEqual(["home-server"]);
+  });
+  test("one that failed is in the list, one not read yet is not", () => {
+    expect(listed({ _general: empty, "acme-portal": failed })).toEqual(["acme-portal"]);
+  });
+  test("C8: the project in the filter, alone, though it is empty", () => {
+    const lists = { _general: empty, "acme-portal": has(note), "home-server": empty };
+    expect(listed(lists, "home-server")).toEqual(["home-server"]);
+    expect(emptyNotice(scopes, lists, "home-server")).toBe("project");
+    expect(emptyNotice(scopes, lists, "acme-portal")).toBeNull();
+  });
+  test("a project in the filter that is not in the area seen does not count", () => {
+    const lists = { _general: empty, "acme-portal": has(note), "home-server": empty };
+    expect(listed(lists, "gone")).toEqual(["acme-portal"]);
+    expect(emptyNotice(scopes, { ...lists, "acme-portal": empty }, "gone")).toBe("all");
+  });
+  test("C11: one notice only when everything in the area was read and it has nothing", () => {
+    const lists = { _general: empty, "acme-portal": empty, "home-server": empty };
+    /* what another area has does not count */
+    expect(emptyNotice(scopes, { ...lists, "spanish-b2": has(note) }, "all")).toBe("all");
+    expect(emptyNotice(scopes, { ...lists, "home-server": has(note) }, "all")).toBeNull();
+    expect(emptyNotice(scopes, { ...lists, "home-server": has(folder) }, "all")).toBeNull();
+    expect(emptyNotice(scopes, { ...lists, "home-server": failed }, "all")).toBeNull();
+    expect(emptyNotice(scopes, { _general: empty, "acme-portal": empty }, "all")).toBeNull();
+    expect(emptyNotice([], lists, "all")).toBeNull();
   });
 });

@@ -28,8 +28,8 @@ export const windowsFolder = (name: string) =>
 export const toWindows = (path: string) => ask(["wslpath", "-w", path]);
 
 /** The copy of the sources that Windows builds; only what changed goes. */
-export async function windowsCopy() {
-  const dir = join(windowsFolder("LOCALAPPDATA"), "forge-build");
+export async function windowsCopy(folder = "forge-build") {
+  const dir = join(windowsFolder("LOCALAPPDATA"), folder);
   mkdirSync(join(dir, "packages", "app"), { recursive: true });
   /* by content, and with the time Windows gives them: the two clocks can be minutes apart, and cargo there would take
      what just changed for older than its last build */

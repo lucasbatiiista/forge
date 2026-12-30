@@ -301,6 +301,13 @@ impl Notes {
         out.into_iter().map(Row::from).collect()
     }
 
+    /// Every project that failed is asked for again.
+    fn read_failed(&mut self) {
+        let failed = self.trees.iter().filter(|(_, tree)| tree.unread.is_some());
+        self.stale.extend(failed.map(|(scope, _)| scope.clone()));
+        self.read_again = true; // the open note may be one of them
+    }
+
     /// Opens and closes a project or a folder.
     fn turn(&mut self, key: &str, open: bool) {
         if open {
@@ -553,11 +560,7 @@ impl Screen for Notes {
             KeyCode::Char('N') => self.new_folder(cx),
             KeyCode::Char('R') | KeyCode::F(2) => self.rename(cx),
             KeyCode::Char('m') => self.move_it(cx),
-            KeyCode::F(5) => {
-                let failed = self.trees.iter().filter(|(_, tree)| tree.unread.is_some());
-                self.stale.extend(failed.map(|(scope, _)| scope.clone()));
-                self.read_again = true; // the open note may be one of them
-            }
+            KeyCode::F(5) => self.read_failed(),
             KeyCode::Char('r') => {
                 let scopes = cx.data.scopes();
                 trash::open(cx, scopes, &["notes"]);
@@ -703,6 +706,10 @@ impl Screen for Notes {
         true
     }
 
+    fn entered(&mut self) {
+        self.read_failed();
+    }
+
     fn care(&mut self, cx: &mut Cx) {
         if !cx.data.ready {
             return;
@@ -782,6 +789,62 @@ mod tests {
     use forge_protocol::wire::Failure;
 
     use super::*;
+    use crate::{
+        catalogue::Catalogue,
+        tui::{App, Wish},
+    };
+
+    /// Answers what the screens ask, with one project; how many times its notes were read.
+    fn reads(app: &mut App, unread: &[&str]) -> usize {
+        let mut times = 0;
+        loop {
+            let wishes = app.wishes();
+            if wishes.is_empty() {
+                return times;
+            }
+            for w in wishes {
+                let Wish::Ask { action, then, .. } = w else { continue };
+                let given = match action.as_str() {
+                    "area.list" => Ok(json!({ "areas": [], "current": "all" })),
+                    "project.list" => Ok(json!({ "projects": [{ "id": "loja", "status": "active" }] })),
+                    "home.tasks" => Ok(json!({ "boards": {} })),
+                    "note.list" => {
+                        times += 1;
+                        answer(&["a.md"], unread)
+                    }
+                    _ => continue,
+                };
+                app.answered(then, given);
+            }
+        }
+    }
+
+    #[test]
+    fn a_project_that_failed_is_read_again_when_the_screen_is_opened_again() {
+        let mut app = App::new(Catalogue::default());
+        let press = |app: &mut App, c: char| app.key(&KeyEvent::from(KeyCode::Char(c)));
+        assert_eq!(reads(&mut app, &[]), 0);
+        press(&mut app, '5');
+        assert_eq!(reads(&mut app, &["b.md"]), 1);
+        press(&mut app, '5');
+        assert_eq!(reads(&mut app, &["b.md"]), 0, "it was already there");
+
+        press(&mut app, '1');
+        assert_eq!(reads(&mut app, &["b.md"]), 0);
+        press(&mut app, '5');
+        assert_eq!(reads(&mut app, &["b.md"]), 1);
+
+        // from another screen, by what it opens
+        press(&mut app, '1');
+        app.cx.go(Target::Notes("loja".into()));
+        app.look();
+        assert_eq!(reads(&mut app, &[]), 1);
+
+        // it was read: nothing to ask for
+        press(&mut app, '1');
+        press(&mut app, '5');
+        assert_eq!(reads(&mut app, &[]), 0);
+    }
 
     fn answer(paths: &[&str], unread: &[&str]) -> Answer {
         let entries: Vec<Value> = paths.iter().map(|p| json!({ "path": p })).collect();

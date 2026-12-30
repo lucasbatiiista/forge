@@ -1,6 +1,13 @@
 /* The rules of the Notes page's list. */
 import { describe, expect, test } from "bun:test";
-import { afterReading, emptyNotice, type Listed, listedProjects, placesToCreate } from "../ui/model/note-list.ts";
+import {
+  afterReading,
+  edgeSpeed,
+  emptyNotice,
+  type Listed,
+  listedProjects,
+  placesToCreate,
+} from "../ui/model/note-list.ts";
 
 describe("what stays in the list after a reading", () => {
   const entries = (...paths: string[]) => paths.map((path) => ({ path }));
@@ -56,6 +63,20 @@ describe("where a new note or folder can go", () => {
   });
 });
 
+describe("C5: when the list scrolls during a drag", () => {
+  const speed = (y: number) => edgeSpeed(y, 100, 500);
+
+  test("up near its top and down near its bottom, faster the nearer", () => {
+    expect(speed(130)).toBeLessThan(0);
+    expect(speed(110)).toBeLessThan(speed(130));
+    expect(speed(470)).toBeGreaterThan(0);
+    expect(speed(490)).toBeGreaterThan(speed(470));
+  });
+  test("not in the middle, nor with the pointer out of it", () => {
+    for (const y of [300, 99, 501]) expect(speed(y)).toBe(0);
+  });
+});
+
 describe("which projects are in the list, and what is said to be empty", () => {
   type Entry = { path: string; kind: "note" | "folder" };
   const has = (...entries: Entry[]): Listed<Entry> => ({ entries, order: {}, failed: null });
@@ -81,6 +102,15 @@ describe("which projects are in the list, and what is said to be empty", () => {
   });
   test("one that failed is in the list, one not read yet is not", () => {
     expect(listed({ _general: empty, "acme-portal": failed })).toEqual(["acme-portal"]);
+  });
+  test("C5: the empty ones asked for come after the others, which keep their order", () => {
+    const lists = { _general: empty, "acme-portal": has(note), "home-server": has(folder), "spanish-b2": empty };
+    const all = [...scopes, { id: "spanish-b2" }, { id: "not-read" }];
+    const during = (withEmpty: (id: string) => boolean, filter = "all") =>
+      listedProjects(all, lists, filter, withEmpty).map((p) => p.id);
+    expect(during(() => true)).toEqual(["acme-portal", "home-server", "_general", "spanish-b2"]);
+    expect(during((id) => id === "spanish-b2")).toEqual(["acme-portal", "home-server", "spanish-b2"]);
+    expect(during(() => true, "acme-portal")).toEqual(["acme-portal"]);
   });
   test("C8: the project in the filter, alone, though it is empty", () => {
     const lists = { _general: empty, "acme-portal": has(note), "home-server": empty };

@@ -674,6 +674,7 @@ export function Tree(props: {
   onTransfer?: NoteTransfer;
   onRemove: (path: string, kind: "note" | "folder") => void;
   onSelect?: (path: string) => void;
+  onDragging?: (on: boolean) => void; // a drag of something of the tree started or ended; the same function always
 }) {
   const { nodes, depth, open } = props;
   const siblings = nodes.map((x) => x.path.split("/").at(-1)!);
@@ -726,11 +727,20 @@ function Row({
   onTransfer,
   onRemove,
   onSelect,
+  onDragging,
 }: Parameters<typeof Tree>[0] & { n: Node; siblings: string[] }) {
   const [menu, setMenu] = useState(false);
   const [dropPos, setDropPos] = useState<"before" | "inside" | "after" | null>(null);
   const anchor = useRef<HTMLButtonElement>(null);
   const opener = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dragged = useRef(false);
+  /* a row that leaves the page before its drag ends does not hear the end */
+  useEffect(
+    () => () => {
+      if (dragged.current) onDragging?.(false);
+    },
+    [onDragging],
+  );
   const allowCross = !!onTransfer;
   const active = n.path === current;
   const isOpen = open.has(n.path);
@@ -855,9 +865,17 @@ function Row({
         dragState = { projectId, path: n.path, kind: n.kind };
         e.dataTransfer.effectAllowed = "move";
         e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(dragState));
+        /* just after the start: a list that changes during it cancels the drag in some browsers */
+        setTimeout(() => {
+          if (!dragState) return;
+          dragged.current = true;
+          onDragging?.(true);
+        });
       }}
       onDragEnd={() => {
         dragState = null;
+        dragged.current = false;
+        onDragging?.(false);
         setDropPos(null);
         clearOpener();
       }}

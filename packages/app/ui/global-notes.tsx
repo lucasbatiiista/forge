@@ -26,7 +26,7 @@ import { call } from "@/lib/engine";
 import { ownStorage } from "@/lib/machine";
 import { cn } from "@/lib/utils";
 import { t } from "@/model/i18n";
-import { afterReading, emptyNotice, type Listed, listedProjects, placesToCreate } from "@/model/note-list";
+import { afterReading, edgeSpeed, emptyNotice, type Listed, listedProjects, placesToCreate } from "@/model/note-list";
 import { navTo } from "./crumbs";
 import { MadeBy, type Maker, MakerSelect, madeByIs, makerName } from "./made-by";
 import {
@@ -118,6 +118,9 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
   const noteAnchor = useRef<HTMLButtonElement>(null);
   const folderAnchor = useRef<HTMLButtonElement>(null);
   const bodyFocus = useRef(false);
+  const [dragging, setDragging] = useState(false);
+  const [receiving, setReceiving] = useState<string[]>([]); // projects that something is being moved to
+  const list = useEdgeScroll(dragging);
 
   /* collapsed projects and expanded folders per project, persisted in localStorage */
   const [closedProjects, setClosedProjects] = useState<Set<string>>(() => {
@@ -337,6 +340,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
 
   const transfer: NoteTransfer = async (fromProject, from, toProject, to, nextOrder) => {
     if (fromProject === toProject) return move(fromProject, from, to, nextOrder);
+    setReceiving((now) => [...now, toProject]);
     try {
       await call("note.transfer", {
         fromProject,
@@ -345,7 +349,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
         to,
         ...(nextOrder ? { order: nextOrder } : {}),
       });
-      await Promise.all([loadProject(fromProject), loadProject(toProject)]);
+      await load([fromProject, toProject]); // together: between one and the other, all could seem empty
       setClosedProjects((s) => {
         if (!s.has(toProject)) return s;
         const n = new Set(s);
@@ -364,6 +368,8 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
     } catch (e) {
       toast.error((e as Error).message);
       return false;
+    } finally {
+      setReceiving((now) => now.filter((id) => id !== toProject));
     }
   };
 
@@ -564,7 +570,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
             notice === "all" && "hidden", // the notice takes the whole frame
           )}
         >
-          <div className="min-h-0 flex-1 overflow-y-auto p-2">
+          <div ref={list} className="min-h-0 flex-1 overflow-y-auto p-2">
             {!loaded ? null : found && notice !== "project" ? (
               totalSearchHits === 0 ? (
                 <p className="text-muted-foreground px-2.5 py-3 text-sm">{t("nt.noResults")}</p>
@@ -627,7 +633,7 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
               )
             ) : (
               <div className="space-y-2.5">
-                {listedProjects(scopes, lists, projectId).map((p) => {
+                {listedProjects(scopes, lists, projectId, (id) => dragging || receiving.includes(id)).map((p) => {
                   const entries = trees[p.id] ?? [];
                   const tree = buildTree(entries, locale, lists[p.id]?.order);
                   const count = entries.filter((e) => e.kind === "note").length;
@@ -641,6 +647,8 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
                       count={count}
                       failed={lists[p.id]?.failed ?? null}
                       onReadAgain={readFailed}
+                      saysEmpty={p.id === projectId}
+                      onDragging={setDragging}
                       open={open}
                       onToggle={() => toggleProject(p.id)}
                       openFolders={openFolders[p.id] ?? new Set()}
@@ -732,6 +740,39 @@ export function GlobalNotesPage({ tick, locale }: { tick: unknown; locale: strin
   );
 }
 
+/* during a drag, the list scrolls by itself with the pointer near its top or bottom, also when it is held still */
+function useEdgeScroll(dragging: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!dragging) return;
+    let at: { x: number; y: number } | null = null;
+    let last = performance.now();
+    const follow = (e: DragEvent) => {
+      at = { x: e.clientX, y: e.clientY };
+    };
+    const step = (now: number) => {
+      const seconds = Math.min(now - last, 50) / 1000;
+      last = now;
+      const el = ref.current;
+      if (el && at) {
+        const r = el.getBoundingClientRect();
+        const speed = edgeSpeed(at.y, Math.max(r.top, 0), Math.min(r.bottom, window.innerHeight));
+        if (speed && at.x >= r.left && at.x <= r.right) el.scrollTop += speed * seconds;
+      }
+      frame = requestAnimationFrame(step);
+    };
+    let frame = requestAnimationFrame(step);
+    window.addEventListener("dragenter", follow, true);
+    window.addEventListener("dragover", follow, true);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("dragenter", follow, true);
+      window.removeEventListener("dragover", follow, true);
+    };
+  }, [dragging]);
+  return ref;
+}
+
 /* where a new note or folder goes: the "No project" of each area first, then the projects */
 function PlacePicker({
   open,
@@ -782,6 +823,8 @@ function ProjectTreeSection({
   count,
   failed,
   onReadAgain,
+  saysEmpty,
+  onDragging,
   open,
   onToggle,
   openFolders,
@@ -803,6 +846,8 @@ function ProjectTreeSection({
   count: number;
   failed: Listed<NoteEntry>["failed"];
   onReadAgain: () => void;
+  saysEmpty: boolean; // an empty one that is there only for a drag is just its name
+  onDragging: (on: boolean) => void;
   open: boolean;
   onToggle: () => void;
   openFolders: Set<string>;
@@ -935,7 +980,7 @@ function ProjectTreeSection({
             className="overflow-hidden"
           >
             <div className="mt-0.5 pl-2">
-              {tree.length === 0 && failed ? null : tree.length === 0 ? (
+              {tree.length === 0 && (failed || !saysEmpty) ? null : tree.length === 0 ? (
                 <p
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}
@@ -965,6 +1010,7 @@ function ProjectTreeSection({
                   onTransfer={onTransfer}
                   onRemove={onRemove}
                   onSelect={onSelect}
+                  onDragging={onDragging}
                 />
               )}
             </div>
